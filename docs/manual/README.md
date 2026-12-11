@@ -34,6 +34,8 @@
 ## 快速索引
 
 - 第一次使用、想尽快跑起来：见 [quickstart.md](quickstart.md)。
+- 想看内置帮助：`tun-cake help`（或 `-h`）；查询子命令用
+  `tun-cake help status|flows`。
 - 只想看有哪些命令行开关：见 [cli.md](cli.md) 的“参数速查”。
 - 准备在主机上挂 TUN：见 [deployment.md](deployment.md) 的“部署检查清单”。
 - 需要确认某个参数的单位（bit/s 还是 B/s）：见 [parameters.md](parameters.md) 的“单位约定”。

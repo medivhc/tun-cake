@@ -7,11 +7,18 @@
 tun-cake [daemon flags]
 tun-cake status [flags]
 tun-cake flows  [flags]      # 别名：connections、conntrack
+tun-cake help [status|flows]
+tun-cake version
 ```
 
 - `-flag=value` 与 `-flag value` 等价；布尔开关用 `-ecn=false` 关闭。
 - 不加 `-run` 时**只打印配置**，不打开设备，适合校验参数。
 - 加 `-run` 才进入 TUN 数据面；同时默认监听控制 socket，供查询子命令使用。
+- `tun-cake help`（或 `-h`）列出子命令与守护进程 flag；
+  `tun-cake help status|flows` 查看查询 flag。`tun-cake version` 与
+  `tun-cake -version` 等价。
+- 守护进程**不接受位置参数**；除 `status`/`flows`/`help`/`version` 外，
+  `tun-cake <word>` 会报错并返回 2。
 
 ## 1. 参数速查（守护进程）
 
@@ -115,6 +122,9 @@ goroutine，也不会阻塞收发包**。
 达成一致；可用 `-socket /run/tun-cake.sock` 放到固定位置。socket 权限为
 `0600`，父目录权限决定谁能访问。
 
+查询子命令的 flag 可以用 `tun-cake status -h` / `tun-cake flows -h`，或
+`tun-cake help status` / `tun-cake help flows` 查看。
+
 ### 3.1 `status`
 
 ```sh
@@ -168,9 +178,9 @@ tun-cake flows -hash 0x89abcdef
 | `-json` | false | 等价于 `-format=json` |
 | `-tin` | `-1` | 只看指定 tin；`-1`=全部 |
 | `-hash` | `-1` | 只看指定 flow hash；`-1`=全部 |
-| `-state` | 空 | `idle\|sparse\|sparse_wait\|bulk\|decaying` |
+| `-state` | 空 | `idle\|sparse\|sparse_wait\|bulk\|decaying`；大小写不敏感，非法值返回 2 |
 | `-active` | false | 只显示仍有排队包的连接 |
-| `-min-qlen` | `0` | 最小排队包数 |
+| `-min-qlen` | `0` | 最小排队包数；必须 `>= 0`，否则返回 2 |
 | `-sort` | `qlen` | `tin\|qlen\|backlog\|drops\|bytes\|idle\|hash` |
 | `-limit` | `0` | 最多显示行数；0=全部 |
 
@@ -230,14 +240,17 @@ JSON 输出为：
 
 | 场景 | 行为 | 退出码 |
 |---|---|---|
+| `-h` / `tun-cake help` | 打印用法、子命令与 flag | 0 |
+| `-version` / `tun-cake version` | 打印版本 | 0 |
 | 参数语法错误 | `flag` 打印 usage | 2 |
+| 守护进程收到多余位置参数 | stderr：`tun-cake: unexpected argument ...` | 2 |
 | `config.Validate()` 失败 | stderr：`tun-cake: <原因>` | 1 |
 | TUN 打开失败 | stderr：`tun-cake: open TUN: ...` | 1 |
 | 控制 socket 创建失败 | stderr：`tun-cake: control: ...` | 1 |
 | Engine 构造失败 | stderr：`tun-cake: engine: ...` | 1 |
 | 运行期 Reader/Sink 错误 | stderr：`tun-cake: run: ...` | 1 |
 | `status`/`flows` 连不上 socket | stderr 提示守护进程未运行 | 1 |
-| 查询参数非法 | stderr 提示具体字段 | 2 |
+| 查询参数非法（含 `-state`/`-min-qlen`） | stderr 提示具体字段 | 2 |
 | `SIGINT` / `SIGTERM` | 关闭设备与控制 socket，结束读协程 | 0 |
 | `-run` 之外的正常配置打印 | 打印后结束 | 0 |
 

@@ -977,7 +977,7 @@ ps -o pid,rss,pcpu,cmd -p "$(pgrep -f 'tun-cake -run' | head -1)"
 ```text
 服务不可用
 ├─ 进程退出
-│  ├─ 退出码 2 → flag 语法错误；看 usage
+│  ├─ 退出码 2 → flag 语法错误、多余位置参数或查询参数非法；看 usage / `tun-cake help`
 │  ├─ 退出码 1 → 配置/TUN/control/engine/run 错误
 │  │  ├─ config: ... → JSON/枚举/duration/校验
 │  │  ├─ open TUN: ... → /dev/net/tun、权限、接口名

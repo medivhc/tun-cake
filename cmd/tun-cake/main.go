@@ -43,9 +43,159 @@ func main() {
 			os.Exit(statusCommand(os.Args[2:]))
 		case "flows", "connections", "conntrack":
 			os.Exit(flowsCommand(os.Args[2:]))
+		case "help":
+			os.Exit(helpCommand(os.Args[2:]))
+		case "version":
+			fmt.Println(version)
+			os.Exit(0)
 		}
 	}
 	runDaemon()
+}
+
+// daemonUsage is printed by -h/help. Keep the subcommand list in sync with
+// main() and docs/manual/cli.md.
+const daemonUsage = `tun-cake - userspace CAKE qdisc at the TUN layer
+
+Usage:
+  tun-cake [flags]            print the effective config (add -run to start)
+  tun-cake status [flags]     query the latest snapshot from a running daemon
+  tun-cake flows  [flags]     query the connection table (aliases: connections, conntrack)
+  tun-cake help [command]     show this help, or flags for status/flows
+  tun-cake version            print the version
+
+Examples:
+  tun-cake -rate 100000000 -flow triple -tin besteffort
+  sudo tun-cake -run -tun tun-cake0 -rate 100000000 -socket /run/tun-cake.sock
+  tun-cake status -socket /run/tun-cake.sock
+  tun-cake flows -active -sort backlog -limit 20
+
+Query flags: tun-cake status -h | tun-cake flows -h
+Documentation: docs/manual/cli.md
+
+Flags:
+`
+
+// printDaemonUsage writes the synopsis and all daemon flags to out without
+// changing where later parse errors are reported.
+func printDaemonUsage(fs *flag.FlagSet, out io.Writer) {
+	prev := fs.Output()
+	fs.SetOutput(out)
+	defer fs.SetOutput(prev)
+	fmt.Fprint(out, daemonUsage)
+	fs.PrintDefaults()
+}
+
+func helpCommand(args []string) int {
+	return helpCommandTo(args, os.Stdout, os.Stderr)
+}
+
+func helpCommandTo(args []string, out, errOut io.Writer) int {
+	if len(args) == 0 {
+		cfg := config.Default()
+		fs, _ := newDaemonFlagSet(&cfg, "")
+		printDaemonUsage(fs, out)
+		return 0
+	}
+	cmd := strings.ToLower(strings.TrimSpace(args[0]))
+	if len(args) > 1 {
+		fmt.Fprintf(errOut, "tun-cake help: unexpected argument %q\n", args[1])
+		return 2
+	}
+	switch cmd {
+	case "help", "-h", "--help":
+		cfg := config.Default()
+		fs, _ := newDaemonFlagSet(&cfg, "")
+		printDaemonUsage(fs, out)
+	case "status":
+		fs, _, _, _ := newStatusFlagSet()
+		fs.SetOutput(out)
+		fs.Usage()
+	case "flows", "connections", "conntrack":
+		fs, _ := newFlowsFlagSet()
+		fs.SetOutput(out)
+		fs.Usage()
+	default:
+		fmt.Fprintf(errOut, "tun-cake help: unknown command %q (want status|flows)\n", cmd)
+		return 2
+	}
+	return 0
+}
+
+// daemonFlags keeps the parsed pointers together so runDaemon stays readable.
+type daemonFlags struct {
+	configFile    *string
+	logLevel      *string
+	logFormat     *string
+	metricsListen *string
+	run           *bool
+	traceDir      *string
+	traceLevel    *string
+	socketPath    *string
+	showVersion   *bool
+}
+
+// newDaemonFlagSet registers the daemon flags. cfg holds file-loaded defaults;
+// helpCommandTo passes config.Default() so `tun-cake help` is independent of
+// the working directory and any config file.
+func newDaemonFlagSet(cfg *config.Config, cfgPath string) (*flag.FlagSet, *daemonFlags) {
+	fs := flag.NewFlagSet("tun-cake", flag.ExitOnError)
+	fs.SetOutput(os.Stderr)
+	f := &daemonFlags{
+		configFile:    fs.String("config", cfgPath, "JSON config file (defaults < file < flags)"),
+		logLevel:      fs.String("log-level", "info", "log level: debug|info|warn|error"),
+		logFormat:     fs.String("log-format", "text", "log format: text|json"),
+		metricsListen: fs.String("metrics-listen", "", "HTTP listen address for /metrics, /healthz and /status (empty disables)"),
+		run:           fs.Bool("run", false, "open the TUN device and start the packet pipeline"),
+		traceDir:      fs.String("trace-dir", "./out", "tracekit NDJSON directory (empty = memory only)"),
+		traceLevel:    fs.String("trace-level", "info", "tracekit minimum level: trace|debug|info|warn|error|fatal"),
+		socketPath:    fs.String("socket", control.DefaultSocketPath, "control socket for status/flows (empty disables)"),
+		showVersion:   fs.Bool("version", false, "print version and exit"),
+	}
+
+	fs.StringVar(&cfg.TunName, "tun", cfg.TunName, "TUN interface name")
+	fs.IntVar(&cfg.MTU, "mtu", cfg.MTU, "MTU (0 = read from device)")
+	fs.Uint64Var(&cfg.RateBits, "rate", cfg.RateBits, "shaping rate in bit/s (0 = unlimited)")
+	fs.DurationVar(&cfg.Interval, "interval", cfg.Interval, "Cobalt interval (alias: rtt)")
+	fs.DurationVar(&cfg.Interval, "rtt", cfg.Interval, "alias for -interval; CAKE RTT parameter")
+	fs.DurationVar(&cfg.Target, "target", cfg.Target, "Cobalt target sojourn")
+	fs.BoolVar(&cfg.ECN, "ecn", cfg.ECN, "mark ECN-capable packets instead of dropping")
+	fs.BoolVar(&cfg.Wash, "wash", cfg.Wash, "clear packet DSCP on enqueue (preserves ECN)")
+	fs.IntVar(&cfg.Limit, "limit", cfg.Limit, "packet limit used for bufferLimit; overflow is not enforced yet")
+	fs.Uint64Var(&cfg.Seed, "seed", cfg.Seed, "hash/BLUE seed (0 = random; tests pin it)")
+	fs.DurationVar(&cfg.StatsInterval, "stats-interval", cfg.StatsInterval, "snapshot publish interval")
+	fs.DurationVar(&cfg.ConnTimeout, "conn-timeout", cfg.ConnTimeout, "idle connection retention in the flow table")
+
+	fs.Func("flow", "flow isolation: none|src|dst|hosts|flows|dual-src|dual-dst|triple",
+		func(s string) error {
+			m, err := config.ParseFlowMode(s)
+			if err != nil {
+				return err
+			}
+			cfg.FlowMode = m
+			return nil
+		})
+	fs.Func("tin", "tin layout: besteffort|diffserv3|diffserv4|diffserv8|precedence",
+		func(s string) error {
+			m, err := config.ParseTinMode(s)
+			if err != nil {
+				return err
+			}
+			cfg.TinMode = m
+			return nil
+		})
+	fs.Func("ack-filter", "ACK filter: none|filter|aggressive",
+		func(s string) error {
+			m, err := config.ParseACKFilterMode(s)
+			if err != nil {
+				return err
+			}
+			cfg.ACKFilter = m
+			return nil
+		})
+
+	fs.Usage = func() { printDaemonUsage(fs, os.Stderr) }
+	return fs, f
 }
 
 func runDaemon() {
@@ -56,79 +206,34 @@ func runDaemon() {
 		fatalf("%v", err)
 	}
 
-	configFile := flag.String("config", cfgPath, "JSON config file (defaults < file < flags)")
-	logLevel := flag.String("log-level", "info", "log level: debug|info|warn|error")
-	logFormat := flag.String("log-format", "text", "log format: text|json")
-	metricsListen := flag.String("metrics-listen", "", "HTTP listen address for /metrics, /healthz and /status (empty disables)")
+	fs, f := newDaemonFlagSet(&cfg, cfgPath)
+	fs.Parse(os.Args[1:])
+	if fs.NArg() != 0 {
+		fmt.Fprintf(os.Stderr, "tun-cake: unexpected argument %q (try `tun-cake help`)\n", fs.Arg(0))
+		os.Exit(2)
+	}
 
-	flag.StringVar(&cfg.TunName, "tun", cfg.TunName, "TUN interface name")
-	flag.IntVar(&cfg.MTU, "mtu", cfg.MTU, "MTU (0 = read from device)")
-	flag.Uint64Var(&cfg.RateBits, "rate", cfg.RateBits, "shaping rate in bit/s (0 = unlimited)")
-	flag.DurationVar(&cfg.Interval, "interval", cfg.Interval, "Cobalt interval (alias: rtt)")
-	flag.DurationVar(&cfg.Interval, "rtt", cfg.Interval, "alias for -interval; CAKE RTT parameter")
-	flag.DurationVar(&cfg.Target, "target", cfg.Target, "Cobalt target sojourn")
-	flag.BoolVar(&cfg.ECN, "ecn", cfg.ECN, "mark ECN-capable packets instead of dropping")
-	flag.BoolVar(&cfg.Wash, "wash", cfg.Wash, "clear packet DSCP on enqueue (preserves ECN)")
-	flag.IntVar(&cfg.Limit, "limit", cfg.Limit, "hard packet limit")
-	flag.Uint64Var(&cfg.Seed, "seed", cfg.Seed, "hash/BLUE seed (0 = random; tests pin it)")
-	run := flag.Bool("run", false, "open the TUN device and start the packet pipeline")
-	traceDir := flag.String("trace-dir", "./out", "tracekit NDJSON directory (empty = memory only)")
-	traceLevel := flag.String("trace-level", "info", "tracekit minimum level: trace|debug|info|warn|error|fatal")
-	socketPath := flag.String("socket", control.DefaultSocketPath, "control socket for status/flows (empty disables)")
-	flag.DurationVar(&cfg.StatsInterval, "stats-interval", cfg.StatsInterval, "snapshot publish interval")
-	flag.DurationVar(&cfg.ConnTimeout, "conn-timeout", cfg.ConnTimeout, "idle connection retention in the flow table")
-	showVersion := flag.Bool("version", false, "print version and exit")
-
-	flag.Func("flow", "flow isolation: none|src|dst|hosts|flows|dual-src|dual-dst|triple",
-		func(s string) error {
-			m, err := config.ParseFlowMode(s)
-			if err != nil {
-				return err
-			}
-			cfg.FlowMode = m
-			return nil
-		})
-	flag.Func("tin", "tin layout: besteffort|diffserv3|diffserv4|diffserv8|precedence",
-		func(s string) error {
-			m, err := config.ParseTinMode(s)
-			if err != nil {
-				return err
-			}
-			cfg.TinMode = m
-			return nil
-		})
-	flag.Func("ack-filter", "ACK filter: none|filter|aggressive",
-		func(s string) error {
-			m, err := config.ParseACKFilterMode(s)
-			if err != nil {
-				return err
-			}
-			cfg.ACKFilter = m
-			return nil
-		})
-	flag.Parse()
-
-	if *showVersion {
+	if *f.showVersion {
 		fmt.Println(version)
 		return
 	}
-	log, err := logging.New(os.Stderr, logging.Options{Level: *logLevel, Format: *logFormat})
+	log, err := logging.New(os.Stderr, logging.Options{Level: *f.logLevel, Format: *f.logFormat})
 	if err != nil {
 		fatalf("%v", err)
 	}
 	slog.SetDefault(log)
-	if *configFile != "" {
-		log.Info("config loaded", "path", *configFile)
+	if *f.configFile != "" {
+		log.Info("config loaded", "path", *f.configFile)
 	}
 	if err := cfg.Validate(); err != nil {
 		fatalf("%v", err)
 	}
 
-	if !*run {
+	if !*f.run {
 		fmt.Printf("tun-cake configuration: %s\n", cfg)
 		fmt.Printf("internal rate: %d B/s (MIN_RATE clamped at 64 B/s)\n", cfg.RateBytes())
-		fmt.Printf("control socket: %s\n", *socketPath)
-		fmt.Printf("metrics listen: %s\n", *metricsListen)
+		fmt.Printf("control socket: %s\n", *f.socketPath)
+		fmt.Printf("metrics listen: %s\n", *f.metricsListen)
 		return
 	}
 
@@ -146,7 +251,7 @@ func runDaemon() {
 	name, _ := dev.Name()
 	log.Info("attached", "tun", name, "mtu", cfg.MTU, "rate_bits", cfg.RateBits)
 
-	tr, err := initTrace(*traceDir, *traceLevel)
+	tr, err := initTrace(*f.traceDir, *f.traceLevel)
 	if err != nil {
 		fatalf("tracekit: %v", err)
 	}
@@ -158,7 +263,7 @@ func runDaemon() {
 		tk.Uint("rate", cfg.RateBits),
 		tk.Bool("ecn", cfg.ECN),
 	)
-	log.Info("trace session started", "trace_id", fmt.Sprintf("%#x", session.TraceID), "dir", *traceDir)
+	log.Info("trace session started", "trace_id", fmt.Sprintf("%#x", session.TraceID), "dir", *f.traceDir)
 
 	eng, err := engine.New(cfg, clock.SystemClock{}, trace.NewKitObserver(tr, session))
 	if err != nil {
@@ -183,12 +288,12 @@ func runDaemon() {
 	var pub *control.Publisher
 	var srv *control.Server
 	var httpSrv *http.Server
-	if *socketPath != "" || *metricsListen != "" {
-		pub = control.NewPublisher(cfg, *socketPath, version, os.Getpid())
+	if *f.socketPath != "" || *f.metricsListen != "" {
+		pub = control.NewPublisher(cfg, *f.socketPath, version, os.Getpid())
 		runner.OnSnapshot = pub.Publish
 	}
-	if *socketPath != "" {
-		srv, err = control.Listen(pub, *socketPath)
+	if *f.socketPath != "" {
+		srv, err = control.Listen(pub, *f.socketPath)
 		if err != nil {
 			tr.EmitSpan(session, tk.LevelError, "control.error", tk.Str("err", err.Error()))
 			tr.End(session)
@@ -201,15 +306,15 @@ func runDaemon() {
 				log.Error("control server", "err", serveErr)
 			}
 		}()
-		log.Info("control socket ready", "path", *socketPath)
+		log.Info("control socket ready", "path", *f.socketPath)
 	}
-	if *metricsListen != "" {
-		ln, listenErr := net.Listen("tcp", *metricsListen)
+	if *f.metricsListen != "" {
+		ln, listenErr := net.Listen("tcp", *f.metricsListen)
 		if listenErr != nil {
 			tr.EmitSpan(session, tk.LevelError, "metrics.error", tk.Str("err", listenErr.Error()))
 			tr.End(session)
 			_ = tr.Close()
-			fatalf("metrics listen %s: %v", *metricsListen, listenErr)
+			fatalf("metrics listen %s: %v", *f.metricsListen, listenErr)
 		}
 		httpSrv = &http.Server{
 			Handler:           control.NewHTTPHandler(pub, version),
@@ -264,12 +369,23 @@ func runDaemon() {
 
 func statusCommand(args []string) int { return statusCommandTo(args, os.Stdout) }
 
-func statusCommandTo(args []string, out io.Writer) int {
+// newStatusFlagSet is shared by statusCommandTo and `help status` so the
+// documented flags and the built-in help cannot drift apart.
+func newStatusFlagSet() (*flag.FlagSet, *string, *string, *bool) {
 	fs := flag.NewFlagSet("status", flag.ContinueOnError)
-	fs.SetOutput(os.Stderr)
+	fs.Usage = func() {
+		fmt.Fprintln(fs.Output(), "Usage: tun-cake status [flags]")
+		fs.PrintDefaults()
+	}
 	socket := fs.String("socket", control.DefaultSocketPath, "control socket path")
 	format := fs.String("format", control.FormatTable, "output format: table|json")
 	asJSON := fs.Bool("json", false, "shorthand for -format=json")
+	return fs, socket, format, asJSON
+}
+
+func statusCommandTo(args []string, out io.Writer) int {
+	fs, socket, format, asJSON := newStatusFlagSet()
+	fs.SetOutput(os.Stderr)
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -302,19 +418,44 @@ func statusCommandTo(args []string, out io.Writer) int {
 
 func flowsCommand(args []string) int { return flowsCommandTo(args, os.Stdout) }
 
-func flowsCommandTo(args []string, out io.Writer) int {
+type flowsFlags struct {
+	socket     *string
+	format     *string
+	asJSON     *bool
+	tin        *int
+	hash       *int64
+	state      *string
+	activeOnly *bool
+	minQLen    *int
+	sortKey    *string
+	limit      *int
+}
+
+// newFlowsFlagSet is shared by flowsCommandTo and `help flows`.
+func newFlowsFlagSet() (*flag.FlagSet, *flowsFlags) {
 	fs := flag.NewFlagSet("flows", flag.ContinueOnError)
+	fs.Usage = func() {
+		fmt.Fprintln(fs.Output(), "Usage: tun-cake flows [flags]")
+		fs.PrintDefaults()
+	}
+	f := &flowsFlags{
+		socket:     fs.String("socket", control.DefaultSocketPath, "control socket path"),
+		format:     fs.String("format", control.FormatTable, "output format: table|json"),
+		asJSON:     fs.Bool("json", false, "shorthand for -format=json"),
+		tin:        fs.Int("tin", control.AllTins, "only this tin (-1 = all)"),
+		hash:       fs.Int64("hash", -1, "only this flow hash (-1 = all)"),
+		state:      fs.String("state", "", "only this flow state: "+strings.Join(control.FlowStates(), "|")),
+		activeOnly: fs.Bool("active", false, "only flows with queued packets"),
+		minQLen:    fs.Int("min-qlen", 0, "only flows with at least this many queued packets (>= 0)"),
+		sortKey:    fs.String("sort", control.SortQLen, "sort: "+strings.Join(control.SortKeys(), "|")),
+		limit:      fs.Int("limit", 0, "maximum rows (0 = all)"),
+	}
+	return fs, f
+}
+
+func flowsCommandTo(args []string, out io.Writer) int {
+	fs, f := newFlowsFlagSet()
 	fs.SetOutput(os.Stderr)
-	socket := fs.String("socket", control.DefaultSocketPath, "control socket path")
-	format := fs.String("format", control.FormatTable, "output format: table|json")
-	asJSON := fs.Bool("json", false, "shorthand for -format=json")
-	tin := fs.Int("tin", control.AllTins, "only this tin (-1 = all)")
-	hash := fs.Int64("hash", -1, "only this flow hash (-1 = all)")
-	state := fs.String("state", "", "only this flow state: idle|sparse|sparse_wait|bulk|decaying")
-	activeOnly := fs.Bool("active", false, "only flows with queued packets")
-	minQLen := fs.Int("min-qlen", 0, "only flows with at least this many queued packets")
-	sortKey := fs.String("sort", control.SortQLen, "sort: "+strings.Join(control.SortKeys(), "|"))
-	limit := fs.Int("limit", 0, "maximum rows (0 = all)")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -325,42 +466,50 @@ func flowsCommandTo(args []string, out io.Writer) int {
 		fmt.Fprintf(os.Stderr, "tun-cake flows: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
-	if *asJSON {
-		*format = control.FormatJSON
+	if *f.asJSON {
+		*f.format = control.FormatJSON
 	}
-	fmtName, err := control.NormalizeFormat(*format)
+	fmtName, err := control.NormalizeFormat(*f.format)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "tun-cake flows: %v\n", err)
 		return 2
 	}
-	if *hash < -1 || *hash > 0xffffffff {
+	if *f.hash < -1 || *f.hash > 0xffffffff {
 		fmt.Fprintf(os.Stderr, "tun-cake flows: -hash must be -1 or a uint32\n")
 		return 2
 	}
-	if *tin < control.AllTins {
+	if *f.tin < control.AllTins {
 		fmt.Fprintf(os.Stderr, "tun-cake flows: -tin must be >= %d\n", control.AllTins)
 		return 2
 	}
-	if *limit < 0 {
+	if *f.limit < 0 {
 		fmt.Fprintf(os.Stderr, "tun-cake flows: -limit must be >= 0\n")
 		return 2
 	}
-	key := strings.ToLower(strings.TrimSpace(*sortKey))
+	if *f.minQLen < 0 {
+		fmt.Fprintf(os.Stderr, "tun-cake flows: -min-qlen must be >= 0\n")
+		return 2
+	}
+	if *f.state != "" && !control.ValidFlowState(*f.state) {
+		fmt.Fprintf(os.Stderr, "tun-cake flows: -state must be one of %s\n", strings.Join(control.FlowStates(), "|"))
+		return 2
+	}
+	key := strings.ToLower(strings.TrimSpace(*f.sortKey))
 	if !control.ValidSortKey(key) {
 		fmt.Fprintf(os.Stderr, "tun-cake flows: -sort must be one of %s\n", strings.Join(control.SortKeys(), "|"))
 		return 2
 	}
 	filter := control.FlowFilter{
-		Tin:        *tin,
-		State:      *state,
-		ActiveOnly: *activeOnly,
-		MinQLen:    *minQLen,
+		Tin:        *f.tin,
+		State:      *f.state,
+		ActiveOnly: *f.activeOnly,
+		MinQLen:    *f.minQLen,
 	}
-	if *hash >= 0 {
-		h := uint32(*hash)
+	if *f.hash >= 0 {
+		h := uint32(*f.hash)
 		filter.Hash = &h
 	}
-	res, err := control.NewClient(*socket).Flows(filter, key, *limit)
+	res, err := control.NewClient(*f.socket).Flows(filter, key, *f.limit)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "tun-cake flows: %v\n", err)
 		return 1

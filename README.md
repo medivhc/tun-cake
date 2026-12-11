@@ -21,6 +21,10 @@ sudo ./tun-cake -run -tun cake0 -rate 100000000 -socket ./out/tun-cake.sock
 ./tun-cake flows -hash 0x89abcdef
 ```
 
+Run `./tun-cake help` for the subcommand overview and daemon flags, or
+`./tun-cake status -h` / `./tun-cake flows -h` for query flags.
+`./tun-cake version` prints the version.
+
 `status` reports global/tin counters, queue drops, ECN marks and the
 classification hit rate. The hit rate is
 `classify_hits / (classify_hits + classify_misses)`, where a hit means a packet

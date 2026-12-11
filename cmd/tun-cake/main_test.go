@@ -126,8 +126,65 @@ func TestFlowsCommand(t *testing.T) {
 	if code := flowsCommandTo([]string{"-socket", path, "-hash", "4294967296"}, &bytes.Buffer{}); code != 2 {
 		t.Fatalf("bad hash exit=%d", code)
 	}
+	if code := flowsCommandTo([]string{"-socket", path, "-state", "bogus"}, &bytes.Buffer{}); code != 2 {
+		t.Fatalf("bad state exit=%d", code)
+	}
+	if code := flowsCommandTo([]string{"-socket", path, "-min-qlen", "-1"}, &bytes.Buffer{}); code != 2 {
+		t.Fatalf("bad min-qlen exit=%d", code)
+	}
+	buf.Reset()
+	if code := flowsCommandTo([]string{"-socket", path, "-state", "BULK"}, &buf); code != 0 {
+		t.Fatalf("case-insensitive state exit=%d", code)
+	}
+	if !strings.Contains(buf.String(), "0x00000007") {
+		t.Fatalf("state filter dropped matching flow:\n%s", buf.String())
+	}
 	if code := flowsCommandTo([]string{"-socket", filepath.Join(t.TempDir(), "missing.sock")}, &bytes.Buffer{}); code != 1 {
 		t.Fatalf("missing socket exit=%d", code)
+	}
+}
+
+func TestHelpCommand(t *testing.T) {
+	var out, errOut bytes.Buffer
+
+	if code := helpCommandTo(nil, &out, &errOut); code != 0 {
+		t.Fatalf("help exit=%d", code)
+	}
+	for _, want := range []string{
+		"tun-cake status", "tun-cake flows", "tun-cake help", "tun-cake version", "-limit",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("top-level help missing %q:\n%s", want, out.String())
+		}
+	}
+
+	out.Reset()
+	if code := helpCommandTo([]string{"status"}, &out, &errOut); code != 0 {
+		t.Fatalf("help status exit=%d", code)
+	}
+	if !strings.Contains(out.String(), "Usage: tun-cake status") || !strings.Contains(out.String(), "-socket") {
+		t.Fatalf("status help:\n%s", out.String())
+	}
+
+	out.Reset()
+	if code := helpCommandTo([]string{"flows"}, &out, &errOut); code != 0 {
+		t.Fatalf("help flows exit=%d", code)
+	}
+	if !strings.Contains(out.String(), "Usage: tun-cake flows") || !strings.Contains(out.String(), "-min-qlen") {
+		t.Fatalf("flows help:\n%s", out.String())
+	}
+
+	out.Reset()
+	errOut.Reset()
+	if code := helpCommandTo([]string{"nope"}, &out, &errOut); code != 2 {
+		t.Fatalf("unknown help command exit=%d", code)
+	}
+	if !strings.Contains(errOut.String(), "unknown command") {
+		t.Fatalf("stderr:\n%s", errOut.String())
+	}
+
+	if code := helpCommandTo([]string{"status", "extra"}, &out, &errOut); code != 2 {
+		t.Fatalf("extra help argument exit=%d", code)
 	}
 }
 

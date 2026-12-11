@@ -96,6 +96,51 @@ func TestDaemonCLIContract(t *testing.T) {
 				t.Errorf("usage missing %q:\n%s", flag, usage)
 			}
 		}
+		for _, sub := range []string{"tun-cake status", "tun-cake flows", "tun-cake version"} {
+			if !strings.Contains(usage, sub) {
+				t.Errorf("usage missing subcommand hint %q:\n%s", sub, usage)
+			}
+		}
+	})
+
+	t.Run("help subcommand", func(t *testing.T) {
+		stdout, stderr, code := run(t, daemonBin, "help")
+		if code != 0 {
+			t.Fatalf("exit = %d, want 0; stderr=%s", code, stderr)
+		}
+		if !strings.Contains(stdout, "tun-cake help") || !strings.Contains(stdout, "tun-cake version") {
+			t.Fatalf("help output:\n%s", stdout)
+		}
+	})
+
+	t.Run("scoped help", func(t *testing.T) {
+		stdout, stderr, code := run(t, daemonBin, "help", "flows")
+		if code != 0 {
+			t.Fatalf("exit = %d, want 0; stderr=%s", code, stderr)
+		}
+		if !strings.Contains(stdout, "Usage: tun-cake flows") || !strings.Contains(stdout, "-min-qlen") {
+			t.Fatalf("flows help:\n%s", stdout)
+		}
+	})
+
+	t.Run("version subcommand", func(t *testing.T) {
+		stdout, stderr, code := run(t, daemonBin, "version")
+		if code != 0 {
+			t.Fatalf("exit = %d, want 0; stderr=%s", code, stderr)
+		}
+		if strings.TrimSpace(stdout) == "" {
+			t.Fatal("empty version output")
+		}
+	})
+
+	t.Run("unexpected positional argument", func(t *testing.T) {
+		_, stderr, code := run(t, daemonBin, "frobnicate")
+		if code != 2 {
+			t.Fatalf("exit = %d, want 2", code)
+		}
+		if !strings.Contains(stderr, "unexpected argument") || !strings.Contains(stderr, "tun-cake help") {
+			t.Fatalf("stderr = %q", stderr)
+		}
 	})
 
 	t.Run("rtt aliases interval", func(t *testing.T) {
@@ -135,6 +180,26 @@ func TestDaemonCLIContract(t *testing.T) {
 
 	if _, stderr, code := run(t, daemonBin, "-not-a-flag"); code != 2 {
 		t.Errorf("unknown flag exit = %d, want 2; stderr=%s", code, stderr)
+	}
+
+	queryFailures := []struct {
+		name    string
+		args    []string
+		wantErr string
+	}{
+		{"flows bad state", []string{"flows", "-state", "bogus"}, "-state must be one of"},
+		{"flows negative min-qlen", []string{"flows", "-min-qlen", "-1"}, "-min-qlen must be >= 0"},
+	}
+	for _, tc := range queryFailures {
+		t.Run(tc.name, func(t *testing.T) {
+			_, stderr, code := run(t, daemonBin, tc.args...)
+			if code != 2 {
+				t.Fatalf("exit = %d, want 2", code)
+			}
+			if !strings.Contains(stderr, tc.wantErr) {
+				t.Errorf("stderr missing %q:\n%s", tc.wantErr, stderr)
+			}
+		})
 	}
 }
 
