@@ -72,14 +72,14 @@ func WriteStatus(w io.Writer, st *Status, format string) error {
 
 	fmt.Fprintf(w, "\ntins\n")
 	tw = tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "TIN\tBACKLOG\tSENT\tBYTES\tDROPS\tECN\tHIT%\tACTIVE(S/B/D)\tAVG DELAY")
+	fmt.Fprintln(tw, "TIN\tBACKLOG\tSENT\tBYTES\tDROPS\tACKDROPS\tECN\tHIT%\tACTIVE(S/B/D)\tAVG DELAY")
 	if len(st.Tins) == 0 {
-		fmt.Fprintln(tw, "-\t-\t-\t-\t-\t-\t-\t-\t-")
+		fmt.Fprintln(tw, "-\t-\t-\t-\t-\t-\t-\t-\t-\t-")
 	}
 	for i, t := range st.Tins {
-		fmt.Fprintf(tw, "%d\t%s\t%d\t%s\t%d\t%d\t%.2f%%\t%d/%d/%d\t%s\n",
+		fmt.Fprintf(tw, "%d\t%s\t%d\t%s\t%d\t%d\t%d\t%.2f%%\t%d/%d/%d\t%s\n",
 			i, humanBytes(int64(t.BacklogBytes)), t.SentPackets, humanBytes(int64(t.SentBytes)),
-			t.Dropped, t.ECNMarked, ratio(t.ClassifyHits, t.ClassifyMisses),
+			t.Dropped, t.AckDrops, t.ECNMarked, ratio(t.ClassifyHits, t.ClassifyMisses),
 			t.ActiveSparse, t.ActiveBulk, t.ActiveDecaying, humanDuration(int64(t.AvgDelay)))
 	}
 	return tw.Flush()
@@ -98,7 +98,7 @@ func WriteFlows(w io.Writer, res *FlowResult, format string) error {
 		return writeJSON(w, res)
 	}
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "TIN\tHASH\tSTATE\tACT\tQLEN\tBACKLOG\tDROPS\tECN\tPKTS\tBYTES\tIDLE\tPROTO\tFLOW")
+	fmt.Fprintln(tw, "TIN\tHASH\tSTATE\tACT\tQLEN\tBACKLOG\tDROPS\tACKDROPS\tECN\tPKTS\tBYTES\tIDLE\tPROTO\tFLOW")
 	for _, fl := range res.Flows {
 		active := "-"
 		if fl.Active {
@@ -112,9 +112,9 @@ func WriteFlows(w io.Writer, res *FlowResult, format string) error {
 		if proto == "" {
 			proto = "-"
 		}
-		fmt.Fprintf(tw, "%d\t0x%08x\t%s\t%s\t%d\t%s\t%d\t%d\t%d\t%s\t%s\t%s\t%s\n",
+		fmt.Fprintf(tw, "%d\t0x%08x\t%s\t%s\t%d\t%s\t%d\t%d\t%d\t%d\t%s\t%s\t%s\t%s\n",
 			fl.Tin, fl.Hash, state, active, fl.QLen, humanBytes(int64(fl.Backlog)),
-			fl.Dropped, fl.ECNMarked, fl.Packets, humanBytes(int64(fl.Bytes)),
+			fl.Dropped, fl.AckDropped, fl.ECNMarked, fl.Packets, humanBytes(int64(fl.Bytes)),
 			humanDuration(fl.IdleNS), proto, flowTuple(fl))
 	}
 	if err := tw.Flush(); err != nil {

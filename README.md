@@ -124,6 +124,10 @@ categories:
 | `queue.drop` | warn | Cobalt/BLUE drop (with reason) |
 | `queue.mark` | info | ECN CE marking |
 | `queue.empty` | info | flow drained / Cobalt state transition |
+| `tin.select` | debug | DRR++ tin selection |
+| `flow.new` | info | connection entered the flow table |
+| `flow.close` | info | connection queue drained |
+| `ack.filter` | info | redundant TCP ACK filtered (drop accounting) |
 | `runner.error` | error | TUN source read, sink write or dequeue failures |
 
 Query the stream with the tracekit CLI (from the tracekit repository):

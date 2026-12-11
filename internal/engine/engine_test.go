@@ -51,9 +51,17 @@ func TestEnqueueDequeueUnlimited(t *testing.T) {
 	if err != nil || out != b {
 		t.Fatalf("dequeue: %p %v", out, err)
 	}
-	if len(rec.Events) != 3 || rec.Events[0].Kind != trace.EvEnqueue ||
-		rec.Events[1].Kind != trace.EvDeliver || rec.Events[2].Kind != trace.EvQueueEmpty {
+	kinds := []trace.EventKind{
+		trace.EvFlowNew, trace.EvEnqueue, trace.EvDeliver,
+		trace.EvFlowClose, trace.EvQueueEmpty,
+	}
+	if len(rec.Events) != len(kinds) {
 		t.Fatalf("events: %+v", rec.Events)
+	}
+	for i, want := range kinds {
+		if rec.Events[i].Kind != want {
+			t.Fatalf("event %d = %v, want %v", i, rec.Events[i].Kind, want)
+		}
 	}
 	if got := e.Snapshot().Global.Packets; got != 1 {
 		t.Fatalf("packets = %d", got)

@@ -30,7 +30,7 @@
 | `RateBits` | `-rate` | `0` | bit/s | 0=unlimited；内部÷8；1..7 被拒 |
 | `FlowMode` | `-flow` | `triple` | 枚举 | 见 §3.1 |
 | `TinMode` | `-tin` | `besteffort` | 枚举 | 见 §3.2 |
-| `Interval` | `-interval` | `100ms` | duration | Cobalt 控制律窗口；必须 >0 |
+| `Interval` | `-interval` / `-rtt` | `100ms` | duration | CAKE RTT/控制律窗口；必须 >0；每 tin 的 target/interval 由它推导 |
 | `Target` | `-target` | `5ms` | duration | 必须 >0 且 ≤ Interval |
 | `ECN` | `-ecn` | `true` | bool | ECN 标记；W-12 已接入 Cobalt |
 | `Wash` | `-wash` | `false` | bool | 清零包内 DSCP、保留 ECN |
@@ -39,7 +39,7 @@
 | `Overhead` | — | `0` | 有符号字节 | 计费修正；TUN 常设 `-14` 或正数 |
 | `MPU` | — | `0` | 字节 | 最小计费包长 |
 | `ATMMode` | — | `none` | `none\|atm\|ptm` | 计费修正模型 |
-| `ACKFilter` | `-ack-filter` | `none` | `none\|filter\|aggressive` | W-14 前不生效 |
+| `ACKFilter` | `-ack-filter` | `none` | `none\|filter\|aggressive` | 已生效；默认关闭，见 §6.1 |
 | `MemoryLimit` | — | `0` | 字节 | 0=自动；**当前未参与计算，保留字段** |
 | `Limit` | `-limit` | `10240` | 包 | 参与 bufferLimit；溢出执行在 W-12/W-13 接入 |
 | `BatchSize` | — | `64` | 包 | Runner 每次 Dequeue 批上限 |
@@ -84,10 +84,14 @@
 | `rateBytes` | `RateBits / 8` | 0 表示不限速 |
 | `PerByteNS/Shift` | `NewRate(rateBytes)` | 定点时间/字节；最小 64 B/s |
 | `bufferLimit` | `rateBytes*interval_us/250000`，下限 4 MiB，上限 `Limit*MTU` | 内核 `cake_set_rate` 同款；MTU=0 取 1500 |
-| `flowQuantum` | rate=0 → 1514；否则 `clamp(rateBytes>>12, 300, 1514)` | 每流每轮信用 |
+| `flowQuantum` | 每个 tin 按该 tin 速率：rate=0 → 1514；否则 `clamp(tinRate>>12, 300, 1514)` | 每流每轮信用 |
 | `TinRate`（diffserv4） | `[rate, rate>>4, rate>>1, rate>>2]` | 对应 tin 0..3 |
+| `TinRate`（diffserv3） | `[rate, rate>>4, rate>>2]` | 对应 tin 0..2 |
+| `TinRate`（diffserv8/precedence） | 从 rate 起每级 `*7/8` | 8 个 tin |
+| `TinQuantum` | besteffort=65535；diffserv4/3=`1024>>div`；diffserv8/precedence 从 256 起每级 `*7/8` | DRR++ tin 权重 |
 | `MTUTime` | `MTU * PerByteNS >> Shift` | AQM target 自动调优 |
-| `Target/Interval`（自动） | `max(cfgTarget, 1.5*MTUTime)` 等 | W-12 按内核公式细化 |
+| `Target`（每 tin） | `max(1.5*MTUTime, cfgTarget)` | 由该 tin 速率与 `-target` 推导 |
+| `Interval`（每 tin） | `max(cfgInterval + Target - cfgTarget, 2*Target)` | `cfgInterval` 即 `-interval`/`-rtt`；低速 tin 自动放大 |
 
 ## 5. 校验规则（`Config.Validate`）
 
@@ -115,9 +119,26 @@
 | 复现实验 | 固定 `-seed`，使用 `VirtualClock`（bench/测试） |
 | 文档单位确认 | 记住 `-rate` 是 **bit/s**，内部是 **B/s** |
 
+### 6.1 ACK filter 的两种模式
+
+两种模式都只处理**同方向、同一 5 元组**的纯 TCP ACK：ACK=1，SYN/FIN/RST/
+PSH/URG/NS=0，payload=0；触发包的 cumulative ACK 不能更小；SACK、DSACK、
+Timestamp、ECE/CWR 与未知 TCP option 按内核 `cake_ack_filter()` 规则保守判断。
+
+| 模式 | 行为 | 适用场景 | 风险 |
+|---|---|---|---|
+| `filter` | 队列中至少有两个可丢候选时，每次入队最多丢 1 个（最靠头部的） | 默认推荐；上行 ACK 冗余明显 | 极低；不会丢唯一 ACK |
+| `aggressive` | `filter` 之外，允许丢一个与触发包相邻、ECE/CWR 一致的候选 | ACK 压缩收益更高、RTT 对称的链路 | 略高；仍保留 ECN 状态变化 |
+
+被丢包计入 `ack_drops`（全局、tin、flow），并扣回 `TinBacklog`/`qlen`/
+`bufferUsed`；触发包始终保留。tracekit 会发出 `ack.filter` 事件，便于按连接
+核对丢弃。默认 `none`，生产启用前建议先在 `filter` 模式观察
+`tun_cake_drop_reasons_total{reason="ack"}` 与业务重传率。
+
 ## 7. 与设计文档的差异（待协调者确认）
 
-1. 设计 §3.2 提到 CLI 别名 `rtt`，当前 `main.go` **只注册了 `-interval`**。
+1. 设计 §3.2 的 CLI 别名 `rtt` 已注册为 `-interval` 的别名，配置文件也可写
+   `"rtt"`；两者同时出现时以命令行最后一个参数为准。
 2. `MemoryLimit` 字段已定义但尚未参与 bufferLimit 计算。
 3. `Limit`/`bufferLimit` 已计算，Enqueue 的整表溢出策略仍待后续工作项。
 4. `StatsInterval` 现用于控制面快照发布；`ConnTimeout` 用于连接表空闲保留。

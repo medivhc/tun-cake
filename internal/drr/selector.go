@@ -14,6 +14,10 @@ import (
 type Selector struct {
 	CursorTin  int
 	CursorFlow int
+
+	// Rand16 dithers the per-flow quantum like get_random_u16() in
+	// cake_get_flow_quantum. nil keeps the quantum undithered (tests).
+	Rand16 func() uint16
 }
 
 // SelectTin chooses the next tin. In shaped mode it picks the non-empty tin
@@ -74,18 +78,7 @@ func (s *Selector) SelectFlow(t *flowset.Tin, first bool) (*flowset.Flow, bool) 
 		}
 
 		// Deficit exhausted: mirror cake_dequeue's sparse/bulk transition.
-		if f.Set == flowset.SetSparse {
-			if f.Head() != nil {
-				// TODO(W-13): update per-host bulk counters here.
-				if t.SparseCount > 0 {
-					t.SparseCount--
-				}
-				t.BulkCount++
-				f.Set = flowset.SetBulk
-			} else {
-				f.Set = flowset.SetSparseWait
-			}
-		}
+		t.OnFlowDeficitExhausted(f)
 		f.Deficit += int32(s.quantum(t, f))
 		moveToOld(t, f)
 	}
@@ -123,12 +116,9 @@ func moveToOld(t *flowset.Tin, f *flowset.Flow) {
 	f.Chain = t.OldFlows.PushBack(f)
 }
 
+// quantum returns the dithered flow quantum for the current host load.
 func (s *Selector) quantum(t *flowset.Tin, f *flowset.Flow) uint16 {
-	q := t.FlowQuantum
-	if q == 0 {
-		q = flowset.DefaultFlowQuantum
-	}
-	return q
+	return QuantumFor(t, f, t.FlowMode, s.Rand16)
 }
 
 // Charge subtracts the billable packet length from the flow and tin deficits.
@@ -141,15 +131,54 @@ func (s *Selector) Charge(t *flowset.Tin, f *flowset.Flow, adjustedLen int) {
 	}
 }
 
-// QuantumFor mirrors cake_get_flow_quantum. The host-load divisor is W-13; W-02
-// returns the base quantum, optionally dithered by rand16.
+// quantumDiv mirrors cake_init's quantum_div table (65535/i), including the
+// kernel's special ~0 entry for index 0.
+var quantumDiv [flowset.Queues + 1]uint32
+
+func init() {
+	quantumDiv[0] = 0xffff
+	for i := 1; i <= flowset.Queues; i++ {
+		quantumDiv[i] = 65535 / uint32(i)
+	}
+}
+
+// QuantumFor mirrors cake_get_flow_quantum. In dual-src/dual-dst/triple modes
+// the quantum is divided by the busiest host's bulk-flow count, so several
+// flows from one host share a single fair share. rand16 applies the kernel's
+// dithering to avoid roundoff accumulation; nil keeps the result exact.
 func QuantumFor(t *flowset.Tin, f *flowset.Flow, mode config.FlowMode, rand16 func() uint16) uint16 {
+	if t == nil {
+		return flowset.DefaultFlowQuantum
+	}
 	q := uint32(t.FlowQuantum)
 	if q == 0 {
 		q = flowset.DefaultFlowQuantum
 	}
-	if rand16 == nil {
+	load := 1
+	if f != nil {
+		if (mode == config.FlowDualSrc || mode == config.FlowTriple) &&
+			int(f.SrcHost) < len(t.Hosts) {
+			if n := int(t.Hosts[f.SrcHost].SrcBulkCount); n > load {
+				load = n
+			}
+		}
+		if (mode == config.FlowDualDst || mode == config.FlowTriple) &&
+			int(f.DstHost) < len(t.Hosts) {
+			if n := int(t.Hosts[f.DstHost].DstBulkCount); n > load {
+				load = n
+			}
+		}
+	}
+	if load > flowset.Queues {
+		load = flowset.Queues
+	}
+	div := quantumDiv[load]
+	if load <= 1 && rand16 == nil {
 		return uint16(q)
 	}
-	return uint16((q*65535 + uint32(rand16())) >> 16)
+	var dither uint32
+	if rand16 != nil {
+		dither = uint32(rand16())
+	}
+	return uint16((q*div + dither) >> 16)
 }

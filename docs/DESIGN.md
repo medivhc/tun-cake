@@ -1171,7 +1171,7 @@ if ATM mode PTM:  adjustedLen += (adjustedLen+63)/64
 
 ---
 
-## 9. ackfilter：ACK 过滤（W-14，接口先行）
+## 9. ackfilter：ACK 过滤（W-14）
 
 ### 9.1 接口与默认值
 
@@ -1941,7 +1941,7 @@ D1 复审（切 Rust 或部分热点用 cgo/asm）：
 | D4 | 默认 tin 模式 | `besteffort`（diffserv4 可选） | TUN 端点 DSCP 常不可信；MVP 降低优先级饿死风险；接口/表已完整支持 diffserv | 只需改一个默认值；W-13 可后置 diffserv4 测试 |
 | D5 | 默认 flow 模式 | `triple`（hosts+flows） | 与内核 CAKE 默认一致；W-11 明确要求 dual-dsthost 主机对 key | 无 |
 | D6 | ECN 默认 | 开 | 与 fq_codel/CAKE 一致；TUN 包可写 | 无 |
-| D7 | ACK filter 默认 | `none` | 非 G1 关键路径；W-14 实现 | 无 |
+| D7 | ACK filter 默认 | `none` | 非 G1 关键路径；W-14 已实现 `filter`/`aggressive` | 默认关闭，误丢风险由单测/集成测试覆盖 |
 | D8 | 时间单位 | int64 ns 单调时钟 | 对齐 CAKE ktime；虚拟时钟可精确断言 | 无 |
 | D9 | 线程模型 | 单 goroutine 独占 Engine | 无锁、确定性、易审计；bench 可验证 | Runner 需读协程 + channel |
 | D10 | 入口过载策略 | channel 满时丢新包并计数 | 防止内核 TUN 队列污染 qdisc；与 buffer limit 语义一致 | 需测背压 |

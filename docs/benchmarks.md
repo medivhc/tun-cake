@@ -185,7 +185,6 @@ AQM 丢弃/标记，单独观察队列时延。
 ## 9. 已知限制
 
 - 无真实 TUN I/O、无 `Runner` goroutine/channel、无 OS timer；真实 pps 会更低。
-- 无 RTT 自适应、无 ACK filter、无多 tin 权重调度（W-13/W-14 未合）。
 - 时延为引擎内 sojourn，不含网卡排队、qdisc 之外的内核路径。
 - 墙钟数字受共享宿主影响很大；本文用中位数并标注噪声。
 - 仍未达到 0 allocs/op；分配抖动会放大 p99。

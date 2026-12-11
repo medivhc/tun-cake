@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"testing"
@@ -77,6 +78,15 @@ func TestKitObserverEmitsCategories(t *testing.T) {
 	obs.OnEvent(trace.Event{Kind: trace.EvMark, FlowHash: 0x1234, Tin: 1, Len: 100, Sojourn: clock.Timestamp(8 * time.Millisecond)})
 	obs.OnEvent(trace.Event{Kind: trace.EvQueueEmpty, FlowHash: 0x1234, Tin: 1})
 	obs.OnEvent(trace.Event{Kind: trace.EvTinSelect, Tin: 2, Deficit: 5})
+	conn := &trace.ConnInfo{
+		IPVersion: 4, Proto: 6,
+		Src: netip.MustParseAddr("10.0.0.1"), Dst: netip.MustParseAddr("10.0.0.2"),
+		SPort: 40000, DPort: 80, Packets: 3, Bytes: 120,
+		FirstSeen: 0, LastSeen: clock.Timestamp(time.Millisecond), State: "sparse",
+	}
+	obs.OnEvent(trace.Event{Kind: trace.EvFlowNew, FlowHash: 0x1234, At: clock.Timestamp(2 * time.Millisecond), Conn: conn})
+	obs.OnEvent(trace.Event{Kind: trace.EvAckDrop, FlowHash: 0x1234, At: clock.Timestamp(3 * time.Millisecond), Len: 40, Sojourn: clock.Timestamp(time.Millisecond), Conn: conn})
+	obs.OnEvent(trace.Event{Kind: trace.EvFlowClose, FlowHash: 0x1234, At: clock.Timestamp(4 * time.Millisecond), Conn: conn})
 
 	tr.End(span)
 	if err := tr.Close(); err != nil {
@@ -91,6 +101,9 @@ func TestKitObserverEmitsCategories(t *testing.T) {
 		trace.EventQueueMark,
 		trace.EventQueueEmpty,
 		trace.EventTinSelect,
+		trace.EventFlowNew,
+		trace.EventAckFilter,
+		trace.EventFlowClose,
 	}
 	seen := make(map[string]kitLine, len(lines))
 	wantTrace := fmt.Sprintf("%#x", span.TraceID)
@@ -121,6 +134,30 @@ func TestKitObserverEmitsCategories(t *testing.T) {
 	}
 	if got, _ := drop.KV["sojourn"].(float64); got != float64(9*time.Millisecond) {
 		t.Fatalf("drop sojourn = %v, want %d", drop.KV["sojourn"], 9*time.Millisecond)
+	}
+
+	ack, ok := seen[trace.EventAckFilter]
+	if !ok {
+		t.Fatal("ack.filter event missing")
+	}
+	if got, _ := ack.KV["src"].(string); got != "10.0.0.1" {
+		t.Fatalf("ack.filter src = %v", ack.KV["src"])
+	}
+	if got, _ := ack.KV["dport"].(float64); got != 80 {
+		t.Fatalf("ack.filter dport = %v", ack.KV["dport"])
+	}
+	if got, _ := ack.KV["state"].(string); got != "sparse" {
+		t.Fatalf("ack.filter state = %v", ack.KV["state"])
+	}
+	if got, _ := ack.KV["len"].(float64); got != 40 {
+		t.Fatalf("ack.filter len = %v", ack.KV["len"])
+	}
+	flowNew := seen[trace.EventFlowNew]
+	if got, _ := flowNew.KV["proto"].(string); got != "tcp" {
+		t.Fatalf("flow.new proto = %v", flowNew.KV["proto"])
+	}
+	if got, _ := flowNew.KV["packets"].(float64); got != 3 {
+		t.Fatalf("flow.new packets = %v", flowNew.KV["packets"])
 	}
 }
 

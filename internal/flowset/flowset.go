@@ -50,6 +50,7 @@ type Flow struct {
 	DstHost    uint16
 	Dropped    uint64
 	ECNMarked  uint64
+	AckDropped uint64
 
 	// Connection-tracking view. The tuple is the most recent packet's
 	// identity; a flow hash can aggregate several five-tuples in host modes,
@@ -83,6 +84,7 @@ type TinConfig struct {
 	TinQuantum  uint16
 	TinRate     shaper.Rate
 	CParams     aqm.Params
+	FlowMode    config.FlowMode
 }
 
 // Tin is one Diffserv class.
@@ -118,10 +120,12 @@ type Tin struct {
 	SentBytes      uint64
 	Dropped        uint64
 	ECNMarked      uint64
+	AckDrops       uint64
 	ClassifyHits   uint64
 	ClassifyMisses uint64
 
-	CParams aqm.Params
+	CParams  aqm.Params
+	FlowMode config.FlowMode
 }
 
 var _ shaper.Tin = (*Tin)(nil)
@@ -157,6 +161,7 @@ func New(tinCount int, cfgs []TinConfig, clk clock.Clock) *Table {
 			tin.TinQuantum = cfgs[i].TinQuantum
 			tin.TinRate = cfgs[i].TinRate
 			tin.CParams = cfgs[i].CParams
+			tin.FlowMode = cfgs[i].FlowMode
 		}
 		t.Tins[i] = tin
 	}
@@ -230,6 +235,7 @@ func (t *Table) LookupOrCreate(tinIdx uint8, r classify.Result) (f *Flow, create
 		f.Bytes = 0
 		f.Dropped = 0
 		f.ECNMarked = 0
+		f.AckDropped = 0
 		f.IPVersion = 0
 		f.Proto = 0
 		f.Src = netip.Addr{}
@@ -351,21 +357,99 @@ func (tin *Tin) DequeueHead(f *Flow) *pkt.Buffer {
 	return b
 }
 
-// ActivateOnEnqueue moves a newly non-empty flow into the new list. W-11 adds
-// the host bulk counters and the exact sparse/bulk transition.
+// ActivateOnEnqueue moves a newly non-empty flow into the new list and applies
+// CAKE's SPARSE_WAIT -> BULK promotion (design §7.3).
 func (tin *Tin) ActivateOnEnqueue(f *Flow) {
-	if f.Set != SetNone {
+	if tin == nil || f == nil {
 		return
 	}
-	f.Set = SetSparse
-	f.Chain = tin.NewFlows.PushBack(f)
-	tin.SparseCount++
+	switch f.Set {
+	case SetNone:
+		f.Set = SetSparse
+		f.Chain = tin.NewFlows.PushBack(f)
+		tin.SparseCount++
+	case SetSparseWait:
+		// The flow emptied while still in the bulk rotation; on return it is
+		// accounted as bulk and contributes to the host load.
+		f.Set = SetBulk
+		if tin.SparseCount > 0 {
+			tin.SparseCount--
+		}
+		tin.BulkCount++
+		tin.incHostBulk(f)
+	}
 }
 
-// OnFlowDeficitExhausted is the DRR hook; W-13 implements the sparse->bulk and
-// old-list transitions.
+// OnFlowDeficitExhausted performs cake_dequeue's sparse -> bulk transition
+// when a still-backlogged flow runs out of deficit. An empty flow becomes
+// SPARSE_WAIT: it keeps the sparse accounting but rotates with bulk flows.
 func (tin *Tin) OnFlowDeficitExhausted(f *Flow) {
-	// TODO(W-13): mirror cake_dequeue's deficit<=0 branch.
+	if tin == nil || f == nil || f.Set != SetSparse {
+		return
+	}
+	if f.Head() != nil {
+		if tin.SparseCount > 0 {
+			tin.SparseCount--
+		}
+		tin.BulkCount++
+		f.Set = SetBulk
+		tin.incHostBulk(f)
+		return
+	}
+	f.Set = SetSparseWait
+}
+
+// incHostBulk bumps the per-host bulk-flow count used by cake_get_flow_quantum.
+func (tin *Tin) incHostBulk(f *Flow) {
+	if tin == nil || f == nil {
+		return
+	}
+	if allocSrcHost(tin.FlowMode) && int(f.SrcHost) < len(tin.Hosts) {
+		if h := &tin.Hosts[f.SrcHost]; h.SrcBulkCount < Queues {
+			h.SrcBulkCount++
+		}
+	}
+	if allocDstHost(tin.FlowMode) && int(f.DstHost) < len(tin.Hosts) {
+		if h := &tin.Hosts[f.DstHost]; h.DstBulkCount < Queues {
+			h.DstBulkCount++
+		}
+	}
+}
+
+// decHostBulk is incHostBulk's inverse.
+func (tin *Tin) decHostBulk(f *Flow) {
+	if tin == nil || f == nil {
+		return
+	}
+	if allocSrcHost(tin.FlowMode) && int(f.SrcHost) < len(tin.Hosts) {
+		if h := &tin.Hosts[f.SrcHost]; h.SrcBulkCount > 0 {
+			h.SrcBulkCount--
+		}
+	}
+	if allocDstHost(tin.FlowMode) && int(f.DstHost) < len(tin.Hosts) {
+		if h := &tin.Hosts[f.DstHost]; h.DstBulkCount > 0 {
+			h.DstBulkCount--
+		}
+	}
+}
+
+// HostLoad returns cake_get_flow_quantum's host_load divisor for f.
+func (tin *Tin) HostLoad(f *Flow) int {
+	load := 1
+	if tin == nil || f == nil {
+		return load
+	}
+	if allocSrcHost(tin.FlowMode) && int(f.SrcHost) < len(tin.Hosts) {
+		if n := int(tin.Hosts[f.SrcHost].SrcBulkCount); n > load {
+			load = n
+		}
+	}
+	if allocDstHost(tin.FlowMode) && int(f.DstHost) < len(tin.Hosts) {
+		if n := int(tin.Hosts[f.DstHost].DstBulkCount); n > load {
+			load = n
+		}
+	}
+	return load
 }
 
 // OnFlowEmpty removes an empty flow from its rotation and releases its tag.
@@ -388,6 +472,7 @@ func (tin *Tin) OnFlowEmpty(f *Flow, cvarsIdle bool) {
 		if tin.BulkCount > 0 {
 			tin.BulkCount--
 		}
+		tin.decHostBulk(f)
 	case SetDecaying:
 		if tin.DecayingCount > 0 {
 			tin.DecayingCount--

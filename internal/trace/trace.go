@@ -4,6 +4,8 @@
 package trace
 
 import (
+	"net/netip"
+
 	"github.com/medivhc/tun-cake/internal/aqm"
 	"github.com/medivhc/tun-cake/internal/clock"
 )
@@ -18,7 +20,28 @@ const (
 	EvMark
 	EvQueueEmpty
 	EvTinSelect
+	// Connection-level events. They are emitted once per flow lifecycle (or
+	// per filtered ACK) and carry a ConnInfo snapshot.
+	EvFlowNew
+	EvFlowClose
+	EvAckDrop
 )
+
+// ConnInfo describes a connection at the moment a connection-level event is
+// emitted. It is allocated only for EvFlowNew/EvFlowClose/EvAckDrop, so the
+// per-packet queue events stay small.
+type ConnInfo struct {
+	IPVersion uint8
+	Proto     uint8
+	Src, Dst  netip.Addr
+	SPort     uint16
+	DPort     uint16
+	Packets   uint64
+	Bytes     uint64
+	FirstSeen clock.Timestamp
+	LastSeen  clock.Timestamp
+	State     string
+}
 
 // Event is a single observation. Zero fields are unused for that kind.
 type Event struct {
@@ -30,6 +53,7 @@ type Event struct {
 	Reason   aqm.DropReason
 	Sojourn  clock.Timestamp
 	Deficit  int32
+	Conn     *ConnInfo
 }
 
 // Observer receives events. It is called from the engine goroutine only.

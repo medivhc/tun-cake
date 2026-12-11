@@ -111,6 +111,9 @@ func applyFileField(c *Config, key string, raw json.RawMessage) error {
 		c.TinMode = m
 	case "interval":
 		return unmarshalDuration(raw, &c.Interval)
+	case "rtt":
+		// CLI/manual name for CAKE's interval (RTT parameter).
+		return unmarshalDuration(raw, &c.Interval)
 	case "target":
 		return unmarshalDuration(raw, &c.Target)
 	case "ecn":

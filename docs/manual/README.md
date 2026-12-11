@@ -24,8 +24,8 @@
 | 配置文件/结构化日志 | 已有 | `-config`、`-log-level`/`-log-format`，见 [configuration.md](configuration.md) |
 | HTTP 指标/健康检查 | 已有 | `-metrics-listen`，见 [observability.md](observability.md) |
 | 真实 TUN 冒烟 | 已有 | `scripts/e2e-tun.sh`（netns + UDP 灌流 + shaper 断言） |
-| DRR++ / 精确整形（W-13） | **未完成** | 仅有可运行的 round-robin/deficit 骨架 |
-| RTT 自适应 / ACK filter（W-14） | **未完成** | `ackfilter` 默认关闭 |
+| DRR++ / 精确整形（W-13） | **已合入 main** | sparse/bulk 提升、host-load quantum、shaper 边界 |
+| RTT 自适应 / ACK filter（W-14） | **已实现（w14-rtt）** | per-tin target/interval、dual-src host 计数、ACK filter（默认关闭） |
 | 端到端门禁 G1（W-15） | 未开始 | 10k pps、确定性轨迹断言 |
 
 在 DRR++/精确整形与端到端门禁完成前，`-run` 仍只适合开发联调，**不要用于生产转发**。
@@ -45,5 +45,5 @@
 ## 待补全（TODO）
 
 - [ ] 各 Diffserv tin 模式的运维建议与 DSCP 映射示例（W-13 后）
-- [ ] ACK filter 两种模式的适用场景与风险（W-14 后）
+- [x] ACK filter 两种模式的适用场景与风险（W-14 后）
 - [ ] 配置热更新（`Reconfigure`）的运维流程与限制（阶段 2）
