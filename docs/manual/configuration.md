@@ -92,3 +92,6 @@ duration 接受 Go 字符串（`"120ms"`、`"1s"`、`"1m"`）或整数纳秒。�
 - `seed` 固定可复现测试；生产保持 `0`。
 - `stats_interval` 决定 `status`/`flows`/指标的新鲜度；调小会增加快照复制
   开销，不建议低于 `200ms`。
+
+按场景（100 Mbit 边缘、1 Gbit 骨干、纯 AQM、低时延、实验复现）的完整
+JSON 样例与字段全集见 [../RUNBOOK.md](../RUNBOOK.md) 第 4 节。

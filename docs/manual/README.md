@@ -37,6 +37,7 @@
 - 想用配置文件或调整日志：见 [configuration.md](configuration.md)。
 - 要接 Prometheus、健康检查：见 [observability.md](observability.md)。
 - 性能基线（吞吐/时延/抖动）与基准脚手架：见 [../benchmarks.md](../benchmarks.md)。
+- 指标语义、告警阈值、JSON 样例与故障排查决策树：见 [../RUNBOOK.md](../RUNBOOK.md)。
 - 集成/契约测试覆盖：见 `tests/integration/README.md`、`tests/contract/README.md`。
 
 ## 待补全（TODO）

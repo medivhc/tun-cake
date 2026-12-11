@@ -73,7 +73,9 @@ snapshot; `/status` returns the same JSON as `tun-cake status -json`. Details
 and a scrape example are in
 [docs/manual/observability.md](docs/manual/observability.md); configuration
 keys are in
-[docs/manual/configuration.md](docs/manual/configuration.md).
+[docs/manual/configuration.md](docs/manual/configuration.md). For metric
+semantics, alert thresholds and the latency/drop/backlog decision trees, see
+[docs/RUNBOOK.md](docs/RUNBOOK.md).
 
 ## Tracing
 

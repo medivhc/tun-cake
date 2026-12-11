@@ -115,6 +115,9 @@ rate(tun_cake_drops_total[1m]) > 100
 tun_cake_tin_backlog_bytes > 1e6
 ```
 
+完整的指标语义、告警分级、完整 rules 示例和时延/丢包/队列堆积决策树见
+[../RUNBOOK.md](../RUNBOOK.md)。
+
 ## 3. 与 tracekit 的分工
 
 | 通道 | 粒度 | 用途 |
