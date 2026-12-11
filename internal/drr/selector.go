@@ -4,8 +4,6 @@
 package drr
 
 import (
-	"container/list"
-
 	"github.com/medivhc/tun-cake/internal/config"
 	"github.com/medivhc/tun-cake/internal/flowset"
 )
@@ -64,11 +62,9 @@ func (s *Selector) SelectFlow(t *flowset.Tin, first bool) (*flowset.Flow, bool) 
 		if l == nil || l.Len() == 0 {
 			return nil, false
 		}
-		e := l.Front()
-		f, ok := e.Value.(*flowset.Flow)
-		if !ok || f == nil {
-			l.Remove(e)
-			continue
+		f := l.Front()
+		if f == nil {
+			return nil, false
 		}
 		first = false
 
@@ -84,7 +80,7 @@ func (s *Selector) SelectFlow(t *flowset.Tin, first bool) (*flowset.Flow, bool) 
 	}
 }
 
-func pickList(t *flowset.Tin, first bool) *list.List {
+func pickList(t *flowset.Tin, first bool) *flowset.FlowList {
 	if first {
 		switch {
 		case t.DecayingFlows.Len() > 0:
@@ -108,12 +104,8 @@ func pickList(t *flowset.Tin, first bool) *list.List {
 }
 
 func moveToOld(t *flowset.Tin, f *flowset.Flow) {
-	if f.Chain != nil {
-		t.NewFlows.Remove(f.Chain)
-		t.OldFlows.Remove(f.Chain)
-		t.DecayingFlows.Remove(f.Chain)
-	}
-	f.Chain = t.OldFlows.PushBack(f)
+	f.Detach()
+	t.OldFlows.PushBack(f)
 }
 
 // quantum returns the dithered flow quantum for the current host load.

@@ -18,12 +18,13 @@ import (
 
 func main() {
 	var (
-		mode     = flag.String("mode", "engine", "workload: engine|noop|empty")
+		mode     = flag.String("mode", "engine", "workload: engine|noop|empty|ackfilter")
 		packets  = flag.Int("n", 100000, "number of synthetic packets")
 		flows    = flag.Int("flows", 100, "number of flows (1..65535)")
 		sizesRaw = flag.String("sizes", "64,512,1500", "comma-separated packet sizes")
 		size     = flag.Int("size", 512, "single packet size for -mode=noop")
 		pattern  = flag.String("pattern", "cbr", "arrival pattern: cbr|poisson")
+		dscpsRaw = flag.String("dscps", "", "comma-separated per-flow DSCP cycle (overrides the default)")
 		interval = flag.Duration("interval", 100*time.Microsecond, "mean inter-arrival (cbr/poisson)")
 		burst    = flag.Int("burst", 0, "packets per burst (cbr only)")
 		burstGap = flag.Duration("burst-gap", 0, "gap between bursts (0 = interval)")
@@ -40,6 +41,12 @@ func main() {
 		aqmIv  = flag.Duration("aqm-interval", config.Default().Interval, "Cobalt interval")
 		repeat = flag.Int("repeat", 1, "run the workload N times")
 		asJSON = flag.Bool("json", false, "print machine-readable JSON")
+
+		ackMode    = flag.String("ack-filter", "filter", "ACK filter mode: none|filter|aggressive")
+		ackCount   = flag.Int("ack-acks", 100, "pure ACKs queued ahead of data (ackfilter mode)")
+		ackData    = flag.Int("ack-data", 20, "data packets (ackfilter mode)")
+		ackPayload = flag.Int("ack-payload", 260, "TCP payload bytes per data packet (ackfilter mode)")
+		ackHorizon = flag.Duration("ack-horizon", 2*time.Second, "virtual deadline (ackfilter mode)")
 	)
 	flag.Parse()
 
@@ -75,6 +82,37 @@ func main() {
 	if err != nil {
 		fail("%v", err)
 	}
+	dscps, err := parseDSCPs(*dscpsRaw)
+	if err != nil {
+		fail("%v", err)
+	}
+
+	if *mode == "ackfilter" {
+		afm, err := config.ParseACKFilterMode(*ackMode)
+		if err != nil {
+			fail("%v", err)
+		}
+		obs, err := bench.RunACKFilterScenario(afm, *ackCount, *ackData, *ackPayload, *rate, *ackHorizon)
+		if err != nil {
+			fail("%v", err)
+		}
+		if *asJSON {
+			enc := json.NewEncoder(os.Stdout)
+			enc.SetIndent("", "  ")
+			if err := enc.Encode(obs); err != nil {
+				fail("%v", err)
+			}
+			return
+		}
+		fmt.Printf("mode=ackfilter ack_filter=%s acks=%d data=%d queued=%d\n",
+			obs.Mode, obs.ACKs, obs.DataPackets, obs.Queued)
+		fmt.Printf("  delivered: data=%d packets/%d bytes acks=%d\n",
+			obs.DeliveredDataPackets, obs.DeliveredDataBytes, obs.DeliveredACKs)
+		fmt.Printf("  drops: ack=%d total=%d\n", obs.AckDrops, obs.Drops)
+		fmt.Printf("  virtual=%s wall=%s data_sojourn_p99=%s\n",
+			obs.VirtualSpan, obs.Wall, obs.DataSojournP99)
+		return
+	}
 
 	var results []bench.Result
 	for i := 0; i < *repeat; i++ {
@@ -96,6 +134,7 @@ func main() {
 				Burst:      *burst,
 				BurstGap:   *burstGap,
 				MixedProto: true,
+				DSCPs:      dscps,
 				ECT:        cfg.ECN,
 			}
 			if *burst > 0 && *burstGap <= 0 {
@@ -156,6 +195,29 @@ func parseSizes(s string) ([]int, error) {
 	return out, nil
 }
 
+func parseDSCPs(s string) ([]uint8, error) {
+	if strings.TrimSpace(s) == "" {
+		return nil, nil
+	}
+	parts := strings.Split(s, ",")
+	out := make([]uint8, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 0 || n > 63 {
+			return nil, fmt.Errorf("bench: bad DSCP %q (want 0..63)", p)
+		}
+		out = append(out, uint8(n))
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("bench: no DSCPs parsed from %q", s)
+	}
+	return out, nil
+}
+
 func printResult(r bench.Result) {
 	fmt.Printf("mode=%s profile=%s packets=%d flows=%d sizes=%v pattern=%s\n",
 		r.Mode, r.Profile, r.Packets, r.Flows, r.Sizes, r.Pattern)
@@ -174,6 +236,13 @@ func printResult(r bench.Result) {
 	if g := r.Snapshot.Global; g.Packets != 0 || g.Drops != 0 {
 		fmt.Printf("  engine: packets=%d drops=%d ecn_marks=%d ingress_drops=%d\n",
 			g.Packets, g.Drops, g.ECNMarks, g.IngressDrops)
+	}
+	if len(r.Snapshot.Tins) > 1 {
+		for i, t := range r.Snapshot.Tins {
+			fmt.Printf("  tin=%d sent=%d/%dB dropped=%d ecn=%d active=%d/%d target=%s interval=%s\n",
+				i, t.SentPackets, t.SentBytes, t.Dropped, t.ECNMarked,
+				t.ActiveSparse, t.ActiveBulk, t.Target, t.Interval)
+		}
 	}
 }
 

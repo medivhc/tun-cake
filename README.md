@@ -86,15 +86,20 @@ semantics, alert thresholds and the latency/drop/backlog decision trees, see
 
 ## Real TUN smoke test
 
-`scripts/e2e-tun.sh` exercises the real data plane: it creates a TUN inside a
-throw-away network namespace, starts the daemon, injects UDP at ~2x the
-configured rate, and asserts with the control-plane snapshot that the delivered
-rate matches `-rate`, the queue builds and drains, and ingress does not
-overflow.
+`scripts/e2e-tun.sh` exercises the real data plane inside throw-away network
+namespaces. It runs three scenarios by default:
+
+- `shape` — UDP overload: delivered rate matches `-rate` (±20%), the queue
+  builds and drains, and ingress never overflows;
+- `ecn` — ECT(0) overload with ECN on: CoDel CE-marks packets (`ecn_marks > 0`)
+  instead of tail-dropping them;
+- `ackfilter` — crafted pure TCP ACKs: the ACK filter drops superseded ACKs
+  (`ack_drops > 0`) and delivers fewer ACKs than were sent.
 
 ```bash
 go build -o bin/tun-cake ./cmd/tun-cake
-sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh          # all three
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh ecn      # one scenario
 ```
 
 The host routing table is untouched and everything is removed on exit. See

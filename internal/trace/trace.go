@@ -59,11 +59,18 @@ type Event struct {
 // Observer receives events. It is called from the engine goroutine only.
 type Observer interface{ OnEvent(Event) }
 
+// ConnObserver is implemented by observers that consume connection-level
+// events. The engine uses it to avoid allocating a ConnInfo on the no-op path.
+type ConnObserver interface{ WantsConn() bool }
+
 // Noop discards events.
 type Noop struct{}
 
 // OnEvent implements Observer.
 func (Noop) OnEvent(Event) {}
+
+// WantsConn implements ConnObserver.
+func (Noop) WantsConn() bool { return false }
 
 // Recorder keeps events in order. It is not safe for concurrent use.
 type Recorder struct {
@@ -72,6 +79,9 @@ type Recorder struct {
 
 // OnEvent implements Observer.
 func (r *Recorder) OnEvent(e Event) { r.Events = append(r.Events, e) }
+
+// WantsConn implements ConnObserver.
+func (r *Recorder) WantsConn() bool { return true }
 
 // Reset drops all recorded events.
 func (r *Recorder) Reset() { r.Events = r.Events[:0] }

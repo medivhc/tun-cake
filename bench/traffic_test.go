@@ -107,6 +107,28 @@ func TestBuildIPv4Parses(t *testing.T) {
 	}
 }
 
+func TestDSCPCycleAndBuildTCP(t *testing.T) {
+	p := Profile{Flows: 4, DSCPs: []uint8{0, 8, 16, 46}}
+	want := []uint8{0, 8, 16, 46}
+	for i, w := range want {
+		if got := p.FlowFor(i).DSCP; got != w {
+			t.Fatalf("flow %d DSCP = %d, want %d", i, got, w)
+		}
+		data := BuildTCP(p.FlowFor(i), 40, 11, 9001, 0x10 /* ACK */)
+		var buf pkt.Buffer
+		buf.SetData(data)
+		if err := buf.Parse(); err != nil {
+			t.Fatal(err)
+		}
+		if !buf.Info.HasTCP {
+			t.Fatalf("flow %d: TCP not parsed", i)
+		}
+		if buf.Info.TCP.Ack != 9001 || buf.Info.TCP.Seq != 11 {
+			t.Fatalf("flow %d: seq/ack = %d/%d", i, buf.Info.TCP.Seq, buf.Info.TCP.Ack)
+		}
+	}
+}
+
 func TestProfileValidate(t *testing.T) {
 	bad := []Profile{
 		{Flows: 0, Size: 64},

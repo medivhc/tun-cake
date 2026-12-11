@@ -1,20 +1,28 @@
 #!/usr/bin/env bash
-# Real-TUN end-to-end smoke test for tun-cake.
+# Real-TUN end-to-end smoke tests for tun-cake.
 #
-# The test runs entirely inside a throw-away network namespace so it never
-# touches the host routing table:
+# Each scenario runs entirely inside its own throw-away network namespace so it
+# never touches the host routing table:
 #
-#   UDP sender -> TUN (10.99.0.1/24) -> tun-cake Runner -> shaper -> TUN
+#   sender -> TUN (10.99.0.1/24) -> tun-cake Runner -> shaper/AQM -> TUN
 #
 # Packets written back to the TUN are dropped by the isolated namespace (no
-# forwarding), so only the daemon's own counters are observed. The sender
-# injects at ~2x the configured rate; the checker asserts that the delivered
-# byte rate matches the shaper, that a queue builds and drains, and that no
-# packet is lost before the shaper.
+# forwarding), so only the daemon's own counters are observed.
 #
-# Requirements: Linux, root (CAP_NET_ADMIN), iproute2, Python 3, /dev/net/tun.
+# Scenarios (default: all three):
+#   shape      UDP overload: delivered rate matches the shaper (+/-20%), the
+#              queue builds and drains, nothing is dropped before the shaper.
+#   ecn        ECT(0) UDP overload with ECN enabled: CoDel must CE-mark packets
+#              instead of dropping them (ecn_marks > 0, no queue left behind).
+#   ackfilter  crafted pure TCP ACKs: the ACK filter must drop superseded ACKs
+#              (ack_drops > 0) and deliver fewer ACKs than were sent.
+#
+# Requirements: Linux, root (CAP_NET_ADMIN + raw sockets), iproute2, Python 3,
+# /dev/net/tun.
 # Usage:
-#   sudo scripts/e2e-tun.sh
+#   sudo scripts/e2e-tun.sh                 # run all scenarios
+#   sudo scripts/e2e-tun.sh ecn             # run selected scenarios
+#   sudo E2E_SCENARIOS="shape ackfilter" scripts/e2e-tun.sh
 #   sudo TUNCAKE_BIN=/usr/local/bin/tun-cake scripts/e2e-tun.sh
 set -euo pipefail
 
@@ -29,35 +37,36 @@ done
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/tun-cake-e2e.XXXXXX")
-NS="tun-cake-e2e-$$"
-TUN="tun-e2e0"
 SOCK="$WORK/control.sock"
 LOG="$WORK/daemon.log"
 CFG="$WORK/config.json"
 DPID=""
-READY=0
+NS=""
+TUN=""
 
 cleanup() {
   if [ -n "$DPID" ]; then
     kill "$DPID" 2>/dev/null || true
     wait "$DPID" 2>/dev/null || true
   fi
-  ip netns del "$NS" 2>/dev/null || true
+  if [ -n "$NS" ]; then
+    ip netns del "$NS" 2>/dev/null || true
+  fi
   rm -rf "$WORK"
 }
 trap cleanup EXIT INT TERM
 
-RATE_BITS=${E2E_RATE_BITS:-8000000}
-PACKET_BYTES=${E2E_PACKET_BYTES:-1200}
-INJECT_COUNT=${E2E_INJECT_COUNT:-2500}
-INJECT_PPS=${E2E_INJECT_PPS:-1667}
-
-case "$RATE_BITS$PACKET_BYTES$INJECT_COUNT$INJECT_PPS" in
-  *[!0-9]*|"") die "E2E_* values must be positive integers" ;;
-esac
-[ "$RATE_BITS" -gt 0 ] && [ "$PACKET_BYTES" -ge 64 ] && \
-  [ "$INJECT_COUNT" -gt 0 ] && [ "$INJECT_PPS" -gt 0 ] || \
-  die "invalid E2E_* values"
+if [ "$#" -gt 0 ]; then
+  SCENARIOS="$*"
+else
+  SCENARIOS="${E2E_SCENARIOS:-shape ecn ackfilter}"
+fi
+for s in $SCENARIOS; do
+  case "$s" in
+    shape|ecn|ackfilter) ;;
+    *) die "unknown scenario: $s (want shape|ecn|ackfilter)" ;;
+  esac
+done
 
 BIN=${TUNCAKE_BIN:-}
 if [ -z "$BIN" ]; then
@@ -74,8 +83,8 @@ if [ -z "$BIN" ]; then
 fi
 [ -x "$BIN" ] || die "TUNCAKE_BIN is not executable: $BIN"
 
-# Build a queue large enough that the sender, not the ingress channel, decides
-# the offered load. AQM is disabled below so the shaper rate is isolated.
+# A queue large enough that the sender, not the ingress channel, decides the
+# offered load.
 cat >"$CFG" <<'JSON'
 {
   "ingress_queue": 8192,
@@ -84,37 +93,79 @@ cat >"$CFG" <<'JSON'
 }
 JSON
 
-log "netns=$NS tun=$TUN rate=${RATE_BITS}bit/s inject=${INJECT_COUNT}x${PACKET_BYTES}B @ ${INJECT_PPS}pps"
-ip netns add "$NS"
-ip netns exec "$NS" ip tuntap add dev "$TUN" mode tun
-ip netns exec "$NS" ip link set dev "$TUN" mtu 1500 up txqueuelen 10000
-ip netns exec "$NS" ip addr add 10.99.0.1/24 dev "$TUN"
+# setup_ns <scenario> creates a fresh namespace, TUN device and address.
+setup_ns() {
+  NS="tun-cake-e2e-$$-$1"
+  TUN="tun-e2e0"
+  DPID=""
 
-ip netns exec "$NS" "$BIN" -run \
-  -tun "$TUN" \
-  -config "$CFG" \
-  -rate "$RATE_BITS" \
-  -interval 1h -target 1h -ecn=false \
-  -socket "$SOCK" \
-  -stats-interval 100ms \
-  -log-level warn \
-  -trace-dir "" >"$LOG" 2>&1 &
-DPID=$!
+  ip netns add "$NS"
+  ip netns exec "$NS" ip tuntap add dev "$TUN" mode tun
+  ip netns exec "$NS" ip link set dev "$TUN" mtu 1500 up txqueuelen 10000
+  ip netns exec "$NS" ip addr add 10.99.0.1/24 dev "$TUN"
+}
 
-for _ in $(seq 1 100); do
-  if "$BIN" status -socket "$SOCK" -json >/dev/null 2>&1; then
-    READY=1
-    break
+# start_daemon <rate-bits> [extra flags...]
+start_daemon() {
+  local rate=$1
+  shift
+  : >"$LOG"
+  ip netns exec "$NS" "$BIN" -run \
+    -tun "$TUN" \
+    -config "$CFG" \
+    -rate "$rate" \
+    -socket "$SOCK" \
+    -stats-interval 100ms \
+    -log-level warn \
+    -trace-dir "" "$@" >"$LOG" 2>&1 &
+  DPID=$!
+
+  for _ in $(seq 1 100); do
+    if "$BIN" status -socket "$SOCK" -json >/dev/null 2>&1; then
+      return 0
+    fi
+    kill -0 "$DPID" 2>/dev/null || break
+    sleep 0.1
+  done
+  return 1
+}
+
+# stop_daemon tears down the daemon and its namespace.
+stop_daemon() {
+  if [ -n "$DPID" ]; then
+    kill "$DPID" 2>/dev/null || true
+    wait "$DPID" 2>/dev/null || true
+    DPID=""
   fi
-  kill -0 "$DPID" 2>/dev/null || break
-  sleep 0.1
-done
-if [ "$READY" -ne 1 ]; then
-  cat "$LOG" >&2 || true
-  die "daemon did not publish a status snapshot"
-fi
+  if [ -n "$NS" ]; then
+    ip netns del "$NS" 2>/dev/null || true
+    NS=""
+  fi
+  rm -f "$SOCK"
+}
 
-ip netns exec "$NS" python3 - "$SOCK" "$RATE_BITS" "$PACKET_BYTES" "$INJECT_COUNT" "$INJECT_PPS" <<'PY'
+run_shape() {
+  local rate_bits=${E2E_RATE_BITS:-8000000}
+  local packet_bytes=${E2E_PACKET_BYTES:-1200}
+  local inject_count=${E2E_INJECT_COUNT:-2500}
+  local inject_pps=${E2E_INJECT_PPS:-1667}
+
+  case "$rate_bits$packet_bytes$inject_count$inject_pps" in
+    *[!0-9]*|"") die "E2E_* values must be positive integers" ;;
+  esac
+  [ "$rate_bits" -gt 0 ] && [ "$packet_bytes" -ge 64 ] && \
+    [ "$inject_count" -gt 0 ] && [ "$inject_pps" -gt 0 ] || \
+    die "invalid E2E_* values"
+
+  setup_ns shape
+  log "[shape] netns=$NS tun=$TUN rate=${rate_bits}bit/s inject=${inject_count}x${packet_bytes}B @ ${inject_pps}pps"
+  # AQM is disabled so the shaper rate is isolated.
+  start_daemon "$rate_bits" -interval 1h -target 1h -ecn=false || {
+    cat "$LOG" >&2 || true
+    die "[shape] daemon did not publish a status snapshot"
+  }
+
+  ip netns exec "$NS" python3 - "$SOCK" "$rate_bits" "$packet_bytes" "$inject_count" "$inject_pps" <<'PY'
 import json
 import socket
 import statistics
@@ -272,10 +323,268 @@ if not 0.80 <= ratio <= 1.20:
         % (slope, expected_bps)
     )
 
-print("e2e-tun: injected=%d in %.2fs (%.0f pps), delivered=%d packets/%d bytes"
+print("e2e-tun: [shape] injected=%d in %.2fs (%.0f pps), delivered=%d packets/%d bytes"
       % (state["sent"], state["elapsed"], offered_pps, delivered_packets, delivered_bytes))
-print("e2e-tun: shaped=%.0f B/s (configured %.0f B/s, %+.1f%%), peak backlog=%d B, drops=%d, ingress_drops=%d"
+print("e2e-tun: [shape] shaped=%.0f B/s (configured %.0f B/s, %+.1f%%), peak backlog=%d B, drops=%d, ingress_drops=%d"
       % (slope, expected_bps, (ratio - 1.0) * 100.0, peak_backlog, drops, ingress))
 PY
 
-log "PASS: shaper honoured the configured rate and the queue drained"
+  stop_daemon
+  log "PASS [shape]: shaper honoured the configured rate and the queue drained"
+}
+
+run_ecn() {
+  local rate_bits=${E2E_ECN_RATE_BITS:-8000000}
+  local packet_bytes=${E2E_ECN_PACKET_BYTES:-1000}
+  local inject_count=${E2E_ECN_INJECT_COUNT:-2000}
+  local inject_pps=${E2E_ECN_INJECT_PPS:-12000}
+
+  case "$rate_bits$packet_bytes$inject_count$inject_pps" in
+    *[!0-9]*|"") die "E2E_ECN_* values must be positive integers" ;;
+  esac
+
+  setup_ns ecn
+  log "[ecn] netns=$NS tun=$TUN rate=${rate_bits}bit/s inject=${inject_count}x${packet_bytes}B ECT(0)"
+  # Keep the default 5ms/100ms CoDel target so the queue crosses it.
+  start_daemon "$rate_bits" -ecn=true || {
+    cat "$LOG" >&2 || true
+    die "[ecn] daemon did not publish a status snapshot"
+  }
+
+  ip netns exec "$NS" python3 - "$SOCK" "$rate_bits" "$packet_bytes" "$inject_count" "$inject_pps" <<'PY'
+import json
+import socket
+import sys
+import threading
+import time
+
+sock_path, rate_bits, packet_bytes, inject_count, inject_pps = sys.argv[1:]
+packet_bytes = int(packet_bytes)
+inject_count = int(inject_count)
+inject_pps = int(inject_pps)
+
+
+def status():
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(3.0)
+    s.connect(sock_path)
+    s.sendall(b'{"op":"status"}\n')
+    chunks = []
+    while True:
+        b = s.recv(65536)
+        if not b:
+            break
+        chunks.append(b)
+    s.close()
+    obj = json.loads(b''.join(chunks).decode())
+    if not obj.get("ok"):
+        raise RuntimeError("status failed: %s" % obj.get("error"))
+    return obj["status"]
+
+
+def metrics():
+    st = status()
+    g = st["global"]
+    return {
+        "packets": int(g["packets"]),
+        "drops": int(g["drops"]),
+        "ecn": int(g["ecn_marks"]),
+        "ingress": int(g["ingress_drops"]),
+        "active": int(st["active_queues"]),
+    }
+
+
+base = metrics()
+state = {"sent": 0, "error": None}
+
+
+def sender():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4 * 1024 * 1024)
+    # ECT(0) in the TOS byte.
+    s.setsockopt(socket.IPPROTO_IP, socket.IP_TOS, 0x02)
+    s.bind(("10.99.0.1", 0))
+    payload = b"e" * (packet_bytes - 28)
+    period = 1.0 / inject_pps
+    schedule = time.monotonic()
+    try:
+        for _ in range(inject_count):
+            s.sendto(payload, ("10.99.0.2", 9999))
+            state["sent"] += 1
+            schedule += period
+            now = time.monotonic()
+            if now < schedule:
+                time.sleep(schedule - now)
+    except Exception as exc:  # noqa: BLE001
+        state["error"] = str(exc)
+    finally:
+        s.close()
+
+
+th = threading.Thread(target=sender)
+th.start()
+th.join(timeout=30.0)
+if th.is_alive():
+    raise SystemExit("sender did not finish")
+if state["error"]:
+    raise SystemExit("sender failed: %s" % state["error"])
+if state["sent"] < inject_count * 0.98:
+    raise SystemExit("sender only injected %d/%d packets" % (state["sent"], inject_count))
+
+# Give the queue time to drain and sample the counters.
+deadline = time.monotonic() + 10.0
+final = metrics()
+while time.monotonic() < deadline:
+    final = metrics()
+    if final["active"] == 0 and final["packets"] >= base["packets"] + state["sent"]:
+        break
+    time.sleep(0.2)
+
+ecn = final["ecn"] - base["ecn"]
+drops = final["drops"] - base["drops"]
+ingress = final["ingress"] - base["ingress"]
+delivered = final["packets"] - base["packets"]
+
+if ecn <= 0:
+    raise SystemExit("expected ECN CE marks on ECT(0) overload, got 0")
+if ingress > 0:
+    raise SystemExit("ingress overflow: %d packets" % ingress)
+if final["active"] != 0:
+    raise SystemExit("queue did not drain: active_queues=%d" % final["active"])
+
+print("e2e-tun: [ecn] injected=%d delivered=%d ecn_marks=%d drops=%d"
+      % (state["sent"], delivered, ecn, drops))
+PY
+
+  stop_daemon
+  log "PASS [ecn]: ECT(0) overload was CE-marked instead of tail-dropped"
+}
+
+run_ackfilter() {
+  local rate_bits=${E2E_ACK_RATE_BITS:-32000}
+  local ack_count=${E2E_ACK_COUNT:-400}
+
+  case "$rate_bits$ack_count" in
+    *[!0-9]*|"") die "E2E_ACK_* values must be positive integers" ;;
+  esac
+
+  setup_ns ackfilter
+  log "[ackfilter] netns=$NS tun=$TUN rate=${rate_bits}bit/s acks=${ack_count}"
+  # The ACK filter runs at enqueue; the slow shaper keeps a queue so redundant
+  # ACKs are still pending when the next cumulative ACK arrives.
+  start_daemon "$rate_bits" -ack-filter filter -ecn=true || {
+    cat "$LOG" >&2 || true
+    die "[ackfilter] daemon did not publish a status snapshot"
+  }
+
+  ip netns exec "$NS" python3 - "$SOCK" "$ack_count" <<'PY'
+import json
+import socket
+import struct
+import sys
+import time
+
+sock_path, ack_count = sys.argv[1:]
+ack_count = int(ack_count)
+
+SRC = socket.inet_aton("10.99.0.1")
+DST = socket.inet_aton("10.99.0.2")
+SPORT = 40000
+DPORT = 80
+
+
+def checksum(data):
+    if len(data) % 2:
+        data += b"\0"
+    s = sum(struct.unpack("!%dH" % (len(data) // 2), data))
+    while s >> 16:
+        s = (s & 0xFFFF) + (s >> 16)
+    return (~s) & 0xFFFF
+
+
+def tcp_ack(seq, ack):
+    # IPv4 header: ECT(0) (TOS=2), proto TCP, no options.
+    tcp = struct.pack("!HHIIBBHHH", SPORT, DPORT, seq, ack, 5 << 4, 0x10, 65535, 0, 0)
+    pseudo = SRC + DST + struct.pack("!BBH", 0, 6, len(tcp))
+    tcpc = checksum(pseudo + tcp)
+    tcp = tcp[:16] + struct.pack("!H", tcpc) + tcp[18:]
+    total = 20 + len(tcp)
+    ip = struct.pack("!BBHHHBBH4s4s", 0x45, 0x02, total, 0, 0, 64, 6, 0, SRC, DST)
+    ipc = checksum(ip)
+    ip = ip[:10] + struct.pack("!H", ipc) + ip[12:]
+    return ip + tcp
+
+
+def status():
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(3.0)
+    s.connect(sock_path)
+    s.sendall(b'{"op":"status"}\n')
+    chunks = []
+    while True:
+        b = s.recv(65536)
+        if not b:
+            break
+        chunks.append(b)
+    s.close()
+    obj = json.loads(b''.join(chunks).decode())
+    if not obj.get("ok"):
+        raise RuntimeError("status failed: %s" % obj.get("error"))
+    return obj["status"]
+
+
+def metrics():
+    g = status()["global"]
+    return {
+        "ack_drops": int(g["ack_drops"]),
+        "packets": int(g["packets"]),
+        "drops": int(g["drops"]),
+    }
+
+
+base = metrics()
+s = socket.socket(socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_RAW)
+try:
+    for i in range(ack_count):
+        # Pure ACK, same 5-tuple, cumulative ack grows every packet.
+        pkt = tcp_ack(seq=1000 + i, ack=2000 + i * 10)
+        s.sendto(pkt, ("10.99.0.2", 0))
+finally:
+    s.close()
+
+deadline = time.monotonic() + 8.0
+final = metrics()
+while time.monotonic() < deadline:
+    final = metrics()
+    if final["ack_drops"] - base["ack_drops"] > 0 and final["packets"] - base["packets"] >= 1:
+        # Sample once more after a short settle, then stop.
+        time.sleep(0.2)
+        final = metrics()
+        break
+    time.sleep(0.1)
+
+ack_drops = final["ack_drops"] - base["ack_drops"]
+delivered = final["packets"] - base["packets"]
+
+if ack_drops <= 0:
+    raise SystemExit("ACK filter dropped no ACKs (sent %d)" % ack_count)
+if delivered >= ack_count:
+    raise SystemExit("delivered %d ACKs, expected fewer than %d" % (delivered, ack_count))
+
+print("e2e-tun: [ackfilter] sent=%d delivered=%d ack_drops=%d"
+      % (ack_count, delivered, ack_drops))
+PY
+
+  stop_daemon
+  log "PASS [ackfilter]: redundant pure ACKs were dropped and data kept flowing"
+}
+
+for scenario in $SCENARIOS; do
+  case "$scenario" in
+    shape)     run_shape ;;
+    ecn)       run_ecn ;;
+    ackfilter) run_ackfilter ;;
+  esac
+done
+
+log "PASS: all scenarios ($SCENARIOS) succeeded"

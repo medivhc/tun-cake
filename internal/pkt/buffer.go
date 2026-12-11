@@ -32,7 +32,8 @@ type Info struct {
 	HasPorts  bool
 	DSCP      uint8
 	ECN       uint8 // 0..3
-	TCP       *TCPInfo
+	TCP       TCPInfo
+	HasTCP    bool // TCP is valid when true
 	L4Off     int
 	L4Len     int
 }
@@ -64,6 +65,15 @@ type Buffer struct {
 
 // Bytes returns the valid packet bytes.
 func (b *Buffer) Bytes() []byte { return b.Data[:b.Len] }
+
+// Recycle returns the buffer to the pool it was obtained from. It is a no-op
+// for buffers created outside a pool (tests, synthetic harnesses). Dropped
+// packets (AQM or ACK filter) must be recycled to avoid churning the pool.
+func (b *Buffer) Recycle() {
+	if b != nil && b.pool != nil {
+		b.pool.Put(b)
+	}
+}
 
 // SetData copies p into the buffer and resets parsed state. It is a test/helper
 // convenience; the TUN read path writes Data directly and sets Len.
@@ -163,7 +173,7 @@ func (b *Buffer) Parse() error {
 		info.DPort = binary.BigEndian.Uint16(p[info.L4Off+2 : info.L4Off+4])
 	}
 	if transportable && info.Proto == 6 && info.L4Len >= 20 {
-		t := &TCPInfo{}
+		t := &info.TCP
 		t.HdrLen = int(p[info.L4Off+12]>>4) * 4
 		if t.HdrLen < 20 || t.HdrLen > info.L4Len {
 			return ErrMalformed
@@ -173,7 +183,7 @@ func (b *Buffer) Parse() error {
 		t.Flags = uint16(p[info.L4Off+13]) | uint16(p[info.L4Off+12]&1)<<8
 		t.OptsOff = info.L4Off + 20
 		t.OptsLen = t.HdrLen - 20
-		info.TCP = t
+		info.HasTCP = true
 	}
 
 	b.Info = info

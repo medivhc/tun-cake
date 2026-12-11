@@ -90,6 +90,20 @@ func TestPoolRecyclesAndResets(t *testing.T) {
 	}
 }
 
+func TestRecycleReturnsToPool(t *testing.T) {
+	p := pkt.NewPool(128)
+	b := p.Get()
+	b.SetData(ipv4TCP(0, 0))
+	b.Recycle()
+	if got := p.Get(); got.Len != 0 || got.Info.Parsed {
+		t.Fatalf("recycled buffer not reset: len=%d parsed=%v", got.Len, got.Info.Parsed)
+	}
+
+	// Buffers created outside a pool (tests, synthetic harness) are a no-op.
+	var raw pkt.Buffer
+	raw.Recycle()
+}
+
 func TestParseMalformed(t *testing.T) {
 	b := &pkt.Buffer{}
 	b.SetData([]byte{0x45, 0})

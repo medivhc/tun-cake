@@ -85,7 +85,10 @@ type Profile struct {
 
 	MixedProto bool // alternate TCP/UDP per flow
 	DSCP       uint8
-	ECT        bool
+	// DSCPs, when non-empty, is a per-flow DSCP cycle that overrides DSCP.
+	// It lets a single deterministic profile spread flows across diffserv tins.
+	DSCPs []uint8
+	ECT   bool
 	// ECTFlows, when > 0, marks flows [0,ECTFlows) ECT(0) and the rest
 	// Not-ECT. Zero uses ECT for every flow. Used by mixed-ECN integration
 	// tests.
@@ -153,11 +156,15 @@ func (p Profile) EffectiveSizes() []int { return p.effectiveSizes() }
 // FlowFor returns the deterministic five-tuple for flow i.
 func (p Profile) FlowFor(i int) FlowSpec {
 	n := uint32(i + 1)
+	dscp := p.DSCP
+	if len(p.DSCPs) > 0 {
+		dscp = p.DSCPs[i%len(p.DSCPs)]
+	}
 	f := FlowSpec{
 		Src:   netip.AddrFrom4([4]byte{10, byte(n >> 16), byte(n >> 8), byte(n)}),
 		Dst:   netip.AddrFrom4([4]byte{172, 16, byte(n >> 8), byte(n)}),
 		SPort: uint16(1024 + (i % 60000)),
-		DSCP:  p.DSCP & 0x3f,
+		DSCP:  dscp & 0x3f,
 		ECT:   p.ECT,
 	}
 	if p.ECTFlows > 0 {
@@ -291,6 +298,21 @@ func BuildIPv4(f FlowSpec, size, seq int) []byte {
 		p[i] = byte(seq + i)
 	}
 	putIPv4Checksum(p)
+	return p
+}
+
+// BuildTCP builds an IPv4 TCP segment with explicit sequence, acknowledgement
+// and flags. It is used by ACK-filter scenarios that need cumulative ACKs.
+// The IP checksum remains valid because the TCP header is outside its scope.
+func BuildTCP(f FlowSpec, size int, seq, ack uint32, flags uint8) []byte {
+	if size < 40 {
+		size = 40
+	}
+	f.Proto = 6
+	p := BuildIPv4(f, size, int(seq))
+	binary.BigEndian.PutUint32(p[24:28], seq)
+	binary.BigEndian.PutUint32(p[28:32], ack)
+	p[33] = flags
 	return p
 }
 

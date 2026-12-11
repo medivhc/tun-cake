@@ -184,7 +184,7 @@ func (e *Engine) Enqueue(b *pkt.Buffer, now clock.Timestamp) (EnqueueResult, err
 		}
 	}
 
-	if created {
+	if created && e.wantsConn() {
 		e.observer.OnEvent(trace.Event{
 			Kind: trace.EvFlowNew, At: now, FlowHash: res.FlowHash,
 			Tin: res.Tin, Conn: connInfo(f, "sparse"),
@@ -215,12 +215,16 @@ func (e *Engine) recordAckDrop(tin *flowset.Tin, f *flowset.Flow, victim *pkt.Bu
 	e.stats.Global.AckDrop()
 	f.AckDropped++
 	tin.AckDrops++
-	e.observer.OnEvent(trace.Event{
+	ev := trace.Event{
 		Kind: trace.EvAckDrop, At: now, Len: victim.Len,
 		FlowHash: f.Hash, Tin: tinIdx, Reason: aqm.ReasonAckFilter,
 		Sojourn: now - victim.EnqueueTS,
-		Conn:    connInfo(f, "ack_filter"),
-	})
+	}
+	if e.wantsConn() {
+		ev.Conn = connInfo(f, "ack_filter")
+	}
+	e.observer.OnEvent(ev)
+	victim.Recycle()
 }
 
 // Dequeue returns the next due packet, or (nil, nil) when the shaper is not due
@@ -289,6 +293,7 @@ func (e *Engine) Dequeue(now clock.Timestamp) (*pkt.Buffer, error) {
 			FlowHash: f.Hash, Tin: uint8(tinIdx), Reason: reason,
 			Sojourn: now - b.EnqueueTS,
 		})
+		b.Recycle()
 
 		b = tin.DequeueHead(f)
 		if b == nil {
@@ -328,7 +333,7 @@ func (e *Engine) queueEmpty(tin *flowset.Tin, f *flowset.Flow, now clock.Timesta
 	}
 	cvarsActive := f.Cvars.PDrop != 0 || f.Cvars.Count != 0 || now < f.Cvars.DropNext
 	tin.OnFlowEmpty(f, !cvarsActive)
-	if wasActive {
+	if wasActive && e.wantsConn() {
 		e.observer.OnEvent(trace.Event{
 			Kind: trace.EvFlowClose, At: now, FlowHash: f.Hash,
 			Conn: connInfo(f, "idle"),
@@ -638,6 +643,15 @@ func tinQuantum(mode config.TinMode, i int) uint16 {
 	default:
 		return 65535
 	}
+}
+
+// wantsConn reports whether the observer consumes connection-level events.
+// The no-op observer does not, so the engine can skip building ConnInfo.
+func (e *Engine) wantsConn() bool {
+	if w, ok := e.observer.(trace.ConnObserver); ok {
+		return w.WantsConn()
+	}
+	return true
 }
 
 // connInfo snapshots a flow for connection-level trace events.

@@ -36,12 +36,17 @@ type mapHasher struct {
 	seed maphash.Seed
 }
 
-func (h *mapHasher) Flow(k FlowKey) uint32 { return uint32(maphash.Bytes(h.seed, encodeFlow(k))) }
+func (h *mapHasher) Flow(k FlowKey) uint32 {
+	b, n := encodeFlow(k)
+	return uint32(maphash.Bytes(h.seed, b[:n]))
+}
 func (h *mapHasher) SrcHost(k FlowKey) uint32 {
-	return uint32(maphash.Bytes(h.seed, encodeHost(k.Src, [16]byte{})))
+	b, n := encodeHost(k.Src, [16]byte{})
+	return uint32(maphash.Bytes(h.seed, b[:n]))
 }
 func (h *mapHasher) DstHost(k FlowKey) uint32 {
-	return uint32(maphash.Bytes(h.seed, encodeHost([16]byte{}, k.Dst)))
+	b, n := encodeHost([16]byte{}, k.Dst)
+	return uint32(maphash.Bytes(h.seed, b[:n]))
 }
 
 // fixedHasher is used when Config.Seed is pinned. It is a simple 64-bit mix,
@@ -51,9 +56,20 @@ type fixedHasher struct {
 	seed uint64
 }
 
-func (h *fixedHasher) Flow(k FlowKey) uint32    { return h.sum(encodeFlow(k)) }
-func (h *fixedHasher) SrcHost(k FlowKey) uint32 { return h.sum(encodeHost(k.Src, [16]byte{})) }
-func (h *fixedHasher) DstHost(k FlowKey) uint32 { return h.sum(encodeHost([16]byte{}, k.Dst)) }
+func (h *fixedHasher) Flow(k FlowKey) uint32 {
+	b, n := encodeFlow(k)
+	return h.sum(b[:n])
+}
+
+func (h *fixedHasher) SrcHost(k FlowKey) uint32 {
+	b, n := encodeHost(k.Src, [16]byte{})
+	return h.sum(b[:n])
+}
+
+func (h *fixedHasher) DstHost(k FlowKey) uint32 {
+	b, n := encodeHost([16]byte{}, k.Dst)
+	return h.sum(b[:n])
+}
 
 func (h *fixedHasher) sum(b []byte) uint32 {
 	x := h.seed ^ 0x9e3779b97f4a7c15 ^ uint64(len(b))<<32
@@ -70,7 +86,11 @@ func (h *fixedHasher) sum(b []byte) uint32 {
 
 // encodeFlow serializes proto | addrlen | src | dst | sport | dport. The
 // direction is preserved: src and dst are never swapped or sorted.
-func encodeFlow(k FlowKey) []byte {
+//
+// It returns the backing array by value together with the used length so the
+// caller can pass b[:n] to maphash without the array escaping to the heap. This
+// keeps the per-packet hash path allocation-free (W-15).
+func encodeFlow(k FlowKey) ([38]byte, int) {
 	var b [38]byte
 	b[0] = k.Proto
 
@@ -96,12 +116,13 @@ func encodeFlow(k FlowKey) []byte {
 	}
 	binary.BigEndian.PutUint16(b[n:n+2], k.SPort)
 	binary.BigEndian.PutUint16(b[n+2:n+4], k.DPort)
-	return b[:n+4]
+	return b, n + 4
 }
 
 // encodeHost serializes addrlen | src | dst. Callers zero exactly one address,
 // matching the kernel's host_keys treatment (ports/proto/flow label excluded).
-func encodeHost(src, dst [16]byte) []byte {
+// Like encodeFlow it returns the array by value to stay on the stack.
+func encodeHost(src, dst [16]byte) ([33]byte, int) {
 	var b [33]byte
 	if isIPv4(src) || isIPv4(dst) {
 		b[0] = 4
@@ -114,12 +135,12 @@ func encodeHost(src, dst [16]byte) []byte {
 		}
 		copy(b[1:5], s[12:16])
 		copy(b[5:9], d[12:16])
-		return b[:9]
+		return b, 9
 	}
 	b[0] = 6
 	copy(b[1:17], src[:])
 	copy(b[17:33], dst[:])
-	return b[:33]
+	return b, 33
 }
 
 func isIPv4(a [16]byte) bool {

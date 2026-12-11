@@ -94,8 +94,8 @@ func (f *Filter) OnEnqueue(q Queue, cfg config.ACKFilterMode) *pkt.Buffer {
 	if !ensureParsed(trig) {
 		return nil
 	}
-	tt := trig.Info.TCP
-	if tt == nil || tt.Flags&flagACK == 0 || tt.Flags&flagSYN != 0 {
+	tt := &trig.Info.TCP
+	if !trig.Info.HasTCP || tt.Flags&flagACK == 0 || tt.Flags&flagSYN != 0 {
 		return nil
 	}
 	trigOpts := parseOpts(trig)
@@ -159,10 +159,10 @@ func sameTuple(a, b *pkt.Buffer) bool {
 // mayDrop reports whether the older pure ACK cur can be dropped in favour of
 // trig, mirroring cake_tcph_may_drop() plus the SACK comparison.
 func mayDrop(cur, trig *pkt.Buffer, trigOpts opts) bool {
-	ct := cur.Info.TCP
-	if ct == nil {
+	if !cur.Info.HasTCP {
 		return false
 	}
+	ct := &cur.Info.TCP
 	// Only pure ACKs: ACK set, SYN/FIN/RST/PSH/URG/NS clear, no payload.
 	if ct.Flags&kernelMayDropMask != flagACK {
 		return false
@@ -256,12 +256,12 @@ func compareSACKBlocks(a, b []sackBlock, ack uint32) int {
 // make the packet ineligible (conservative: never drop when unsure).
 func parseOpts(b *pkt.Buffer) opts {
 	o := opts{known: true, valid: true}
-	if b == nil || b.Info.TCP == nil {
+	if b == nil || !b.Info.HasTCP {
 		o.known = false
 		o.valid = false
 		return o
 	}
-	t := b.Info.TCP
+	t := &b.Info.TCP
 	p := b.Bytes()
 	end := t.OptsOff + t.OptsLen
 	if t.OptsOff < 0 || t.OptsLen < 0 || end > len(p) {
@@ -336,7 +336,7 @@ func ensureParsed(b *pkt.Buffer) bool {
 			return false
 		}
 	}
-	return b.Info.TCP != nil
+	return b.Info.HasTCP
 }
 
 // seqAfter reports whether a is after b in TCP's serial-number space.
