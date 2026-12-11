@@ -131,6 +131,15 @@ snapshot() {
   ip netns exec "$NS_A" "$BIN" status -socket "$SOCK" -json >"$out"
 }
 
+# read_mem prints "rss_kb peak_rss_kb" for the daemon. VmHWM is the high-water
+# mark since the process started, so reading it at the end of a scenario gives
+# the peak footprint without a sampling thread.
+read_mem() {
+  local pid=${1:-$DPID}
+  [ -n "$pid" ] && [ -r "/proc/$pid/status" ] || { echo "0 0"; return; }
+  awk '/^VmRSS:/{rss=$2} /^VmHWM:/{hwm=$2} END{print rss+0, hwm+0}' "/proc/$pid/status"
+}
+
 setup_topology() {
   ip netns add "$NS_A"
   ip netns add "$NS_B"
@@ -195,6 +204,8 @@ build_binaries() {
     (cd "$ROOT" && "$GO" build -o "$BIN" ./cmd/tun-cake)
   fi
   [ -x "$BIN" ] || die "TUNCAKE_BIN is not executable: $BIN"
+  BIN_BYTES=$(stat -c %s "$BIN")
+  log "daemon binary: $BIN ($BIN_BYTES bytes)"
   [ -n "$GO" ] || die "no Go toolchain to build scripts/tunbench"
   (cd "$ROOT" && "$GO" build -o "$TUNBENCH" ./scripts/tunbench)
 }
@@ -207,6 +218,7 @@ run_iperf() {
   local t0 t1
   start_daemon "$rate" "$aqm"
   snapshot "$before"
+  read_mem "$DPID" >"$WORK/${name}.start.mem"
 
   ip netns exec "$NS_B" timeout 30s iperf3 -s -1 -p "$BENCH_IPERF_PORT" -J \
     >"$WORK/${name}.iperf-server.json" 2>"$WORK/${name}.iperf-server.log" &
@@ -223,17 +235,21 @@ run_iperf() {
   SPID=""
   t1=$(date +%s%N)
   snapshot "$after"
+  read_mem "$DPID" >"$WORK/${name}.mem"
   stop_daemon
 
   if [ "$rc" -ne 0 ]; then
     log "WARN: iperf3 $name exited $rc; see $WORK/${name}.iperf.err"
   fi
   python3 - "$name" "$rate" "$offer_mbps" "$BENCH_PACKET_SIZE" "$t0" "$t1" \
-    "$before" "$after" "$json" "$WORK/${name}.iperf-server.json" >>"$RESULTS" <<'PY'
+    "$before" "$after" "$json" "$WORK/${name}.iperf-server.json" \
+    "$WORK/${name}.start.mem" "$WORK/${name}.mem" >>"$RESULTS" <<'PY'
 import json, sys
 
-name, rate, offer, size, t0, t1, bp, ap, ip, sp = sys.argv[1:11]
+name, rate, offer, size, t0, t1, bp, ap, ip, sp, sm, em = sys.argv[1:13]
 rate = int(rate); offer = float(offer); size = int(size)
+base_rss = int(open(sm).read().split()[0])
+end_rss, peak_rss = (int(x) for x in open(em).read().split()[:2])
 elapsed = max((int(t1) - int(t0)) / 1e9, 1e-9)
 b = json.load(open(bp)); a = json.load(open(ap))
 g0, g1 = b["global"], a["global"]
@@ -298,6 +314,9 @@ out = {
     "ecn_marks": d["ecn_marks"],
     "backlog_bytes": backlog,
     "packet_size": size,
+    "base_rss_kb": base_rss,
+    "end_rss_kb": end_rss,
+    "peak_rss_kb": peak_rss,
 }
 print(json.dumps(out), flush=True)
 PY
@@ -312,6 +331,7 @@ run_latency() {
   local t0 t1
   start_daemon "$rate" on
   snapshot "$before"
+  read_mem "$DPID" >"$WORK/${name}.start.mem"
 
   ip netns exec "$NS_B" "$TUNBENCH" -mode recv -addr 10.99.1.2:9999 \
     -size "$BENCH_PACKET_SIZE" -idle 2s -timeout 40s \
@@ -330,17 +350,21 @@ run_latency() {
   RPID=""
   t1=$(date +%s%N)
   snapshot "$after"
+  read_mem "$DPID" >"$WORK/${name}.mem"
   stop_daemon
 
   if [ "$rc" -ne 0 ]; then
     log "WARN: tunbench $name exited $rc; see $WORK/${name}.send.log"
   fi
   python3 - "$name" "$rate" "$offer_mbps" "$flows" "$t0" "$t1" \
-    "$before" "$after" "$send" "$recv" >>"$RESULTS" <<'PY'
+    "$before" "$after" "$send" "$recv" "$WORK/${name}.start.mem" \
+    "$WORK/${name}.mem" >>"$RESULTS" <<'PY'
 import json, sys
 
-name, rate, offer, flows, t0, t1, bp, ap, sp, rp = sys.argv[1:11]
+name, rate, offer, flows, t0, t1, bp, ap, sp, rp, sm, em = sys.argv[1:13]
 rate = int(rate); offer = float(offer); flows = int(flows)
+base_rss = int(open(sm).read().split()[0])
+end_rss, peak_rss = (int(x) for x in open(em).read().split()[:2])
 elapsed = max((int(t1) - int(t0)) / 1e9, 1e-9)
 b = json.load(open(bp)); a = json.load(open(ap))
 g0, g1 = b["global"], a["global"]
@@ -385,6 +409,9 @@ out = {
     "samples": int(lat.get("samples") or 0),
     "backlog_bytes": backlog,
     "packet_size": int(s.get("packet_size") or 0),
+    "base_rss_kb": base_rss,
+    "end_rss_kb": end_rss,
+    "peak_rss_kb": peak_rss,
 }
 print(json.dumps(out), flush=True)
 PY
@@ -414,19 +441,22 @@ def fmt(v, nd=2, suffix=""):
     return "-" if v is None else f"{v:.{nd}f}{suffix}"
 
 lines = []
-lines.append("| 场景 | 速率 | 提供 | 交付 | 丢弃 | loss | p50 | p99 | max | backlog |")
-lines.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+lines.append("| 场景 | 速率 | 提供 | 交付 | 丢弃 | loss | p50 | p99 | max | backlog | RSS 起/峰 |")
+lines.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
 for name, rs in by.items():
     kind = rs[0].get("kind")
     rate = rs[0].get("rate_bits", 0)
     rate_s = "unlimited" if rate == 0 else f"{rate/1e6:.0f} Mbit"
     offer = med(name, "offer_mbps")
+    base_rss = med(name, "base_rss_kb") or 0
+    peak_rss = med(name, "peak_rss_kb") or 0
+    mem = f"{base_rss/1024:.1f}/{peak_rss/1024:.1f} MiB"
     if kind == "throughput":
         delivered = med(name, "delivered_mbps")
         lines.append(
             f"| {name} | {rate_s} | {fmt(offer)} Mbit | {fmt(delivered)} Mbit | "
             f"{fmt(med(name,'drop_pct'),3)}% | {fmt(med(name,'loss_pct'),3)}% | - | - | - | "
-            f"{fmt((med(name,'backlog_bytes') or 0)/1e6)} MB |"
+            f"{fmt((med(name,'backlog_bytes') or 0)/1e6)} MB | {mem} |"
         )
     else:
         received = med(name, "received_mbps")
@@ -435,7 +465,7 @@ for name, rs in by.items():
             f"{fmt(med(name,'drop_pct'),3)}% | {fmt(med(name,'loss_pct'),3)}% | "
             f"{fmt(med(name,'p50_ms'),3)} ms | {fmt(med(name,'p99_ms'),3)} ms | "
             f"{fmt(med(name,'max_ms'),3)} ms | "
-            f"{fmt((med(name,'backlog_bytes') or 0)/1e6)} MB |"
+            f"{fmt((med(name,'backlog_bytes') or 0)/1e6)} MB | {mem} |"
         )
 text = "\n".join(lines) + "\n"
 open(out_path, "w").write(text)
@@ -466,6 +496,7 @@ done
 
 log "summary"
 aggregate
+log "daemon binary size: ${BIN_BYTES:-unknown} bytes"
 log "raw results: $RESULTS"
 if [ "${KEEP:-0}" = "1" ]; then
   log "work directory: $WORK"

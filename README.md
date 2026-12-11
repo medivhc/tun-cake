@@ -109,6 +109,25 @@ It uses iperf3 for throughput and `scripts/tunbench` for timestamped UDP
 latency, and reports medians from the daemon's `/status` counters. Results and
 caveats live in [docs/benchmarks.md](docs/benchmarks.md) §12.
 
+## Release
+
+The current release is **1.0.0**; see [CHANGELOG.md](CHANGELOG.md) for the
+feature list and known limitations. Build reproducible static tarballs with:
+
+```bash
+scripts/release.sh
+# dist/tun-cake-1.0.0-linux-amd64.tar.gz
+# dist/tun-cake-1.0.0-linux-arm64.tar.gz
+# dist/SHA256SUMS, dist/release-manifest.txt
+```
+
+Each tarball contains `bin/tun-cake`, `README.md`, `CHANGELOG.md`, the user
+manual, example configs and `scripts/e2e-tun.sh`. The version is injected at
+build time (`-ldflags "-X main.version=..."`) and reported by
+`tun-cake -version` and the control-plane `/status`. Set `VERSION`, `TARGETS`
+or `OUT` to override the defaults. Release artifacts are not committed; the
+manifest records the commit, Go version and SHA-256 of every tarball.
+
 ## Tracing
 
 The daemon wires the fleet-wide [`tracekit`](https://github.com/medivhc/tracekit)

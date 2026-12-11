@@ -1,7 +1,7 @@
 # 快速上手（Quickstart）
 
 > 目标：5 分钟内完成「构建 → 校验配置 → 真实 TUN 冒烟 → 观察指标」。
-> 适用版本：`0.13.0`（`main@9f392aa`）。生产部署前请继续读
+> 适用版本：`1.0.0`（`main@d5e1c7d`）。生产部署前请继续读
 > [deployment.md](deployment.md) 与 [../RUNBOOK.md](../RUNBOOK.md) 的已知限制。
 
 ## 0. 前提

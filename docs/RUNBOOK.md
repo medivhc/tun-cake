@@ -1,6 +1,6 @@
 # tun-cake 运维手册（RUNBOOK）
 
-> 适用版本：`0.13.0`（`main@9f392aa`，含 W-12 Cobalt / W-13 连接表 / W-14 RTT+ACK filter / P3 运维产品化）
+> 适用版本：`1.0.0`（`main@d5e1c7d`，含 W-12 Cobalt / W-13 连接表 / W-14 RTT+ACK filter / P3 运维产品化 / P5 真实 TUN 基准）
 > 面向：部署、值班、故障排查、容量与告警配置
 > 配套文档：[cli.md](manual/cli.md) · [configuration.md](manual/configuration.md) ·
 > [observability.md](manual/observability.md) · [parameters.md](manual/parameters.md) ·

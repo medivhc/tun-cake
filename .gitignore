@@ -1,2 +1,6 @@
 # tracekit NDJSON segments written by the daemon (-trace-dir default).
 /out/
+
+# Local build and release artifacts.
+/bin/
+/dist/
