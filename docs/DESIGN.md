@@ -35,6 +35,9 @@
    `flow_mode=triple`、`ecn=true`、`ack_filter=none`、速率为 unlimited；
    `diffserv4` 作为可选配置完整设计。此项属于新增设计取舍，已在进度中标注，
    协调者可改默认值而不影响接口。
+9. **速率单位统一**：内核 `rate_bps` 实为字节/秒，用户/CLI 用 bit/s；
+   边界处 `RateBits/8`，内部 `shaper/flow_quantum/tin_rate/buffer-limit`
+   全部 B/s。W-13 若误用会得到 8 倍速率误差（§2.3、§8.1、§12.3）。
 
 ---
 
@@ -178,6 +181,15 @@ type Timer interface {
   本项目统一 ns，若导入 RFC 测试向量需乘 1024。
 - 涉及 `len * rate` 的乘法先用 uint64 并做上界检查；`len<=65535`、
   `rate_ns<2^34`，乘积 < 2^50，安全。
+- **速率单位（易错点，W-13 必须遵守）**：内核 `sch_cake.c` 的
+  `rate_bps` / `tin_rate_bps` 字段实际是**字节/秒**：`cake_set_rate()`
+  计算的是每字节时间 `1e9/rate`；iproute2 `tc` 在把 `1Gbit` 等用户输入
+  写入内核前会先 `/8`（见 iproute2 `lib/utils_math.c: get_rate64()`）。
+  本项目约定：
+  - 用户/CLI/`config.Config.RateBits` 使用 **bit/s**（`1Gbit`、`100mbit`）；
+  - `engine.New` 转为 `rateBytes = RateBits / 8`（截断，与 tc 一致）；
+  - `shaper.Rate`、`flow_quantum`、`mtu_time`、`buffer limit`、`tin_rate`
+    全部以 **B/s** 计算。若直接把 bit/s 当作 B/s 使用，整形速率会快 8 倍。
 - 随机数只用于：hash seed、quantum dither、BLUE 概率丢弃。使用
   `math/rand/v2` 的 PCG，每 Engine 一个实例；测试注入固定 seed 的 `Rand`。
 
@@ -235,17 +247,22 @@ func NewPool(maxPacket int) *Pool
 func (p *Pool) Get() *Buffer
 func (p *Pool) Put(*Buffer)
 
-// 只改 ECN 位；IPv4 同步更新首部校验和；返回 false 表示不是 ECT。
+// CanMarkECN 与内核 INET_ECN_set_ce 的成功集合一致：
+// ECT(0)/ECT(1)/CE 返回 true；Not-ECT、未知协议、截断包返回 false。
+func (b *Buffer) CanMarkECN() bool
+// SetCE 设 CE；IPv4 增量更新首部校验和，IPv6 无校验和。
+// 已 CE 的包视为“已标记”，幂等返回 true；Not-ECT/无法解析返回 false。
 func (b *Buffer) SetCE() bool
-func (b *Buffer) ECT() bool
 func (b *Buffer) EnqueueTime() clock.Timestamp
 ```
 
 要点：
 
 - `SetCE` 语义对齐内核 `INET_ECN_set_ce`：IPv4 修改 TOS 低 2 位并**重算首部校验和**
-  （RFC 1624 增量更新）；IPv6 修改 Traffic Class 低 2 位，无校验和；只有
-  ECT(0)/ECT(1) 返回 true，Not-ECT 或无法解析返回 false。
+  （RFC 1624 增量更新）；IPv6 修改 Traffic Class 低 2 位，无校验和。
+  返回 true 的集合是 ECT(0)/ECT(1)/CE（CE 幂等），Not-ECT 或无法解析返回 false。
+  注意：**已带 CE 的包也要能通过 AQM 交付**，不能因为用严格的
+  ECT(0)/1 判定而被误 drop。
 - Buffer 是池化对象；Engine 成功入队后所有权归 qdisc，写出/丢弃后归还。
   `Enqueue` 错误时调用者仍拥有。
 - 侵入式 `next` 只由 flowset 使用，外部不得依赖。
@@ -285,12 +302,15 @@ const (ACKNone ACKFilterMode = iota; ACKFilter; ACKAggressive)
 type Config struct {
     TunName   string        // 空则创建 "tun-cake0"
     MTU       int           // 0=从设备读取；影响 mtu_time
-    RateBPS   uint64        // 0=unlimited
+    RateBits  uint64        // bit/s（用户单位）；0=unlimited；内部 ÷8 转 B/s
     FlowMode  FlowMode
     TinMode   TinMode
     Interval  time.Duration // CAKE 的 interval；CLI 别名 rtt
     Target    time.Duration
     ECN       bool
+    Wash      bool          // 清零包内 DSCP（保留 ECN）；默认 false
+    FwMark    uint32        // 模拟 skb->mark（已做 mask/shift）；0=不覆盖
+    Priority  uint32        // 模拟 skb->priority；0=不覆盖
     Overhead  int32         // 有符号；默认 0，TUN 场景可设 -14 或 +N
     MPU       uint16        // 默认 0
     ATMMode   ATMMode
@@ -308,20 +328,27 @@ func (c Config) Validate() error
 ```
 
 `Config` 是对外的用户单位；`engine.New` 在构造时把它转换为内部
-`runtimeConfig`，其中 `Interval/Target/MPU` 等全部变为 `clock.Timestamp`（ns），
-并在 `Reconfigure` 时原子替换（MVP 用“先构造新参数、再在 engine goroutine
-边界生效”的方式，不丢包）。
+`runtimeConfig`：`Interval/Target/MPU` 等变为 `clock.Timestamp`（ns），
+`RateBits`（bit/s）变为 `rateBytes = RateBits / 8`（整数截断，与 iproute2
+`tc` 传给内核的值一致）。并在 `Reconfigure` 时原子替换（MVP 用“先构造
+新参数、再在 engine goroutine 边界生效”的方式，不丢包）。
+`Validate()` 拒绝 `0 < RateBits < 8`（换算后为 0）的歧义输入。与内核
+`MIN_RATE=64 B/s` 一致：`RateBits < 512` 时按 512 bit/s 计（钳制，非报错），
+文档/CLI 帮助需注明，避免用户以为 64 bit/s 生效。
 
 MVP 默认值（与内核 CAKE 对照见 §12）：
 
 | 字段 | 默认 | 说明 |
 |---|---|---|
-| `RateBPS` | `0` (unlimited) | 用户必须显式设置才有整形时序 |
+| `RateBits` | `0` (unlimited) | bit/s；内部 ÷8 转 B/s（tc 语义）。不设置则纯 DRR 不整形 |
 | `FlowMode` | `FlowTriple` | = `HOSTS|FLOWS`，内核 CAKE 默认 |
 | `TinMode` | `TinBestEffort` | **本项目 MVP 推荐值**；diffserv4 可选（见 §15.5） |
 | `Interval` | `100ms` | 内核 `config.interval` |
 | `Target` | `5ms` | 内核 `config.target` |
 | `ECN` | `true` | 与 fq_codel/CAKE 一致 |
+| `Wash` | `false` | 内核 `CAKE_FLAG_WASH`；开启后仍按原始 DSCP 分类 |
+| `FwMark` | `0` | 仅测试/高级；0 表示不覆盖，按 DSCP |
+| `Priority` | `0` | 仅测试/高级；0 表示不覆盖，按 DSCP |
 | `Overhead` | `0` | TUN 看到的 IP 长度即近似线上长度 |
 | `MPU` | `0` | 需要时可设 64 等 |
 | `Limit` | `10240` | 内核 `sch->limit` |
@@ -412,7 +439,7 @@ type Result struct {
     FlowHash   uint32
     SrcHostTag uint32
     DstHostTag uint32
-    Wash       bool // 需要把 DSCP 清零后再写出
+    Wash       bool // 启用 wash：分类时已把包内 DSCP 清零（保留 ECN 位）
 }
 
 type Classifier interface {
@@ -434,20 +461,36 @@ type Parser interface {
 1. **IPv4/IPv6 最小解析**：版本、首部长度、协议、源/目的地址、端口（若有）、
    DSCP/ECN。IPv4 支持选项（IHL>5）；IPv6 不跟随扩展头链（MVP 视为无端口，
    `HasPorts=false`），扩展头在 W-10 后补。
-2. **tin 选择顺序**与 CAKE 一致：
-   - `fwmark !=0 && <= tinCount` → `tinOrder[mark-1]`；
-   - `skb->priority` 的 minor 在合法范围 → 同上；
-   - 否则按 DSCP 查表；
-   - `wash=true` 时先把 DSCP 置 0（并重算 IPv4 校验和），再查表。
+2. **tin 选择顺序**与 CAKE `cake_select_tin()` 一致（顺序不可调换）：
+   - **先判 `besteffort`**：`tin_mode==bestEffort` → `tin=0`，忽略 fwmark 与
+     `skb->priority`。内核把该分支放在 mark/priority 之前并提前返回。
+   - 否则 `fwmark != 0 && fwmark <= tinCount` → `tinOrder[fwmark-1]`。内核读取
+     `(skb->mark & fwmark_mask) >> fwmark_shft`；本项目无 skb mark，直接暴露
+     已处理好的 `Config.FwMark`（0=不覆盖），默认 0 走 DSCP。
+   - 否则 `skb->priority` 的 major 等于 qdisc handle、minor 在 `1..tinCount`
+     → `tinOrder[minor-1]`；本项目用 `Config.Priority` 模拟，默认不设置。
+   - 否则按 DSCP 查 `tin_index[dscp]`；若结果 `>= tinCount` 回落 `tin=0`。
+   - **wash 语义**：启用 wash 时，分类阶段就调用
+     `ipv4_change_dsfield(iph, INET_ECN_MASK, 0)`（IPv6 类似）把**包内** DSCP
+     清零、只保留低 2 位 ECN；但 `cake_handle_diffserv()` 返回的是**清零前的
+     原始 DSCP**，分类仍按原始 DSCP 查表。不是“先置 0 再查表”。
+     内核在 `wash` 时提前解析一次以避免重复解析；Go 实现只需保证
+     “分类用原值、写出包 DSCP=0（ECN 不变）”。
    - MVP 只实现 `TinBestEffort`（恒为 0）；`diffserv4/3/8/precedence` 的表在
-     W-11/W-13 按 §12 的表实现，接口不变。
+     W-11/W-13 按 §12.4 的表实现，接口不变。
 3. **5 元组与 host key**：
    - `FlowKey` 保持方向语义：src/dst 不交换、不排序；同一连接的请求/响应是
      两个不同的 flow（与 CAKE 的 skb flow dissector 一致）。
-   - host 哈希是“把 src 或 dst 置零后的四元组哈希”，用于
-     `FlowDualSrc/FlowDualDst/FlowHosts/FlowTriple`。
-   - `FlowHosts`：flow hash 由 host hash 异或得到（不区分端口/协议）；
-     `FlowFlows`：只用五元组；`FlowTriple`：五元组 hash + host 表都维护。
+   - host 哈希对齐内核 `cake_hash()` 的 `host_keys`：先把 `ports`、`ip_proto`、
+     `keyid`、IPv6 `flow_label` 全部清零，再分别把 src 或 dst 地址置零后
+     计算。即 host key 只含单个地址，不含端口/协议/flow label。
+     `dsthost_hash`=清零 src 后的哈希，`srchost_hash`=清零 dst 后的哈希。
+   - `FlowHosts`（= SRC_IP|DST_IP，不含 FLOWS）：`flow_hash =
+     srchost_hash ^ dsthost_hash`。
+   - `FlowFlows`：只用五元组；`FlowTriple`（= HOSTS|FLOWS）：五元组 flow
+     hash + 两张 host 表都维护；`FlowDualSrc/Dst` 同理组合。
+   - 与内核一样注意：`flow_hash_from_keys()` 会对地址排序，因此 src/dst
+     方向性依赖 host_keys 的分别置零来保留，不能直接对五元组排序后复用。
 4. **NAT**：`CAKE_FLOW_NAT_FLAG` 在配置中保留，但 MVP 无 conntrack，选中时
    返回 `ErrNATUnsupported`。阶段 2 可注入 `HostResolver` 反转 tuple。
 5. **哈希函数**：内核 CAKE 依赖 skb hash（Jenkins/flow dissector）；用户态没有
@@ -697,34 +740,40 @@ type Rand interface { Uint32() uint32 }
 
 // ShouldDrop 处理一个已经从 flow 摘下的包。
 func (v *Vars) ShouldDrop(p Params, now, enqueueTS clock.Timestamp,
-    bulkFlows uint32, pktECT bool, rng Rand) (Action, DropReason)
+    bulkFlows uint32, ecnCapable bool, rng Rand) (Action, DropReason)
 
 // 空队列/溢出事件，维护 BLUE 状态；返回值仅用于 unresponsive 计数。
 func (v *Vars) QueueEmpty(p Params, now clock.Timestamp) bool
 func (v *Vars) QueueFull(p Params, now clock.Timestamp) bool
 
-func (p *Params) Configure(rateBPS uint64, mtu int, cfgTarget, cfgInterval clock.Timestamp)
+// rateBytes 是字节/秒（= Config.RateBits/8），与内核 rate_bps 单位一致。
+func (p *Params) Configure(rateBytes uint64, mtu int, cfgTarget, cfgInterval clock.Timestamp)
 func ControlLaw(t, interval clock.Timestamp, recInvSqrt uint32) clock.Timestamp
 func InvSqrt(count uint32) uint32
 ```
 
 ### 6.2 参数自动调优（对齐 `cake_set_rate`）
 
-记 `byteTarget = mtu`，`byteTargetNS = (mtu * rateNS) >> rateShift`：
+记 `byteTarget = mtu`，`byteTargetNS = (mtu * rateNS) >> rateShift`；
+`rate`/`rateBytes` 单位是 **B/s**：
 
 ```
-if rate == 0:
+if rateBytes == 0:
     flowQuantum = 1514
     target = max( (byteTargetNS*3)/2, cfgTarget )  // byteTargetNS=0 => cfgTarget
     interval = max( cfgInterval + (target - cfgTarget), 2*target )
 else:
-    flowQuantum = clamp(rate>>12, 300, 1514)
+    flowQuantum = clamp(rateBytes>>12, 300, 1514)
     target = max( (byteTargetNS*3)/2, cfgTarget )
     interval = max( cfgInterval + (target - cfgTarget), 2*target )
 mtuTime = byteTargetNS
 pInc = 1<<24
 pDec = 1<<20
 ```
+
+diffserv 模式下 `cake_configure_rates()` 对每个 tin 用该 tin 的速率
+（`rateBytes, rateBytes>>4, ...`）分别调用本函数，因此每个 tin 有独立的
+`Params`（`target`/`interval`/`mtu_time`/`flow_quantum`）。
 
 注意内核传入的 `rtt_est_ns` 是用户 `interval`（默认 100ms），公式为
 `max(rtt_est + target - target_cfg, target*2)`。这保证低速链路
@@ -734,8 +783,9 @@ pDec = 1<<20
 ### 6.3 `ShouldDrop` 状态机（逐变量对照 CAKE）
 
 ```go
+// ecnCapable 对齐内核 INET_ECN_set_ce 的成功集合：ECT(0)/ECT(1)/CE。
 func (v *Vars) ShouldDrop(p Params, now, enqueueTS clock.Timestamp,
-    bulkFlows uint32, pktECT bool, rng Rand) (Action, DropReason) {
+    bulkFlows uint32, ecnCapable bool, rng Rand) (Action, DropReason) {
 
     sojourn  := now - enqueueTS
     schedule := now - v.DropNext
@@ -764,7 +814,7 @@ func (v *Vars) ShouldDrop(p Params, now, enqueueTS clock.Timestamp,
     }
 
     if nextDue && v.Dropping {
-        if p.ECN && pktECT {
+        if p.ECN && ecnCapable {
             v.ECNMarked = true
             action = ActionMark
         } else {
@@ -811,8 +861,9 @@ func (v *Vars) ShouldDrop(p Params, now, enqueueTS clock.Timestamp,
 | 持久队列检测 | `first_above_time`：sojourn 连续超过 target 达 interval 才允许丢 | 无 `first_above_time`；本包 `sojourn > target && > 4*mtuTime && > 2*mtuTime*bulkFlows` 即 `overTarget`，进入丢弃状态后立即按控制律排队 |
 | 首次 drop_next | `count=1, rec_inv_sqrt=~0`，`now+interval` | 首次 `RecInvSqrt=0` => `drop_next=now`；随后末尾条件把 `drop_next` 置为 `now`，等价于下一个包立刻可丢。之后 `RecInvSqrt` 来自上一轮 cache，恢复为 `now+interval/sqrt(count)` |
 | count 上限 | 无特殊；u32 | 自增后若回绕到 0 则回退到 `0xFFFFFFFF` |
+| count 递减 | wiki 称“快速离开/重入时 `count` 减半” | 当前 master 源码是 `count--`（`cobalt_queue_empty()` 也是 `count - 1`）；以源码为准，wiki 该段已过时 |
 | 离开/重入快 | `delta>1 && now-drop_next <16*interval` 才继承 count | CAKE 无此启发式；每次重入用上一轮的 `RecInvSqrt`，由 cache 自然延续 |
-| ECN 失败 | `params->ecn && set_ce` 否则 drop | `p.ECN && pktECT` 才 mark；否则 drop。BLUE 永不做 ECN |
+| ECN 失败 | `params->ecn && set_ce` 否则 drop | `p.ECN && ecnCapable` 才 mark；否则 drop。BLUE 永不做 ECN |
 | 最后一个包 | 可以丢 | `if reason==UNSPEC || !flow->head break`：**当前 flow 只剩一个包时，即使判定 drop 也交付** |
 | 时间单位 | 1024ns | ns |
 
@@ -851,11 +902,17 @@ val      = (val * uint64(invsqrt)) >> 31
 
 ### 6.5 ECN 语义
 
-1. `pkt.ECT()` 为 ECT(0) 或 ECT(1)；`pkt.SetCE()` 成功才返回 `ActionMark`。
-2. IPv4 的首部校验和必须更新；IPv6 不改 IP 载荷长度/校验和。
-3. 如果配置 `ECN=false`，即使包 ECT 也返回 drop。
-4. **最后一个包规则**：如果 `len(flow)==1`，drop/mark 判定作废，按原样交付。
-   （内核：`if (reason == UNSPEC || !flow->head) break;`）
+1. `pkt.CanMarkECN()` 覆盖 ECT(0)/ECT(1)/CE，与内核 `INET_ECN_set_ce` 的
+   成功集一致；`pkt.SetCE()` 成功才返回 `ActionMark`。CE 的包视为已标记，
+   直接交付（`SetCE` 幂等成功），不会因“不是 ECT(0)/1”而误 drop。
+2. IPv4 的首部校验和必须更新；IPv6 无首部校验和，也不改载荷长度。
+3. `ECN=false` 是本项目新增的开关：当前 master `sch_cake.c` **没有**
+   ECN 配置项，它总是对可标记包（ECT/CE）标记/直送。设 false 时即使
+   ECT 也返回 drop，用于不信任 ECN 的路径；默认 true 时行为与 CAKE 一致。
+4. **最后一个包规则**：内核先执行 `INET_ECN_set_ce()`，再检查
+   `if (reason == UNSPEC || !flow->head) break;`。因此最后包即使判定
+   drop 也交付；若判定 mark（或已 CE），交付时带 CE 位。
+   注意：最后包若为 Not-ECT 且判定 drop，则不带标记地交付。
 5. `ECNMarked` 只是本包标记；flow/tin 的 Mark 统计由 dequeue 在交付时累加。
 6. 隧道封装：ECN marking 作用于 **qdisc 当前处理的 IP 包**（TUN 读到的是
    待转发的内层 IP 头）；封装后的外层 ECN 由隧道代码（W-10/W-14）决定，
@@ -893,7 +950,8 @@ func (s *Selector) SelectTin(tins []*flowset.Tin, shaped bool) (*flowset.Tin, in
 func (s *Selector) SelectFlow(t *flowset.Tin, first bool) (*flowset.Flow, bool)
 
 // Charge 在成功交付一个包后扣减 flow/tin deficit。
-func (s *Selector) Charge(t *flowset.Tin, f *flowset.Flow, wireLen int)
+// adjustedLen 是 §8.4 的计费长度（含 overhead/MPU/ATM），不是原始线上长度。
+func (s *Selector) Charge(t *flowset.Tin, f *flowset.Flow, adjustedLen int)
 
 // QuantumFor 是 cake_get_flow_quantum 的 Go 版本。
 func QuantumFor(t *flowset.Tin, f *flowset.Flow, mode config.FlowMode, rand16 func() uint16) uint16
@@ -1006,33 +1064,36 @@ return best
 ```go
 package shaper
 
+// 单位：字节/秒（与内核 rate_bps 一致）。用户 bit/s 由 config 层 ÷8 得到。
 type Rate struct {
-    BPS    uint64 // 0 = unlimited
-    PerByteNS uint64 // rate_ns
-    Shift  uint8     // rate_shft
+    BytesPerSec uint64 // 0 = unlimited
+    PerByteNS   uint64 // rate_ns
+    Shift       uint8  // rate_shft
 }
 
 const rateShftBase uint8 = 34
-const minRateBPS uint64 = 64
+const minRateBytes uint64 = 64 // 内核 MIN_RATE，B/s（= 512 bit/s）
 
-func NewRate(bps uint64) Rate {
-    if bps == 0 { return Rate{} }
+func NewRate(bytesPerSec uint64) Rate {
+    if bytesPerSec == 0 { return Rate{} }
     sh := rateShftBase
-    ns := (uint64(time.Second) << sh) / max(bps, minRateBPS)
+    ns := (uint64(time.Second) << sh) / max(bytesPerSec, minRateBytes)
     for ns>>rateShftBase != 0 { ns >>= 1; sh-- }
-    return Rate{BPS: bps, PerByteNS: ns, Shift: sh}
+    return Rate{BytesPerSec: bytesPerSec, PerByteNS: ns, Shift: sh}
 }
 
 // 包的“发送时长” = 调整后字节数 * 每字节时间
 func (r Rate) Duration(nBytes int) clock.Timestamp {
-    if r.BPS == 0 { return 0 }
+    if r.BytesPerSec == 0 { return 0 }
     return clock.Timestamp((uint64(nBytes) * r.PerByteNS) >> r.Shift)
 }
 ```
 
-为什么用 `(PerByteNS, Shift)`：每秒字节数的倒数通常是无限小数；手动浮点
-（24+ 位尾数 + 指数）既避免每包除法，又保证 64bps..100Gbps 的动态范围。
-这是 CAKE “token 即时间” 的核心。
+为什么用 `(PerByteNS, Shift)`：每字节时间（1/rate）通常是无限小数；手动浮点
+（24+ 位尾数 + 指数）既避免每包除法，又保证 64 B/s（512 bit/s）到
+100 Gbit/s 以上的动态范围。这是 CAKE “token 即时间” 的核心。
+再次强调：`NewRate()` 收到的是 **B/s**，不是 bit/s；`tc` 与内核之间也是
+这个约定（iproute2 先把 `1Gbit` 除以 8）。
 
 ### 8.2 全局 + per-tin 双层
 
@@ -1050,8 +1111,8 @@ func (s *Scheduler) Advance(tin *flowset.Tin, adjustedLen int, now clock.Timesta
 逐行语义（对应 `cake_advance_shaper`）：
 
 ```
-globalDur  := s.Global.Duration(len)
-tinDur     := tin.TinRate.Duration(len)
+globalDur  := s.Global.Duration(adjustedLen)
+tinDur     := tin.TinRate.Duration(adjustedLen)
 failsafeDur := globalDur + globalDur/2
 
 // per-tin：若已过期，从旧值前进一个 tinDur（允许有限追赶）；
@@ -1248,11 +1309,11 @@ func Dequeue(now):
             tin.OnFlowEmpty(f, !cvarsActive)
             goto begin                   // 重新选 tin/flow
         action, reason := f.Cvars.ShouldDrop(tin.CParams, now, b.EnqueueTS,
-                                             bulkFlows, b.ECT(), rng)
+                                             bulkFlows, b.CanMarkECN(), rng)
         if action == Deliver: break
         if action == Mark:
             if b.SetCE() { stats.ECNMarked++; break }
-            action = Drop                // 理论上不会发生（ECT 已检查）
+            action = Drop                // 理论上不会发生（CanMarkECN 已检查）
         if f.Head == nil: break          // 最后一个包：即使判定 drop 也交付
         if ingress { shaper.Advance(tin, b.AdjustedLen, now, true); charge(tin,f,b) }
         stats.Drop(reason); accountBacklog(b); f.Dropped++
@@ -1394,6 +1455,8 @@ type Discard struct{}
 
 ### 12.3 DRR / quantum / 速率
 
+> 下表中的 `rate` / `rate_bps` 均为 **B/s**（内核字段语义；tc 传入前已 ÷8）。
+
 | 名称 | 内核值/表达式 | Go |
 |---|---|---|
 | `flow_quantum`（有速率） | `max(min(rate>>12, 1514), 300)` | `flowset`/`shaper` 初始化 |
@@ -1403,19 +1466,20 @@ type Discard struct{}
 | `get_flow_quantum` | `(flow_quantum*quantum_div[host_load]+rand16())>>16` | `drr.QuantumFor` |
 | `host_load` | `max(1, srcBulk, dstBulk)`（按模式） | 同上 |
 | `tin_quantum` besteffort | 65535 | `TinQuantum` |
-| `tin_quantum` diffserv4/3 | 1024, 1024>>4, 1024>>1, 1024>>2 | 见 12.4 |
+| `tin_quantum` diffserv4 | 1024, 1024>>4, 1024>>1, 1024>>2（按 tin 下标） | 见 12.4 |
+| `tin_quantum` diffserv3 | 1024, 1024>>4, 1024>>2（按 tin 下标） | 见 12.4 |
 | `tin_quantum` diffserv8/precedence | 256 起，每级 `*7/8` | 见 12.4 |
 | `tin_rate` diffserv4 | rate, rate>>4, rate>>1, rate>>2 | 见 12.4 |
 | `tin_rate` diffserv8/precedence | rate, `*7/8` 逐级 | 见 12.4 |
-| `rate_ns` | `(NSEC_PER_SEC<<34)/max(64,rate)`，右移直到 `<2^34` | `shaper.Rate` |
+| `rate_ns` | `(NSEC_PER_SEC<<34)/max(64, rate_Bps)`，右移直到 `<2^34` | `shaper.Rate.PerByteNS` |
 | `rate_shft` | 初始 34，随右移递减 | `Rate.Shift` |
 | 包时长 | `(len*rate_ns)>>rate_shft` | `Rate.Duration` |
 | 全局时长 | `(len*q->rate_ns)>>q->rate_shft` | `Scheduler.Global` |
 | failsafe 时长 | `global_dur + global_dur/2` | `Advance` |
-| `MIN_RATE` | 64 bps | `minRateBPS` |
+| `MIN_RATE` | 64 B/s（= 512 bit/s） | `minRateBytes` |
 | `sync_time` | `200*NSEC_PER_USEC` | 阶段 2 多队列同步；MVP 不启用 |
 | `sch->limit` | 10240 包 | `Config.Limit` |
-| buffer limit（自动） | `max(rate_bps*interval/(USEC_PER_SEC/4), 4MiB)`；再取 `min(..., max(limit*mtu, cfg))` | `computeBufferLimit` |
+| buffer limit（自动） | `interval` 以 **µs** 存于 `cake_sched_config`；`t=rate_Bps*interval_us; do_div(t,250000); buffer_limit=max(t,4MiB)`；再取 `min(buffer_limit, max(sch->limit*mtu, buffer_config_limit))` | `computeBufferLimit`（注意 µs，勿传 ns） |
 | `CODEL_MAX_DROPS_PER_DEQUEUE` | fq_codel 新代码 256（CAKE 无此常量） | 可选保护，建议 256 |
 | fq_codel default quantum | 1514 | 与 CAKE 无速率时一致 |
 | fq_codel `TCA_FQ_CODEL_QUANTUM` | min 256, max `FQ_CODEL_QUANTUM_MAX` (64K) | 本项目用 CAKE 公式，不直接暴露 |
@@ -1434,17 +1498,106 @@ type Discard struct{}
 `precedence[]`, `diffserv8[]`, `diffserv4[]`, `diffserv3[]`, `besteffort[]`
 共 64 项，按内核表复制（见 W-11 实现清单）。
 
-**diffserv4 语义（wiki 与代码对照）：**
+**diffserv4 语义（以源码的 tin 下标为准，wiki 列的是优先级顺序）：**
 
-- tin0 = Latency Sensitive，带宽阈值 100%（rate），quantum 1024；
-- tin1 = Streaming Media，阈值 1/16（rate>>4），quantum 64；
-- tin2 = Best Effort，阈值 1/2（rate>>1），quantum 512；
-- tin3 = Background，阈值 1/4（rate>>2），quantum 256。
-- `tin_order` 是 fwmark/priority 映射到 tin 的顺序；DSCP 表直接给出 tin 编号。
-- 超过阈值时，tin 的 `TimeNextPacket` 落后，shaped 选择器会先服务其他 tin；
-  未超阈值时高优先级 tin 的 due 更早，从而优先。
+| tin | 源码注释中的类 | 阈值速率 | quantum | 典型 DSCP |
+|---|---|---|---|---|
+| 0 | Best Effort | `rate`（100%） | 1024 | DF(0)、AF1x(10/12/14)、未指定 |
+| 1 | Background / Bulk | `rate>>4`（1/16） | 64 | LE(1)、CS1(8) |
+| 2 | Streaming Media | `rate>>1`（1/2） | 512 | CS2(16)、AF2x、CS3(24)、AF3x、AF4x |
+| 3 | Latency Sensitive | `rate>>2`（1/4） | 256 | CS4(32)、CS5(40)、VA(44)、EF(46)、CS6(48)、CS7(56) |
+
+- **不要把 wiki 的类名顺序当成 tin 下标**：wiki 按“Bulk → Best Effort →
+  Video → Voice”的优先级递增顺序叙述，而内核 `diffserv4[]` 的取值是
+  `0=Best Effort, 1=Bulk, 2=Streaming, 3=Latency`。上表与数组逐项一致。
+- `tin_order=bulk_order={1,0,2,3}` 是 fwmark/priority 到 tin 的顺序：
+  mark 1→tin1(Bulk)，2→tin0(BE)，3→tin2(Streaming)，4→tin3(Latency)。
+- 阈值（tin 速率）用于 shaped 模式的 `TimeNextPacket`：每发一个包执行
+  `time_next += len / tin_rate`（按该 tin 的阈值速率计费），选择器取
+  `time_next - now` 最小的非空 tin（`<=0` 视为到期）。某 tin 持续超阈值时
+  `time_next` 进入未来，从而让位给其他 tin；安静后 enqueue 会把过期的
+  `time_next` 钳回 `now`，所以低量高优先级类仍能低延迟先发。
+  unshaped 模式则按 quantum 做 DRR，表中 quantum 即权重。
+- wiki 给出的阈值（BE 15/16、Video 3/4、Voice 1/4、Bulk 无阈值）与当前
+  master `cake_config_diffserv4()` 的 `rate, rate>>4, rate>>1, rate>>2`
+  不一致；实现以源码为准。
+- diffserv3：`tin0=Best Effort (rate,1024)`、`tin1=Low Priority/Bulk
+  (rate>>4,64)`、`tin2=Latency Sensitive (rate>>2,256)`；`tin_order` 同样
+  是 `bulk_order`。wiki 的类名顺序同样不是 tin 下标。
 - 内核 `config_init` 默认 `tin_mode=DIFFSERV3`；wiki 描述默认 diffserv4。
   本项目 MVP 推荐 besteffort（见 §15.5），不宣称与某个默认完全一致。
+
+**完整 DSCP→tin 表（`static const u8`，直接复制数值，索引 = DSCP 0..63）：**
+
+`besteffort[]`（全部 0，省略逐行展开；实现可直接 `return 0`）：
+
+```go
+var besteffort = [64]uint8{ /* 全 0 */ }
+```
+
+`precedence[]`：
+
+```go
+var precedence = [64]uint8{
+	0, 0, 0, 0, 0, 0, 0, 0,
+	1, 1, 1, 1, 1, 1, 1, 1,
+	2, 2, 2, 2, 2, 2, 2, 2,
+	3, 3, 3, 3, 3, 3, 3, 3,
+	4, 4, 4, 4, 4, 4, 4, 4,
+	5, 5, 5, 5, 5, 5, 5, 5,
+	6, 6, 6, 6, 6, 6, 6, 6,
+	7, 7, 7, 7, 7, 7, 7, 7,
+}
+```
+
+`diffserv3[]`：
+
+```go
+var diffserv3 = [64]uint8{
+	0, 1, 0, 0, 2, 0, 0, 0,
+	1, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 2, 0, 2, 0,
+	2, 0, 0, 0, 0, 0, 0, 0,
+	2, 0, 0, 0, 0, 0, 0, 0,
+}
+```
+
+`diffserv4[]`：
+
+```go
+var diffserv4 = [64]uint8{
+	0, 1, 0, 0, 2, 0, 0, 0,
+	1, 0, 0, 0, 0, 0, 0, 0,
+	2, 0, 2, 0, 2, 0, 2, 0,
+	2, 0, 2, 0, 2, 0, 2, 0,
+	3, 0, 2, 0, 2, 0, 2, 0,
+	3, 0, 0, 0, 3, 0, 3, 0,
+	3, 0, 0, 0, 0, 0, 0, 0,
+	3, 0, 0, 0, 0, 0, 0, 0,
+}
+```
+
+`diffserv8[]`：
+
+```go
+var diffserv8 = [64]uint8{
+	2, 0, 1, 2, 4, 2, 2, 2,
+	1, 2, 1, 2, 1, 2, 1, 2,
+	5, 2, 4, 2, 4, 2, 4, 2,
+	3, 2, 3, 2, 3, 2, 3, 2,
+	6, 2, 3, 2, 3, 2, 3, 2,
+	6, 2, 2, 2, 6, 2, 6, 2,
+	7, 2, 2, 2, 2, 2, 2, 2,
+	7, 2, 2, 2, 2, 2, 2, 2,
+}
+```
+
+> 这些表以 Linux master 的 `sch_cake.c` 为准；`tin_index` 取值若
+> `>= tinCount` 必须回落 0（见 §4.2）。W-11 应把表连同上述 fallback 写成
+> 表驱动单测，防止抄错一格。
 
 ### 12.5 邻居常量：fq_codel / RFC
 
@@ -1607,6 +1760,7 @@ func (h *Harness) CountInWindow(t0, t1, pred func(Departure) bool) int
 | AQ-03 | 持续超 target | 丢弃/标记按 `interval/sqrt(count)` 间隔发生；`count` 单调饱和 |
 | AQ-04 | `drop_next` 欠账 | 大量积压时连续丢弃，`count` 追赶正确；不超过可选 256/批保护 |
 | AQ-05 | ECN ECT(0)/ECT(1) | mark 次数 = 触发次数，包交付，CE 位=3，IPv4 checksum 正确 |
+| AQ-05b | 已带 CE 的包 | `CanMarkECN()==true`，不因“非 ECT(0)/1”误 drop；`SetCE` 幂等，CE 保持 |
 | AQ-06 | ECN Not-ECT / `ECN=false` | 改为 drop，`ECNMarked=0` |
 | AQ-07 | 最后一个包 | 即使 shouldDrop 为真也交付；`Dropped` 不增加 |
 | AQ-08 | BLUE | 固定 rng 序列，drop 概率随 QueueFull/Empty 增减；BLUE 不 mark |
@@ -1649,7 +1803,7 @@ func (h *Harness) CountInWindow(t0, t1, pred func(Departure) bool) int
 | SH-04 | 空闲后重新激活 | `TimeNextPacket` 被钳到 now，不产生旧债务突发 |
 | SH-05 | per-tin clamp | tin 空闲后只按一个包时长前进，不无限透支 |
 | SH-06 | failsafe | 强制大量 drop 后，主时钟落后但 failsafe 保证最终发送 |
-| SH-07 | 速率精度 | 64bps/1kbps/1Mbps/100Mbps/10Gbps 的 1e6 包累计字节误差 < 1 包 |
+| SH-07 | 速率精度 | 512bps（=64 B/s 下限）/1kbps/1Mbps/100Mbps/10Gbps 的 1e6 包累计字节误差 < 1 包 |
 | SH-08 | adjustedLen | overhead/MPU/ATM/PTM 的组合逐值符合公式 |
 | SH-09 | 计时器 | 每个 deadline 恰好一个 timer；无 timer 泄漏；Reset 语义正确 |
 | SH-10 | 突发上限 | 空闲期 + 短突发：出发时间严格由 shaper，不受 enqueue 批量影响 |
@@ -1694,7 +1848,7 @@ go test ./internal/... -run '^$' -bench . -benchmem
 testdata/
   codel/vectors.json          # 事件序列 -> 期望 action/count/drop_next
   codel/invsqrt.txt           # cache + Newton 期望
-  rates/time_per_byte.csv     # 64bps..100Gbps -> (rate_ns, shift, dur(1500))
+  rates/time_per_byte.csv     # 512bps(64 B/s 下限)..100Gbps -> (rate_ns, shift, dur(1500))
   diffserv/tin_tables.json    # DSCP 64 项 -> tin，每模式
   hash/keys.json               # 规范序列化与 32-bit 期望（固定 seed）
 ```
@@ -1747,10 +1901,16 @@ D1 复审（切 Rust 或部分热点用 cgo/asm）：
 - 许可证卫生：
   - `net/sched/sch_cake.c` 是 **GPL-2.0 OR BSD-3-Clause** 双许可；本项目选择
     BSD-3-Clause 作为移植逻辑的许可依据，文件头保留 SPDX 与原作者版权。
-  - `net/sched/sch_fq_codel.c` 是 **GPL-2.0-only**；不从中复制代码。DRR/流哈希
-    语义以 **RFC 8290**（IETF 文档）和公开论文为准，CAKE 特有部分以
-    BSD-3-Clause 的 `sch_cake.c` 为准。
-  - `include/net/codel*.h` 是 BSD-3-Clause；可用于 CoDel 控制律参考。
+  - `net/sched/sch_fq_codel.c` 的 SPDX 是 **GPL-2.0-or-later**（`git show
+    <tag>:net/sched/sch_fq_codel.c | head -1` 可复核；不是 only）。为避免
+    传染，仍不从中复制代码。DRR/流哈希语义以 **RFC 8290**（IETF 文档）和
+    公开论文为准，CAKE 特有部分以 BSD-3-Clause 的 `sch_cake.c` 为准。
+  - `include/net/codel.h`、`include/net/codel_impl.h` 的版权头是
+    **BSD-3-Clause，并允许在保留声明的前提下改用 GPL-2.0**；本项目按
+    BSD-3-Clause 使用（注意：这两个文件没有 SPDX 行，需整段保留版权头）。
+  - `include/uapi/linux/pkt_sched.h` 是 GPL-2.0 WITH Linux-syscall-note；
+    Go 侧只使用其中的常量数值（`TCA_CAKE_*`、枚举），不复制代码，按
+    UAPI 例外使用。
   - `wireguard/tun` 是 MIT；适配层保留其版权声明（通过依赖 NOTICE 满足）。
 - 项目整体许可证建议：**BSD-3-Clause** 或 MIT（与依赖兼容），由协调者最终定；
   W-02 先放 `LICENSE` 占位并在文件头统一 `SPDX-License-Identifier: BSD-3-Clause`。
@@ -1806,7 +1966,7 @@ cmd/tun-cake/main.go            flags -> config -> tunio.Open -> Runner.Run
 internal/config/config.go       Config/Default/Validate（§3.2）
 internal/clock/clock.go         接口 + SystemClock
 internal/clock/virtual.go       VirtualClock/VirtualTimer（测试）
-internal/pkt/buffer.go          Buffer/Pool/SetCE/ECT/Parse 访问器
+internal/pkt/buffer.go          Buffer/Pool/CanMarkECN/SetCE/Parse 访问器
 internal/classify/classify.go   Classifier 接口 + besteffort/parse 骨架
 internal/classify/diffserv.go   §12.4 表（W-11 填）
 internal/flowset/table.go       Tin/Flow/Table/LookupOrCreate（W-11 填）
