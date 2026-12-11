@@ -102,11 +102,12 @@ file bin/tun-cake                # statically linked, stripped
 sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh
 ```
 
-Result on the benchmark host:
+Result on the benchmark host (three runs of this step during P7 gave
+1.0004–1.0026 MB/s, all PASS):
 
 ```text
 e2e-tun: injected=2500 in 1.50s (1667 pps), delivered=2500 packets/3000000 bytes
-e2e-tun: shaped=1000421 B/s (configured 1000000 B/s, +0.0%), peak backlog=1462800 B, drops=0
+e2e-tun: shaped=1002607 B/s (configured 1000000 B/s, +0.3%), peak backlog=1477200 B, drops=0
 e2e-tun: PASS: shaper honoured the configured rate and the queue drained
 ```
 
