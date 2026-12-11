@@ -1,9 +1,9 @@
 // Package engine wires classification, flow tables, DRR++, the shaper and the
 // AQM into the state machine described in design §10.
 //
-// W-02 provides a working single-tin enqueue/dequeue path (enough to exercise
-// VirtualClock, Buffer and flowset) plus the final interfaces. W-12/W-13 fill
-// Cobalt, overflow and the shaper edge cases; W-15 fills Runner.
+// W-02 provides the packet path and the final interfaces. W-12 wires Cobalt
+// into dequeue; W-13 fills overflow and the shaper edge cases; W-15 fills
+// Runner's deterministic harness.
 package engine
 
 import (
@@ -90,6 +90,7 @@ func New(cfg config.Config, clk clock.Clock, observer trace.Observer) (*Engine, 
 	}
 	params := aqm.Params{}
 	params.Configure(rateBytes, mtu, clock.Timestamp(cfg.Target), clock.Timestamp(cfg.Interval))
+	params.ECN = cfg.ECN
 
 	flowQuantum := uint16(flowset.DefaultFlowQuantum)
 	if rateBytes > 0 {
@@ -221,8 +222,57 @@ func (e *Engine) Dequeue(now clock.Timestamp) (*pkt.Buffer, error) {
 	}
 	b := tin.DequeueHead(f)
 	if b == nil {
-		tin.OnFlowEmpty(f, true)
+		e.queueEmpty(tin, f, now)
 		return nil, nil
+	}
+
+	// Retrieve packets via the AQM. Drops happen here, never on enqueue
+	// (design §14.1). The last packet of a flow is delivered even when
+	// ShouldDrop says drop; it may still be ECN-marked.
+	const maxAQMDropsPerDequeue = 256
+	for drops := 0; ; drops++ {
+		action, reason := f.Cvars.ShouldDrop(tin.CParams, now, b.EnqueueTS, 0, b.CanMarkECN(), e.rand)
+		if action == aqm.ActionMark {
+			if b.SetCE() {
+				e.stats.Global.ECNMark()
+				f.ECNMarked++
+				tin.ECNMarked++
+				e.observer.OnEvent(trace.Event{
+					Kind: trace.EvMark, At: now, Len: b.Len,
+					FlowHash: f.Hash, Tin: uint8(tinIdx), Sojourn: now - b.EnqueueTS,
+				})
+				break
+			}
+			// CanMarkECN said yes, so this is defensive only.
+			action = aqm.ActionDrop
+			reason = aqm.ReasonCongested
+		}
+		if action != aqm.ActionDrop || f.Head() == nil || drops >= maxAQMDropsPerDequeue {
+			break
+		}
+
+		e.stats.Global.Drop()
+		if reason == aqm.ReasonBlue {
+			e.stats.Global.BlueDrop()
+		}
+		f.Dropped++
+		tin.Dropped++
+		e.qlen--
+		e.bufferUsed -= b.Len
+		if e.bufferUsed < 0 {
+			e.bufferUsed = 0
+		}
+		e.observer.OnEvent(trace.Event{
+			Kind: trace.EvDrop, At: now, Len: b.Len,
+			FlowHash: f.Hash, Tin: uint8(tinIdx), Reason: reason,
+			Sojourn: now - b.EnqueueTS,
+		})
+
+		b = tin.DequeueHead(f)
+		if b == nil {
+			e.queueEmpty(tin, f, now)
+			return nil, nil
+		}
 	}
 
 	e.shaper.Advance(tin, b.AdjustedLen, now, false)
@@ -232,16 +282,32 @@ func (e *Engine) Dequeue(now clock.Timestamp) (*pkt.Buffer, error) {
 	if e.bufferUsed < 0 {
 		e.bufferUsed = 0
 	}
-	if f.QLen == 0 {
-		tin.OnFlowEmpty(f, false)
-	}
-
 	e.stats.Global.Packet(b.Len)
+	tin.SentPackets++
+	tin.SentBytes += uint64(b.Len)
 	e.observer.OnEvent(trace.Event{
 		Kind: trace.EvDeliver, At: now, Len: b.Len,
 		FlowHash: f.Hash, Tin: uint8(tinIdx), Sojourn: now - b.EnqueueTS, Deficit: f.Deficit,
 	})
+	if f.QLen == 0 {
+		e.queueEmpty(tin, f, now)
+	}
 	return b, nil
+}
+
+// queueEmpty updates Cobalt's BLUE state when a flow has no packets left and
+// retires the flow from the DRR rotation. Decaying-flow rotation is W-13; the
+// Cvars state itself is already preserved for a returning flow.
+func (e *Engine) queueEmpty(tin *flowset.Tin, f *flowset.Flow, now clock.Timestamp) {
+	blueQuiet := f.Cvars.QueueEmpty(tin.CParams, now)
+	if blueQuiet && tin.UnresponsiveCount > 0 {
+		tin.UnresponsiveCount--
+	}
+	cvarsActive := f.Cvars.PDrop != 0 || f.Cvars.Count != 0 || now < f.Cvars.DropNext
+	tin.OnFlowEmpty(f, !cvarsActive)
+	e.observer.OnEvent(trace.Event{
+		Kind: trace.EvQueueEmpty, At: now, FlowHash: f.Hash,
+	})
 }
 
 // NextDeadline returns when Runner should call Dequeue again.
@@ -263,6 +329,10 @@ func (e *Engine) Snapshot() stats.Snapshot {
 			continue
 		}
 		s.Tins[i].BacklogBytes = t.TinBacklog
+		s.Tins[i].SentPackets = t.SentPackets
+		s.Tins[i].SentBytes = t.SentBytes
+		s.Tins[i].Dropped = t.Dropped
+		s.Tins[i].ECNMarked = t.ECNMarked
 		s.Tins[i].ActiveSparse = t.SparseCount
 		s.Tins[i].ActiveBulk = t.BulkCount
 		s.Tins[i].ActiveDecaying = t.DecayingCount
@@ -290,6 +360,7 @@ func (e *Engine) Reconfigure(cfg config.Config) error {
 	}
 	params := aqm.Params{}
 	params.Configure(rateBytes, mtu, clock.Timestamp(cfg.Target), clock.Timestamp(cfg.Interval))
+	params.ECN = cfg.ECN
 	for _, t := range e.table.Tins {
 		t.CParams = params
 	}

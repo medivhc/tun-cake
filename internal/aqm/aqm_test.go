@@ -38,10 +38,32 @@ func TestControlLawAndInvSqrt(t *testing.T) {
 	}
 }
 
-func TestShouldDropPlaceholder(t *testing.T) {
-	t.Skip("W-12: AQ-03 ShouldDrop state machine")
+func TestShouldDropStateMachine(t *testing.T) {
+	p := aqm.Params{
+		Interval: clock.Timestamp(100 * time.Millisecond),
+		Target:   clock.Timestamp(5 * time.Millisecond),
+		PInc:     1 << 24,
+		PDec:     1 << 20,
+	}
+	var v aqm.Vars
+	now := clock.Timestamp(6 * time.Millisecond)
+	if action, _ := v.ShouldDrop(p, now, 0, 0, false, nil); action != aqm.ActionDeliver {
+		t.Fatalf("first over-target packet = %d, want deliver", action)
+	}
+	if action, reason := v.ShouldDrop(p, now, 0, 0, false, nil); action != aqm.ActionDrop || reason != aqm.ReasonCongested {
+		t.Fatalf("second packet = %d/%d, want congested drop", action, reason)
+	}
 }
 
-func TestECNPlaceholder(t *testing.T) {
-	t.Skip("W-12: AQ-05b CE idempotence through Cobalt")
+func TestECNMarkDecision(t *testing.T) {
+	p := aqm.Params{
+		Interval: clock.Timestamp(100 * time.Millisecond),
+		Target:   clock.Timestamp(5 * time.Millisecond),
+		ECN:      true,
+	}
+	v := aqm.Vars{Count: 1, RecInvSqrt: aqm.InvSqrt(1), Dropping: true, DropNext: clock.Timestamp(6 * time.Millisecond)}
+	action, reason := v.ShouldDrop(p, clock.Timestamp(6*time.Millisecond), 0, 0, true, nil)
+	if action != aqm.ActionMark || reason != aqm.ReasonNone || !v.ECNMarked {
+		t.Fatalf("ECT packet = %d/%d marked=%v, want mark", action, reason, v.ECNMarked)
+	}
 }
