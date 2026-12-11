@@ -23,7 +23,8 @@ sudo ./tun-cake -run -config /etc/tun-cake/config.json -rate 200000000
   不会静默回退到默认值。
 - 文件里未出现的键保留内置默认值。
 - 文件可以配置一些尚未暴露为 CLI 开关的字段（`overhead`、`mpu`、
-  `batch_size`、`ingress_queue`、`fwmark`、`priority` 等）。
+  `atm_mode`、`memory_limit`、`batch_size`、`ingress_queue`、`fwmark`、
+  `priority`）。
 
 示例文件：[`configs/tun-cake.example.json`](../../configs/tun-cake.example.json)。
 
@@ -37,6 +38,7 @@ sudo ./tun-cake -run -config /etc/tun-cake/config.json -rate 200000000
 | `flow_mode` | string | `FlowMode` | `none\|src\|dst\|hosts\|flows\|dual-src\|dual-dst\|triple` |
 | `tin_mode` | string | `TinMode` | `besteffort\|diffserv3\|diffserv4\|diffserv8\|precedence` |
 | `interval` | duration | `Interval` | 默认 `100ms` |
+| `rtt` | duration | `Interval` | `interval` 的别名；**不要在同一文件同时写两者**（map 遍历顺序不确定） |
 | `target` | duration | `Target` | 默认 `5ms` |
 | `ecn` | bool | `ECN` | 默认 `true` |
 | `wash` | bool | `Wash` | 默认 `false` |
@@ -50,12 +52,14 @@ sudo ./tun-cake -run -config /etc/tun-cake/config.json -rate 200000000
 | `limit` | int | `Limit` | 包数；默认 `10240` |
 | `batch_size` | int | `BatchSize` | 包；默认 `64` |
 | `ingress_queue` | int | `IngressQueue` | 包；默认 `1024` |
-| `seed` | uint | `Seed` | 0=随机；测试建议固定 |
-| `stats_interval` | duration | `StatsInterval` | 默认 `1s` |
+| `seed` | uint | `Seed` | `0`=哈希随机、BLUE PRNG 回退为 `1`；测试建议固定 |
+| `stats_interval` | duration | `StatsInterval` | 默认 `1s`；`0` 时 Runner 回退为 `1s` |
 | `conn_timeout` | duration | `ConnTimeout` | 默认 `30s`；0=不保留空闲连接 |
 
 duration 接受 Go 字符串（`"120ms"`、`"1s"`、`"1m"`）或整数纳秒。为避免
-歧义，生产配置推荐始终使用带单位的字符串。
+歧义，生产配置推荐始终使用带单位的字符串。`rtt` 只是 `interval` 的别名；
+同一个文件里同时出现两者时，最终值取决于 JSON map 的遍历顺序，因此不要
+这样写。
 
 ## 3. 最小示例
 

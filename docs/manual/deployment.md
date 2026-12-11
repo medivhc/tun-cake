@@ -36,8 +36,9 @@
 
 `cmd/tun-cake -run` 目前的 `PacketSource`/`PacketSink` 都指向**同一个 TUN
 设备**（TUN→Engine→TUN 的 bring-up 回环），用于在没有真实出口时联调分类、
-队列与 shaper。生产形态的出口 sink（UDP 封装、raw IP、独立 TUN）属于 W-10/W-15
-的后续工作，见 `internal/linkio` 中的占位实现。
+队列与 shaper。生产形态的出口 sink（UDP 封装、raw IP、独立 TUN）仍属于
+阶段 2 的后续工作，见 `internal/linkio` 中的占位实现；真实 TUN 读写路径可用
+`scripts/e2e-tun.sh` 验证（§7.1）。
 
 > 因此：当前版本可以验证“包能进出、参数能生效”，但**不等于完整的转发网关**。
 
@@ -90,7 +91,8 @@ sudo tun-cake -run \
   -flow triple \
   -tin besteffort \
   -ecn=true \
-  -interval 100ms -target 5ms
+  -interval 100ms -target 5ms \
+  -socket /run/tun-cake.sock
 ```
 
 启动成功时日志会显示（text 格式，字段顺序可能随版本变化）：
@@ -117,7 +119,8 @@ Wants=network-pre.target
 [Service]
 Type=simple
 # TUN 设备需由独立的 networkd/脚本预先创建；本单元只负责进程
-ExecStart=/usr/local/bin/tun-cake -run -tun tun-cake0 -rate 100000000 -flow triple
+ExecStart=/usr/local/bin/tun-cake -run -tun tun-cake0 -rate 100000000 -flow triple \
+  -socket /run/tun-cake.sock -metrics-listen 127.0.0.1:9090
 Restart=on-failure
 RestartSec=2s
 AmbientCapabilities=CAP_NET_ADMIN
@@ -143,7 +146,7 @@ journalctl -u tun-cake -f
 - [ ] 每个方向只启动一个 Engine，避免对同一队列重复整形。
 - [ ] 入口 channel 容量与读协程节奏匹配；过小会持续 `IngressDrops`。
 - [ ] `-rate 0` 表示只做 AQM/DRR、不整形；需要限速时必须显式给 bit/s。
-- [ ] 记录 `-seed`（测试/复现需要；0 表示随机）。
+- [ ] 记录 `-seed`（测试/复现需要；`0` 表示哈希随机，BLUE PRNG 回退为 `1`）。
 - [ ] 需要监控时开启 `-metrics-listen`，并确认 `/healthz`、`/metrics` 可抓取
       （见 [observability.md](observability.md)）。
 
@@ -194,7 +197,7 @@ sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh
 | `E2E_RATE_BITS` | `8000000` | 整形速率，bit/s |
 | `E2E_PACKET_BYTES` | `1200` | 每个 IP 包字节数 |
 | `E2E_INJECT_COUNT` | `2500` | 注入包数 |
-| `E2E_INJECT_PPS` | `1667` | 注入速率；必须高于整形速率 |
+| `E2E_INJECT_PPS` | `1667` | 注入速率；`PPS × PACKET_BYTES × 8` 必须高于整形速率 |
 
 典型输出（本机实测）：
 
