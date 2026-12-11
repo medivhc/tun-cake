@@ -22,6 +22,11 @@ type Runner struct {
 
 	IngressQueue int
 	BatchSize    int
+
+	// OnError, when set, receives source read, dequeue and sink write errors.
+	// It may be called from the reader goroutine, so implementations must be
+	// safe for concurrent use. It must not block the packet path.
+	OnError func(stage string, err error)
 }
 
 // NewRunner builds a Runner with the engine's configuration defaults.
@@ -37,6 +42,13 @@ func NewRunner(e *Engine, src PacketSource, sink PacketSink, clk clock.Clock) *R
 		Pool:         pkt.NewPool(65535),
 		IngressQueue: e.cfg.IngressQueue,
 		BatchSize:    e.cfg.BatchSize,
+	}
+}
+
+// reportError forwards an optional error observation without blocking.
+func (r *Runner) reportError(stage string, err error) {
+	if r != nil && r.OnError != nil {
+		r.OnError(stage, err)
 	}
 }
 
@@ -70,6 +82,7 @@ func (r *Runner) Run(ctx context.Context) error {
 				if errors.Is(err, io.EOF) || errors.Is(err, context.Canceled) {
 					return
 				}
+				r.reportError("source.read", err)
 				select {
 				case errCh <- err:
 				default:
@@ -97,12 +110,14 @@ func (r *Runner) Run(ctx context.Context) error {
 		for i := 0; i < r.BatchSize; i++ {
 			b, err := r.Engine.Dequeue(now)
 			if err != nil {
+				r.reportError("engine.dequeue", err)
 				return err
 			}
 			if b == nil {
 				break
 			}
 			if err := r.Sink.WritePacket(b); err != nil {
+				r.reportError("sink.write", err)
 				r.Pool.Put(b)
 				continue
 			}

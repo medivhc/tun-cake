@@ -1,5 +1,6 @@
 // Package trace records engine events for deterministic tests (design §3.3).
-// Production passes Noop; tests pass a Recorder and assert the event sequence.
+// Tests pass a Recorder and assert the event sequence; production passes Noop
+// or a KitObserver, which forwards the same events to tracekit's NDJSON stream.
 package trace
 
 import (
