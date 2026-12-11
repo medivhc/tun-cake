@@ -1,6 +1,8 @@
 # tun-cake
 Userspace CAKE qdisc (fq_codel+DRR shaper) implemented at the TUN layer
 
+> 第一次使用？先看 [docs/manual/quickstart.md](docs/manual/quickstart.md)。
+
 ## Status and connection tracking
 
 With `-run`, the daemon publishes an immutable engine snapshot over a Unix
@@ -67,9 +69,10 @@ curl -s 127.0.0.1:9090/metrics | head
 curl -s 127.0.0.1:9090/healthz
 ```
 
-`/metrics` exports global/per-tin counters, queue depth, sojourn, classify
-hit ratio and connection counts; `/healthz` returns 503 until the first engine
-snapshot; `/status` returns the same JSON as `tun-cake status -json`. Details
+`/metrics` exports global/per-tin counters, queue depth, classify hit ratio and
+connection counts; the per-tin sojourn fields are currently always `0` (see
+the RUNBOOK). `/healthz` returns 503 until the first engine snapshot;
+`/status` returns the same JSON as `tun-cake status -json`. Details
 and a scrape example are in
 [docs/manual/observability.md](docs/manual/observability.md); configuration
 keys are in
@@ -110,7 +113,7 @@ Flags:
 | flag | default | meaning |
 | --- | --- | --- |
 | `-trace-dir` | `./out` | NDJSON directory; empty string keeps events in memory only |
-| `-trace-level` | `info` | minimum level (`trace`/`debug`/`info`/`warn`/`error`) |
+| `-trace-level` | `info` | minimum level (`trace`/`debug`/`info`/`warn`/`error`/`fatal`) |
 
 Every line carries `trace`, `span` and `parent` ids. The session root span id is
 logged at startup as `msg="trace session started" trace_id=0x...`. Emitted

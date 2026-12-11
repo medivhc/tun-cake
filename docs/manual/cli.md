@@ -24,8 +24,8 @@ tun-cake flows  [flags]      # 别名：connections、conntrack
 | `-target` | duration | `5ms` | 允许的持续 sojourn |
 | `-ecn` | bool | `true` | 对 ECN 可用包标记而非丢弃 |
 | `-wash` | bool | `false` | 入队时清零 DSCP（保留 ECN） |
-| `-limit` | int | `10240` | 包数硬上限 |
-| `-seed` | uint64 | `0` | hash/BLUE 随机种子；0=随机 |
+| `-limit` | int | `10240` | 包数上限；参与 `bufferLimit` 计算，当前未执行溢出丢弃 |
+| `-seed` | uint64 | `0` | hash/BLUE 种子；`0`=哈希随机、BLUE PRNG 回退为 `1` |
 | `-run` | bool | `false` | 打开 TUN 并启动数据面 |
 | `-config` | string | 空 | JSON 配置文件；优先级：默认值 < 文件 < 显式开关 |
 | `-socket` | string | `./out/tun-cake.sock` | 控制 socket；空字符串禁用查询接口 |
@@ -36,9 +36,9 @@ tun-cake flows  [flags]      # 别名：connections、conntrack
 | `-conn-timeout` | duration | `30s` | 空闲连接在表中保留时长；0=不保留空闲项 |
 | `-flow` | enum | `triple` | 流隔离模式，见下 |
 | `-tin` | enum | `besteffort` | Diffserv tin 布局，见下 |
-| `-ack-filter` | enum | `none` | ACK 过滤：`none\|filter\|aggressive` |
+| `-ack-filter` | enum | `none` | ACK 过滤：`none\|filter\|aggressive`（别名见下） |
 | `-trace-dir` | string | `./out` | tracekit NDJSON 目录；空=仅内存 |
-| `-trace-level` | string | `info` | tracekit 最低级别 |
+| `-trace-level` | string | `info` | tracekit 最低级别：`trace\|debug\|info\|warn\|error\|fatal` |
 | `-version` | bool | `false` | 打印版本后退出 |
 
 `-flow` 取值：`none`、`src`、`dst`、`hosts`、`flows`、`dual-src`、`dual-dst`、
@@ -46,6 +46,9 @@ tun-cake flows  [flags]      # 别名：connections、conntrack
 
 `-tin` 取值：`besteffort`（别名 `be`）、`diffserv3`、`diffserv4`、
 `diffserv8`、`precedence`。
+
+`-ack-filter` 取值：`none`（别名 `no-ack-filter`）、`filter`（别名
+`ack-filter`）、`aggressive`（别名 `ack-filter-aggressive`）。默认 `none`。
 
 > `-rate` **只接受整数 bit/s**，不接受 `100mbit` 这类字符串；内部按
 > `RateBits/8` 转为 B/s（与 iproute2 `tc` 一致）。`1..7 bit/s` 会被拒绝。
@@ -133,19 +136,19 @@ tun-cake status
   rate          100.0 Mbit/s
   flow mode     triple
   tin mode      besteffort
-  classify      98.41% hit (hits=1000 misses=16)
+  classify      98.43% hit (hits=1000 misses=16)
   packets       1016 (bytes=1.2 MiB)
   drops         3 (blue=1 overlimit=0 ack=0 buffer=0 ingress=0)
   queues        active=2 flows=5 active_flows=2
 
 tins
 TIN  BACKLOG  SENT  BYTES    DROPS  ACKDROPS  ECN  HIT%    ACTIVE(S/B/D)  AVG DELAY
-0    640 B    1016  1.2 MiB  3      0         7    98.41%  2/0/0          120µs
+0    640 B    1016  1.2 MiB  3      0         7    98.43%  2/0/0          0s
 ```
 
-`status` JSON 顶层字段包括：`version`、`pid`、`uptime_ns`、`config`、
-`global`（全局计数器）、`tins`、`active_queues`、`flow_count`、
-`active_flows`、`classify_hit_rate`。分类命中率定义为
+`status` JSON 顶层字段包括：`version`、`pid`、`started_at`、`uptime_ns`、
+`socket`、`snapshot_at`、`config`、`global`（全局计数器）、`tins`、
+`active_queues`、`flow_count`、`active_flows`、`classify_hit_rate`。分类命中率定义为
 `classify_hits / (classify_hits + classify_misses) * 100`；命中表示包复用了
 已有 flow-table 项，未命中表示新建了一项。
 
@@ -252,15 +255,23 @@ CLI 只负责 qdisc 进程，不负责：
 
 完整步骤见 [deployment.md](deployment.md)。
 
-## 6. 尚未暴露的配置
+## 6. 仅配置文件可设置的字段
 
-`internal/config.Config` 中以下字段已有定义，但**没有对应 CLI 开关**，目前只能
-在代码中设置（或在后续版本增加配置文件）：
+`internal/config.Config` 中以下字段**没有对应 CLI 开关**，但可以在 JSON 配置
+文件中用同名键设置（见 [configuration.md](configuration.md)）：
 
-`fwmark`、`priority`、`overhead`、`mpu`、`atm`、`memlimit`、`batch`、
-`ingress_queue`。
+| JSON 键 | `Config` 字段 | 说明 |
+|---|---|---|
+| `fwmark` | `FwMark` | 模拟 `skb->mark` |
+| `priority` | `Priority` | 模拟 `skb->priority` |
+| `overhead` | `Overhead` | 有符号计费修正字节 |
+| `mpu` | `MPU` | 最小计费包长 |
+| `atm_mode` | `ATMMode` | `none\|atm\|ptm` |
+| `memory_limit` | `MemoryLimit` | 保留字段，当前未参与计算 |
+| `batch_size` | `BatchSize` | 每次 Dequeue 批上限 |
+| `ingress_queue` | `IngressQueue` | 入口 channel 容量 |
 
-字段含义见 [parameters.md](parameters.md)。
+字段含义与实现状态见 [parameters.md](parameters.md)。
 
 ## 7. 性能脚手架
 

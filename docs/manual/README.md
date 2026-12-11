@@ -1,12 +1,13 @@
-# tun-cake 用户手册（骨架）
+# tun-cake 用户手册
 
-> 状态：骨架/进行中。本文档随 W-10..W-15 实现逐节补全。
+> 状态：与 `main` 同步更新；W-15 端到端门禁仍未完成。
 > 设计依据：`docs/DESIGN.md`；部署前请先确认目标版本对应的实现状态。
 
-本手册面向**部署与运维**，不重复算法推导。内容分为三部分：
+本手册面向**部署与运维**，不重复算法推导。内容分为以下几部分：
 
 | 文档 | 内容 | 适用读者 |
 |---|---|---|
+| [quickstart.md](quickstart.md) | 5 分钟构建、真实 TUN 冒烟、观察与下一步 | 第一次使用者 |
 | [deployment.md](deployment.md) | 部署模型、内核/接口前提、systemd 示例、验证与回滚 | 运维、集成 |
 | [cli.md](cli.md) | `tun-cake` 命令行用法、三种典型调用方式、退出码与信号 | 运维、开发 |
 | [configuration.md](configuration.md) | JSON 配置文件、优先级、全部键与运维建议 | 运维、开发 |
@@ -17,7 +18,7 @@
 
 | 能力 | 状态 | 说明 |
 |---|---|---|
-| TUN 打开/读写（W-10） | 进行中 | `tunio`/`engine.Runner` 已接线；见 `internal/tunio` |
+| TUN 打开/读写（W-10） | **已合入 main** | `tunio`/`engine.Runner` 已接线；真实 TUN 冒烟见 `scripts/e2e-tun.sh` |
 | 流分类与 set-assoc hash（W-11） | 已有基础实现 | `internal/classify`、`internal/flowset` |
 | per-flow Cobalt / ECN（W-12） | **已合入 main** | Cobalt 状态机、ECN 标记与 dequeue 丢弃；见 `internal/aqm` |
 | 统计/连接表查询 | 已有 | `tun-cake status` / `tun-cake flows`，见 [cli.md](cli.md) |
@@ -25,13 +26,14 @@
 | HTTP 指标/健康检查 | 已有 | `-metrics-listen`，见 [observability.md](observability.md) |
 | 真实 TUN 冒烟 | 已有 | `scripts/e2e-tun.sh`（netns + UDP 灌流 + shaper 断言） |
 | DRR++ / 精确整形（W-13） | **已合入 main** | sparse/bulk 提升、host-load quantum、shaper 边界 |
-| RTT 自适应 / ACK filter（W-14） | **已实现（w14-rtt）** | per-tin target/interval、dual-src host 计数、ACK filter（默认关闭） |
+| RTT 自适应 / ACK filter（W-14） | **已合入 main** | per-tin target/interval、dual-src host 计数、ACK filter（默认关闭） |
 | 端到端门禁 G1（W-15） | 未开始 | 10k pps、确定性轨迹断言 |
 
-在 DRR++/精确整形与端到端门禁完成前，`-run` 仍只适合开发联调，**不要用于生产转发**。
+在端到端门禁 G1（W-15）完成前，`-run` 仍只适合开发联调，**不要用于生产转发**。
 
 ## 快速索引
 
+- 第一次使用、想尽快跑起来：见 [quickstart.md](quickstart.md)。
 - 只想看有哪些命令行开关：见 [cli.md](cli.md) 的“参数速查”。
 - 准备在主机上挂 TUN：见 [deployment.md](deployment.md) 的“部署检查清单”。
 - 需要确认某个参数的单位（bit/s 还是 B/s）：见 [parameters.md](parameters.md) 的“单位约定”。

@@ -40,11 +40,11 @@
 | `MPU` | — | `0` | 字节 | 最小计费包长 |
 | `ATMMode` | — | `none` | `none\|atm\|ptm` | 计费修正模型 |
 | `ACKFilter` | `-ack-filter` | `none` | `none\|filter\|aggressive` | 已生效；默认关闭，见 §6.1 |
-| `MemoryLimit` | — | `0` | 字节 | 0=自动；**当前未参与计算，保留字段** |
-| `Limit` | `-limit` | `10240` | 包 | 参与 bufferLimit；溢出执行在 W-12/W-13 接入 |
+| `MemoryLimit` | — | `0` | 字节 | 保留字段；`0` 名义上表示自动，但当前未参与任何内存限制 |
+| `Limit` | `-limit` | `10240` | 包 | 参与 `bufferLimit` 计算；当前未执行整表溢出丢弃 |
 | `BatchSize` | — | `64` | 包 | Runner 每次 Dequeue 批上限 |
 | `IngressQueue` | — | `1024` | 包 | 入口 channel 容量；满则丢新包并计数 |
-| `Seed` | `-seed` | `0` | uint64 | 0=随机（当前实现回退为 1） |
+| `Seed` | `-seed` | `0` | uint64 | `0`=哈希随机、BLUE PRNG 回退为 `1`；固定值可复现哈希/BLUE 行为 |
 | `StatsInterval` | `-stats-interval` | `1s` | duration | 控制面快照发布间隔；0 时 Runner 回退为 1s |
 | `ConnTimeout` | `-conn-timeout` | `30s` | duration | 空闲连接保留时长；0=只显示活动连接 |
 
@@ -138,7 +138,9 @@ Timestamp、ECE/CWR 与未知 TCP option 按内核 `cake_ack_filter()` 规则保
 ## 7. 与设计文档的差异（待协调者确认）
 
 1. 设计 §3.2 的 CLI 别名 `rtt` 已注册为 `-interval` 的别名，配置文件也可写
-   `"rtt"`；两者同时出现时以命令行最后一个参数为准。
+   `"rtt"`。CLI 同时给出 `-interval`/`-rtt` 时以最后一个参数为准；配置文件
+   **不要同时写 `interval` 和 `rtt`**，因为 JSON map 遍历顺序不确定。
 2. `MemoryLimit` 字段已定义但尚未参与 bufferLimit 计算。
-3. `Limit`/`bufferLimit` 已计算，Enqueue 的整表溢出策略仍待后续工作项。
+3. `Limit`/`bufferLimit` 已计算，但 Enqueue 的整表溢出/字节上限丢弃尚未接线；
+   因此 `buffer` 计数当前恒为 `0`。
 4. `StatsInterval` 现用于控制面快照发布；`ConnTimeout` 用于连接表空闲保留。

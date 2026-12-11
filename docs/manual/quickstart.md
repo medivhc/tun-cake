@@ -1,0 +1,178 @@
+# 快速上手（Quickstart）
+
+> 目标：5 分钟内完成「构建 → 校验配置 → 真实 TUN 冒烟 → 观察指标」。
+> 适用版本：`0.13.0`（`main@9f392aa`）。生产部署前请继续读
+> [deployment.md](deployment.md) 与 [../RUNBOOK.md](../RUNBOOK.md) 的已知限制。
+
+## 0. 前提
+
+| 项 | 要求 |
+|---|---|
+| 系统 | Linux；`/dev/net/tun` 存在 |
+| 权限 | 打开 TUN、建 netns 需要 root 或 `CAP_NET_ADMIN` |
+| 构建 | Go 1.23.1+（与 `go.mod` 一致） |
+| 冒烟脚本 | `iproute2`、Python 3 |
+| 可选 | `iperf3`（自测吞吐）、`jq`（查看 JSON） |
+
+当前仍是 MVP：**单个 Engine goroutine、单方向优先、TUN 读入后再写回同一个
+TUN**。它是数据面 bring-up/联调形态，不是完整的转发网关；不要把生产流量直接
+压到 `-run` 上。
+
+## 1. 构建
+
+```bash
+git clone https://github.com/medivhc/tun-cake.git
+cd tun-cake
+go build -trimpath -o bin/tun-cake ./cmd/tun-cake
+./bin/tun-cake -version
+```
+
+## 2. 先校验配置（不碰设备）
+
+不加 `-run` 时只打印最终配置，不打开 TUN，也不需要 root：
+
+```bash
+./bin/tun-cake -rate 100000000 -flow triple -tin besteffort
+```
+
+应看到类似输出：
+
+```text
+tun-cake configuration: tun=tun-cake0 mtu=0 rate=100000000bit/s flow=triple tin=besteffort interval=100ms target=5ms ecn=true wash=false fwmark=0x0 priority=0 overhead=0 mpu=0 atm=none ackfilter=none memlimit=0 limit=10240 batch=64 ingress_queue=1024 seed=0 stats_interval=1s conn_timeout=30s
+internal rate: 12500000 B/s (MIN_RATE clamped at 64 B/s)
+control socket: ./out/tun-cake.sock
+metrics listen:
+```
+
+要点：
+
+- `-rate` 单位是 **bit/s**，`0` 表示不限速。写 `100000000` 才是 100 Mbit/s。
+- `-limit` 当前只参与 `bufferLimit` 计算，**不执行溢出丢弃**。
+- `-ack-filter` 默认 `none`；需要时用 `filter` 或 `aggressive`。
+- `tun` 默认 `tun-cake0`，控制 socket 默认 `./out/tun-cake.sock`。
+
+也可以先用 JSON 文件落配置：
+
+```bash
+cat >/tmp/tun-cake.json <<'JSON'
+{
+  "tun": "tun-cake0",
+  "rate_bits": 100000000,
+  "flow_mode": "triple",
+  "tin_mode": "besteffort",
+  "interval": "100ms",
+  "target": "5ms",
+  "ecn": true,
+  "stats_interval": "1s",
+  "conn_timeout": "30s"
+}
+JSON
+
+./bin/tun-cake -config /tmp/tun-cake.json
+```
+
+优先级是 **内置默认值 < JSON 文件 < 显式 CLI 开关**。完整键表见
+[configuration.md](configuration.md)。
+
+## 3. 一条命令跑真实 TUN 冒烟（推荐先做）
+
+`scripts/e2e-tun.sh` 会在**独立 netns** 里创建 TUN、启动守护进程、用 UDP 灌入
+约 2 倍配置速率的流量，并断言交付速率、队列建立/排空和入口不溢出：
+
+```bash
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh
+```
+
+成功时最后一行类似：
+
+```text
+e2e-tun: PASS: shaper honoured the configured rate and the queue drained
+```
+
+它不会改宿主机路由，退出时会清理 netns、TUN、socket 和临时文件。可调参数：
+
+| 环境变量 | 默认 | 说明 |
+|---|---|---|
+| `E2E_RATE_BITS` | `8000000` | 整形速率，bit/s |
+| `E2E_PACKET_BYTES` | `1200` | 每个 IP 包字节数 |
+| `E2E_INJECT_COUNT` | `2500` | 注入包数 |
+| `E2E_INJECT_PPS` | `1667` | 注入速率；字节率需高于整形速率 |
+
+## 4. 手工挂 TUN 并观察
+
+先创建一个临时 TUN（由 systemd-networkd/脚本持久化时不要重复创建）：
+
+```bash
+sudo ip tuntap add dev tun-cake0 mode tun
+sudo ip link set dev tun-cake0 mtu 1500 up
+sudo ip addr add 10.99.0.1/30 dev tun-cake0
+```
+
+前台启动守护进程（终端 1）：
+
+```bash
+sudo ./bin/tun-cake -run \
+  -tun tun-cake0 \
+  -rate 100000000 \
+  -flow triple \
+  -tin besteffort \
+  -ecn=true \
+  -interval 100ms -target 5ms \
+  -socket /run/tun-cake.sock \
+  -metrics-listen 127.0.0.1:9090
+```
+
+> `-socket /run/tun-cake.sock` 需要 `/run` 可写；如果没有权限，省略该开关，
+> 使用默认的 `./out/tun-cake.sock`，并在查询命令里传同样的路径。
+
+另开终端（终端 2）查询：
+
+```bash
+./bin/tun-cake status -socket /run/tun-cake.sock
+./bin/tun-cake flows -active -sort backlog -limit 20 -socket /run/tun-cake.sock
+./bin/tun-cake status -json -socket /run/tun-cake.sock | jq '.config, .global'
+
+curl -fsS 127.0.0.1:9090/healthz
+curl -fsS 127.0.0.1:9090/metrics | grep -E 'tun_cake_(up|packets_total|drops_total|tin_backlog_bytes)'
+```
+
+停止与清理：
+
+```bash
+# 终端 1 按 Ctrl-C，或
+sudo pkill -f 'tun-cake -run'
+sudo ip link del tun-cake0
+```
+
+> 当前 `PacketSink` 写回的是同一个 TUN，适合验证「包能进出、参数能生效」，
+> 不等于完整转发。真实转发/出口 sink 仍属于后续工作。
+
+## 5. 先看哪些指标
+
+| 指标 | 用途 |
+|---|---|
+| `tun_cake_up` | 是否已发布首份快照；启动初期 `0` 正常 |
+| `tun_cake_packets_total` / `tun_cake_bytes_total` | 已交付包/字节 |
+| `tun_cake_drops_total` | AQM/入队错误等聚合丢弃；**不含 `ingress`** |
+| `tun_cake_drop_reasons_total{reason=...}` | `blue\|overlimit\|ack\|buffer\|ingress` |
+| `tun_cake_tin_backlog_bytes` | 每 tin 当前排队字节 |
+| `tun_cake_snapshot_age_seconds` | 快照是否陈旧 |
+
+三个最容易误判的点：
+
+- `ingress` 是入口 channel 满导致的隐性丢包，**不进入 `drops_total`**。
+- `tun_cake_tin_avg_delay_seconds` / `peak` 当前**恒为 0**（Engine 未写入）；
+  用 `backlog_bytes × 8 / rate_bits` 估算引擎内排队。
+- `buffer` 丢弃当前**恒为 0**；`limit` 只计算不执行，不能当内存保护。
+
+更多指标语义、告警阈值和排障决策树见 [observability.md](observability.md) 与
+[../RUNBOOK.md](../RUNBOOK.md)。
+
+## 6. 下一步
+
+- 部署模型、systemd、验证与回滚：[deployment.md](deployment.md)
+- 全部 CLI 开关、`status`/`flows` 字段与退出码：[cli.md](cli.md)
+- JSON 配置键、日志与优先级：[configuration.md](configuration.md)
+- 参数单位、默认值与实现状态：[parameters.md](parameters.md)
+- 指标、告警与故障排查：[observability.md](observability.md)、[../RUNBOOK.md](../RUNBOOK.md)
+- 合成流量基准与基线数字：[../benchmarks.md](../benchmarks.md)

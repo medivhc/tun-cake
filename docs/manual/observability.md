@@ -81,18 +81,20 @@ sudo ./tun-cake -run -metrics-listen 127.0.0.1:9090
 | `tun_cake_classify_hit_ratio` | gauge | — | 命中率 0..1 |
 | `tun_cake_active_queues` | gauge | — | 非空队列数 |
 | `tun_cake_flows` | gauge | `state` | `active\|idle` 连接数 |
-| `tun_cake_tin_sent_packets_total` | counter | `tin` | 每 tin 交付包数 |
-| `tun_cake_tin_sent_bytes_total` | counter | `tin` | 每 tin 交付字节 |
-| `tun_cake_tin_dropped_packets_total` | counter | `tin` | 每 tin 丢弃 |
-| `tun_cake_tin_ecn_marks_total` | counter | `tin` | 每 tin CE 标记 |
+| `tun_cake_tin_sent_packets_total` | gauge | `tin` | 每 tin 交付包数（名字带 `_total`，类型是 gauge） |
+| `tun_cake_tin_sent_bytes_total` | gauge | `tin` | 每 tin 交付字节（名字带 `_total`，类型是 gauge） |
+| `tun_cake_tin_dropped_packets_total` | gauge | `tin` | 每 tin 丢弃（名字带 `_total`，类型是 gauge） |
+| `tun_cake_tin_ecn_marks_total` | gauge | `tin` | 每 tin CE 标记（名字带 `_total`，类型是 gauge） |
 | `tun_cake_tin_backlog_bytes` | gauge | `tin` | 每 tin 排队字节 |
-| `tun_cake_tin_avg_delay_seconds` | gauge | `tin` | 每 tin 平均驻留 |
-| `tun_cake_tin_peak_delay_seconds` | gauge | `tin` | 每 tin 峰值驻留 |
+| `tun_cake_tin_avg_delay_seconds` | gauge | `tin` | 每 tin 平均驻留；**当前恒为 `0`**（Engine 未写入） |
+| `tun_cake_tin_peak_delay_seconds` | gauge | `tin` | 每 tin 峰值驻留；**当前恒为 `0`**（Engine 未写入） |
 | `tun_cake_tin_classify_packets_total` | counter | `tin`,`result` | 每 tin 命中/未命中 |
 | `tun_cake_tin_active_flows` | gauge | `tin`,`state` | `sparse\|bulk\|decaying` |
 
 计数语义与 `status`/`flows` 完全一致：`drops` 是各类丢弃的聚合，
-`drop_reasons_total` 是可归因明细；二者不重复相加。
+`drop_reasons_total` 是可归因明细；二者不重复相加。`ack` 只有在
+`-ack-filter filter|aggressive` 时才可能非 0；`buffer` 当前因 `limit`
+只计算不执行而恒为 0。
 
 ### 2.3 Prometheus 抓取示例
 

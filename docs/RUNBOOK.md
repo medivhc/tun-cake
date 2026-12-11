@@ -1,6 +1,6 @@
 # tun-cake 运维手册（RUNBOOK）
 
-> 适用版本：`0.13.0`（`main@769a646`，含 W-12 Cobalt / W-13 连接表 / P3 运维产品化）
+> 适用版本：`0.13.0`（`main@9f392aa`，含 W-12 Cobalt / W-13 连接表 / W-14 RTT+ACK filter / P3 运维产品化）
 > 面向：部署、值班、故障排查、容量与告警配置
 > 配套文档：[cli.md](manual/cli.md) · [configuration.md](manual/configuration.md) ·
 > [observability.md](manual/observability.md) · [parameters.md](manual/parameters.md) ·
@@ -57,7 +57,7 @@
   `ingress`，不会阻塞 TUN 读。
 - 时间使用单调时钟；指标中的 uptime/snapshot age 使用墙钟。
 
-### 1.2 四个观测通道
+### 1.2 观测通道
 
 | 通道 | 开启方式 | 粒度 | 典型用途 |
 |---|---|---|---|
@@ -142,7 +142,7 @@ scrape_configs:
 | `tun_cake_snapshot_age_seconds` | gauge | — | 最新快照年龄 | 持续增大 = 快照发布停滞 |
 | `tun_cake_packets_total` | counter | — | **已交付**包数 | 不含入队后被 AQM 丢弃的包 |
 | `tun_cake_bytes_total` | counter | — | 已交付线上字节 | 原始 `b.Len`，不是 overhead/MPU 修正后的计费长度 |
-| `tun_cake_drops_total` | counter | — | 引擎丢弃总数 | 主要来自 AQM；也含分类/入队错误路径；**不含 ingress** |
+| `tun_cake_drops_total` | counter | — | 引擎丢弃总数 | 主要来自 AQM；也含分类/入队错误路径和启用后的 ACK filter；**不含 ingress** |
 | `tun_cake_ecn_marks_total` | counter | — | CE 标记总数 | 标记不等于丢弃；需要发送端支持 ECN |
 | `tun_cake_drop_reasons_total` | counter | `reason` | 可归因丢弃/事件 | 见 §2.4；不是所有 reason 都计入 `drops_total` |
 | `tun_cake_classify_packets_total` | counter | `result=hit\|miss` | 流表查找结果 | 命中=复用已有表项；未命中=新建 |
@@ -156,8 +156,8 @@ scrape_configs:
 |---|---|---:|---:|---|
 | `blue` | Dequeue 时 Cobalt/BLUE 判定丢弃 | ✅ | ✅ | 主动 AQM 丢弃；过载时出现是预期行为 |
 | `overlimit` | 队列为空、但全局整形器尚未到期时又收到包 | ❌ | ❌ | 只是“整形门未开”的事件计数；包仍入队。突发/速率偏低时会出现 |
-| `ack` | ACK filter 丢弃 | ✅ | ✅（设计） | **当前 main 尚未接线，恒为 0**；W-14 后再启用 |
-| `buffer` | 超过 buffer/queue 字节上限 | ✅ | ✅（设计） | **当前 main 尚未接线，恒为 0**；`limit` 只计算未执行 |
+| `ack` | ACK filter 丢弃 | ✅ | ✅ | **W-14 已接线**；`ack_filter=none`（默认）时不产生 |
+| `buffer` | 超过 buffer/queue 字节上限 | ✅（设计） | ✅（设计） | **当前未接线，恒为 0**；`limit` 只计算未执行 |
 | `ingress` | Runner 入口 channel 满，读协程丢新包 | ✅ | ❌ | **最重要的隐性丢包**；不计入 `drops_total` |
 
 补充：
@@ -511,6 +511,7 @@ JSON 不支持注释；把所有键列在这里，按需删减。默认值见 §
 | `flow_mode` | string | `triple` | `none\|src\|dst\|hosts\|flows\|dual-src\|dual-dst\|triple` | 流隔离粒度；`triple` 是 CAKE 默认 | `-flow` |
 | `tin_mode` | string | `besteffort` | `besteffort\|diffserv3\|diffserv4\|diffserv8\|precedence` | Diffserv 布局；`besteffort` 只有 1 个 tin | `-tin` |
 | `interval` | duration | `100ms` | `>0` | Cobalt 控制律窗口；Engine 可能自动抬高 | `-interval` |
+| `rtt` | duration | `100ms` | `>0` | `interval` 的别名；**不要与 `interval` 同时写** | `-rtt` |
 | `target` | duration | `5ms` | `>0` 且 `<= interval` | 允许的持续 sojourn；越小越激进 | `-target` |
 | `ecn` | bool | `true` | true/false | true：ECT 包标记 CE 而非丢弃；false：一律丢 | `-ecn` |
 | `wash` | bool | `false` | true/false | 入队清零 DSCP，保留 ECN；不信任上游标记时用 | `-wash` |
@@ -519,14 +520,17 @@ JSON 不支持注释；把所有键列在这里，按需删减。默认值见 §
 | `overhead` | int | `0` | 有符号字节 | 计费修正；TUN 常设 `-14` 或正数；影响整形精度 | — |
 | `mpu` | uint | `0` | 字节 | 最小计费包长；以太网场景常设 `64` | — |
 | `atm_mode` | string | `none` | `none\|atm\|ptm` | ATM/PTM 开销补偿模型 | — |
-| `ack_filter` | string | `none` | `none\|filter\|aggressive` | **W-14 前不生效**；当前不要依赖 | `-ack-filter` |
-| `memory_limit` | uint | `0` | 字节；0=自动 | **保留字段，当前未参与计算** | — |
-| `limit` | int | `10240` | `>0` | 硬包数上限；**当前只用于计算 bufferLimit，未执行溢出丢弃** | `-limit` |
+| `ack_filter` | string | `none` | `none\|filter\|aggressive` | 已生效（W-14）；默认关闭，启用前先观察 `ack` 丢弃与重传 | `-ack-filter` |
+| `memory_limit` | uint | `0` | 字节；`0` 名义上自动 | **保留字段，当前未参与任何内存限制** | — |
+| `limit` | int | `10240` | `>0` | 包数上限；**只参与 bufferLimit 计算，未执行溢出丢弃** | `-limit` |
 | `batch_size` | int | `64` | `>0` | Runner 每次 Dequeue 批上限 | — |
 | `ingress_queue` | int | `1024` | `>0` | 入口 channel 容量；满则丢新包并计 `ingress` | — |
-| `seed` | uint | `0` | uint64 | 0=随机（当前实现回退为 1）；实验建议固定 | `-seed` |
+| `seed` | uint | `0` | uint64 | `0`=哈希随机、BLUE PRNG 回退为 `1`；实验建议固定 | `-seed` |
 | `stats_interval` | duration | `1s` | `>=0` | 快照发布间隔；0 时 Runner 回退 1s；不建议 <200ms | `-stats-interval` |
 | `conn_timeout` | duration | `30s` | `>=0` | 空闲连接保留；0=只显示活动连接 | `-conn-timeout` |
+
+`rtt` 可作为 `interval` 的别名；但**不要在同一个文件里同时写 `interval` 和
+`rtt`**，因为 JSON 对象按 map 遍历，最终值不确定。
 
 不是 JSON 键、只能走 CLI 的运维开关：
 
@@ -754,11 +758,11 @@ sudo systemctl restart tun-cake
 |---|---|---|
 | `limit` / `bufferLimit` | 计算但不执行 | 不能依赖它阻止队列无限增长；监控 backlog 与 RSS |
 | `memory_limit` | 保留字段 | 配置不会改变内存上限 |
-| `ack_filter` | 解析但不接线 | `filter`/`aggressive` 当前不会生效 |
+| `ack_filter` | 已接线（W-14） | 默认 `none`；启用后按 ACK filter 规则丢弃并计入 `ack` |
 | `avg_delay` / `peak_delay` | 未写入 | 指标恒 0；用 backlog/rate 估算 |
 | `tin` 权重/每 tin 速率 | 部分接线 | diffserv4 设了每 tin 速率；不要假设完整 CAKE 调度 |
 | 热更新 | 不支持 | 改配置必须重启 |
-| 真实 TUN pps/RTT | 未在基准覆盖 | 本文吞吐数字来自内存数据面，不是生产容量 |
+| 真实 TUN pps/RTT | 冒烟已覆盖，容量基准有限 | `scripts/e2e-tun.sh` 验证真实 TUN 读写；p99/队列丢弃基准仍需按站点自测 |
 
 ---
 
@@ -868,8 +872,8 @@ curl -fsS 127.0.0.1:9090/metrics | grep -E \
 │  │  ├─ 突发/到达速率 > 配置速率时常见
 │  │  └─ 持续增长 → 检查 rate 是否偏低/入口是否突发
 │  └─ ack / buffer
-│     ├─ 当前 main 恒为 0（未接线）
-│     └─ 若升级后出现，按 ACK filter/队列上限文档处理
+│     ├─ ack：W-14 已接线；默认 ack_filter=none 所以通常为 0
+│     └─ buffer：当前未接线，恒为 0（limit 只计算不执行）
 ├─ drops_total 与 reason 之和不一致
 │  ├─ 分类失败/畸形包/tin 越界/找不到 flow
 │  ├─ 查 -log-level debug 与 tracekit queue.drop/runner.error
@@ -909,8 +913,10 @@ curl -fsS 127.0.0.1:9090/metrics | grep tun_cake_drop_reasons_total
   超出业务 SLO，以及 ECN 是否按预期把丢包转成标记。
 - `overlimit` 不是丢包。它的语义是“队列空但整形器未到期时又来了包”，
   更像“到达节拍与整形节拍不一致”的计数器。
-- `ack`/`buffer` 当前恒 0；不要把 0 当作“没有 ACK 丢包/队列溢出”的证明，
-  因为功能尚未接线。
+- `ack` 在 `-ack-filter none`（默认）时恒 0；启用 `filter`/`aggressive` 后会计入
+  `drops_total`，同时有独立的 `ack_drops`。上线前先在灰度观察重传率。
+- `buffer` 当前恒 0；`limit`/`bufferLimit` 只计算不执行，不能据此判断
+  “没有队列溢出”。监控 backlog 与 RSS。
 
 ### 5.4 队列堆积
 
@@ -1136,16 +1142,13 @@ ExecStart=/usr/local/bin/tun-cake -run \
   -log-format json
 Restart=on-failure
 RestartSec=2s
-RuntimeDirectory=tun-cake
-RuntimeDirectoryMode=0750
 LimitNOFILE=65536
 # TUN 需要 CAP_NET_ADMIN；优先用 AmbientCapabilities，避免整进程 root
 AmbientCapabilities=CAP_NET_ADMIN
 CapabilityBoundingSet=CAP_NET_ADMIN
 NoNewPrivileges=true
-ProtectSystem=strict
+ProtectSystem=full
 ProtectHome=true
-ReadWritePaths=/run/tun-cake /var/lib/tun-cake
 # 如需 trace，在 ExecStart 显式加 -trace-dir /var/lib/tun-cake/trace；
 # 不需要时传 -trace-dir "" 关闭。
 
@@ -1153,8 +1156,10 @@ ReadWritePaths=/run/tun-cake /var/lib/tun-cake
 WantedBy=multi-user.target
 ```
 
-> 上面的 `Environment` 不会自动变成 `-trace-dir`；示例只是提醒把可写目录
-> 规划好。实际启动参数请显式写 `-trace-dir`，或设为空字符串关闭。
+> `-socket /run/tun-cake.sock` 要求 `/run` 可写；示例用 `ProtectSystem=full`
+> 保留 `/run` 的可写性。若改用 `ProtectSystem=strict`，需要把 socket 放进
+> `RuntimeDirectory` 并同步修改所有查询命令的 `-socket` 路径。
+> `-trace-dir` 不会从环境变量自动推导；需要时显式传参，或设为空字符串关闭。
 
 ### 6.3 回滚
 
@@ -1188,13 +1193,14 @@ curl -fsS 127.0.0.1:9090/healthz
 
 ## 7. 已知限制与升级注意
 
-以下限制来自当前 `main@769a646` 的实现，不是配置错误。升级后请重新核对
+以下限制来自当前 `main@9f392aa` 的实现，不是配置错误。升级后请重新核对
 指标语义和本文阈值。
 
 | 限制 | 影响 | 运维建议 |
 |---|---|---|
 | `tun_cake_tin_avg_delay_seconds` / `peak` 恒 0 | 不能直接看引擎内 sojourn | 用 `backlog × 8 / rate_bits` 估算；基准见 `docs/benchmarks.md` |
-| `ack` / `buffer` 丢弃计数未接线 | 指标恒 0 | 不要据此判断“没有 ACK/队列溢出”；关注 backlog/RSS |
+| `buffer` 丢弃计数未接线 | `buffer` 恒 0 | `limit` 只计算不执行；关注 backlog/RSS |
+| `ack` 过滤默认关闭 | 默认 `ack_filter=none`，`ack` 恒 0 | 需要时显式启用并观察重传 |
 | `limit` 只计算不执行 | 队列可能超过预期，内存无硬保护 | 监控 backlog 与 RSS；必要时上游限流 |
 | `memory_limit` 保留字段 | 配置不改变内存上限 | 不要依赖 |
 | `tun_cake_tin_*_total` 以 gauge 暴露 | 类型元数据不严谨 | 仍可按单调递增用 `rate`/`increase`，但不要自动推断 |
@@ -1203,8 +1209,7 @@ curl -fsS 127.0.0.1:9090/healthz
 | `overlimit` 不是丢包 | 容易被误读为丢包 | 看语义：整形门未开事件 |
 | 不支持热更新 | 改配置必须重启 | 维护窗口/滚动重启 |
 | Engine 单 goroutine | 单核瓶颈；高 pps 可能入口丢包 | 监控 CPU/`ingress`；必要时分方向/分实例 |
-| 无真实 TUN 基准 | 文档 pps 不是生产容量 | 上线前用真实 TUN/netns 压测 |
-| W-14 ACK filter 未合 | `ack_filter` 不生效 | 保持 `none`，不要指望它降 ACK 开销 |
+| 真实 TUN 容量基准有限 | 文档 pps 不是生产容量 | 先用 `scripts/e2e-tun.sh` 验证路径，再按站点 netns/真实链路压测 |
 | MVP 单方向优先 | 入方向可能未整形 | 确认部署方向与设计一致 |
 
 ### 升级检查清单
