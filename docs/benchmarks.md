@@ -1,12 +1,15 @@
 # 性能基线：吞吐、时延与抖动
 
 > 更新：2026-12-12 · §1–§10 基线为 `p2-integration-tests`（`110e975`），
-> §11 为 P3 合入前后对比（`110e975` → main `769a646`）。
+> §11 为 P3 合入前后对比（`110e975` → main `769a646`），
+> §12 为 P5 真实 TUN 端到端基线（main `b42e5b1`）。
 > 目的：给 W-15 的 G1 门禁提供**可复现的软件基线**，并把吞吐、时延、抖动一起纳入回归。
 >
-> 本文只测**内存数据面**：合成 IPv4 包 → `engine.Enqueue/Dequeue`，不打开 TUN、
-> 不读墙钟。真实网卡/TUN 的 pps 会低一个量级，不能把本文数字当作生产容量。
-> 真实 TUN 连通的冒烟验证见 [`scripts/e2e-tun.sh`](../scripts/e2e-tun.sh)。
+> §1–§11 测**内存数据面**：合成 IPv4 包 → `engine.Enqueue/Dequeue`，不打开 TUN、
+> 不读墙钟。真实网卡/TUN 的 pps 会低一个量级，不能把 §1–§11 的数字当作生产容量。
+> 真实 TUN 的连通性冒烟见 [`scripts/e2e-tun.sh`](../scripts/e2e-tun.sh)；
+> 真实 TUN 的吞吐 / 单向 p99 / 队列丢弃率见 §12 与
+> [`scripts/bench-tun.sh`](../scripts/bench-tun.sh)。
 
 ## 1. 测量口径
 
@@ -193,6 +196,8 @@ AQM 丢弃/标记，单独观察队列时延。
 ## 10. 后续 TODO
 
 - [x] W-15：netns + 真实 TUN 冒烟（`scripts/e2e-tun.sh`，断言整形速率/排队/排空）
+- [x] P5：真实 TUN 吞吐 / 单向 p99 / 队列丢弃率（`scripts/bench-tun.sh`，见 §12）
+- [ ] 强制 `limit`（packet 上限）后再复测过载 p99 与 backlog（当前会持续增长）
 - [ ] `benchstat` 基线与 CI 阈值（`ns/op`、`virtual_pps`、allocs/op）
 - [ ] 64k 流规模下的哈希冲突与流表内存
 - [ ] 多 tin（diffserv4）权重与 ACK filter 开启后的成本
@@ -286,3 +291,124 @@ W-13 的连接跟踪复用了 CAKE 流表，因此仍需要确认每包成本没
   2. Burst 场景 p50 +27.8 µs，尾部不变。
 - 真实 TUN 冒烟（`scripts/e2e-tun.sh`）在 8 Mbit/s 下测得 1,000,471 B/s
   （配置 1,000,000 B/s，+0.05%），说明 Runner → TUN 写回链路没有引入额外限速。
+
+## 12. 真实 TUN 端到端：吞吐 / p99 / 队列丢弃（P5）
+
+§1–§11 是内存数据面。本节在真实 TUN 上测量**用户态 daemon 的转发吞吐、单向
+时延和队列丢弃率**，回答“数字面之外，Runner + TUN I/O 还能跑多快、排队多久、
+丢多少”。所有数字都可由 `scripts/bench-tun.sh` 重新生成。
+
+### 12.1 环境与拓扑
+
+| 项 | 值 |
+|---|---|
+| 主机 | 12th Gen Intel(R) Core(TM) i7-12700，20 逻辑核，31 GiB RAM |
+| 内核 | Linux 5.15.0-139-generic / amd64 |
+| Go | go1.23.1 |
+| iperf3 | 3.7 (cJSON 1.5.2) |
+| 工具 | iproute2-ss200127，Python 3，`/dev/net/tun` |
+| 基线 | `origin/main` `b42e5b1`（P5 分支 `p5-bench`） |
+| 运行方式 | root + 独立 netns；3 次重复，表中为**中位数** |
+
+拓扑（全部在一次性 network namespace 内，不碰宿主路由）：
+
+```text
+ns A（发送端 + TUN + daemon）                    ns B（接收端）
+  tunbench / iperf3
+        │  route 10.99.1.2/32 dev TUN
+        ▼
+  TUN 10.99.0.1/24 ── read ──► tun-cake ── write ──► TUN
+        │                                          │
+        └── iif=TUN, table 200 ──► veth 10.99.1.1/24 ──► veth 10.99.1.2/24
+```
+
+要点：
+
+- A → B 的正向流量必须经过 TUN 和 tun-cake；写回 TUN 的包以 `iif=TUN` 重新进入
+  协议栈，由策略路由送到 veth。B → A 的反向流量直接走 veth，因此只有**单方向**
+  被整形，TCP 控制/ACK 不会被自己挡住。
+- A 侧开启 `ip_forward`、关闭 `rp_filter`、开启 `accept_local`；否则写回 TUN 的
+  包会被源地址校验丢弃。
+- daemon 参数：`-interval 100ms -target 5ms -ecn=false`；配置
+  `ingress_queue=32768, limit=10240, batch_size=64`。除“不限速”场景外 AQM 开启。
+- 吞吐场景用 `iperf3 -u -b <offer> -l 1200 -t 6`，时延场景用
+  `scripts/tunbench`（2 s 预热 + 10 s 测量，时间戳写在 UDP 载荷里）。
+
+### 12.2 吞吐（UDP 1200 B，6 s，3 次中位数）
+
+| 整形速率 | 提供速率 | 实际交付 | 队列丢弃 | 端到端 loss | 结束时 backlog |
+|---:|---:|---:|---:|---:|---:|
+| 10 Mbit | 15 Mbit | **9.70 Mbit** | 13.31% | 13.31% | 2.8 MB |
+| 100 Mbit | 150 Mbit | **97.00 Mbit** | 1.56% | 1.56% | 38.9 MB |
+| 500 Mbit | 625 Mbit | **485.0 Mbit** | 0.320% | 0.320% | 98.0 MB |
+| 1000 Mbit | 1250 Mbit | **969.3 Mbit** | 0.160% | 0.230% | 208.0 MB |
+| 不限速 | 2000 Mbit | **1985.4 Mbit** | 0% | 0% | 0 |
+
+- “实际交付”取 iperf3 **服务端**每个 1 s 区间的 `bytes/seconds` 汇总；
+  `iperf 3.7` 的 UDP 服务端 JSON 在 `end.sum` 里 `bytes=0`，不能用。
+- “队列丢弃”是 tun-cake `drops / (packets + drops)` 的前后快照差，
+  只统计 AQM/整形器丢弃；“端到端 loss”是服务端按序列号看到的 gap。
+- 整形后的交付速率比配置低约 **3%**，来源是 6 s 窗口内的启动爬坡和结束时仍在
+  队列里的 backlog；服务端逐秒区间稳定在配置速率附近（例如 10 Mbit 场景的
+  1 s 区间为 9.36/9.77/9.77 Mbit）。
+- 不限速时单 Engine goroutine 在此主机上约 **2.0 Gbit/s @ 1200 B**
+  （约 203 kpps），这是本次环境的用户态转发上限，不是生产容量。
+
+### 12.3 单向 p99 时延与丢弃（10 s，3 次中位数）
+
+| 场景 | 提供 | 接收 | p50 | p90 | p99 | max | 队列丢弃 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 10 Mbit 轻载，1 流 | 8 Mbit | 8.00 Mbit | 0.066 ms | 0.149 ms | **0.241 ms** | 2.42 ms | 0% |
+| 10 Mbit 过载，1 流 | 15 Mbit | 10.00 Mbit | 1504 ms | 1616 ms | **1621 ms** | 1621 ms | 25.4% |
+| 100 Mbit 轻载，8 流 | 80 Mbit | 80.00 Mbit | 1.226 ms | 1.334 ms | **2.415 ms** | 4.28 ms | 0% |
+| 100 Mbit 过载，8 流 | 150 Mbit | 99.92 Mbit | 1827 ms | 2052 ms | **2078 ms** | 2079 ms | 22.0% |
+
+- 轻载：10 Mbit 单流 p99 约 **0.24 ms**；100 Mbit / 8 流 p99 约 **2.4 ms**，
+  且没有队列丢弃。这里的 1–2 ms 主要是多流排队和 1200 B 串行化，不是 AQM。
+- 过载：提供的流量是整形速率的 1.5 倍，但 AQM 丢弃率只有 **22–25%**，
+  低于把 1.5× 压回 1× 所需的 33%，因此队列持续增长；p99 由**驻留队列**主导，
+  达到 1.6–2.1 s。这个数字反映的是当前 MVP 的排队行为，不是 CAKE/Cobalt
+  调参后的稳态目标。
+- 过载 p99 的重复间波动：10 Mbit 场景 1.60–1.62 s；100 Mbit 场景
+  2.06–3.76 s（一次运行在 10 s 内积压更多）。轻载 p99 很稳定，个别重复出现
+  单包 >7 ms 的尾点（表中取中位数）。
+
+### 12.4 结论与限制
+
+- **吞吐**：真实 TUN 单方向、1200 B UDP，整形路径能稳定交付配置速率的
+  ~97%；不限速上限约 2.0 Gbit/s。相对 G1 的 10k pps 仍有约 20 倍余量。
+- **时延**：轻载 p99 在亚毫秒到 2.4 ms；一旦过载，p99 由队列积压决定。
+- **丢弃**：整形/AQM 路径有真实丢弃计数，可与 iperf 的序列号 loss 交叉验证；
+  本次 `ingress_drops=0`，说明瓶颈在 AQM/队列而不是 Runner 入口 channel。
+- **已知限制（必须与数字一起读）**：
+  1. `limit` 目前**只计算不执行**，过载时 backlog 可增长到数百 MB；p99 随测试
+     时长增长，不是稳态 AQM 时延。这是 §9 已知限制在真实 TUN 上的直接体现。
+  2. 仍为单 Engine goroutine、单方向；不限速 2.0 Gbit/s 是本次宿主的用户态
+     上限，换 CPU/包长会变。
+  3. `avg_delay`/`peak_delay` 指标尚未接线，本节时延全部来自 `tunbench` 的
+     用户态收发时间戳，包含两端调度与 socket 开销。
+  4. `drop%` 是 daemon 的 `drops/(packets+drops)`，`loss%` 是 iperf3 服务端在
+     已观察序列内的 gap；测试结束时仍在队列里、或服务端退出后才写出的包不会
+     进入 `loss%`。两者口径不同，不应混用。
+  5. 共享开发机；表中用 3 次中位数，并给出过载尾部的重复间范围。
+  6. ECN 关闭（`-ecn=false`），本节只覆盖丢包路径；ECN 标记路径见 §5。
+  7. 吞吐与时延都用 UDP；TCP 的拥塞控制/重传行为未纳入本次测量。
+
+### 12.5 复现
+
+```sh
+# 默认：3 次重复，吞吐 6 s，时延 10 s；需要 root、iperf3、Go
+sudo BENCH_REPEATS=3 BENCH_DURATION=6 BENCH_LAT_DURATION=10 \
+  scripts/bench-tun.sh
+
+# 保留原始 results.jsonl、每个场景的 before/after 快照和 iperf/tunbench JSON
+sudo KEEP=1 BENCH_REPEATS=3 scripts/bench-tun.sh
+
+# 复用已构建的二进制，避免每次 go build
+sudo TUNCAKE_BIN=/usr/local/bin/tun-cake scripts/bench-tun.sh
+```
+
+可调环境变量：`BENCH_REPEATS`、`BENCH_DURATION`、`BENCH_LAT_DURATION`、
+`BENCH_PACKET_SIZE`、`BENCH_IPERF_PORT`、`KEEP`、`TUNCAKE_BIN`。
+`KEEP=1` 时脚本会打印工作目录，其中 `summary.md` 是本节表格的原始来源，
+`results.jsonl` 是逐次运行的机器可读结果。
