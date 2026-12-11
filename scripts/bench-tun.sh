@@ -18,6 +18,7 @@
 #
 # Environment:
 #   TUNCAKE_BIN       existing binary (default: build ./cmd/tun-cake)
+#   TUNBENCH_BIN      existing tunbench binary (default: build ./scripts/tunbench)
 #   BENCH_REPEATS     repetitions per scenario, median is reported (default 3)
 #   BENCH_DURATION    iperf3 measurement seconds (default 6)
 #   BENCH_LAT_DURATION tunbench measurement seconds (default 10)
@@ -25,7 +26,8 @@
 #   BENCH_IPERF_PORT  iperf3 server port (default 5201)
 #   KEEP=1            keep the work directory (raw JSON, logs, summary)
 #
-# Requirements: Linux, root/CAP_NET_ADMIN, iproute2, iperf3, python3, Go.
+# Requirements: Linux, root/CAP_NET_ADMIN, iproute2, iperf3, python3, and Go
+# unless both TUNCAKE_BIN and TUNBENCH_BIN point at existing binaries.
 set -euo pipefail
 
 log() { printf 'bench-tun: %s\n' "$*"; }
@@ -56,7 +58,7 @@ LOG="$WORK/daemon.log"
 RESULTS="$WORK/results.jsonl"
 SUMMARY="$WORK/summary.md"
 BIN=${TUNCAKE_BIN:-}
-TUNBENCH="$WORK/tunbench"
+TUNBENCH=${TUNBENCH_BIN:-}
 DPID=""
 SPID=""
 RPID=""
@@ -206,8 +208,13 @@ build_binaries() {
   [ -x "$BIN" ] || die "TUNCAKE_BIN is not executable: $BIN"
   BIN_BYTES=$(stat -c %s "$BIN")
   log "daemon binary: $BIN ($BIN_BYTES bytes)"
-  [ -n "$GO" ] || die "no Go toolchain to build scripts/tunbench"
-  (cd "$ROOT" && "$GO" build -o "$TUNBENCH" ./scripts/tunbench)
+  if [ -z "$TUNBENCH" ]; then
+    TUNBENCH="$WORK/tunbench"
+    [ -n "$GO" ] || die "no Go toolchain to build scripts/tunbench (set TUNBENCH_BIN)"
+    (cd "$ROOT" && "$GO" build -o "$TUNBENCH" ./scripts/tunbench)
+  fi
+  [ -x "$TUNBENCH" ] || die "TUNBENCH_BIN is not executable: $TUNBENCH"
+  log "tunbench binary: $TUNBENCH ($(stat -c %s "$TUNBENCH") bytes)"
 }
 
 run_iperf() {

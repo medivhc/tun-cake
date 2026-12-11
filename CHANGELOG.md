@@ -43,7 +43,10 @@ release packaging added by P7.
 - **Release packaging**
   - `CHANGELOG.md` and `scripts/release.sh`.
   - Static `linux/amd64` and `linux/arm64` tarballs with `SHA256SUMS` and a
-    `release-manifest.txt` containing version, commit and Go version.
+    `release-manifest.txt` containing version, commit and Go version. Each
+    tarball ships both `bin/tun-cake` and `bin/tunbench`, the full docs tree,
+    and the `e2e-tun.sh` / `bench-tun.sh` scripts so smoke tests and benchmarks
+    run without a Go toolchain.
 
 ### Changed
 

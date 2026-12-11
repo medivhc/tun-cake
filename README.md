@@ -121,12 +121,23 @@ scripts/release.sh
 # dist/SHA256SUMS, dist/release-manifest.txt
 ```
 
-Each tarball contains `bin/tun-cake`, `README.md`, `CHANGELOG.md`, the user
-manual, example configs and `scripts/e2e-tun.sh`. The version is injected at
-build time (`-ldflags "-X main.version=..."`) and reported by
-`tun-cake -version` and the control-plane `/status`. Set `VERSION`, `TARGETS`
-or `OUT` to override the defaults. Release artifacts are not committed; the
-manifest records the commit, Go version and SHA-256 of every tarball.
+Each tarball contains `bin/tun-cake`, `bin/tunbench`, `README.md`,
+`CHANGELOG.md`, the full `docs/` tree, example configs, and
+`scripts/{e2e-tun,bench-tun}.sh`. The version is injected at build time
+(`-ldflags "-X main.version=..."`) and reported by `tun-cake -version` and the
+control-plane `/status`. Set `VERSION`, `TARGETS` or `OUT` to override the
+defaults. Release artifacts are not committed; the manifest records the commit,
+Go version and SHA-256 of every tarball.
+
+Run the packaged smoke and benchmark scripts without a Go toolchain:
+
+```bash
+tar -xzf dist/tun-cake-1.0.0-linux-amd64.tar.gz
+cd tun-cake-1.0.0-linux-amd64
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake TUNBENCH_BIN=$PWD/bin/tunbench \
+  BENCH_REPEATS=3 scripts/bench-tun.sh
+```
 
 ## Tracing
 

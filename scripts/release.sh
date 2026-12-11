@@ -6,8 +6,9 @@
 #   SHA256SUMS
 #   release-manifest.txt
 #
-# Each tarball contains the static binary, README/CHANGELOG, the manual and
-# example configs, plus the real-TUN smoke script.
+# Each tarball contains the static daemon and tunbench binaries, README/
+# CHANGELOG, the full docs tree, example configs, and the real-TUN smoke and
+# benchmark scripts.
 #
 # Usage:
 #   scripts/release.sh                       # build linux/amd64 + linux/arm64
@@ -49,13 +50,13 @@ STAGE="$OUT/stage"
 rm -rf "$STAGE"
 mkdir -p "$STAGE" "$OUT"
 
-# Shared payload for every target.
-mkdir -p "$STAGE/share/docs" "$STAGE/share/configs"
+# Shared payload for every target. Ship the full docs tree so the README's
+# RUNBOOK/benchmark links resolve inside the tarball.
+mkdir -p "$STAGE/share/docs" "$STAGE/share/configs" "$STAGE/share/scripts"
 cp "$ROOT/README.md" "$ROOT/CHANGELOG.md" "$STAGE/share/"
-cp -r "$ROOT/docs/manual" "$STAGE/share/docs/manual"
+cp -r "$ROOT/docs/." "$STAGE/share/docs/"
 cp -r "$ROOT/configs/." "$STAGE/share/configs/"
-mkdir -p "$STAGE/share/scripts"
-cp "$ROOT/scripts/e2e-tun.sh" "$STAGE/share/scripts/"
+cp "$ROOT/scripts/e2e-tun.sh" "$ROOT/scripts/bench-tun.sh" "$STAGE/share/scripts/"
 
 TARBALLS=()
 for target in $TARGETS; do
@@ -73,6 +74,8 @@ for target in $TARGETS; do
     CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" "$GO" build \
       -trimpath -ldflags "-s -w -X main.version=$VERSION" \
       -o "$dir/bin/tun-cake" ./cmd/tun-cake
+    CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" "$GO" build \
+      -trimpath -ldflags "-s -w" -o "$dir/bin/tunbench" ./scripts/tunbench
   )
   cp -r "$STAGE/share/." "$dir/"
 

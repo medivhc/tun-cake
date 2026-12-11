@@ -457,7 +457,8 @@ sudo TUNCAKE_BIN=/usr/local/bin/tun-cake scripts/bench-tun.sh
 ```
 
 可调环境变量：`BENCH_REPEATS`、`BENCH_DURATION`、`BENCH_LAT_DURATION`、
-`BENCH_PACKET_SIZE`、`BENCH_IPERF_PORT`、`KEEP`、`TUNCAKE_BIN`。
+`BENCH_PACKET_SIZE`、`BENCH_IPERF_PORT`、`KEEP`、`TUNCAKE_BIN`、
+`TUNBENCH_BIN`（release tarball 里两者都已提供，可完全跳过 Go 构建）。
 `KEEP=1` 时脚本会打印工作目录，其中 `summary.md` 是本节表格的原始来源，
 `results.jsonl` 是逐次运行的机器可读结果（含 `base_rss_kb` / `end_rss_kb` /
 `peak_rss_kb`）。脚本还会打印 daemon 二进制字节数；§12.4 的 RSS 直接取自
