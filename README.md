@@ -97,6 +97,18 @@ The host routing table is untouched and everything is removed on exit. See
 [docs/manual/deployment.md](docs/manual/deployment.md#71-真实-tun-冒烟脚本) for
 the assertion details and tunables.
 
+For throughput, one-way p99 latency and queue-drop measurements on the same
+kind of TUN + veth topology, use the benchmark script:
+
+```bash
+sudo BENCH_REPEATS=3 BENCH_DURATION=6 BENCH_LAT_DURATION=10 \
+  scripts/bench-tun.sh
+```
+
+It uses iperf3 for throughput and `scripts/tunbench` for timestamped UDP
+latency, and reports medians from the daemon's `/status` counters. Results and
+caveats live in [docs/benchmarks.md](docs/benchmarks.md) §12.
+
 ## Tracing
 
 The daemon wires the fleet-wide [`tracekit`](https://github.com/medivhc/tracekit)
