@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -44,6 +45,21 @@ func TestValidateRejectsBadTargetAndRate(t *testing.T) {
 	c.RateBits = 1
 	if err := c.Validate(); err == nil {
 		t.Fatal("expected truncating rate error")
+	}
+	c = config.Default()
+	c.ConnTimeout = -time.Second
+	if err := c.Validate(); err == nil {
+		t.Fatal("expected negative connection timeout error")
+	}
+}
+
+func TestConnTimeoutDefaults(t *testing.T) {
+	c := config.Default()
+	if c.ConnTimeout != 30*time.Second {
+		t.Fatalf("ConnTimeout = %s", c.ConnTimeout)
+	}
+	if !strings.Contains(c.String(), "conn_timeout=30s") {
+		t.Fatalf("config string misses conn_timeout: %s", c)
 	}
 }
 

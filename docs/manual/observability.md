@@ -1,0 +1,125 @@
+# 日志与指标（运维）
+
+本文说明**进程日志**和**只读指标端点**。连接级查询（`status` / `flows`）见
+[cli.md](cli.md)。
+
+## 1. 日志
+
+日志使用 Go 标准库 `log/slog`，默认写 stderr，不引入额外依赖。
+
+| 开关 | 默认 | 取值 |
+|---|---|---|
+| `-log-level` | `info` | `debug\|info\|warn\|error` |
+| `-log-format` | `text` | `text\|json` |
+
+排障时用 `-log-level debug`；接入日志平台时用 `-log-format json`。级别或格式
+非法会在启动时直接失败，避免拼写错误静默生效。
+
+```bash
+# 人类可读
+sudo ./tun-cake -run -log-level debug
+
+# JSON，便于 fluent-bit / vector / journald 采集
+sudo ./tun-cake -run -log-format json -log-level info
+```
+
+稳定的日志消息：
+
+| msg | 级别 | 关键字段 | 含义 |
+|---|---|---|---|
+| `config loaded` | info | `path` | 已加载配置文件 |
+| `attached` | info | `tun`, `mtu`, `rate_bits` | TUN 已打开 |
+| `control socket ready` | info | `path` | Unix 控制面就绪 |
+| `metrics listener ready` | info | `addr` | HTTP 指标端点就绪（`addr` 为实际监听地址） |
+| `runner error` | error | `stage`, `err` | TUN 读/写或出队失败 |
+| `control server` | error | `err` | 控制面 accept 失败 |
+| `metrics server` | error | `err` | HTTP 退出/监听失败 |
+
+tracekit 的 NDJSON 事件（`queue.*`、`session.*` 等）与进程日志是两条独立
+通道，见 [README](../../README.md#tracing)。
+
+## 2. HTTP 指标端点
+
+`-metrics-listen` 为空时禁用；需要时绑定一个本地地址：
+
+```bash
+sudo ./tun-cake -run -metrics-listen 127.0.0.1:9090
+```
+
+| 路径 | 内容 |
+|---|---|
+| `GET /metrics` | Prometheus text exposition（`text/plain; version=0.0.4`） |
+| `GET /healthz` | 首份快照发布后返回 `200 ok`，此前 `503` |
+| `GET /status` | 与 `tun-cake status -json` 相同的 JSON 对象 |
+
+只允许 `GET`/`HEAD`，其他方法返回 `405` 并带 `Allow: GET, HEAD`。端点只读
+最新快照，不进入数据面 goroutine。**默认不开启**；开启时建议只绑
+`127.0.0.1` 或内网地址，不要直接暴露到公网。
+
+### 2.1 健康检查语义
+
+- `/healthz` 的 `503` 表示引擎还**没有发布第一份快照**（刚启动，或
+  `stats_interval` 过长），不是进程存活探针的替代品。
+- `tun_cake_up` 与 `/healthz` 同步：有快照为 `1`，否则为 `0`。
+- `tun_cake_snapshot_age_seconds` 可判断指标是否陈旧；持续增大说明引擎
+  快照发布停滞。
+
+### 2.2 指标清单
+
+| 指标 | 类型 | 标签 | 说明 |
+|---|---|---|---|
+| `tun_cake_build_info` | gauge | `version` | 恒为 `1`，用于版本关联 |
+| `tun_cake_up` | gauge | — | 是否已有快照 |
+| `tun_cake_uptime_seconds` | gauge | — | 进程运行时间 |
+| `tun_cake_snapshot_age_seconds` | gauge | — | 最新快照年龄 |
+| `tun_cake_packets_total` | counter | — | 已交付包数 |
+| `tun_cake_bytes_total` | counter | — | 已交付线上字节 |
+| `tun_cake_drops_total` | counter | — | AQM/队列丢弃总数 |
+| `tun_cake_ecn_marks_total` | counter | — | CE 标记总数 |
+| `tun_cake_drop_reasons_total` | counter | `reason` | `blue\|overlimit\|ack\|buffer\|ingress` |
+| `tun_cake_classify_packets_total` | counter | `result` | `hit\|miss` |
+| `tun_cake_classify_hit_ratio` | gauge | — | 命中率 0..1 |
+| `tun_cake_active_queues` | gauge | — | 非空队列数 |
+| `tun_cake_flows` | gauge | `state` | `active\|idle` 连接数 |
+| `tun_cake_tin_sent_packets_total` | counter | `tin` | 每 tin 交付包数 |
+| `tun_cake_tin_sent_bytes_total` | counter | `tin` | 每 tin 交付字节 |
+| `tun_cake_tin_dropped_packets_total` | counter | `tin` | 每 tin 丢弃 |
+| `tun_cake_tin_ecn_marks_total` | counter | `tin` | 每 tin CE 标记 |
+| `tun_cake_tin_backlog_bytes` | gauge | `tin` | 每 tin 排队字节 |
+| `tun_cake_tin_avg_delay_seconds` | gauge | `tin` | 每 tin 平均驻留 |
+| `tun_cake_tin_peak_delay_seconds` | gauge | `tin` | 每 tin 峰值驻留 |
+| `tun_cake_tin_classify_packets_total` | counter | `tin`,`result` | 每 tin 命中/未命中 |
+| `tun_cake_tin_active_flows` | gauge | `tin`,`state` | `sparse\|bulk\|decaying` |
+
+计数语义与 `status`/`flows` 完全一致：`drops` 是各类丢弃的聚合，
+`drop_reasons_total` 是可归因明细；二者不重复相加。
+
+### 2.3 Prometheus 抓取示例
+
+```yaml
+scrape_configs:
+  - job_name: tun-cake
+    scrape_interval: 5s
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+```
+
+可用告警起点：
+
+```promql
+# 5 分钟内没有成功发布快照
+time() - tun_cake_snapshot_age_seconds > 30
+# 丢弃率显著升高
+rate(tun_cake_drops_total[1m]) > 100
+# 某 tin 队列持续积压
+tun_cake_tin_backlog_bytes > 1e6
+```
+
+## 3. 与 tracekit 的分工
+
+| 通道 | 粒度 | 用途 |
+|---|---|---|
+| 进程日志 | 生命周期/错误 | 运维排障、服务日志 |
+| tracekit NDJSON | 每包事件 | 单包轨迹、AQM 状态复现 |
+| `/metrics` | 聚合计数 | 长期监控、告警 |
+| `status`/`flows` | 聚合 + 连接级快照 | 人工查询、脚本 |

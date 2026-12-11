@@ -1,0 +1,30 @@
+{
+  "tun": "tun-cake0",
+  "mtu": 1500,
+  "rate_bits": 100000000,
+
+  "flow_mode": "triple",
+  "tin_mode": "besteffort",
+
+  "interval": "100ms",
+  "target": "5ms",
+
+  "ecn": true,
+  "wash": false,
+  "fwmark": 0,
+  "priority": 0,
+
+  "overhead": -14,
+  "mpu": 64,
+  "atm_mode": "none",
+  "ack_filter": "none",
+
+  "memory_limit": 0,
+  "limit": 10240,
+  "batch_size": 64,
+  "ingress_queue": 1024,
+
+  "seed": 0,
+  "stats_interval": "1s",
+  "conn_timeout": "30s"
+}

@@ -93,4 +93,18 @@ func TestHarnessShaped(t *testing.T) {
 	if res.Snapshot.Global.Packets != 10 {
 		t.Fatalf("engine packets = %d", res.Snapshot.Global.Packets)
 	}
+	// All packets arrive at t=0, so sojourn grows by exactly one serialization
+	// time (100ms) per packet.
+	if res.Latency.Samples != 10 {
+		t.Fatalf("latency samples = %d, want 10", res.Latency.Samples)
+	}
+	if res.Latency.P99 == 0 || res.Latency.Max <= 0 {
+		t.Fatalf("latency = %+v", res.Latency)
+	}
+	if res.Latency.Max > res.VirtualSpan {
+		t.Fatalf("max sojourn %s exceeds virtual span %s", res.Latency.Max, res.VirtualSpan)
+	}
+	if got, want := res.Latency.JitterP50, 100*time.Millisecond; got != want {
+		t.Fatalf("jitter p50 = %s, want %s", got, want)
+	}
 }

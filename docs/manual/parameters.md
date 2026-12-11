@@ -18,7 +18,10 @@
 
 ## 2. Config 字段总表
 
-“CLI”列：✅ 表示有对应开关；— 表示仅代码/后续配置。
+“CLI”列：✅/具体开关表示有对应命令行开关；`—` 表示没有 CLI 开关，但自 p3
+起都可以在 JSON 配置文件中用同名键设置（见
+[configuration.md](configuration.md)）。配置文件优先级高于内置默认值、低于
+显式 CLI 开关。
 
 | 字段 | CLI | 默认 | 单位/取值 | 说明与状态 |
 |---|---|---|---|---|
@@ -29,7 +32,7 @@
 | `TinMode` | `-tin` | `besteffort` | 枚举 | 见 §3.2 |
 | `Interval` | `-interval` | `100ms` | duration | Cobalt 控制律窗口；必须 >0 |
 | `Target` | `-target` | `5ms` | duration | 必须 >0 且 ≤ Interval |
-| `ECN` | `-ecn` | `true` | bool | ECN 标记；W-12 完成前未生效 |
+| `ECN` | `-ecn` | `true` | bool | ECN 标记；W-12 已接入 Cobalt |
 | `Wash` | `-wash` | `false` | bool | 清零包内 DSCP、保留 ECN |
 | `FwMark` | — | `0` | uint32 | 模拟 skb mark；0=按 DSCP |
 | `Priority` | — | `0` | uint32 | 模拟 skb priority；低 16 位为 minor |
@@ -42,7 +45,8 @@
 | `BatchSize` | — | `64` | 包 | Runner 每次 Dequeue 批上限 |
 | `IngressQueue` | — | `1024` | 包 | 入口 channel 容量；满则丢新包并计数 |
 | `Seed` | `-seed` | `0` | uint64 | 0=随机（当前实现回退为 1） |
-| `StatsInterval` | — | `1s` | duration | 预留，当前未使用 |
+| `StatsInterval` | `-stats-interval` | `1s` | duration | 控制面快照发布间隔；0 时 Runner 回退为 1s |
+| `ConnTimeout` | `-conn-timeout` | `30s` | duration | 空闲连接保留时长；0=只显示活动连接 |
 
 ## 3. 枚举取值
 
@@ -97,6 +101,7 @@
 | `FlowMode`/`TinMode`/`ATMMode`/`ACKFilter` 越界 | 拒绝 |
 | `Limit`/`BatchSize`/`IngressQueue` ≤ 0 | 拒绝 |
 | `StatsInterval < 0` | 拒绝 |
+| `ConnTimeout < 0` | 拒绝 |
 | `0 < RateBits < 512` | **接受**，shaper 按 64 B/s 钳制 |
 
 ## 6. 调参速查
@@ -113,6 +118,6 @@
 ## 7. 与设计文档的差异（待协调者确认）
 
 1. 设计 §3.2 提到 CLI 别名 `rtt`，当前 `main.go` **只注册了 `-interval`**。
-2. `MemoryLimit`、`StatsInterval` 字段已定义但尚未使用。
-3. `Limit`/`bufferLimit` 已计算，但 Enqueue 尚未执行溢出丢弃（等 W-12/W-13）。
-4. `ECN` 开关已进入配置，但 AQM 状态机完成前不会真正标记。
+2. `MemoryLimit` 字段已定义但尚未参与 bufferLimit 计算。
+3. `Limit`/`bufferLimit` 已计算，Enqueue 的整表溢出策略仍待后续工作项。
+4. `StatsInterval` 现用于控制面快照发布；`ConnTimeout` 用于连接表空闲保留。

@@ -5,9 +5,11 @@ import (
 	"errors"
 	"io"
 	"sync"
+	"time"
 
 	"github.com/medivhc/tun-cake/internal/clock"
 	"github.com/medivhc/tun-cake/internal/pkt"
+	"github.com/medivhc/tun-cake/internal/stats"
 )
 
 // Runner owns the packet source/sink goroutines around Engine. It is the only
@@ -27,6 +29,12 @@ type Runner struct {
 	// It may be called from the reader goroutine, so implementations must be
 	// safe for concurrent use. It must not block the packet path.
 	OnError func(stage string, err error)
+
+	// OnSnapshot, when set, receives a read-only engine snapshot every
+	// Config.StatsInterval. It is called from the engine goroutine, so it must
+	// not block or mutate the snapshot. The control server publishes it for
+	// status/flows queries without touching engine state.
+	OnSnapshot func(stats.Snapshot)
 }
 
 // NewRunner builds a Runner with the engine's configuration defaults.
@@ -105,8 +113,32 @@ func (r *Runner) Run(ctx context.Context) error {
 	timer := r.Clock.NewTimer(clock.Never)
 	defer timer.Stop()
 
+	var snapTimer clock.Timer
+	var snapC <-chan struct{}
+	var nextSnapshot clock.Timestamp
+	if r.OnSnapshot != nil {
+		snapTimer = r.Clock.NewTimer(clock.Never)
+		defer snapTimer.Stop()
+		snapC = snapTimer.C()
+	}
+	publishSnapshot := func(now clock.Timestamp) {
+		if r.OnSnapshot == nil {
+			return
+		}
+		interval := clock.Timestamp(r.Engine.cfg.StatsInterval)
+		if interval <= 0 {
+			interval = clock.Timestamp(time.Second)
+		}
+		if nextSnapshot == 0 || now >= nextSnapshot {
+			r.OnSnapshot(r.Engine.SnapshotAt(now))
+			nextSnapshot = now + interval
+			snapTimer.Reset(nextSnapshot)
+		}
+	}
+
 	for {
 		now := r.Clock.Now()
+		publishSnapshot(now)
 		for i := 0; i < r.BatchSize; i++ {
 			b, err := r.Engine.Dequeue(now)
 			if err != nil {
@@ -149,6 +181,7 @@ func (r *Runner) Run(ctx context.Context) error {
 			wg.Wait()
 			return err
 		case <-timer.C():
+		case <-snapC:
 		case <-ctx.Done():
 			wg.Wait()
 			return ctx.Err()

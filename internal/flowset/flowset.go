@@ -8,6 +8,7 @@ package flowset
 
 import (
 	"container/list"
+	"net/netip"
 
 	"github.com/medivhc/tun-cake/internal/aqm"
 	"github.com/medivhc/tun-cake/internal/classify"
@@ -49,7 +50,22 @@ type Flow struct {
 	DstHost    uint16
 	Dropped    uint64
 	ECNMarked  uint64
-	Cvars      aqm.Vars
+
+	// Connection-tracking view. The tuple is the most recent packet's
+	// identity; a flow hash can aggregate several five-tuples in host modes,
+	// so this is best-effort descriptive data, not a lookup key.
+	FirstSeen clock.Timestamp
+	LastSeen  clock.Timestamp
+	Packets   uint64
+	Bytes     uint64
+	IPVersion uint8
+	Proto     uint8
+	Src, Dst  netip.Addr
+	SPort     uint16
+	DPort     uint16
+	HasPorts  bool
+
+	Cvars aqm.Vars
 
 	Index int           // index into Tin.Flows/Backlogs
 	Chain *list.Element // element in new/old/decaying list, nil if inactive
@@ -98,10 +114,12 @@ type Tin struct {
 	TimeNextPacket clock.Timestamp
 
 	// Counters mirrored into stats.TinSnapshot.
-	SentPackets uint64
-	SentBytes   uint64
-	Dropped     uint64
-	ECNMarked   uint64
+	SentPackets    uint64
+	SentBytes      uint64
+	Dropped        uint64
+	ECNMarked      uint64
+	ClassifyHits   uint64
+	ClassifyMisses uint64
 
 	CParams aqm.Params
 }
@@ -203,6 +221,25 @@ func (t *Table) LookupOrCreate(tinIdx uint8, r classify.Result) (f *Flow, create
 	}
 
 	f = &tin.Flows[slot]
+	if !matched && f.QLen == 0 {
+		// A fresh flow (or a way collision on an idle slot) must not inherit
+		// the previous occupant's connection statistics or Cobalt state.
+		f.FirstSeen = 0
+		f.LastSeen = 0
+		f.Packets = 0
+		f.Bytes = 0
+		f.Dropped = 0
+		f.ECNMarked = 0
+		f.IPVersion = 0
+		f.Proto = 0
+		f.Src = netip.Addr{}
+		f.Dst = netip.Addr{}
+		f.SPort = 0
+		f.DPort = 0
+		f.HasPorts = false
+		f.Deficit = 0
+		f.Cvars = aqm.Vars{}
+	}
 	f.Index = slot
 	f.Hash = hash
 	f.SrcHost = 0
@@ -277,6 +314,21 @@ func (tin *Tin) Enqueue(f *Flow, b *pkt.Buffer, now clock.Timestamp) {
 	}
 	tin.ActivateOnEnqueue(f)
 	b.EnqueueTS = now
+	if f.Packets == 0 {
+		f.FirstSeen = now
+	}
+	f.LastSeen = now
+	f.Packets++
+	f.Bytes += uint64(b.Len)
+	if b.Info.Parsed {
+		f.IPVersion = b.Info.IPVersion
+		f.Proto = b.Info.Proto
+		f.Src = b.Info.Src
+		f.Dst = b.Info.Dst
+		f.SPort = b.Info.SPort
+		f.DPort = b.Info.DPort
+		f.HasPorts = b.Info.HasPorts
+	}
 	f.PushTail(b)
 	tin.TinBacklog += b.Len
 	tin.Backlogs[f.Index] = f.Backlog

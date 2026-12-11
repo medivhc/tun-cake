@@ -18,21 +18,25 @@ type Counters struct {
 	blueDrops    atomic.Uint64
 	bufferDrops  atomic.Uint64
 	ingressDrops atomic.Uint64
+	classifyHits atomic.Uint64
+	classifyMiss atomic.Uint64
 }
 
 // CounterSnapshot is a plain-value copy of Counters. It deliberately avoids
 // embedding atomic.Uint64 so snapshots can be returned by value and vetted for
 // copylocks.
 type CounterSnapshot struct {
-	Packets      uint64
-	Bytes        uint64
-	Drops        uint64
-	ECNMarks     uint64
-	Overlimits   uint64
-	AckDrops     uint64
-	BlueDrops    uint64
-	BufferDrops  uint64
-	IngressDrops uint64
+	Packets        uint64 `json:"packets"`
+	Bytes          uint64 `json:"bytes"`
+	Drops          uint64 `json:"drops"`
+	ECNMarks       uint64 `json:"ecn_marks"`
+	Overlimits     uint64 `json:"overlimits"`
+	AckDrops       uint64 `json:"ack_drops"`
+	BlueDrops      uint64 `json:"blue_drops"`
+	BufferDrops    uint64 `json:"buffer_drops"`
+	IngressDrops   uint64 `json:"ingress_drops"`
+	ClassifyHits   uint64 `json:"classify_hits"`
+	ClassifyMisses uint64 `json:"classify_misses"`
 }
 
 // Packet records one delivered packet.
@@ -64,64 +68,91 @@ func (c *Counters) BufferDrop() { c.bufferDrops.Add(1) }
 // IngressDrop records one packet dropped because the ingress channel was full.
 func (c *Counters) IngressDrop() { c.ingressDrops.Add(1) }
 
+// ClassifyHit records a packet that reused an existing flow-table entry.
+func (c *Counters) ClassifyHit() { c.classifyHits.Add(1) }
+
+// ClassifyMiss records a packet that allocated a new flow-table entry.
+func (c *Counters) ClassifyMiss() { c.classifyMiss.Add(1) }
+
 // Snapshot returns a consistent-enough copy of all counters.
 func (c *Counters) Snapshot() CounterSnapshot {
 	return CounterSnapshot{
-		Packets:      c.packets.Load(),
-		Bytes:        c.bytes.Load(),
-		Drops:        c.drops.Load(),
-		ECNMarks:     c.ecnMarks.Load(),
-		Overlimits:   c.overlimits.Load(),
-		AckDrops:     c.ackDrops.Load(),
-		BlueDrops:    c.blueDrops.Load(),
-		BufferDrops:  c.bufferDrops.Load(),
-		IngressDrops: c.ingressDrops.Load(),
+		Packets:        c.packets.Load(),
+		Bytes:          c.bytes.Load(),
+		Drops:          c.drops.Load(),
+		ECNMarks:       c.ecnMarks.Load(),
+		Overlimits:     c.overlimits.Load(),
+		AckDrops:       c.ackDrops.Load(),
+		BlueDrops:      c.blueDrops.Load(),
+		BufferDrops:    c.bufferDrops.Load(),
+		IngressDrops:   c.ingressDrops.Load(),
+		ClassifyHits:   c.classifyHits.Load(),
+		ClassifyMisses: c.classifyMiss.Load(),
 	}
 }
 
-// FlowSnapshot is a per-flow view. Set is a numeric flowset.SetState to keep
-// stats free of a flowset dependency.
+// FlowSnapshot is a per-flow (connection) view. Set is a numeric
+// flowset.SetState to keep stats free of a flowset dependency; State is the
+// stable string form used by the control API.
 type FlowSnapshot struct {
-	Hash       uint32
-	Set        uint8
-	Deficit    int32
-	Backlog    int
-	QLen       int
-	Dropped    uint64
-	ECNMarked  uint64
-	Count      uint32
-	RecInvSqrt uint32
-	Dropping   bool
-	DropNext   int64 // clock.Timestamp in ns
-	PDrop      uint32
+	Tin        uint8  `json:"tin"`
+	Hash       uint32 `json:"hash"`
+	Set        uint8  `json:"set"`
+	State      string `json:"state"`
+	Active     bool   `json:"active"`
+	QLen       int    `json:"qlen"`
+	Backlog    int    `json:"backlog_bytes"`
+	Deficit    int32  `json:"deficit"`
+	Dropped    uint64 `json:"dropped"`
+	ECNMarked  uint64 `json:"ecn_marked"`
+	Packets    uint64 `json:"packets"`
+	Bytes      uint64 `json:"bytes"`
+	FirstSeen  int64  `json:"first_seen_ns"`
+	LastSeen   int64  `json:"last_seen_ns"`
+	AgeNS      int64  `json:"age_ns"`
+	IdleNS     int64  `json:"idle_ns"`
+	Count      uint32 `json:"cobalt_count"`
+	RecInvSqrt uint32 `json:"rec_inv_sqrt"`
+	Dropping   bool   `json:"dropping"`
+	DropNext   int64  `json:"drop_next_ns"`
+	PDrop      uint32 `json:"p_drop"`
+	IPVersion  uint8  `json:"ip_version"`
+	Proto      string `json:"proto"`
+	Src        string `json:"src"`
+	Dst        string `json:"dst"`
+	SPort      uint16 `json:"sport,omitempty"`
+	DPort      uint16 `json:"dport,omitempty"`
 }
 
 // TinSnapshot is a per-tin view.
 type TinSnapshot struct {
-	SentPackets    uint64
-	SentBytes      uint64
-	Dropped        uint64
-	ECNMarked      uint64
-	AckDrops       uint64
-	BacklogBytes   int
-	ActiveSparse   int
-	ActiveBulk     int
-	ActiveDecaying int
-	AvgDelay       time.Duration
-	PeakDelay      time.Duration
-	BaseDelay      time.Duration
-	FlowQuantum    uint16
-	TinQuantum     uint16
-	TinDeficit     int32
-	Target         time.Duration
-	Interval       time.Duration
+	SentPackets    uint64        `json:"sent_packets"`
+	SentBytes      uint64        `json:"sent_bytes"`
+	Dropped        uint64        `json:"dropped"`
+	ECNMarked      uint64        `json:"ecn_marked"`
+	AckDrops       uint64        `json:"ack_drops"`
+	ClassifyHits   uint64        `json:"classify_hits"`
+	ClassifyMisses uint64        `json:"classify_misses"`
+	BacklogBytes   int           `json:"backlog_bytes"`
+	ActiveSparse   int           `json:"active_sparse"`
+	ActiveBulk     int           `json:"active_bulk"`
+	ActiveDecaying int           `json:"active_decaying"`
+	AvgDelay       time.Duration `json:"avg_delay_ns"`
+	PeakDelay      time.Duration `json:"peak_delay_ns"`
+	BaseDelay      time.Duration `json:"base_delay_ns"`
+	FlowQuantum    uint16        `json:"flow_quantum"`
+	TinQuantum     uint16        `json:"tin_quantum"`
+	TinDeficit     int32         `json:"tin_deficit"`
+	Target         time.Duration `json:"target_ns"`
+	Interval       time.Duration `json:"interval_ns"`
 }
 
 // Snapshot is the full engine view.
 type Snapshot struct {
-	Global       CounterSnapshot
-	Tins         []TinSnapshot
-	ActiveQueues int
+	Global       CounterSnapshot `json:"global"`
+	Tins         []TinSnapshot   `json:"tins"`
+	Flows        []FlowSnapshot  `json:"flows,omitempty"`
+	ActiveQueues int             `json:"active_queues"`
 }
 
 // Collector owns the global counters plus a mutable tin snapshot slice.

@@ -150,6 +150,7 @@ type Config struct {
 	IngressQueue  int    // ingress channel capacity; default 1024
 	Seed          uint64 // 0 = random; fixed in tests
 	StatsInterval time.Duration
+	ConnTimeout   time.Duration // idle flow retention for status/flows; default 30s
 }
 
 // Default returns the MVP defaults from docs/DESIGN.md §3.2/§15.5.
@@ -174,6 +175,7 @@ func Default() Config {
 		IngressQueue:  1024,
 		Seed:          0,
 		StatsInterval: time.Second,
+		ConnTimeout:   30 * time.Second,
 	}
 }
 
@@ -228,6 +230,9 @@ func (c Config) Validate() error {
 	if c.StatsInterval < 0 {
 		return fmt.Errorf("config: stats interval must be >= 0")
 	}
+	if c.ConnTimeout < 0 {
+		return fmt.Errorf("config: connection timeout must be >= 0")
+	}
 	return nil
 }
 
@@ -237,11 +242,11 @@ func (c Config) String() string {
 	return fmt.Sprintf(
 		"tun=%s mtu=%d rate=%dbit/s flow=%s tin=%s interval=%s target=%s "+
 			"ecn=%t wash=%t fwmark=0x%x priority=%d overhead=%d mpu=%d atm=%s "+
-			"ackfilter=%s memlimit=%d limit=%d batch=%d ingress_queue=%d seed=%d stats_interval=%s",
+			"ackfilter=%s memlimit=%d limit=%d batch=%d ingress_queue=%d seed=%d stats_interval=%s conn_timeout=%s",
 		c.TunName, c.MTU, c.RateBits, c.FlowMode, c.TinMode, c.Interval, c.Target,
 		c.ECN, c.Wash, c.FwMark, c.Priority, c.Overhead, c.MPU, c.ATMMode,
 		c.ACKFilter, c.MemoryLimit, c.Limit, c.BatchSize, c.IngressQueue, c.Seed,
-		c.StatsInterval)
+		c.StatsInterval, c.ConnTimeout)
 }
 
 // ParseFlowMode parses a CLI flow-mode name.

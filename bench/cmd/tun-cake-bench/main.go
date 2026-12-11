@@ -36,6 +36,8 @@ func main() {
 		ecn    = flag.Bool("ecn", true, "enable ECN")
 		limit  = flag.Int("limit", 10240, "hard packet limit")
 		batch  = flag.Int("batch", 64, "runner batch size")
+		target = flag.Duration("target", config.Default().Target, "Cobalt target sojourn (1h disables AQM drops)")
+		aqmIv  = flag.Duration("aqm-interval", config.Default().Interval, "Cobalt interval")
 		repeat = flag.Int("repeat", 1, "run the workload N times")
 		asJSON = flag.Bool("json", false, "print machine-readable JSON")
 	)
@@ -48,6 +50,8 @@ func main() {
 	cfg.ECN = *ecn
 	cfg.Limit = *limit
 	cfg.BatchSize = *batch
+	cfg.Target = *target
+	cfg.Interval = *aqmIv
 
 	fm, err := config.ParseFlowMode(*flow)
 	if err != nil {
@@ -161,6 +165,12 @@ func printResult(r bench.Result) {
 		r.GenerateWall, r.RunWall, r.VirtualSpan)
 	fmt.Printf("  delivered_pps=%.0f offered_pps=%.0f virtual_pps=%.0f throughput_MBps=%.2f\n",
 		r.PPS, r.OfferedPPS, r.VirtualPPS, r.MBps)
+	if l := r.Latency; l.Samples > 0 {
+		fmt.Printf("  sojourn: p50=%s p90=%s p99=%s max=%s mean=%s\n",
+			l.P50, l.P90, l.P99, l.Max, l.Mean)
+		fmt.Printf("  jitter:  mean=%s p50=%s p99=%s std=%s\n",
+			l.JitterMean, l.JitterP50, l.JitterP99, l.JitterStd)
+	}
 	if g := r.Snapshot.Global; g.Packets != 0 || g.Drops != 0 {
 		fmt.Printf("  engine: packets=%d drops=%d ecn_marks=%d ingress_drops=%d\n",
 			g.Packets, g.Drops, g.ECNMarks, g.IngressDrops)

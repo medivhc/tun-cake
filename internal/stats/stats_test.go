@@ -13,9 +13,15 @@ func TestCountersSnapshot(t *testing.T) {
 	c.Drop()
 	c.ECNMark()
 	c.BlueDrop()
+	c.ClassifyHit()
+	c.ClassifyHit()
+	c.ClassifyMiss()
 	s := c.Snapshot()
 	if s.Packets != 2 || s.Bytes != 150 || s.Drops != 1 || s.ECNMarks != 1 || s.BlueDrops != 1 {
 		t.Fatalf("snapshot = %+v", s)
+	}
+	if s.ClassifyHits != 2 || s.ClassifyMisses != 1 {
+		t.Fatalf("classify counters = %+v", s)
 	}
 }
 

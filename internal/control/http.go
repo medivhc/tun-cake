@@ -1,0 +1,204 @@
+package control
+
+import (
+	"fmt"
+	"io"
+	"math"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/medivhc/tun-cake/internal/stats"
+)
+
+// NewHTTPHandler exposes the latest published snapshot for scraping and
+// liveness checks:
+//
+//	GET /metrics   Prometheus text exposition (aggregates and per-tin counters)
+//	GET /healthz   200 after the first snapshot, 503 before
+//	GET /status    the same JSON object as `tun-cake status -json`
+//
+// The handler is read-only and never touches engine state.
+func NewHTTPHandler(pub *Publisher, version string) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
+		if !allowGet(w, r) {
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		writeMetrics(w, pub.Status(), version)
+	})
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		if !allowGet(w, r) {
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		if pub.Status() == nil {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = io.WriteString(w, "no snapshot published yet\n")
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = io.WriteString(w, "ok\n")
+	})
+	mux.HandleFunc("/status", func(w http.ResponseWriter, r *http.Request) {
+		if !allowGet(w, r) {
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		st := pub.Status()
+		if st == nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = io.WriteString(w, `{"ok":false,"error":"no snapshot published yet"}`+"\n")
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = writeJSON(w, st)
+	})
+	return mux
+}
+
+func allowGet(w http.ResponseWriter, r *http.Request) bool {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		return true
+	}
+	w.Header().Set("Allow", "GET, HEAD")
+	http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	return false
+}
+
+func writeMetrics(w io.Writer, st *Status, version string) {
+	metricHeader(w, "tun_cake_build_info", "gauge", "Build information.")
+	fmt.Fprintf(w, "tun_cake_build_info{version=%s} 1\n", promQuote(version))
+	metricHeader(w, "tun_cake_up", "gauge", "Whether at least one engine snapshot has been published.")
+	if st == nil {
+		fmt.Fprintln(w, "tun_cake_up 0")
+		return
+	}
+	fmt.Fprintln(w, "tun_cake_up 1")
+	metricHeader(w, "tun_cake_uptime_seconds", "gauge", "Daemon uptime in seconds.")
+	promValueF(w, "tun_cake_uptime_seconds", float64(st.UptimeNS)/float64(time.Second))
+	metricHeader(w, "tun_cake_snapshot_age_seconds", "gauge", "Age of the published snapshot in seconds.")
+	age := time.Since(st.SnapshotAt).Seconds()
+	if age < 0 {
+		age = 0
+	}
+	promValueF(w, "tun_cake_snapshot_age_seconds", age)
+
+	g := st.Global
+	metricHeader(w, "tun_cake_packets_total", "counter", "Packets delivered by the engine.")
+	promValue(w, "tun_cake_packets_total", g.Packets)
+	metricHeader(w, "tun_cake_bytes_total", "counter", "Wire bytes delivered by the engine.")
+	promValue(w, "tun_cake_bytes_total", g.Bytes)
+	metricHeader(w, "tun_cake_drops_total", "counter", "Packets dropped by the AQM or queue limits.")
+	promValue(w, "tun_cake_drops_total", g.Drops)
+	metricHeader(w, "tun_cake_ecn_marks_total", "counter", "Packets marked CE instead of dropped.")
+	promValue(w, "tun_cake_ecn_marks_total", g.ECNMarks)
+
+	metricHeader(w, "tun_cake_drop_reasons_total", "counter", "Drops attributed to a specific mechanism.")
+	for _, x := range []struct {
+		reason string
+		value  uint64
+	}{
+		{"blue", g.BlueDrops},
+		{"overlimit", g.Overlimits},
+		{"ack", g.AckDrops},
+		{"buffer", g.BufferDrops},
+		{"ingress", g.IngressDrops},
+	} {
+		fmt.Fprintf(w, "tun_cake_drop_reasons_total{reason=%s} %s\n", promQuote(x.reason), promFloat(float64(x.value)))
+	}
+
+	metricHeader(w, "tun_cake_classify_packets_total", "counter", "Flow-table lookups by result.")
+	fmt.Fprintf(w, "tun_cake_classify_packets_total{result=%s} %s\n", promQuote("hit"), promFloat(float64(g.ClassifyHits)))
+	fmt.Fprintf(w, "tun_cake_classify_packets_total{result=%s} %s\n", promQuote("miss"), promFloat(float64(g.ClassifyMisses)))
+	metricHeader(w, "tun_cake_classify_hit_ratio", "gauge", "Share of flow-table lookups that reused an entry (0..1).")
+	promValue(w, "tun_cake_classify_hit_ratio", g.ClassifyHits, g.ClassifyMisses)
+
+	metricHeader(w, "tun_cake_active_queues", "gauge", "Flows with queued packets.")
+	promValue(w, "tun_cake_active_queues", uint64(st.ActiveQueues))
+	metricHeader(w, "tun_cake_flows", "gauge", "Connection-table rows by activity.")
+	idle := st.FlowCount - st.ActiveFlows
+	if idle < 0 {
+		idle = 0
+	}
+	fmt.Fprintf(w, "tun_cake_flows{state=%s} %s\n", promQuote("active"), promFloat(float64(st.ActiveFlows)))
+	fmt.Fprintf(w, "tun_cake_flows{state=%s} %s\n", promQuote("idle"), promFloat(float64(idle)))
+
+	for _, x := range []struct {
+		name  string
+		help  string
+		value func(TinSnapshot) float64
+	}{
+		{"tun_cake_tin_sent_packets_total", "Packets delivered per tin.", func(t TinSnapshot) float64 { return float64(t.SentPackets) }},
+		{"tun_cake_tin_sent_bytes_total", "Wire bytes delivered per tin.", func(t TinSnapshot) float64 { return float64(t.SentBytes) }},
+		{"tun_cake_tin_dropped_packets_total", "Packets dropped per tin.", func(t TinSnapshot) float64 { return float64(t.Dropped) }},
+		{"tun_cake_tin_ecn_marks_total", "Packets CE-marked per tin.", func(t TinSnapshot) float64 { return float64(t.ECNMarked) }},
+		{"tun_cake_tin_backlog_bytes", "Queued bytes per tin.", func(t TinSnapshot) float64 { return float64(t.BacklogBytes) }},
+		{"tun_cake_tin_avg_delay_seconds", "Average sojourn per tin in seconds.", func(t TinSnapshot) float64 { return float64(t.AvgDelay) / float64(time.Second) }},
+		{"tun_cake_tin_peak_delay_seconds", "Peak sojourn per tin in seconds.", func(t TinSnapshot) float64 { return float64(t.PeakDelay) / float64(time.Second) }},
+	} {
+		metricHeader(w, x.name, "gauge", x.help)
+		for i, t := range st.Tins {
+			fmt.Fprintf(w, "%s{tin=%s} %s\n", x.name, promQuote(strconv.Itoa(i)), promFloat(x.value(t)))
+		}
+	}
+
+	metricHeader(w, "tun_cake_tin_classify_packets_total", "counter", "Flow-table lookups per tin and result.")
+	for i, t := range st.Tins {
+		fmt.Fprintf(w, "tun_cake_tin_classify_packets_total{tin=%s,result=%s} %s\n",
+			promQuote(strconv.Itoa(i)), promQuote("hit"), promFloat(float64(t.ClassifyHits)))
+		fmt.Fprintf(w, "tun_cake_tin_classify_packets_total{tin=%s,result=%s} %s\n",
+			promQuote(strconv.Itoa(i)), promQuote("miss"), promFloat(float64(t.ClassifyMisses)))
+	}
+
+	metricHeader(w, "tun_cake_tin_active_flows", "gauge", "Active flows per tin and scheduler state.")
+	for i, t := range st.Tins {
+		tin := promQuote(strconv.Itoa(i))
+		fmt.Fprintf(w, "tun_cake_tin_active_flows{tin=%s,state=%s} %s\n", tin, promQuote("sparse"), promFloat(float64(t.ActiveSparse)))
+		fmt.Fprintf(w, "tun_cake_tin_active_flows{tin=%s,state=%s} %s\n", tin, promQuote("bulk"), promFloat(float64(t.ActiveBulk)))
+		fmt.Fprintf(w, "tun_cake_tin_active_flows{tin=%s,state=%s} %s\n", tin, promQuote("decaying"), promFloat(float64(t.ActiveDecaying)))
+	}
+}
+
+func metricHeader(w io.Writer, name, typ, help string) {
+	fmt.Fprintf(w, "# HELP %s %s\n# TYPE %s %s\n", name, help, name, typ)
+}
+
+func promValueF(w io.Writer, name string, v float64) {
+	fmt.Fprintf(w, "%s %s\n", name, promFloat(v))
+}
+
+func promValue(w io.Writer, name string, values ...uint64) {
+	var v float64
+	switch len(values) {
+	case 1:
+		v = float64(values[0])
+	case 2:
+		total := values[0] + values[1]
+		if total != 0 {
+			v = float64(values[0]) / float64(total)
+		}
+	}
+	fmt.Fprintf(w, "%s %s\n", name, promFloat(v))
+}
+
+func promFloat(v float64) string {
+	if math.IsInf(v, 0) || math.IsNaN(v) {
+		return "0"
+	}
+	return strconv.FormatFloat(v, 'g', -1, 64)
+}
+
+func promQuote(s string) string {
+	// Prometheus label values use Go-style escapes for backslash, quote and
+	// newline. strconv.Quote also escapes non-ASCII, which remains valid.
+	return strconv.Quote(s)
+}
+
+// TinSnapshot is re-exported so the metric table can name the row type without
+// importing stats at every call site.
+type TinSnapshot = stats.TinSnapshot

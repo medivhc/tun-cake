@@ -1,6 +1,80 @@
 # tun-cake
 Userspace CAKE qdisc (fq_codel+DRR shaper) implemented at the TUN layer
 
+## Status and connection tracking
+
+With `-run`, the daemon publishes an immutable engine snapshot over a Unix
+socket once per second. Query commands read that snapshot, so they never block
+or race the packet path:
+
+```bash
+# terminal 1
+sudo ./tun-cake -run -tun cake0 -rate 100000000 -socket ./out/tun-cake.sock
+
+# terminal 2
+./tun-cake status
+./tun-cake status -json
+./tun-cake flows -active -sort qlen -limit 20
+./tun-cake flows -state bulk -json
+./tun-cake flows -hash 0x89abcdef
+```
+
+`status` reports global/tin counters, queue drops, ECN marks and the
+classification hit rate. The hit rate is
+`classify_hits / (classify_hits + classify_misses)`, where a hit means a packet
+reused an existing flow-table entry and a miss allocated a new one.
+
+`flows` is the connection-table query. It reuses CAKE's set-associative flow
+table instead of maintaining a second conntrack map. Rows show the flow hash,
+DRR state, queue length/backlog, per-flow drops and ECN marks, packet/byte
+totals, idle time and the most recent five-tuple. Idle rows are retained for
+`-conn-timeout` (default `30s`, `0` disables retention). In host-based flow
+modes several five-tuples can share one hash, so the tuple is descriptive; use
+the hash for exact queue filtering.
+
+Both commands support `-format table|json` and `-json`. The control socket
+defaults to `./out/tun-cake.sock`; an empty `-socket` disables the control
+plane. See [docs/manual/cli.md](docs/manual/cli.md) for all fields, sort keys
+and exit codes.
+
+## Configuration, logging and metrics
+
+The daemon now accepts a JSON config file. Precedence is **built-in defaults <
+file < explicit flags**, so a file can hold the site defaults and a flag can
+override one value for a test:
+
+```bash
+sudo ./tun-cake -run -config configs/tun-cake.example.json
+sudo ./tun-cake -config /etc/tun-cake/config.json -rate 200000000
+```
+
+Unknown keys, bad types and invalid enums/durations fail at startup instead of
+silently keeping a default. The example file documents every supported key.
+
+Process logs use `log/slog` and go to stderr:
+
+```bash
+sudo ./tun-cake -run -log-level debug          # text (default)
+sudo ./tun-cake -run -log-format json          # JSON for log shippers
+```
+
+Set `-metrics-listen` to expose read-only Prometheus metrics and health checks
+(disabled by default):
+
+```bash
+sudo ./tun-cake -run -metrics-listen 127.0.0.1:9090
+curl -s 127.0.0.1:9090/metrics | head
+curl -s 127.0.0.1:9090/healthz
+```
+
+`/metrics` exports global/per-tin counters, queue depth, sojourn, classify
+hit ratio and connection counts; `/healthz` returns 503 until the first engine
+snapshot; `/status` returns the same JSON as `tun-cake status -json`. Details
+and a scrape example are in
+[docs/manual/observability.md](docs/manual/observability.md); configuration
+keys are in
+[docs/manual/configuration.md](docs/manual/configuration.md).
+
 ## Tracing
 
 The daemon wires the fleet-wide [`tracekit`](https://github.com/medivhc/tracekit)
