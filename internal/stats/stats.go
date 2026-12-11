@@ -105,6 +105,7 @@ type FlowSnapshot struct {
 	Deficit    int32  `json:"deficit"`
 	Dropped    uint64 `json:"dropped"`
 	ECNMarked  uint64 `json:"ecn_marked"`
+	AckDropped uint64 `json:"ack_drops"`
 	Packets    uint64 `json:"packets"`
 	Bytes      uint64 `json:"bytes"`
 	FirstSeen  int64  `json:"first_seen_ns"`

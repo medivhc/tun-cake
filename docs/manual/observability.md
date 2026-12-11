@@ -115,11 +115,30 @@ rate(tun_cake_drops_total[1m]) > 100
 tun_cake_tin_backlog_bytes > 1e6
 ```
 
+完整的指标语义、告警分级、完整 rules 示例和时延/丢包/队列堆积决策树见
+[../RUNBOOK.md](../RUNBOOK.md)。
+
 ## 3. 与 tracekit 的分工
 
 | 通道 | 粒度 | 用途 |
 |---|---|---|
 | 进程日志 | 生命周期/错误 | 运维排障、服务日志 |
-| tracekit NDJSON | 每包事件 | 单包轨迹、AQM 状态复现 |
+| tracekit NDJSON | 每包 + 连接级事件 | 单包轨迹、AQM 状态复现、ACK filter 核对 |
 | `/metrics` | 聚合计数 | 长期监控、告警 |
 | `status`/`flows` | 聚合 + 连接级快照 | 人工查询、脚本 |
+
+tracekit 事件词汇（W-14 增加连接级三类）：
+
+| event | 级别 | 关键字段 | 含义 |
+|---|---|---|---|
+| `queue.enqueue`/`queue.dequeue` | info | `flow`,`tin`,`len`,`sojourn` | 包进出队列 |
+| `queue.drop` | warn | `reason` | Cobalt/BLUE/AQM 丢弃 |
+| `queue.mark` | info | `sojourn` | ECN CE 标记 |
+| `queue.empty` | info | `flow` | 队列排空 |
+| `tin.select` | debug | `tin`,`deficit` | DRR++ 选 tin |
+| `flow.new` | info | `src`,`dst`,`sport`,`dport`,`state` | 连接进入 flow 表 |
+| `flow.close` | info | 同上 + `packets`,`bytes`,`age` | 连接队列排空 |
+| `ack.filter` | info | `len`,`src`,`dst`,`state` | 冗余 ACK 被过滤 |
+
+`ack.filter` 与全局指标 `tun_cake_drop_reasons_total{reason="ack"}` 同源；需要
+按连接核对时可先看指标是否增长，再用 tracekit 按 `flow` 查单条轨迹。

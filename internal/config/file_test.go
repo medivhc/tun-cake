@@ -81,6 +81,16 @@ func TestLoadBytesPartialAndEmpty(t *testing.T) {
 	}
 }
 
+func TestLoadBytesRTTAlias(t *testing.T) {
+	c, err := config.LoadBytes([]byte(`{"rtt": "200ms"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Interval != 200*time.Millisecond {
+		t.Fatalf("rtt alias interval = %v, want 200ms", c.Interval)
+	}
+}
+
 func TestLoadBytesRejectsBadInput(t *testing.T) {
 	cases := []struct {
 		name string

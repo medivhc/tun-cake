@@ -16,6 +16,12 @@ const (
 	EventQueueMark    = "queue.mark"
 	EventQueueEmpty   = "queue.empty"
 	EventTinSelect    = "tin.select"
+
+	// Connection-level events. W-14 adds flow lifecycle and ACK-filter
+	// observations so operators can follow one connection end to end.
+	EventFlowNew   = "flow.new"
+	EventFlowClose = "flow.close"
+	EventAckFilter = "ack.filter"
 )
 
 // KitObserver bridges deterministic engine observations to the fleet-wide
@@ -51,48 +57,104 @@ func (k *KitObserver) OnEvent(ev Event) {
 		return
 	}
 
-	var fields [6]tk.Field
-	fields[0] = tk.Uint("flow", uint64(ev.FlowHash))
-	fields[1] = tk.Uint("tin", uint64(ev.Tin))
-	fields[2] = tk.Int("len", int64(ev.Len))
-	n := 3
+	var fields [16]tk.Field
+	n := 0
+	add := func(f tk.Field) {
+		if n < len(fields) {
+			fields[n] = f
+			n++
+		}
+	}
+	add(tk.Uint("flow", uint64(ev.FlowHash)))
+	add(tk.Uint("tin", uint64(ev.Tin)))
 
 	level := tk.LevelInfo
 	name := ""
 	switch ev.Kind {
 	case EvEnqueue:
 		name = EventQueueEnqueue
-		fields[n] = tk.Int("deficit", int64(ev.Deficit))
-		n++
+		add(tk.Int("len", int64(ev.Len)))
+		add(tk.Int("deficit", int64(ev.Deficit)))
 	case EvDeliver:
 		name = EventQueueDequeue
-		fields[n] = tk.Dur("sojourn", time.Duration(ev.Sojourn))
-		n++
-		fields[n] = tk.Int("deficit", int64(ev.Deficit))
-		n++
+		add(tk.Int("len", int64(ev.Len)))
+		add(tk.Dur("sojourn", time.Duration(ev.Sojourn)))
+		add(tk.Int("deficit", int64(ev.Deficit)))
 	case EvDrop:
 		name = EventQueueDrop
 		level = tk.LevelWarn
-		fields[n] = tk.Str("reason", reasonName(ev.Reason))
-		n++
-		fields[n] = tk.Dur("sojourn", time.Duration(ev.Sojourn))
-		n++
+		add(tk.Int("len", int64(ev.Len)))
+		add(tk.Str("reason", reasonName(ev.Reason)))
+		add(tk.Dur("sojourn", time.Duration(ev.Sojourn)))
 	case EvMark:
 		name = EventQueueMark
-		fields[n] = tk.Dur("sojourn", time.Duration(ev.Sojourn))
-		n++
+		add(tk.Int("len", int64(ev.Len)))
+		add(tk.Dur("sojourn", time.Duration(ev.Sojourn)))
 	case EvQueueEmpty:
 		name = EventQueueEmpty
 	case EvTinSelect:
 		name = EventTinSelect
 		level = tk.LevelDebug
-		fields[n] = tk.Int("deficit", int64(ev.Deficit))
-		n++
+		add(tk.Int("deficit", int64(ev.Deficit)))
+	case EvFlowNew:
+		name = EventFlowNew
+		addConn(add, ev)
+	case EvFlowClose:
+		name = EventFlowClose
+		addConn(add, ev)
+	case EvAckDrop:
+		name = EventAckFilter
+		add(tk.Int("len", int64(ev.Len)))
+		add(tk.Dur("sojourn", time.Duration(ev.Sojourn)))
+		addConn(add, ev)
 	default:
 		return
 	}
 
 	k.Tracer.EmitSpan(k.Span, level, name, fields[:n]...)
+}
+
+func addConn(add func(tk.Field), ev Event) {
+	if ev.Conn == nil {
+		return
+	}
+	c := ev.Conn
+	add(tk.Str("proto", protoName(c.Proto)))
+	if c.Src.IsValid() {
+		add(tk.Str("src", c.Src.String()))
+	}
+	if c.Dst.IsValid() {
+		add(tk.Str("dst", c.Dst.String()))
+	}
+	if c.Proto == 6 || c.Proto == 17 {
+		add(tk.Uint("sport", uint64(c.SPort)))
+		add(tk.Uint("dport", uint64(c.DPort)))
+	}
+	add(tk.Uint("packets", c.Packets))
+	add(tk.Uint("bytes", c.Bytes))
+	if c.FirstSeen != 0 || c.LastSeen != 0 {
+		add(tk.Dur("age", time.Duration(ev.At-c.FirstSeen)))
+	}
+	if c.State != "" {
+		add(tk.Str("state", c.State))
+	}
+}
+
+func protoName(proto uint8) string {
+	switch proto {
+	case 1:
+		return "icmp"
+	case 6:
+		return "tcp"
+	case 17:
+		return "udp"
+	case 58:
+		return "icmpv6"
+	case 0:
+		return ""
+	default:
+		return "other"
+	}
 }
 
 func reasonName(r aqm.DropReason) string {

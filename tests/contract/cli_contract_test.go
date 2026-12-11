@@ -91,10 +91,20 @@ func TestDaemonCLIContract(t *testing.T) {
 			t.Fatalf("exit = %d, want 0", code)
 		}
 		usage := stdout + stderr
-		for _, flag := range []string{"-tun", "-mtu", "-rate", "-flow", "-tin", "-ack-filter", "-trace-dir", "-run"} {
+		for _, flag := range []string{"-tun", "-mtu", "-rate", "-flow", "-tin", "-ack-filter", "-interval", "-rtt", "-trace-dir", "-run"} {
 			if !strings.Contains(usage, flag) {
 				t.Errorf("usage missing %q:\n%s", flag, usage)
 			}
+		}
+	})
+
+	t.Run("rtt aliases interval", func(t *testing.T) {
+		stdout, stderr, code := run(t, daemonBin, "-rtt", "200ms")
+		if code != 0 {
+			t.Fatalf("exit = %d, want 0; stderr=%s", code, stderr)
+		}
+		if !strings.Contains(stdout, "interval=200ms") {
+			t.Fatalf("stdout missing interval=200ms:\n%s", stdout)
 		}
 	})
 

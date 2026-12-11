@@ -212,9 +212,26 @@ func TestObserverContract(t *testing.T) {
 	if len(rec.Events) < 2 {
 		t.Fatalf("events = %d, want at least 2", len(rec.Events))
 	}
-	enq, del := rec.Events[0], rec.Events[1]
-	if enq.Kind != trace.EvEnqueue || del.Kind != trace.EvDeliver {
-		t.Fatalf("event kinds = %v, %v; want enqueue, deliver", enq.Kind, del.Kind)
+	var enq, del trace.Event
+	foundEnq, foundDel := false, false
+	for _, ev := range rec.Events {
+		switch ev.Kind {
+		case trace.EvFlowNew:
+			if foundEnq {
+				t.Fatalf("flow.new after enqueue: %+v", rec.Events)
+			}
+		case trace.EvEnqueue:
+			enq, foundEnq = ev, true
+		case trace.EvDeliver:
+			del, foundDel = ev, true
+		case trace.EvFlowClose:
+			if !foundDel {
+				t.Fatalf("flow.close before deliver: %+v", rec.Events)
+			}
+		}
+	}
+	if !foundEnq || !foundDel {
+		t.Fatalf("event kinds = %v; want enqueue, deliver", rec.Events)
 	}
 	if enq.FlowHash != res.FlowHash || del.FlowHash != res.FlowHash {
 		t.Fatalf("flow hash enqueue=%#x deliver=%#x want %#x", enq.FlowHash, del.FlowHash, res.FlowHash)

@@ -93,10 +93,11 @@ sudo tun-cake -run \
   -interval 100ms -target 5ms
 ```
 
-启动成功时 stderr 会打印：
+启动成功时日志会显示（text 格式，字段顺序可能随版本变化）：
 
 ```
-tun-cake: attached tun-cake0 mtu=1500 rate=100000000 bit/s
+time=2026-12-12T10:00:00.000+08:00 level=INFO msg=attached tun=tun-cake0 mtu=1500 rate_bits=100000000
+time=2026-12-12T10:00:00.001+08:00 level=INFO msg="control socket ready" path=/run/tun-cake.sock
 ```
 
 停止：`Ctrl-C` 或 `SIGTERM`。收到信号后 `main` 会关闭设备以解除阻塞读，
@@ -137,13 +138,14 @@ journalctl -u tun-cake -f
 ## 6. 部署检查清单
 
 - [ ] 底层接口是 `noqueue`/`fq_codel`，没有额外的 `tbf`/`htb`/`cake` 整形。
-- [ ] TUN 的 MTU 与实际路径 MTU 一致；需要计费修正时设置 `overhead`（当前需
-      改代码/配置结构体，CLI 尚未暴露，见 [parameters.md](parameters.md)）。
+- [ ] TUN 的 MTU 与实际路径 MTU 一致；需要计费修正时通过配置文件设置
+      `overhead`/`mpu`（见 [configuration.md](configuration.md)）。
 - [ ] 每个方向只启动一个 Engine，避免对同一队列重复整形。
 - [ ] 入口 channel 容量与读协程节奏匹配；过小会持续 `IngressDrops`。
 - [ ] `-rate 0` 表示只做 AQM/DRR、不整形；需要限速时必须显式给 bit/s。
 - [ ] 记录 `-seed`（测试/复现需要；0 表示随机）。
-- [ ] 观察 `Engine.Snapshot()`（当前无 HTTP/日志导出，需集成代码读取）。
+- [ ] 需要监控时开启 `-metrics-listen`，并确认 `/healthz`、`/metrics` 可抓取
+      （见 [observability.md](observability.md)）。
 
 ## 7. 验证
 
@@ -159,10 +161,51 @@ ping -f -c 10000 10.99.0.2
 iperf3 -c <peer> -t 30 -P 4
 ```
 
-当前版本没有内置指标端点；验证吞吐/丢弃/ECN 需要：
+运行中的守护进程可查：
 
-1. 用 `trace.Recorder` 在测试中读取事件；或
-2. 在集成层定期调用 `engine.Snapshot()` 并自行导出。
+```sh
+tun-cake status
+tun-cake flows -active
+curl -s 127.0.0.1:9090/metrics | grep tun_cake_packets_total
+```
+
+### 7.1 真实 TUN 冒烟脚本
+
+`scripts/e2e-tun.sh` 在**独立网络命名空间**内创建 TUN、启动守护进程、用 UDP
+灌入约 2 倍配置速率的流量，并通过控制面快照断言：
+
+- 交付字节速率与 `-rate` 的偏差在 ±20% 以内（默认 8 Mbit/s）；
+- 队列确实建立（峰值 backlog）并最终排空；
+- 没有入口溢出，AQM 关闭时没有异常丢包。
+
+使用：
+
+```sh
+# 先构建一次，避免 sudo 环境下找不到 Go 工具链
+go build -o bin/tun-cake ./cmd/tun-cake
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh
+```
+
+不需要预先建 TUN 或改宿主机路由；脚本退出时会删除 netns、设备、socket 和
+临时文件。可覆盖的参数：
+
+| 环境变量 | 默认 | 说明 |
+|---|---|---|
+| `E2E_RATE_BITS` | `8000000` | 整形速率，bit/s |
+| `E2E_PACKET_BYTES` | `1200` | 每个 IP 包字节数 |
+| `E2E_INJECT_COUNT` | `2500` | 注入包数 |
+| `E2E_INJECT_PPS` | `1667` | 注入速率；必须高于整形速率 |
+
+典型输出（本机实测）：
+
+```
+e2e-tun: injected=2500 in 1.50s (1667 pps), delivered=2500 packets/3000000 bytes
+e2e-tun: shaped=1000471 B/s (configured 1000000 B/s, +0.0%), peak backlog=1485600 B, drops=0, ingress_drops=0
+e2e-tun: PASS: shaper honoured the configured rate and the queue drained
+```
+
+> 这是墙钟测试，用于验证真实 TUN 读写 + Runner 接线 + 整形器，不是容量基准。
+> 吞吐/时延回归仍以 [`../benchmarks.md`](../benchmarks.md) 的虚拟时钟数字为准。
 
 ## 8. 回滚
 

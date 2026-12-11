@@ -20,7 +20,7 @@ tun-cake flows  [flags]      # 别名：connections、conntrack
 | `-tun` | string | `tun-cake0` | TUN 接口名 |
 | `-mtu` | int | `0` | MTU；0 表示从设备读取 |
 | `-rate` | uint64 | `0` | 整形速率，单位 **bit/s**；0=不限速 |
-| `-interval` | duration | `100ms` | Cobalt 控制律窗口 |
+| `-interval` / `-rtt` | duration | `100ms` | CAKE RTT/控制律窗口；每 tin 由此推导 target/interval |
 | `-target` | duration | `5ms` | 允许的持续 sojourn |
 | `-ecn` | bool | `true` | 对 ECN 可用包标记而非丢弃 |
 | `-wash` | bool | `false` | 入队时清零 DSCP（保留 ECN） |
@@ -139,8 +139,8 @@ tun-cake status
   queues        active=2 flows=5 active_flows=2
 
 tins
-TIN  BACKLOG  SENT  BYTES    DROPS  ECN  HIT%    ACTIVE(S/B/D)  AVG DELAY
-0    640 B    1016  1.2 MiB  3      7    98.41%  2/0/0          120µs
+TIN  BACKLOG  SENT  BYTES    DROPS  ACKDROPS  ECN  HIT%    ACTIVE(S/B/D)  AVG DELAY
+0    640 B    1016  1.2 MiB  3      0         7    98.41%  2/0/0          120µs
 ```
 
 `status` JSON 顶层字段包括：`version`、`pid`、`uptime_ns`、`config`、
@@ -172,13 +172,13 @@ tun-cake flows -hash 0x89abcdef
 | `-limit` | `0` | 最多显示行数；0=全部 |
 
 表格列：tin、flow hash、DRR 状态、是否 active、队列长度、backlog、
-丢包/ECN 标记、累计包数/字节、空闲时长、协议与最近一次五元组。
+丢包/ACK 丢弃/ECN 标记、累计包数/字节、空闲时长、协议与最近一次五元组。
 
 示例：
 
 ```
-TIN  HASH        STATE  ACT  QLEN  BACKLOG  DROPS  ECN  PKTS  BYTES    IDLE   PROTO  FLOW
-0    0x89abcdef  bulk   *    3     4.2 KiB  1      0    120   180 KiB  1.2ms  tcp    10.0.0.1:1234 -> 10.0.0.2:80
+TIN  HASH        STATE  ACT  QLEN  BACKLOG  DROPS  ACKDROPS  ECN  PKTS  BYTES    IDLE   PROTO  FLOW
+0    0x89abcdef  bulk   *    3     4.2 KiB  1      0         0    120   180 KiB  1.2ms  tcp    10.0.0.1:1234 -> 10.0.0.2:80
 
 showing 1 of 1 flows
 ```
@@ -209,6 +209,7 @@ JSON 输出为：
       "qlen": 3,
       "backlog_bytes": 4300,
       "dropped": 1,
+      "ack_drops": 0,
       "packets": 120,
       "bytes": 184320,
       "idle_ns": 1200000,
