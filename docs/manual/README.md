@@ -1,0 +1,40 @@
+# tun-cake 用户手册（骨架）
+
+> 状态：骨架/进行中。本文档随 W-10..W-15 实现逐节补全。
+> 设计依据：`docs/DESIGN.md`；部署前请先确认目标版本对应的实现状态。
+
+本手册面向**部署与运维**，不重复算法推导。内容分为三部分：
+
+| 文档 | 内容 | 适用读者 |
+|---|---|---|
+| [deployment.md](deployment.md) | 部署模型、内核/接口前提、systemd 示例、验证与回滚 | 运维、集成 |
+| [cli.md](cli.md) | `tun-cake` 命令行用法、三种典型调用方式、退出码与信号 | 运维、开发 |
+| [parameters.md](parameters.md) | CLI 参数与 `config.Config` 字段总表、单位与默认值 | 开发、调参 |
+
+## 当前实现状态（重要）
+
+| 能力 | 状态 | 说明 |
+|---|---|---|
+| TUN 打开/读写（W-10） | 进行中 | `tunio`/`engine.Runner` 已接线；见 `internal/tunio` |
+| 流分类与 set-assoc hash（W-11） | 已有基础实现 | `internal/classify`、`internal/flowset` |
+| per-flow Cobalt / ECN（W-12） | **未完成** | `aqm.ShouldDrop` 仍为占位，启用拥塞时会 panic |
+| DRR++ / 精确整形（W-13） | **未完成** | 仅有可运行的 round-robin/deficit 骨架 |
+| RTT 自适应 / ACK filter（W-14） | **未完成** | `ackfilter` 默认关闭 |
+| 端到端门禁 G1（W-15） | 未开始 | 10k pps、确定性轨迹断言 |
+
+在 W-12/W-13 完成前，`-run` 只适合开发联调，**不要用于生产转发**。
+
+## 快速索引
+
+- 只想看有哪些命令行开关：见 [cli.md](cli.md) 的“参数速查”。
+- 准备在主机上挂 TUN：见 [deployment.md](deployment.md) 的“部署检查清单”。
+- 需要确认某个参数的单位（bit/s 还是 B/s）：见 [parameters.md](parameters.md) 的“单位约定”。
+- 性能基线与基准脚手架：见 [../benchmark.md](../benchmark.md)。
+
+## 待补全（TODO）
+
+- [ ] 各 Diffserv tin 模式的运维建议与 DSCP 映射示例（W-13 后）
+- [ ] ACK filter 两种模式的适用场景与风险（W-14 后）
+- [ ] 真实 TUN/netns 集成脚本 `scripts/e2e-tun.sh` 的使用说明（W-15）
+- [ ] 配置热更新（`Reconfigure`）的运维流程与限制（阶段 2）
+- [ ] 指标导出（当前只有 `Stats()` 快照，尚无 Prometheus/日志端点）

@@ -1,0 +1,118 @@
+# 参数表（骨架）
+
+本文以 `internal/config/config.go` 的 `Config` 为准，标注默认值、单位、是否
+已暴露到 CLI，以及当前实现状态。设计背景见 `docs/DESIGN.md` §2.3、§3.2、§12。
+
+## 1. 单位约定（最易错）
+
+| 量 | 用户/CLI 单位 | 内部单位 | 转换 |
+|---|---|---|---|
+| 速率 | **bit/s** | **B/s** | `RateBytes = RateBits / 8`（截断，同 iproute2） |
+| 时间 | `time.Duration` | `clock.Timestamp`（int64 ns） | `Timestamp(d)` |
+| 包长 | 字节 | 字节；另算 `AdjustedLen` | overhead/MPU/ATM 修正 |
+| 内存上限 | 字节 | 字节 | `MemoryLimit`；0=自动 |
+| 包数上限 | 包 | 包 | `Limit` |
+
+> 若把 bit/s 直接当 B/s 用，整形速率会**快 8 倍**。`-rate 100000000` 表示
+> 100 Mbit/s，内部是 12,500,000 B/s。
+
+## 2. Config 字段总表
+
+“CLI”列：✅ 表示有对应开关；— 表示仅代码/后续配置。
+
+| 字段 | CLI | 默认 | 单位/取值 | 说明与状态 |
+|---|---|---|---|---|
+| `TunName` | `-tun` | `tun-cake0` | 接口名 | 为空时 `tunio` 使用默认名 |
+| `MTU` | `-mtu` | `0` | 字节 | 0=从设备读取；>0 时不得小于 68 |
+| `RateBits` | `-rate` | `0` | bit/s | 0=unlimited；内部÷8；1..7 被拒 |
+| `FlowMode` | `-flow` | `triple` | 枚举 | 见 §3.1 |
+| `TinMode` | `-tin` | `besteffort` | 枚举 | 见 §3.2 |
+| `Interval` | `-interval` | `100ms` | duration | Cobalt 控制律窗口；必须 >0 |
+| `Target` | `-target` | `5ms` | duration | 必须 >0 且 ≤ Interval |
+| `ECN` | `-ecn` | `true` | bool | ECN 标记；W-12 完成前未生效 |
+| `Wash` | `-wash` | `false` | bool | 清零包内 DSCP、保留 ECN |
+| `FwMark` | — | `0` | uint32 | 模拟 skb mark；0=按 DSCP |
+| `Priority` | — | `0` | uint32 | 模拟 skb priority；低 16 位为 minor |
+| `Overhead` | — | `0` | 有符号字节 | 计费修正；TUN 常设 `-14` 或正数 |
+| `MPU` | — | `0` | 字节 | 最小计费包长 |
+| `ATMMode` | — | `none` | `none\|atm\|ptm` | 计费修正模型 |
+| `ACKFilter` | `-ack-filter` | `none` | `none\|filter\|aggressive` | W-14 前不生效 |
+| `MemoryLimit` | — | `0` | 字节 | 0=自动；**当前未参与计算，保留字段** |
+| `Limit` | `-limit` | `10240` | 包 | 参与 bufferLimit；溢出执行在 W-12/W-13 接入 |
+| `BatchSize` | — | `64` | 包 | Runner 每次 Dequeue 批上限 |
+| `IngressQueue` | — | `1024` | 包 | 入口 channel 容量；满则丢新包并计数 |
+| `Seed` | `-seed` | `0` | uint64 | 0=随机（当前实现回退为 1） |
+| `StatsInterval` | — | `1s` | duration | 预留，当前未使用 |
+
+## 3. 枚举取值
+
+### 3.1 `FlowMode`
+
+| 名称 | 数值 | 语义 |
+|---|---|---|
+| `none` | 0 | 不隔离（单队列） |
+| `src` | 1 | 按源地址 |
+| `dst` | 2 | 按目的地址 |
+| `hosts` | 3 | 源+目的主机（`srcHash ^ dstHash`） |
+| `flows` | 4 | 五元组 |
+| `dual-src` | 5 | 五元组 + 源主机 |
+| `dual-dst` | 6 | 五元组 + 目的主机 |
+| `triple` | 7 | 五元组 + 双主机表（CAKE 默认） |
+
+### 3.2 `TinMode`
+
+| 名称 | 数值 | tin 数 | 状态 |
+|---|---|---|---|
+| `diffserv3` | 0 | 3 | 表已实现 |
+| `diffserv4` | 1 | 4 | 表已实现；per-tin 速率已接线 |
+| `diffserv8` | 2 | 8 | 表已实现 |
+| `besteffort` | 3 | 1 | **MVP 默认** |
+| `precedence` | 4 | 8 | 表已实现，按设计 §12.4 |
+
+### 3.3 `ATMMode`
+
+`none`（0）、`atm`（1，48→53 字节）、`ptm`（2，每 64 字节加 1 字节）。
+
+## 4. 由 Config 推导的内部值
+
+| 值 | 公式/来源 | 说明 |
+|---|---|---|
+| `rateBytes` | `RateBits / 8` | 0 表示不限速 |
+| `PerByteNS/Shift` | `NewRate(rateBytes)` | 定点时间/字节；最小 64 B/s |
+| `bufferLimit` | `rateBytes*interval_us/250000`，下限 4 MiB，上限 `Limit*MTU` | 内核 `cake_set_rate` 同款；MTU=0 取 1500 |
+| `flowQuantum` | rate=0 → 1514；否则 `clamp(rateBytes>>12, 300, 1514)` | 每流每轮信用 |
+| `TinRate`（diffserv4） | `[rate, rate>>4, rate>>1, rate>>2]` | 对应 tin 0..3 |
+| `MTUTime` | `MTU * PerByteNS >> Shift` | AQM target 自动调优 |
+| `Target/Interval`（自动） | `max(cfgTarget, 1.5*MTUTime)` 等 | W-12 按内核公式细化 |
+
+## 5. 校验规则（`Config.Validate`）
+
+| 规则 | 结果 |
+|---|---|
+| `MTU < 0` | 拒绝 |
+| `0 < MTU < 68` | 拒绝（低于 IPv4 最小） |
+| `0 < RateBits < 8` | 拒绝（换算后为 0 B/s） |
+| `Interval <= 0` | 拒绝 |
+| `Target <= 0` 或 `Target > Interval` | 拒绝 |
+| `FlowMode`/`TinMode`/`ATMMode`/`ACKFilter` 越界 | 拒绝 |
+| `Limit`/`BatchSize`/`IngressQueue` ≤ 0 | 拒绝 |
+| `StatsInterval < 0` | 拒绝 |
+| `0 < RateBits < 512` | **接受**，shaper 按 64 B/s 钳制 |
+
+## 6. 调参速查
+
+| 目标 | 建议 |
+|---|---|
+| 低延迟游戏/语音 | `-tin diffserv4 -flow triple`，rate 设为链路 95% |
+| 纯 AQM 不限速 | `-rate 0` |
+| 多主机公平 | `-flow triple` 或 `dual-dst` |
+| 不信任上游 DSCP | 保持 `besteffort`，或开 `-wash` |
+| 复现实验 | 固定 `-seed`，使用 `VirtualClock`（bench/测试） |
+| 文档单位确认 | 记住 `-rate` 是 **bit/s**，内部是 **B/s** |
+
+## 7. 与设计文档的差异（待协调者确认）
+
+1. 设计 §3.2 提到 CLI 别名 `rtt`，当前 `main.go` **只注册了 `-interval`**。
+2. `MemoryLimit`、`StatsInterval` 字段已定义但尚未使用。
+3. `Limit`/`bufferLimit` 已计算，但 Enqueue 尚未执行溢出丢弃（等 W-12/W-13）。
+4. `ECN` 开关已进入配置，但 AQM 状态机完成前不会真正标记。
