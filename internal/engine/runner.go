@@ -1,0 +1,128 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"io"
+	"sync"
+
+	"github.com/medivhc/tun-cake/internal/clock"
+	"github.com/medivhc/tun-cake/internal/pkt"
+)
+
+// Runner owns the packet source/sink goroutines around Engine. It is the only
+// place that reads real time (through clock.Clock) and it never holds a lock on
+// the scheduling state.
+type Runner struct {
+	Engine *Engine
+	Source PacketSource
+	Sink   PacketSink
+	Clock  clock.Clock
+	Pool   *pkt.Pool
+
+	IngressQueue int
+	BatchSize    int
+}
+
+// NewRunner builds a Runner with the engine's configuration defaults.
+func NewRunner(e *Engine, src PacketSource, sink PacketSink, clk clock.Clock) *Runner {
+	if clk == nil {
+		clk = clock.SystemClock{}
+	}
+	return &Runner{
+		Engine:       e,
+		Source:       src,
+		Sink:         sink,
+		Clock:        clk,
+		Pool:         pkt.NewPool(65535),
+		IngressQueue: e.cfg.IngressQueue,
+		BatchSize:    e.cfg.BatchSize,
+	}
+}
+
+// Run reads, enqueues, drains and writes until ctx is cancelled or the source
+// is closed. W-15 adds the deterministic trace assertions on top of this loop.
+func (r *Runner) Run(ctx context.Context) error {
+	if r == nil || r.Engine == nil || r.Source == nil || r.Sink == nil {
+		return errors.New("engine: incomplete runner")
+	}
+	if r.Pool == nil {
+		r.Pool = pkt.NewPool(65535)
+	}
+	if r.IngressQueue <= 0 {
+		r.IngressQueue = 1024
+	}
+	if r.BatchSize <= 0 {
+		r.BatchSize = 64
+	}
+
+	in := make(chan *pkt.Buffer, r.IngressQueue)
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		defer close(in)
+		for {
+			b := r.Pool.Get()
+			if err := r.Source.ReadPacket(b); err != nil {
+				r.Pool.Put(b)
+				if errors.Is(err, io.EOF) || errors.Is(err, context.Canceled) {
+					return
+				}
+				return
+			}
+			select {
+			case in <- b:
+			case <-ctx.Done():
+				r.Pool.Put(b)
+				return
+			default:
+				// Never block the TUN reader: drop the new packet.
+				r.Engine.stats.Global.IngressDrop()
+				r.Pool.Put(b)
+			}
+		}
+	}()
+
+	timer := r.Clock.NewTimer(clock.Never)
+	defer timer.Stop()
+
+	for {
+		now := r.Clock.Now()
+		for i := 0; i < r.BatchSize; i++ {
+			b, err := r.Engine.Dequeue(now)
+			if err != nil {
+				return err
+			}
+			if b == nil {
+				break
+			}
+			if err := r.Sink.WritePacket(b); err != nil {
+				r.Pool.Put(b)
+				continue
+			}
+			r.Pool.Put(b)
+		}
+
+		if deadline, ok := r.Engine.NextDeadline(now); ok {
+			timer.Reset(deadline)
+		} else {
+			timer.Stop()
+		}
+
+		select {
+		case b, ok := <-in:
+			if !ok {
+				return nil
+			}
+			res, err := r.Engine.Enqueue(b, r.Clock.Now())
+			if err != nil || !res.Queued {
+				r.Pool.Put(b)
+			}
+		case <-timer.C():
+		case <-ctx.Done():
+			wg.Wait()
+			return ctx.Err()
+		}
+	}
+}
