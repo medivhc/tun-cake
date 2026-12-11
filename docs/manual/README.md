@@ -23,6 +23,7 @@
 | 统计/连接表查询 | 已有 | `tun-cake status` / `tun-cake flows`，见 [cli.md](cli.md) |
 | 配置文件/结构化日志 | 已有 | `-config`、`-log-level`/`-log-format`，见 [configuration.md](configuration.md) |
 | HTTP 指标/健康检查 | 已有 | `-metrics-listen`，见 [observability.md](observability.md) |
+| 真实 TUN 冒烟 | 已有 | `scripts/e2e-tun.sh`（netns + UDP 灌流 + shaper 断言） |
 | DRR++ / 精确整形（W-13） | **未完成** | 仅有可运行的 round-robin/deficit 骨架 |
 | RTT 自适应 / ACK filter（W-14） | **未完成** | `ackfilter` 默认关闭 |
 | 端到端门禁 G1（W-15） | 未开始 | 10k pps、确定性轨迹断言 |
@@ -36,6 +37,7 @@
 - 需要确认某个参数的单位（bit/s 还是 B/s）：见 [parameters.md](parameters.md) 的“单位约定”。
 - 想用配置文件或调整日志：见 [configuration.md](configuration.md)。
 - 要接 Prometheus、健康检查：见 [observability.md](observability.md)。
+- 想用真实 TUN 验证整形：见 [deployment.md](deployment.md#71-真实-tun-冒烟脚本)。
 - 性能基线（吞吐/时延/抖动）与基准脚手架：见 [../benchmarks.md](../benchmarks.md)。
 - 指标语义、告警阈值、JSON 样例与故障排查决策树：见 [../RUNBOOK.md](../RUNBOOK.md)。
 - 集成/契约测试覆盖：见 `tests/integration/README.md`、`tests/contract/README.md`。
@@ -44,5 +46,4 @@
 
 - [ ] 各 Diffserv tin 模式的运维建议与 DSCP 映射示例（W-13 后）
 - [ ] ACK filter 两种模式的适用场景与风险（W-14 后）
-- [ ] 真实 TUN/netns 集成脚本 `scripts/e2e-tun.sh` 的使用说明（W-15）
 - [ ] 配置热更新（`Reconfigure`）的运维流程与限制（阶段 2）

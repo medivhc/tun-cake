@@ -77,6 +77,23 @@ keys are in
 semantics, alert thresholds and the latency/drop/backlog decision trees, see
 [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
+## Real TUN smoke test
+
+`scripts/e2e-tun.sh` exercises the real data plane: it creates a TUN inside a
+throw-away network namespace, starts the daemon, injects UDP at ~2x the
+configured rate, and asserts with the control-plane snapshot that the delivered
+rate matches `-rate`, the queue builds and drains, and ingress does not
+overflow.
+
+```bash
+go build -o bin/tun-cake ./cmd/tun-cake
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh
+```
+
+The host routing table is untouched and everything is removed on exit. See
+[docs/manual/deployment.md](docs/manual/deployment.md#71-真实-tun-冒烟脚本) for
+the assertion details and tunables.
+
 ## Tracing
 
 The daemon wires the fleet-wide [`tracekit`](https://github.com/medivhc/tracekit)
@@ -96,7 +113,8 @@ Flags:
 | `-trace-level` | `info` | minimum level (`trace`/`debug`/`info`/`warn`/`error`) |
 
 Every line carries `trace`, `span` and `parent` ids. The session root span id is
-printed at startup as `tun-cake: trace 0x...`. Emitted categories:
+logged at startup as `msg="trace session started" trace_id=0x...`. Emitted
+categories:
 
 | event | level | source |
 | --- | --- | --- |
