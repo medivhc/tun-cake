@@ -41,7 +41,8 @@ release packaging added by P7.
   - `scripts/bench-tun.sh`: real-TUN throughput, one-way p99 latency, queue
     drops, daemon RSS and binary size, plus a machine-readable results file.
 - **Release packaging**
-  - `CHANGELOG.md` and `scripts/release.sh`.
+  - `CHANGELOG.md`, `scripts/release.sh` and `docs/RELEASE.md` (packaging,
+    versioning and the clean-room verification record).
   - Static `linux/amd64` and `linux/arm64` tarballs with `SHA256SUMS` and a
     `release-manifest.txt` containing version, commit and Go version. Each
     tarball ships both `bin/tun-cake` and `bin/tunbench`, the full docs tree,

@@ -112,7 +112,9 @@ caveats live in [docs/benchmarks.md](docs/benchmarks.md) §12.
 ## Release
 
 The current release is **1.0.0**; see [CHANGELOG.md](CHANGELOG.md) for the
-feature list and known limitations. Build reproducible static tarballs with:
+feature list and known limitations, and
+[docs/RELEASE.md](docs/RELEASE.md) for the packaging and clean-room
+verification record. Build reproducible static tarballs with:
 
 ```bash
 scripts/release.sh

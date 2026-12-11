@@ -135,4 +135,15 @@ func TestVersionFlag(t *testing.T) {
 	if version == "" {
 		t.Fatal("empty version")
 	}
+	// The release script injects an explicit semver via -ldflags; the default
+	// must stay in the same shape so `-version` output is machine-parseable.
+	parts := strings.Split(version, ".")
+	if len(parts) < 3 {
+		t.Fatalf("version %q is not semver-like", version)
+	}
+	for _, p := range parts[:3] {
+		if p == "" || strings.Trim(p, "0123456789") != "" {
+			t.Fatalf("version %q has a non-numeric component %q", version, p)
+		}
+	}
 }

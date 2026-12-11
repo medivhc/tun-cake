@@ -445,7 +445,8 @@ OS 的 GC heap。
 ### 12.6 复现
 
 ```sh
-# 默认：3 次重复，吞吐 6 s，时延 10 s；需要 root、iperf3、Go
+# 默认：3 次重复，吞吐 6 s，时延 10 s；需要 root、iperf3，
+# 以及 Go（或用 TUNCAKE_BIN + TUNBENCH_BIN 跳过构建）
 sudo BENCH_REPEATS=3 BENCH_DURATION=6 BENCH_LAT_DURATION=10 \
   scripts/bench-tun.sh
 
