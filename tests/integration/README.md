@@ -19,6 +19,9 @@ go test ./tests/integration -count=1 -v
 | `TestECNDisabledDropsEverything` | ECN 关闭时即使 ECT 也只丢不标 |
 | `TestMultiTinDiffservConcurrency` | diffserv4 下不同 DSCP 并发进入正确 tin |
 | `TestPoissonBurstIntegration` | 突发到达 + 多流，无丢失、逐流有序 |
+| `TestMultiClientConcurrency` | 多客户端并发（连接数不均），dual-src 主机公平、无饥饿、逐流 FIFO |
+| `TestClientReconnect` | 断连保留/超时过期、同五元组重连复用队列、新 socket 全新连接 |
+| `TestACKFilterWithDRR` | ACK 过滤释放队列与 DRR 字节预算，数据流吞吐提升且保持字节公平 |
 
 ## 断言方式
 
