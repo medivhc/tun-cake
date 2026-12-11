@@ -97,6 +97,12 @@ type Tin struct {
 	TinRate        shaper.Rate
 	TimeNextPacket clock.Timestamp
 
+	// Counters mirrored into stats.TinSnapshot.
+	SentPackets uint64
+	SentBytes   uint64
+	Dropped     uint64
+	ECNMarked   uint64
+
 	CParams aqm.Params
 }
 
