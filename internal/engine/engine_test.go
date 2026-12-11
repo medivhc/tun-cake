@@ -1,0 +1,110 @@
+package engine_test
+
+import (
+	"encoding/binary"
+	"testing"
+	"time"
+
+	"github.com/medivhc/tun-cake/internal/clock"
+	"github.com/medivhc/tun-cake/internal/config"
+	"github.com/medivhc/tun-cake/internal/engine"
+	"github.com/medivhc/tun-cake/internal/pkt"
+	"github.com/medivhc/tun-cake/internal/trace"
+)
+
+func packet(n int) []byte {
+	if n < 40 {
+		n = 40
+	}
+	p := make([]byte, n)
+	p[0] = 0x45
+	binary.BigEndian.PutUint16(p[2:4], uint16(n))
+	p[8] = 64
+	p[9] = 6
+	copy(p[12:16], []byte{10, 0, 0, 1})
+	copy(p[16:20], []byte{10, 0, 0, 2})
+	binary.BigEndian.PutUint16(p[20:22], 1000)
+	binary.BigEndian.PutUint16(p[22:24], 80)
+	p[32] = 0x50
+	return p
+}
+
+func buffer(n int) *pkt.Buffer {
+	b := &pkt.Buffer{}
+	b.SetData(packet(n))
+	return b
+}
+
+func TestEnqueueDequeueUnlimited(t *testing.T) {
+	clk := clock.NewVirtualClock(0)
+	var rec trace.Recorder
+	e, err := engine.New(config.Default(), clk, &rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := buffer(64)
+	res, err := e.Enqueue(b, 0)
+	if err != nil || !res.Queued {
+		t.Fatalf("enqueue: %+v %v", res, err)
+	}
+	out, err := e.Dequeue(0)
+	if err != nil || out != b {
+		t.Fatalf("dequeue: %p %v", out, err)
+	}
+	if len(rec.Events) != 2 || rec.Events[0].Kind != trace.EvEnqueue || rec.Events[1].Kind != trace.EvDeliver {
+		t.Fatalf("events: %+v", rec.Events)
+	}
+	if got := e.Snapshot().Global.Packets; got != 1 {
+		t.Fatalf("packets = %d", got)
+	}
+	if _, ok := e.NextDeadline(0); ok {
+		t.Fatal("empty engine must not request a timer")
+	}
+}
+
+func TestShaperDelaysSecondPacket(t *testing.T) {
+	cfg := config.Default()
+	cfg.RateBits = 8000 // 1000 B/s, 1ms per byte
+	clk := clock.NewVirtualClock(0)
+	e, err := engine.New(cfg, clk, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Enqueue(buffer(500), 0); err != nil {
+		t.Fatal(err)
+	}
+	if out, _ := e.Dequeue(0); out == nil {
+		t.Fatal("first packet should be due")
+	}
+	if _, err := e.Enqueue(buffer(500), 0); err != nil {
+		t.Fatal(err)
+	}
+	if out, _ := e.Dequeue(0); out != nil {
+		t.Fatal("second packet must wait for the shaper")
+	}
+	deadline, ok := e.NextDeadline(0)
+	if !ok || deadline != clock.Timestamp(500*time.Millisecond) {
+		t.Fatalf("deadline = %v ok=%v", deadline, ok)
+	}
+	if out, _ := e.Dequeue(deadline); out == nil {
+		t.Fatal("second packet should be due at the deadline")
+	}
+}
+
+func TestAdjustedLen(t *testing.T) {
+	cfg := config.Default()
+	cfg.Overhead = 4
+	cfg.MPU = 128
+	clk := clock.NewVirtualClock(0)
+	e, err := engine.New(cfg, clk, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := buffer(64)
+	if _, err := e.Enqueue(b, 0); err != nil {
+		t.Fatal(err)
+	}
+	if b.AdjustedLen != 128 {
+		t.Fatalf("AdjustedLen = %d, want MPU 128", b.AdjustedLen)
+	}
+}
