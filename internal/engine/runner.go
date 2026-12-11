@@ -57,6 +57,7 @@ func (r *Runner) Run(ctx context.Context) error {
 	}
 
 	in := make(chan *pkt.Buffer, r.IngressQueue)
+	errCh := make(chan error, 1)
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
@@ -68,6 +69,10 @@ func (r *Runner) Run(ctx context.Context) error {
 				r.Pool.Put(b)
 				if errors.Is(err, io.EOF) || errors.Is(err, context.Canceled) {
 					return
+				}
+				select {
+				case errCh <- err:
+				default:
 				}
 				return
 			}
@@ -113,12 +118,21 @@ func (r *Runner) Run(ctx context.Context) error {
 		select {
 		case b, ok := <-in:
 			if !ok {
-				return nil
+				select {
+				case err := <-errCh:
+					wg.Wait()
+					return err
+				default:
+					return nil
+				}
 			}
 			res, err := r.Engine.Enqueue(b, r.Clock.Now())
 			if err != nil || !res.Queued {
 				r.Pool.Put(b)
 			}
+		case err := <-errCh:
+			wg.Wait()
+			return err
 		case <-timer.C():
 		case <-ctx.Done():
 			wg.Wait()

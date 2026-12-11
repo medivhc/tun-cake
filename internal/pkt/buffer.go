@@ -88,13 +88,16 @@ func (b *Buffer) SetNext(n *Buffer) { b.next = n }
 func (b *Buffer) EnqueueTime() clock.Timestamp { return b.EnqueueTS }
 
 // Parse fills Info from the IP header. IPv6 extension headers are intentionally
-// not followed in the MVP; such packets are treated as portless.
+// not followed in the MVP; such packets are treated as portless. Non-first IP
+// fragments are also treated as portless because their L4 header is absent.
 func (b *Buffer) Parse() error {
 	if b == nil || b.Len < 1 || len(b.Data) < b.Len {
 		return ErrMalformed
 	}
+	b.Info = Info{}
 	p := b.Data[:b.Len]
 	info := Info{Parsed: true}
+	transportable := true
 
 	switch p[0] >> 4 {
 	case 4:
@@ -105,9 +108,16 @@ func (b *Buffer) Parse() error {
 		if ihl < 20 || ihl > len(p) {
 			return ErrMalformed
 		}
-		if total := int(binary.BigEndian.Uint16(p[2:4])); total != 0 && total < ihl {
-			return ErrMalformed
+		total := int(binary.BigEndian.Uint16(p[2:4]))
+		if total != 0 {
+			if total < ihl || total > len(p) {
+				return ErrMalformed
+			}
+			p = p[:total]
 		}
+		frag := binary.BigEndian.Uint16(p[6:8])
+		transportable = frag&0x1fff == 0 // offset != 0 means non-first fragment
+
 		info.IPVersion = 4
 		info.Proto = p[9]
 		info.DSCP = p[1] >> 2
@@ -122,6 +132,13 @@ func (b *Buffer) Parse() error {
 	case 6:
 		if len(p) < 40 {
 			return ErrMalformed
+		}
+		plen := int(binary.BigEndian.Uint16(p[4:6]))
+		if plen != 0 {
+			if 40+plen > len(p) {
+				return ErrMalformed
+			}
+			p = p[:40+plen]
 		}
 		tc := (p[0]&0x0f)<<4 | p[1]>>4
 		info.IPVersion = 6
@@ -140,12 +157,12 @@ func (b *Buffer) Parse() error {
 	}
 
 	info.L4Len = len(p) - info.L4Off
-	if (info.Proto == 6 || info.Proto == 17) && info.L4Len >= 4 {
+	if transportable && (info.Proto == 6 || info.Proto == 17) && info.L4Len >= 4 {
 		info.HasPorts = true
 		info.SPort = binary.BigEndian.Uint16(p[info.L4Off : info.L4Off+2])
 		info.DPort = binary.BigEndian.Uint16(p[info.L4Off+2 : info.L4Off+4])
 	}
-	if info.Proto == 6 && info.L4Len >= 20 {
+	if transportable && info.Proto == 6 && info.L4Len >= 20 {
 		t := &TCPInfo{}
 		t.HdrLen = int(p[info.L4Off+12]>>4) * 4
 		if t.HdrLen < 20 || t.HdrLen > info.L4Len {

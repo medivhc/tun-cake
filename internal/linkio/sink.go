@@ -5,6 +5,7 @@ package linkio
 
 import (
 	"errors"
+	"io"
 
 	"github.com/medivhc/tun-cake/internal/tunio"
 )
@@ -42,8 +43,14 @@ func (s *TUNSink) WritePacket(p []byte) error {
 	if s.Device == nil {
 		return ErrNotImplemented
 	}
-	_, err := s.Device.Write(p)
-	return err
+	n, err := s.Device.Write(p)
+	if err != nil {
+		return err
+	}
+	if n != len(p) {
+		return io.ErrShortWrite
+	}
+	return nil
 }
 
 // Close implements Sink.
