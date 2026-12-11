@@ -77,7 +77,7 @@ func TestDiffservTinCounts(t *testing.T) {
 		config.TinDiffserv3:  3,
 		config.TinDiffserv4:  4,
 		config.TinDiffserv8:  8,
-		config.TinPrecedence: 3,
+		config.TinPrecedence: 8,
 	} {
 		if got := classify.TinCount(mode); got != want {
 			t.Fatalf("%v count = %d, want %d", mode, got, want)
