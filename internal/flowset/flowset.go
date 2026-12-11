@@ -12,6 +12,7 @@ import (
 	"github.com/medivhc/tun-cake/internal/aqm"
 	"github.com/medivhc/tun-cake/internal/classify"
 	"github.com/medivhc/tun-cake/internal/clock"
+	"github.com/medivhc/tun-cake/internal/config"
 	"github.com/medivhc/tun-cake/internal/pkt"
 	"github.com/medivhc/tun-cake/internal/shaper"
 )
@@ -74,6 +75,11 @@ type Tin struct {
 	Tags     [Queues]uint32
 	Hosts    [Queues]Host
 	Backlogs [Queues]int
+
+	// used marks a way whose tag is currently reserved for a flow. It is kept
+	// separate from Flow.Set because a flow is allocated by LookupOrCreate
+	// before its first enqueue activates it.
+	used [Queues]bool
 
 	NewFlows      list.List
 	OldFlows      list.List
@@ -141,41 +147,121 @@ func (t *Table) Tin(i uint8) *Tin {
 	return t.Tins[i]
 }
 
-// LookupOrCreate returns the flow for a classifier result. W-02 uses a direct
-// index (hash % Queues); W-11 replaces it with the exact 1024x8 set lookup.
+// LookupOrCreate returns the flow for a classifier result, performing the
+// exact cake_hash() set-associative lookup and (for dual-src/dual-dst/triple)
+// host-table allocation from design §5.3.
 func (t *Table) LookupOrCreate(tinIdx uint8, r classify.Result) (f *Flow, created bool) {
 	tin := t.Tin(tinIdx)
 	if tin == nil {
 		return nil, false
 	}
-	idx := int(r.FlowHash % Queues)
+	hash := r.FlowHash
+	idx := int(hash % Queues)
 
-	// Direct hit. A tag is allocated as soon as a flow is created, even before
-	// its first enqueue activates it.
-	if r.FlowHash != 0 && tin.Tags[idx] == r.FlowHash {
+	// Fast path: the direct way is reserved for exactly this flow.
+	if tin.used[idx] && tin.Tags[idx] == hash {
 		return &tin.Flows[idx], false
 	}
-	// Reuse a free way in this set if possible.
+
 	inner := idx % SetWays
 	outer := idx - inner
-	for k := 0; k < SetWays; k++ {
-		j := outer + (inner+k)%SetWays
-		if r.FlowHash != 0 && tin.Tags[j] == r.FlowHash {
-			return &tin.Flows[j], false
-		}
-		if tin.Tags[j] == 0 {
-			idx = j
+	slot := -1
+	matched := false
+
+	// First look for a way already reserved for this flow. Keeping the tag
+	// after a flow expires lets a returning flow land on the same queue.
+	// A zero tag is only meaningful when the way was actually used: the
+	// all-zero Tags array must not look like a reserved FlowNone queue.
+	for i := 0; i < SetWays; i++ {
+		j := outer + (inner+i)%SetWays
+		if tin.Tags[j] == hash && (tin.used[j] || hash != 0) {
+			slot = j
+			matched = true
 			break
 		}
 	}
+	// Then look for a completely unused way.
+	if slot < 0 {
+		for i := 0; i < SetWays; i++ {
+			j := outer + (inner+i)%SetWays
+			if !tin.used[j] {
+				slot = j
+				break
+			}
+		}
+	}
+	// All ways busy: accept the collision on the original way (kernel
+	// way_collisions). The new flow reuses that queue slot.
+	if slot < 0 {
+		slot = idx
+	}
 
-	f = &tin.Flows[idx]
-	f.Index = idx
-	f.Hash = r.FlowHash
-	f.SrcHost = uint16(r.SrcHostTag)
-	f.DstHost = uint16(r.DstHostTag)
-	tin.Tags[idx] = r.FlowHash
-	return f, true
+	f = &tin.Flows[slot]
+	f.Index = slot
+	f.Hash = hash
+	f.SrcHost = 0
+	f.DstHost = 0
+	tin.Tags[slot] = hash
+	tin.used[slot] = true
+
+	if allocSrcHost(r.FlowMode) {
+		f.SrcHost = tin.allocHost(r.SrcHostTag, true)
+	}
+	if allocDstHost(r.FlowMode) {
+		f.DstHost = tin.allocHost(r.DstHostTag, false)
+	}
+	return f, !matched
+}
+
+// allocHost returns the host-table index for tag, using the same 1024x8
+// set-associative scheme as flows. W-11 fills the tags; bulk counts are
+// maintained by the DRR/host accounting work in W-13.
+func (tin *Tin) allocHost(tag uint32, src bool) uint16 {
+	idx := int(tag % Queues)
+	inner := idx % SetWays
+	outer := idx - inner
+
+	for i := 0; i < SetWays; i++ {
+		j := outer + (inner+i)%SetWays
+		if tin.hostTag(j, src) == tag {
+			return uint16(j)
+		}
+	}
+	for i := 0; i < SetWays; i++ {
+		j := outer + (inner+i)%SetWays
+		if tin.hostTag(j, src) == 0 {
+			tin.setHostTag(j, src, tag)
+			return uint16(j)
+		}
+	}
+	// Set is full: reuse the starting way, mirroring the host-table fallback.
+	tin.setHostTag(idx, src, tag)
+	return uint16(idx)
+}
+
+func (tin *Tin) hostTag(i int, src bool) uint32 {
+	if src {
+		return tin.Hosts[i].SrcTag
+	}
+	return tin.Hosts[i].DstTag
+}
+
+func (tin *Tin) setHostTag(i int, src bool, tag uint32) {
+	if src {
+		tin.Hosts[i].SrcTag = tag
+	} else {
+		tin.Hosts[i].DstTag = tag
+	}
+}
+
+// allocSrcHost reports whether the flow mode keeps source host accounting.
+func allocSrcHost(mode config.FlowMode) bool {
+	return mode == config.FlowDualSrc || mode == config.FlowTriple
+}
+
+// allocDstHost reports whether the flow mode keeps destination host accounting.
+func allocDstHost(mode config.FlowMode) bool {
+	return mode == config.FlowDualDst || mode == config.FlowTriple
 }
 
 // Enqueue appends b to the flow and activates the flow/list if needed.
@@ -250,8 +336,10 @@ func (tin *Tin) OnFlowEmpty(f *Flow, cvarsIdle bool) {
 		}
 	}
 	f.Set = SetNone
-	tin.Tags[f.Index] = 0
+	tin.used[f.Index] = false
 	tin.Backlogs[f.Index] = 0
+	// Tags[f.Index] is intentionally retained: CAKE reserves the way for a
+	// returning flow, and the next LookupOrCreate fast-hits it.
 }
 
 // Head returns the FIFO head, or nil. It satisfies ackfilter.Queue.
