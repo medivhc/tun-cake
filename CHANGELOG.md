@@ -10,6 +10,12 @@ Post-1.2.0 documentation and contract hardening.
 
 ### Added
 
+- **P23 cross-platform acceptance**: a platform matrix in `README.md`, a
+  reviewed Windows/Android build path in `docs/PLATFORMS.md` (including the
+  corrected fd-backend rationale and renumbered Windows sections), and minimal
+  smoke tests for the Wintun packet loop and the Android fd→engine→fd path.
+  `mobile/tuncake` is now built only for linux/android so `GOOS=windows
+  go build ./...` stays green after the W-31 merge.
 - **W-31 Android support (preview)**: `tunio.OpenFD` wraps a
   `VpnService.establish()` descriptor with raw IP framing (no packet-info or
   vnet header), a non-blocking duplicate so `Close` interrupts `Read`, and an

@@ -1,3 +1,5 @@
+//go:build linux || android
+
 // Package tuncake is the gomobile facade used by the Android example app.
 //
 // Kotlin obtains a TUN descriptor from VpnService.establish(), passes the

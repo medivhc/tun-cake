@@ -1,15 +1,15 @@
 # 平台支持（PLATFORMS）
 
-> 更新：2026-12-12 · W-31 Android 支持
+> 更新：2026-12-12 · P23 跨平台验收（W-30 Windows / W-31 Android）
 
 ## 1. 支持矩阵
 
 | 平台 | 架构 | 状态 | TUN 后端 |
 |---|---|---|---|
 | Linux | amd64 / arm64 | GA（1.2.0） | `wireguard/tun` + `/dev/net/tun` |
-| Android | arm64 | W-31 预览 | `VpnService.establish()` fd + `tunio.OpenFD` |
+| Android | arm64 | W-31 预览（P23 验收） | `VpnService.establish()` fd + `tunio.OpenFD` |
 | Android | armv7 / x86 | 未验证 | 同上，需自行交叉编译 |
-| Windows | amd64 | W-30 预览 | Wintun（`wintun.dll` 会话） |
+| Windows | amd64 | W-30 预览（P23 验收） | Wintun（`wintun.dll` 会话） |
 | 其他 | — | 不支持 | `tunio.Open` 返回 `ErrUnsupported` |
 
 Android 只支持 **fd 路径**：应用不能打开 `/dev/net/tun`，必须由
@@ -47,9 +47,11 @@ engine.TUNSink ─► fd Write ─► VpnService TUN (in-place qdisc)
 W-31 复核了当前锁定的依赖
 `golang.zx2c4.com/wireguard v0.0.0-20211209221555-9c9e7e272434`：
 
-- 该版本没有 `tun_android.go`，也没有 `CreateTUNFromFile`/fd 构造入口；
-  上游后来把 Android TUN 路径移出了 `wireguard-go` 的通用 `tun` 包。
-- 因此不能在这个版本上“直接复用” `wireguard/tun` 的 Android 实现。
+- 该版本没有 `tun_android.go`。Linux 构建中的 `CreateTUNFromFile` 依赖
+  netlink/ioctl 查询接口索引并设置 MTU；`VpnService` 应用拿到的是已建立的
+  fd，通常不具备这些控制面的权限和接口语义，不能直接套用该构造路径。
+- 上游后来也把 Android TUN 路径移出了 `wireguard-go` 的通用 `tun` 包，因此
+  不能在这个版本上“直接复用” `wireguard/tun` 的 Android 实现。
 
 本实现只复用设计中的边界：`tunio.Device` 接口和 `engine.TUNSource/TUNSink`。
 `OpenFD` 是一个 ~150 行的原生 fd 后端，只依赖 `read(2)`/`write(2)`，不把
@@ -123,7 +125,10 @@ GOOS=android GOARCH=arm64 CGO_ENABLED=0 go test -exec=/bin/true ./...
 
 第二条命令会为 android/arm64 编译所有测试二进制，用 `/bin/true` 作为执行器
 （交叉编译的测试不能在 x86 主机上直接执行）；因此它验证的是“测试代码可
-编译”，真正的断言在主机 `go test ./...` 中运行。`.github/workflows/android.yml`
+编译”，真正的断言在主机 `go test ./...` 中运行。主机侧的
+`TestAndroidFDEngineSmoke` 用 socketpair 模拟 `VpnService` fd，走
+`OpenFD → engine.Runner → OpenFD` 并断言帧原样返回；`mobile/tuncake` 的
+`TestEngineForwardsAcrossRebuild` 再覆盖重建代际。`.github/workflows/android.yml`
 同时执行：
 
 1. 主机 `go test ./...`、`go vet ./...`、`gofmt` 检查；
@@ -207,9 +212,9 @@ engine 热路径。
 
 ## 9. Windows / wintun（W-30 预览）
 
-## 2. Windows 安装
+### 9.1 安装
 
-### 2.1 前置条件
+#### 9.1.1 前置条件
 
 - Windows 10/11 x64（与二进制架构一致）。
 - 管理员权限：创建/打开 Wintun 适配器、配置接口地址和路由。
@@ -218,7 +223,7 @@ engine 热路径。
   Wintun 驱动由该 DLL 在首次创建适配器时安装/加载。
 - 建议在测试机或专用网关上运行；接口地址/路由由运维显式配置。
 
-### 2.2 构建
+#### 9.1.2 构建
 
 ```powershell
 # 在仓库根目录
@@ -232,7 +237,7 @@ Copy-Item .\wintun.dll .\bin\wintun.dll
 `CGO_ENABLED=0` 可生成单文件静态二进制；`wintun.dll` 仍是运行时依赖，
 不会被打进 exe。
 
-### 2.3 创建接口并启动
+#### 9.1.3 创建接口并启动
 
 以管理员身份打开 PowerShell：
 
@@ -255,7 +260,7 @@ Invoke-RestMethod http://127.0.0.1:9090/status
 只负责 TUN/Wintun 的包读写、AQM 与整形。`-mtu` 用于引擎的包缓冲和
 `mtu_time` 计算，Wintun 适配器的系统 MTU 请用 `Set-NetIPInterface` 同步设置。
 
-### 2.4 停止与清理
+#### 9.1.4 停止与清理
 
 `Ctrl+C` 或 `Stop-Process` 会关闭 Wintun 会话并释放适配器。适配器和接口
 地址由 Windows 保留；需要彻底清理时：
@@ -267,9 +272,9 @@ Remove-NetAdapter -Name "tun-cake0" -Confirm:$false   # 或设备管理器卸载
 
 Wintun 适配器是持久设备，重复启动同名 daemon 会复用已有适配器。
 
-## 3. Windows 包边界与时钟语义
+### 9.2 包边界与时钟语义
 
-### 3.1 包边界
+#### 9.2.1 包边界
 
 - `wintun.Session.ReceivePacket` 返回一个完整的三层 IP 包；`tunio` 在
   `ReleaseReceivePacket` 前把数据复制到调用方缓冲区。
@@ -281,7 +286,7 @@ Wintun 适配器是持久设备，重复启动同名 daemon 会复用已有适�
 - 不支持 GSO/TSO/vnet header；每个 `Read`/`Write` 都按一个 IP 包计费。
   超过 65535 字节的写请求会返回错误，不会被截断。
 
-### 3.2 单调时钟
+#### 9.2.2 单调时钟
 
 Windows 的 `clock.SystemClock` 使用
 `QueryPerformanceCounter`/`QueryPerformanceFrequency` 映射到
@@ -295,9 +300,9 @@ Windows 的 `clock.SystemClock` 使用
   不受该粒度影响；
 - `VirtualClock` 在所有平台行为一致，是 CI 中无驱动环境的主要测试时钟。
 
-## 4. 验证
+### 9.3 验证
 
-### 4.1 Linux（当前开发机）
+#### 9.3.1 Linux（当前开发机）
 
 ```bash
 gofmt -l .
@@ -307,7 +312,7 @@ go test -count=1 ./...
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...
 ```
 
-### 4.2 Windows（无驱动环境）
+#### 9.3.2 Windows（无驱动环境）
 
 GitHub Actions 的 `windows-latest` job 会执行：
 
@@ -318,10 +323,13 @@ go test -count=1 -v ./internal/clock ./internal/tunio
 go test -count=1 ./...
 ```
 
-`internal/tunio` 的 Wintun ring 测试使用 fake session，因此不需要安装驱动；
-真实适配器测试只在设置 `TUN_CAKE_E2E=1` 且具备管理员权限时运行。
+`internal/tunio` 的 Wintun 测试使用 fake session，因此不需要安装驱动，也不会
+在 CI 中创建真实适配器。`TestWintunPacketLoopSmoke` 覆盖 receive ring →
+`Device.Read` → `Device.Write` → send ring 的最小闭环，逐字节断言没有
+packet-info/vnet 头。真实适配器验证走下面的 `scripts/e2e-windows.ps1`
+（需要管理员权限和 `wintun.dll`）；Go 测试套件里没有会隐式加载驱动的用例。
 
-### 4.3 真实 Wintun 冒烟（可选）
+#### 9.3.3 真实 Wintun 冒烟（可选）
 
 仓库提供 `scripts/e2e-windows.ps1`，它要求：
 
@@ -339,7 +347,7 @@ go test -count=1 ./...
 若环境不支持 Wintun（无驱动签名、非管理员、DLL 缺失），脚本会明确失败并
 打印所需条件；CI 默认不运行该脚本。
 
-## 5. 已知限制
+### 9.4 已知限制
 
 - Windows 只验证 `windows/amd64`；`windows/arm64` 未纳入发布矩阵。
 - 适配器名称最长 128 个字符；重名会复用已有 Wintun 适配器。

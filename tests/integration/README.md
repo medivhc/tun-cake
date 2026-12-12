@@ -23,6 +23,7 @@ go test ./tests/integration -count=1 -v
 | `TestClientReconnect` | 断连保留/超时过期、同五元组重连复用队列、新 socket 全新连接 |
 | `TestACKFilterWithDRR` | ACK 过滤释放队列与 DRR 字节预算，数据流吞吐提升且保持字节公平 |
 | `TestW15MixedBulkSparseEndToEnd` | N 条拥塞 + M 条稀疏（TCP/UDP 混合）经完整 engine/shaper：稀疏流 sojourn 优先、聚合速率≈配置带宽、所有 drop 计数为 0 |
+| `TestAndroidFDEngineSmoke` | Android fd 路径冒烟：`tunio.OpenFD` → `engine.Runner` → 同一 fd，帧原样返回且计数增长（socketpair 模拟 VpnService fd） |
 
 ## 断言方式
 

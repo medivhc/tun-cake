@@ -5,22 +5,31 @@ Userspace CAKE qdisc (fq_codel+DRR shaper) implemented at the TUN layer
 
 ## Platforms
 
-Linux amd64/arm64 is the GA data plane. W-31 adds an **Android arm64 preview**
-that attaches to the fd from `VpnService.establish()` through
-`tunio.OpenFD`; the fd path has no packet-info header and no vnet header. See
-[docs/PLATFORMS.md](docs/PLATFORMS.md) for framing, MTU, lifecycle/rebuild,
-cross-compile CI and the fwdstack composition interface, and
-[android/README.md](android/README.md) for the minimal demo app.
-### Windows/amd64 (W-30 preview)
+The shaping/AQM/scheduling code is platform-independent. Platform differences
+live in `internal/tunio` (device backend), `internal/clock` (monotonic clock)
+and the process that creates the TUN interface.
 
-- Wintun via `wintun.dll`; needs an elevated process and the matching DLL next
-  to `tun-cake.exe`.
+| Platform | Arch | Status | TUN backend | Build / entry point |
+|---|---|---|---|---|
+| Linux | amd64 / arm64 | GA (1.2.0) | `wireguard/tun` + `/dev/net/tun` | `go build ./cmd/tun-cake` |
+| Windows | amd64 | W-30 preview | Wintun session via `wintun.dll` | `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o bin/tun-cake.exe ./cmd/tun-cake` |
+| Android | arm64 | W-31 preview | `VpnService.establish()` fd + `tunio.OpenFD` | `scripts/build-android-aar.sh` then `(cd android && ./gradlew :app:assembleDebug)` |
+| Android | armv7 / x86 | unverified | same fd path | cross-compile only |
+| Other | — | unsupported | `tunio.Open` returns `ErrUnsupported` | — |
 
-The shaping/AQM/scheduling code is platform-independent. Windows uses a
-native Wintun packet session (`internal/tunio/wintun.go`) and a
-QueryPerformanceCounter-based monotonic clock. See
-[docs/PLATFORMS.md](docs/PLATFORMS.md) for installation, packet-boundary
-semantics, CI coverage and known limitations.
+- **Windows (W-30 preview)**: native Wintun packet session
+  (`internal/tunio/wintun.go`) and a QueryPerformanceCounter-based monotonic
+  clock. Needs an elevated process and a `wintun.dll` matching the binary
+  architecture next to `tun-cake.exe`.
+- **Android (W-31 preview)**: attaches to the fd returned by
+  `VpnService.establish()` through `tunio.OpenFD`; the fd path has no
+  packet-info header and no vnet header. `internal/session` rebuilds the
+  engine when Android replaces the fd.
+
+See [docs/PLATFORMS.md](docs/PLATFORMS.md) for the support matrix, framing,
+MTU, lifecycle/rebuild, cross-compile CI, Windows installation and the
+fwdstack composition interface. [android/README.md](android/README.md) covers
+the minimal demo app.
 
 
 ## Status and connection tracking

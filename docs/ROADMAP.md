@@ -14,6 +14,8 @@
 | 阶段 2 产品化 | P3 配置/日志/指标、P4 真实 TUN 冒烟、P5 基准、P6 并发与重连、P7 发布验收、P9 engine/CLI 拆分、P10 发布 tarball 验收、P11 GA 长稳硬化、P12 并发梯度压测、P13 可观测性、P14 指标契约、P15 文档迭代、W-16 一键发布门禁 | 完成 |
 | P16 产品深化 | 用户视角端到端验收（`call`/`fair`/`bloat`）、`docs/acceptance/` 报告与一键脚本 | 完成 |
 | 平台扩展 | W-30 Windows/amd64 Wintun 数据面、QPC 单调时钟、windows/amd64 CI 与 `docs/PLATFORMS.md` | 完成 |
+| 平台扩展 | W-31 Android/arm64 `VpnService` fd 路径、`session` 重建、gomobile AAR 与 android/ CI | 完成 |
+| P23 跨平台验收 | README/PLATFORMS 平台矩阵与构建路径复核、Wintun/Android fd 冒烟测试 | 完成 |
 
 release：`1.2.0`（W-16）已打包并验证 `linux/amd64`、`linux/arm64`。
 
