@@ -8,10 +8,27 @@ import (
 	"github.com/medivhc/tun-cake/internal/tunio"
 )
 
+// FrameStatsReporter is implemented by a source or sink that can report the
+// underlying TUN device's frame counters. The Runner uses it to attach W-10
+// rx/tx/error statistics to the published snapshot.
+type FrameStatsReporter interface {
+	FrameStats() tunio.FrameStats
+}
+
 // TUNSource adapts tunio.Device to PacketSource. It performs only the frame
 // read; classify/parse happens inside Engine.Enqueue.
 type TUNSource struct {
 	Device tunio.Device
+}
+
+// FrameStats implements FrameStatsReporter. Device counters are shared by the
+// source and sink around the same device, so either side reports both
+// directions.
+func (s *TUNSource) FrameStats() tunio.FrameStats {
+	if s == nil {
+		return tunio.FrameStats{}
+	}
+	return tunio.StatsOf(s.Device)
 }
 
 // ReadPacket implements PacketSource. The caller's Buffer.Data provides the
@@ -39,6 +56,14 @@ func (s *TUNSource) ReadPacket(b *pkt.Buffer) error {
 // TUNSink adapts tunio.Device to PacketSink.
 type TUNSink struct {
 	Device tunio.Device
+}
+
+// FrameStats implements FrameStatsReporter.
+func (s *TUNSink) FrameStats() tunio.FrameStats {
+	if s == nil {
+		return tunio.FrameStats{}
+	}
+	return tunio.StatsOf(s.Device)
 }
 
 // WritePacket implements PacketSink.

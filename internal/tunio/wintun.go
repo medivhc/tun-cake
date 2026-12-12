@@ -49,11 +49,14 @@ type wintunDevice struct {
 	running   sync.WaitGroup
 	closeOnce sync.Once
 	closeErr  error
+
+	frames frameCounters
 }
 
 var (
 	_ Device      = (*wintunDevice)(nil)
 	_ EventDevice = (*wintunDevice)(nil)
+	_ StatsDevice = (*wintunDevice)(nil)
 )
 
 func newWintunDevice(session wintunSession, name string, mtu int) *wintunDevice {
@@ -92,12 +95,14 @@ func (d *wintunDevice) isClosed() bool {
 // fragment: the Wintun ring is message-oriented.
 func (d *wintunDevice) Read(p []byte) (int, error) {
 	if !d.enter() {
+		d.frames.recordRxError()
 		return 0, os.ErrClosed
 	}
 	defer d.running.Done()
 
 	for {
 		if d.isClosed() {
+			d.frames.recordRxError()
 			return 0, os.ErrClosed
 		}
 		packet, err := d.session.ReceivePacket()
@@ -106,19 +111,23 @@ func (d *wintunDevice) Read(p []byte) (int, error) {
 			n := len(packet)
 			if n > len(p) {
 				d.session.ReleaseReceivePacket(packet)
+				d.frames.recordRxError()
 				return 0, io.ErrShortBuffer
 			}
 			copy(p, packet)
 			d.session.ReleaseReceivePacket(packet)
+			d.frames.recordRx(n)
 			return n, nil
 		case errors.Is(err, errWintunRingEmpty):
 			if err := d.session.WaitReadable(); err != nil {
+				d.frames.recordRxError()
 				if d.isClosed() {
 					return 0, os.ErrClosed
 				}
 				return 0, err
 			}
 		default:
+			d.frames.recordRxError()
 			return 0, err
 		}
 	}
@@ -129,27 +138,39 @@ func (d *wintunDevice) Read(p []byte) (int, error) {
 // Runner tear down the data path even though the driver is healthy.
 func (d *wintunDevice) Write(p []byte) (int, error) {
 	if !d.enter() {
+		d.frames.recordTxError()
 		return 0, os.ErrClosed
 	}
 	defer d.running.Done()
 
 	if len(p) == 0 {
+		d.frames.recordTxError()
 		return 0, io.ErrShortBuffer
 	}
 	if len(p) > wintunPacketSizeMax {
+		d.frames.recordTxError()
 		return 0, errWintunTooLarge
 	}
 	packet, err := d.session.AllocateSendPacket(len(p))
 	if errors.Is(err, errWintunRingFull) {
+		// A full ring is a deliberate drop so the Runner keeps running. Count
+		// it as a Tx error: the frame never reached the wire even though Write
+		// reports success.
+		d.frames.recordTxError()
 		return len(p), nil
 	}
 	if err != nil {
+		d.frames.recordTxError()
 		return 0, err
 	}
 	copy(packet, p)
 	d.session.SendPacket(packet)
+	d.frames.recordTx(len(p))
 	return len(p), nil
 }
+
+// FrameStats implements StatsDevice.
+func (d *wintunDevice) FrameStats() FrameStats { return d.frames.snapshot() }
 
 // MTU implements Device. Wintun has no MTU query API; the value is the
 // requested/derived MTU used by the AQM timing model.

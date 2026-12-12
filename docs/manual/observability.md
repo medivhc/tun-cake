@@ -84,6 +84,12 @@ sudo ./tun-cake -run -metrics-listen 127.0.0.1:9090
 | `tun_cake_aqm_drop_ratio` | gauge | — | 累计 AQM 丢包率，不含 ingress：`drops/(packets+drops)` |
 | `tun_cake_queue_depth_packets` | gauge | — | 引擎当前排队包数 |
 | `tun_cake_queue_depth_bytes` | gauge | — | 引擎当前排队线上字节 |
+| `tun_cake_tun_rx_packets_total` | counter | — | 从 TUN 设备读到的 IP 帧数 |
+| `tun_cake_tun_rx_bytes_total` | counter | — | 从 TUN 设备读到的三层字节数（不含 packet-info 前缀） |
+| `tun_cake_tun_tx_packets_total` | counter | — | 写入 TUN 设备的 IP 帧数 |
+| `tun_cake_tun_tx_bytes_total` | counter | — | 写入 TUN 设备的三层字节数 |
+| `tun_cake_tun_rx_errors_total` | counter | — | TUN 读失败次数（短缓冲、设备关闭、驱动错误） |
+| `tun_cake_tun_tx_errors_total` | counter | — | TUN 写失败次数（短写、Wintun 环满、驱动错误） |
 | `tun_cake_drop_reasons_total` | counter | `reason` | `blue\|overlimit\|ack\|buffer\|ingress` |
 | `tun_cake_classify_packets_total` | counter | `result` | `hit\|miss` |
 | `tun_cake_classify_hit_ratio` | gauge | — | 命中率 0..1 |

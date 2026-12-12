@@ -163,6 +163,18 @@ type TinSnapshot struct {
 	Interval       time.Duration     `json:"interval_ns"`
 }
 
+// TunFrameSnapshot mirrors the TUN backend frame counters (W-10). It is a
+// plain value type so stats does not need to import internal/tunio; the engine
+// copies the device counters in before publishing.
+type TunFrameSnapshot struct {
+	RxPackets uint64 `json:"rx_packets"`
+	RxBytes   uint64 `json:"rx_bytes"`
+	TxPackets uint64 `json:"tx_packets"`
+	TxBytes   uint64 `json:"tx_bytes"`
+	RxErrors  uint64 `json:"rx_errors"`
+	TxErrors  uint64 `json:"tx_errors"`
+}
+
 // Snapshot is the full engine view.
 type Snapshot struct {
 	Global            CounterSnapshot   `json:"global"`
@@ -172,6 +184,7 @@ type Snapshot struct {
 	QueueDepthPackets int               `json:"queue_depth_packets"`
 	QueueDepthBytes   int               `json:"queue_depth_bytes"`
 	RTT               HistogramSnapshot `json:"rtt_histogram"`
+	TUN               TunFrameSnapshot  `json:"tun_frames"`
 }
 
 // Collector owns the global counters plus a mutable tin snapshot slice.

@@ -10,6 +10,7 @@ import (
 	"github.com/medivhc/tun-cake/internal/clock"
 	"github.com/medivhc/tun-cake/internal/pkt"
 	"github.com/medivhc/tun-cake/internal/stats"
+	"github.com/medivhc/tun-cake/internal/tunio"
 )
 
 // Runner owns the packet source/sink goroutines around Engine. It is the only
@@ -70,6 +71,37 @@ func (r *Runner) reportError(stage string, err error) {
 	if r != nil && r.OnError != nil {
 		r.OnError(stage, err)
 	}
+}
+
+// FrameStats returns the TUN frame counters reported by the configured source
+// or sink. The source is preferred because TUNSource and TUNSink usually share
+// one device and its counters cover both directions. A nil Runner, or adapters
+// that do not implement FrameStatsReporter, yield the zero value.
+func (r *Runner) FrameStats() stats.TunFrameSnapshot {
+	if r == nil {
+		return stats.TunFrameSnapshot{}
+	}
+	fs := r.frameStats()
+	return stats.TunFrameSnapshot{
+		RxPackets: fs.RxPackets,
+		RxBytes:   fs.RxBytes,
+		TxPackets: fs.TxPackets,
+		TxBytes:   fs.TxBytes,
+		RxErrors:  fs.RxErrors,
+		TxErrors:  fs.TxErrors,
+	}
+}
+
+func (r *Runner) frameStats() tunio.FrameStats {
+	if rep, ok := r.Source.(FrameStatsReporter); ok {
+		if fs := rep.FrameStats(); fs != (tunio.FrameStats{}) {
+			return fs
+		}
+	}
+	if rep, ok := r.Sink.(FrameStatsReporter); ok {
+		return rep.FrameStats()
+	}
+	return tunio.FrameStats{}
 }
 
 // Run reads, enqueues, drains and writes until ctx is cancelled or the source
@@ -142,7 +174,9 @@ func (r *Runner) Run(ctx context.Context) error {
 			interval = clock.Timestamp(time.Second)
 		}
 		if nextSnapshot == 0 || now >= nextSnapshot {
-			r.OnSnapshot(r.Engine.SnapshotAt(now))
+			snap := r.Engine.SnapshotAt(now)
+			snap.TUN = r.FrameStats()
+			r.OnSnapshot(snap)
 			nextSnapshot = now + interval
 			snapTimer.Reset(nextSnapshot)
 		}

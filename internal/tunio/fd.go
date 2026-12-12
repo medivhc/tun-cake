@@ -27,6 +27,8 @@ type fdDevice struct {
 
 	events chan Event
 
+	frames frameCounters
+
 	closeOnce sync.Once
 	closeErr  error
 }
@@ -34,6 +36,7 @@ type fdDevice struct {
 var (
 	_ Device      = (*fdDevice)(nil)
 	_ EventDevice = (*fdDevice)(nil)
+	_ StatsDevice = (*fdDevice)(nil)
 )
 
 // OpenFD wraps an already-open TUN file descriptor, such as the one returned by
@@ -101,23 +104,40 @@ func OpenFD(fd int, cfg Config) (Device, error) {
 // there is no 4-byte packet-info prefix on this path.
 func (d *fdDevice) Read(p []byte) (int, error) {
 	if len(p) < d.mtu {
+		d.frames.recordRxError()
 		return 0, io.ErrShortBuffer
 	}
 	n, err := d.file.Read(p)
 	if err != nil {
+		d.frames.recordRxError()
 		return 0, err
 	}
 	if n == 0 {
+		d.frames.recordRxError()
 		return 0, io.ErrNoProgress
 	}
+	d.frames.recordRx(n)
 	return n, nil
 }
 
 // Write implements Device. The frame is written as-is, without a packet-info
 // prefix or vnet header.
 func (d *fdDevice) Write(p []byte) (int, error) {
-	return d.file.Write(p)
+	n, err := d.file.Write(p)
+	if err != nil {
+		d.frames.recordTxError()
+		return n, err
+	}
+	if n != len(p) {
+		d.frames.recordTxError()
+		return n, io.ErrShortWrite
+	}
+	d.frames.recordTx(n)
+	return n, nil
 }
+
+// FrameStats implements StatsDevice.
+func (d *fdDevice) FrameStats() FrameStats { return d.frames.snapshot() }
 
 // MTU implements Device.
 func (d *fdDevice) MTU() (int, error) { return d.mtu, nil }

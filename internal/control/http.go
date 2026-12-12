@@ -124,6 +124,20 @@ func writeMetrics(w io.Writer, st *Status, version string) {
 	metricHeader(w, "tun_cake_queue_depth_bytes", "gauge", "Wire bytes currently queued in the engine.")
 	promValue(w, "tun_cake_queue_depth_bytes", uint64(st.QueueDepthBytes))
 
+	tun := st.TUN
+	metricHeader(w, "tun_cake_tun_rx_packets_total", "counter", "TUN frames read from the device.")
+	promValue(w, "tun_cake_tun_rx_packets_total", tun.RxPackets)
+	metricHeader(w, "tun_cake_tun_rx_bytes_total", "counter", "Layer-3 bytes read from the TUN device.")
+	promValue(w, "tun_cake_tun_rx_bytes_total", tun.RxBytes)
+	metricHeader(w, "tun_cake_tun_tx_packets_total", "counter", "TUN frames written to the device.")
+	promValue(w, "tun_cake_tun_tx_packets_total", tun.TxPackets)
+	metricHeader(w, "tun_cake_tun_tx_bytes_total", "counter", "Layer-3 bytes written to the TUN device.")
+	promValue(w, "tun_cake_tun_tx_bytes_total", tun.TxBytes)
+	metricHeader(w, "tun_cake_tun_rx_errors_total", "counter", "Failed TUN reads (short buffer, closed device, driver error).")
+	promValue(w, "tun_cake_tun_rx_errors_total", tun.RxErrors)
+	metricHeader(w, "tun_cake_tun_tx_errors_total", "counter", "Failed TUN writes (short write, full ring, driver error).")
+	promValue(w, "tun_cake_tun_tx_errors_total", tun.TxErrors)
+
 	metricHeader(w, "tun_cake_drop_reasons_total", "counter", "Drops attributed to a specific mechanism.")
 	for _, x := range []struct {
 		reason string
