@@ -51,6 +51,15 @@ Post-1.2.0 documentation and contract hardening.
   `TestP17RTTAdaptiveIntegration` and the extended ACK A/B test pin the
   latency/delivery tradeoff. Measured numbers are in `docs/benchmarks.md` §18.
 - `internal/aqm/rtt.go`: `RTTEstimator` and `AdaptiveTarget` unit tests.
+- Runtime JSONL export (`-export-json`, `-export-interval`): a non-blocking
+  writer appends one structured record per interval with cumulative counters,
+  interval deltas, queue depth/backlog, engine sojourn/latency, drop-reason
+  attribution, connection-table size and per-tin DRR allocation. Records carry
+  the tracekit session `trace_id`, and each write emits a `runtime.export`
+  event so snapshots can be aligned with `queue.*`/`flow.*` traces. The writer
+  is unit-tested for deltas, throttling, counter resets, queue-drop backpressure
+  and option validation; schema and rotation guidance are in
+  `docs/manual/observability.md` §3.
 
 - `docs/ops.md` (P21): a day-to-day operations handbook with a five-minute
   triage table, key metric/drop-reason caveats, PromQL and alert starting

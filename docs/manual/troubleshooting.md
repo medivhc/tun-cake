@@ -126,6 +126,12 @@ sudo tun-cake -run -tun tun-cake0 -metrics-listen 127.0.0.1:9090
 暴露公网**。`/metrics` 返回的是**最新快照**，抓取间隔小于
 `-stats-interval` 不会得到更新的数字。
 
+需要把队列时延、丢弃、DRR 分配和连接表规模留成文件时，用
+`-export-json <path>`（见
+[observability.md §3](observability.md#3-运行时-jsonl-导出)）。它按固定间隔
+追加一行 JSON，并发出 `runtime.export` trace 事件，适合和 `queue.*` 事件按
+`trace_id` 对齐。
+
 ## 5. 日志排查
 
 ### 5.1 开关
@@ -148,6 +154,8 @@ NDJSON 是两条独立通道：日志回答“进程发生了什么”，trace �
 | `trace session started` | info | `trace_id`、`dir` | trace 会话开始，`trace_id` 用于关联 NDJSON |
 | `control socket ready` | info | `path` | 控制面就绪 |
 | `metrics listener ready` | info | `addr` | HTTP 指标端点就绪（实际监听地址） |
+| `runtime export ready` | info | `path`、`interval` | 运行时 JSONL 导出已打开 |
+| `runtime export failed` | warn | `path`、`err` | 运行时 JSONL 写盘失败，样本被丢弃 |
 | `runner error` | error | `stage`、`err` | 数据面读写/出队失败；`stage` 为 `source.read`、`sink.write`、`engine.dequeue` |
 | `control server` | error | `err` | 控制面 accept/serve 失败 |
 | `metrics server` | error | `err` | HTTP 退出/监听失败 |
@@ -249,6 +257,7 @@ trace 默认写到 `./out/tracekit-<时间戳>-<分段>.ndjson`，`-trace-dir ''
 | `control.error` | error | `err` | 控制面 listen/serve 失败 |
 | `metrics.error` | error | `err` | metrics listen 失败 |
 | `runner.error` | error | `stage`、`err` | TUN 读/写或出队失败；与同名日志同源 |
+| `runtime.export` | debug / warn / error | `path`、`schema`、`sequence`、`flows`、`queue_depth_bytes`、`drops`、`ingress_drops`；失败时 `err` | 运行时 JSONL 成功追加一行（debug）、写盘失败（warn）或启动失败（error） |
 | `queue.enqueue` | info | `flow`、`tin`、`len`、`deficit` | 包进入引擎队列 |
 | `queue.dequeue` | info | `flow`、`tin`、`len`、`sojourn`、`deficit` | 包出队交付 |
 | `queue.drop` | warn | `flow`、`tin`、`len`、`reason`、`sojourn` | Cobalt/BLUE/overlimit/buffer 丢弃 |
@@ -287,7 +296,7 @@ jq -r 'select(.event=="queue.dequeue") | .kv.sojourn' out/tracekit-*.ndjson \
 
 事件名与日志字段如果对不上，优先以
 `internal/trace/kit.go`、`internal/trace/kit_test.go` 和 P14 的指标契约为准；
-文档变更请同步更新本节与 [observability.md §3](observability.md#3-与-tracekit-的分工)。
+文档变更请同步更新本节与 [observability.md §4](observability.md#4-与-tracekit-的分工)。
 
 ## 8. 收集诊断包
 

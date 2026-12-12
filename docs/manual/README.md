@@ -13,7 +13,7 @@
 | [deployment.md](deployment.md) | 部署模型、内核/接口前提、systemd 示例、验证与回滚 | 运维、集成 |
 | [cli.md](cli.md) | `tun-cake` 命令行用法、三种典型调用方式、退出码与信号 | 运维、开发 |
 | [configuration.md](configuration.md) | JSON 配置文件、优先级、全部键与运维建议 | 运维、开发 |
-| [observability.md](observability.md) | 结构化日志、`/metrics`、`/healthz`、Prometheus 抓取 | 运维、监控 |
+| [observability.md](observability.md) | 结构化日志、`/metrics`、`/healthz`、Prometheus 抓取、运行时 JSONL 导出 | 运维、监控 |
 | [troubleshooting.md](troubleshooting.md) | 部署排障：启动失败、运行期症状、日志 jq、metrics 判读、trace 事件核对 | 运维、值班、集成 |
 | [parameters.md](parameters.md) | CLI 参数与 `config.Config` 字段总表、单位与默认值 | 开发、调参 |
 
@@ -31,6 +31,7 @@
 | 统计/连接表查询 | 已有 | `tun-cake status` / `tun-cake flows`，见 [cli.md](cli.md) |
 | 配置文件/结构化日志 | 已有 | `-config`、`-log-level`/`-log-format`，见 [configuration.md](configuration.md) |
 | HTTP 指标/健康检查 | 已有 | `-metrics-listen`，见 [observability.md](observability.md) |
+| 运行时 JSONL 导出 | 已有 | `-export-json`/`-export-interval`；队列时延、丢弃、DRR、conntrack，见 [observability.md §3](observability.md#3-运行时-jsonl-导出) |
 | tracekit 接入 | **已合入 main** | `-trace-dir`/`-trace-level`；事件与字段见 [troubleshooting.md §7](troubleshooting.md#7-trace-接入点核对) |
 | 真实 TUN 冒烟 | 已有 | `scripts/e2e-tun.sh`（netns + UDP 灌流 + shaper 断言） |
 | DRR++ / 精确整形（W-13） | **已合入 main** | sparse/bulk 提升、host-load quantum、shaper 边界 |

@@ -27,6 +27,8 @@ import (
 	"github.com/medivhc/tun-cake/internal/control"
 	"github.com/medivhc/tun-cake/internal/engine"
 	"github.com/medivhc/tun-cake/internal/logging"
+	"github.com/medivhc/tun-cake/internal/runtimeexport"
+	"github.com/medivhc/tun-cake/internal/stats"
 	"github.com/medivhc/tun-cake/internal/trace"
 	"github.com/medivhc/tun-cake/internal/tunio"
 	tk "medivhc/tracekit"
@@ -92,6 +94,8 @@ type daemonFlags struct {
 	logLevel      *string
 	logFormat     *string
 	metricsListen *string
+	exportJSON    *string
+	exportEvery   *time.Duration
 	run           *bool
 	traceDir      *string
 	traceLevel    *string
@@ -110,6 +114,8 @@ func newDaemonFlagSet(cfg *config.Config, cfgPath string) (*flag.FlagSet, *daemo
 		logLevel:      fs.String("log-level", "info", "log level: debug|info|warn|error"),
 		logFormat:     fs.String("log-format", "text", "log format: text|json"),
 		metricsListen: fs.String("metrics-listen", "", "HTTP listen address for /metrics, /healthz and /status (empty disables)"),
+		exportJSON:    fs.String("export-json", "", "append runtime metrics as JSONL to this file (empty disables)"),
+		exportEvery:   fs.Duration("export-interval", 0, "runtime JSONL export interval (0 = stats-interval)"),
 		run:           fs.Bool("run", false, "open the TUN device and start the packet pipeline"),
 		traceDir:      fs.String("trace-dir", "./out", "tracekit NDJSON directory (empty = memory only)"),
 		traceLevel:    fs.String("trace-level", "info", "tracekit minimum level: trace|debug|info|warn|error|fatal"),
@@ -182,6 +188,9 @@ func runDaemon() {
 		fmt.Println(version)
 		return
 	}
+	if *f.exportEvery < 0 {
+		fatalf("export-interval must be >= 0")
+	}
 	log, err := logging.New(os.Stderr, logging.Options{Level: *f.logLevel, Format: *f.logFormat})
 	if err != nil {
 		fatalf("%v", err)
@@ -199,6 +208,7 @@ func runDaemon() {
 		fmt.Printf("internal rate: %d B/s (MIN_RATE clamped at 64 B/s)\n", cfg.RateBytes())
 		fmt.Printf("control socket: %s\n", *f.socketPath)
 		fmt.Printf("metrics listen: %s\n", *f.metricsListen)
+		fmt.Printf("runtime export: %s\n", *f.exportJSON)
 		return
 	}
 
@@ -247,12 +257,61 @@ func runDaemon() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	var exp *runtimeexport.Writer
+	if *f.exportJSON != "" {
+		interval := *f.exportEvery
+		if interval <= 0 {
+			interval = cfg.StatsInterval
+			if interval <= 0 {
+				interval = time.Second
+			}
+		}
+		exp, err = runtimeexport.Open(runtimeexport.Options{
+			Path:     *f.exportJSON,
+			Version:  version,
+			TraceID:  session.TraceID,
+			Interval: interval,
+			OnWrite: func(rec runtimeexport.Record) {
+				tr.EmitSpan(session, tk.LevelDebug, trace.EventRuntimeExport,
+					tk.Str("path", *f.exportJSON),
+					tk.Str("schema", rec.Schema),
+					tk.Uint("sequence", rec.Sequence),
+					tk.Int("flows", int64(rec.Conntrack.Rows)),
+					tk.Int("queue_depth_bytes", int64(rec.Queue.DepthBytes)),
+					tk.Uint("drops", rec.Drops.Total),
+					tk.Uint("ingress_drops", rec.Drops.Ingress),
+				)
+			},
+			OnError: func(exportErr error) {
+				log.Warn("runtime export failed", "path", *f.exportJSON, "err", exportErr)
+				tr.EmitSpan(session, tk.LevelWarn, trace.EventRuntimeExport,
+					tk.Str("path", *f.exportJSON), tk.Str("err", exportErr.Error()))
+			},
+		})
+		if err != nil {
+			abortSession(tr, session, trace.EventRuntimeExport, "runtime export", err)
+		}
+		defer exp.Close()
+		log.Info("runtime export ready", "path", *f.exportJSON, "interval", interval)
+	}
+
 	var pub *control.Publisher
 	var srv *control.Server
 	var httpSrv *http.Server
+	var snapshotSinks []func(stats.Snapshot)
 	if *f.socketPath != "" || *f.metricsListen != "" {
 		pub = control.NewPublisher(cfg, *f.socketPath, version, os.Getpid())
-		runner.OnSnapshot = pub.Publish
+		snapshotSinks = append(snapshotSinks, pub.Publish)
+	}
+	if exp != nil {
+		snapshotSinks = append(snapshotSinks, func(s stats.Snapshot) { exp.Write(s) })
+	}
+	if len(snapshotSinks) > 0 {
+		runner.OnSnapshot = func(s stats.Snapshot) {
+			for _, sink := range snapshotSinks {
+				sink(s)
+			}
+		}
 	}
 	if *f.socketPath != "" {
 		srv, err = control.Listen(pub, *f.socketPath)
@@ -296,6 +355,13 @@ func runDaemon() {
 
 	started := time.Now()
 	runErr := runner.Run(ctx)
+	if exp != nil {
+		if closeErr := exp.Close(); closeErr != nil {
+			log.Warn("runtime export close", "path", *f.exportJSON, "err", closeErr)
+			tr.EmitSpan(session, tk.LevelWarn, trace.EventRuntimeExport,
+				tk.Str("path", *f.exportJSON), tk.Str("err", closeErr.Error()))
+		}
+	}
 	if srv != nil {
 		_ = srv.Close()
 	}
