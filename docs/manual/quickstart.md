@@ -9,9 +9,9 @@
 | 项 | 要求 |
 |---|---|
 | 系统 | Linux；`/dev/net/tun` 存在 |
-| 权限 | 打开 TUN、建 netns 需要 root 或 `CAP_NET_ADMIN` |
+| 权限 | 手工打开 TUN 需要 root 或 `CAP_NET_ADMIN`；`scripts/e2e-tun.sh` 自身要求 uid 0 |
 | 构建 | Go 1.23.1+（与 `go.mod` 一致） |
-| 冒烟脚本 | `iproute2`、Python 3 |
+| 冒烟脚本 | `iproute2`、Python 3、root |
 | 可选 | `iperf3`（自测吞吐）、`jq`（查看 JSON） |
 
 当前仍是 MVP：**单个 Engine goroutine、单方向优先、TUN 读入后再写回同一个
@@ -63,8 +63,8 @@ metrics listen:
 要点：
 
 - `-rate` 单位是 **bit/s**，`0` 表示不限速。写 `100000000` 才是 100 Mbit/s。
-- `-limit` 是每个 tin 的包数上限；与按 rate×interval 推导的字节上限共同
-  构成队列预算，超限时从最长队列丢包（`buffer` 丢弃）。
+- `-limit` 是全局包数上限；与按 rate×interval 推导的字节上限
+  （`bufferLimit`）共同构成队列预算，超限时从最长队列丢包（`buffer` 丢弃）。
 - `-ack-filter` 默认 `none`；需要时用 `filter` 或 `aggressive`。
 - `tun` 默认 `tun-cake0`，控制 socket 默认 `./out/tun-cake.sock`。
 
@@ -106,6 +106,9 @@ JSON
 ```bash
 sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance
 ```
+
+> 脚本会在入口检查 `id -u`，必须是 root；仅有 `CAP_NET_ADMIN` 的用户不能
+> 直接运行。手工启动守护进程时 root 或 `CAP_NET_ADMIN` 均可。
 
 成功时最后一行类似：
 
@@ -198,6 +201,7 @@ sudo ip link del tun-cake0
 ## 6. 下一步
 
 - 部署模型、systemd、验证与回滚：[deployment.md](deployment.md)
+- TUN 权限、缓冲预算与 AQM 调参：[ops-runbook.md](ops-runbook.md)
 - 全部 CLI 开关、`status`/`flows` 字段与退出码：[cli.md](cli.md)
 - JSON 配置键、日志与优先级：[configuration.md](configuration.md)
 - 参数单位、默认值与实现状态：[parameters.md](parameters.md)

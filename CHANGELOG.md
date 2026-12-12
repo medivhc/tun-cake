@@ -10,6 +10,13 @@ Post-1.2.0 documentation and contract hardening.
 
 ### Added
 
+- **P24 ops docs**: audited `docs/manual/quickstart.md` and
+  `docs/manual/deployment.md` against the real `scripts/e2e-tun.sh` flow
+  (root-only preflight, `acceptance` alias, `E2E_*` defaults and measured
+  output; added the missing `E2E_ECN_PACKET_BYTES`), and added
+  `docs/manual/ops-runbook.md` with TUN permission/netns triage, buffer-budget
+  math, and AQM/ECN/`rtt_auto` tuning recipes. The runbook is linked from
+  `README.md`, the manual index, `docs/ops.md` and `docs/RUNBOOK.md`.
 - **P23 cross-platform acceptance**: a platform matrix in `README.md`, a
   reviewed Windows/Android build path in `docs/PLATFORMS.md` (including the
   corrected fd-backend rationale and renumbered Windows sections), and minimal
@@ -95,6 +102,11 @@ Post-1.2.0 documentation and contract hardening.
 
 ### Fixed
 
+- Removed the stale `docs/RUNBOOK.md` claim that `limit` is only a calculated
+  value; P11 enforces `limit`/`bufferLimit` on enqueue. `troubleshooting.md`
+  now quotes the actual `/dev/net/tun` and MTU-permission errors and documents
+  the netns-mismatch symptom (a daemon started outside the TUN's namespace
+  silently creates a second device).
 - README no longer claims the per-tin sojourn fields are always `0`; they are
   driven by the P13 RTT histogram.
 - Corrected the trace event tables to list the actual `kv` fields, split

@@ -7,6 +7,8 @@
 > 本文是值班和变更时用的“短路径”：先看这里分诊，再按链接进入细节。
 > 完整指标语义、PromQL、告警规则与决策树见 [RUNBOOK.md](RUNBOOK.md)；
 > 启动失败与日志配方见 [manual/troubleshooting.md](manual/troubleshooting.md)；
+> TUN 权限/命名空间、缓冲预算与 AQM 调参见
+> [manual/ops-runbook.md](manual/ops-runbook.md)；
 > 部署模型与 systemd 示例见 [manual/deployment.md](manual/deployment.md)。
 
 ---

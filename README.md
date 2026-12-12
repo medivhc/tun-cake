@@ -120,7 +120,9 @@ semantics, alert thresholds and the latency/drop/backlog decision trees, see
 metric interpretation, see
 [docs/manual/troubleshooting.md](docs/manual/troubleshooting.md). The
 day-to-day triage table, key metric caveats and upgrade/rollback steps are
-collected in [docs/ops.md](docs/ops.md).
+collected in [docs/ops.md](docs/ops.md); TUN permission/namespace traps,
+buffer-budget math and AQM tuning recipes are in
+[docs/manual/ops-runbook.md](docs/manual/ops-runbook.md).
 
 For file-based collection without Prometheus, `-export-json <path>` appends a
 structured JSON object every `-export-interval` (default: `-stats-interval`):

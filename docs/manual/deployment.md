@@ -198,8 +198,9 @@ sudo E2E_SCENARIOS="shape ackfilter" \
   TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh
 ```
 
-不需要预先建 TUN 或改宿主机路由；脚本退出时会删除 netns、设备、socket 和
-临时文件。可覆盖的参数：
+脚本入口会检查 `id -u`，**必须用 root 运行**；`CAP_NET_ADMIN` 不足以通过
+该检查（手工启动守护进程时二者皆可）。不需要预先建 TUN 或改宿主机路由；
+脚本退出时会删除 netns、设备、socket 和临时文件。可覆盖的参数：
 
 | 环境变量 | 默认 | 说明 |
 |---|---|---|
@@ -213,6 +214,7 @@ sudo E2E_SCENARIOS="shape ackfilter" \
 | `E2E_RTT_INTERVAL_MS` | `100` | `rtt` 第一轮 interval，毫秒 |
 | `E2E_RTT_SHORT_INTERVAL_MS` | `40` | `rtt` 第二轮 interval，毫秒 |
 | `E2E_ECN_RATE_BITS` | `8000000` | `ecn` 整形速率 |
+| `E2E_ECN_PACKET_BYTES` | `1000` | `ecn` 每个 IP 包字节数 |
 | `E2E_ECN_INJECT_COUNT` | `2000` | `ecn` 注入包数 |
 | `E2E_ECN_INJECT_PPS` | `12000` | `ecn` 注入速率 |
 | `E2E_BUFFER_RATE_BITS` | `8000000` | `buffer` 整形速率 |
@@ -223,11 +225,11 @@ sudo E2E_SCENARIOS="shape ackfilter" \
 | `E2E_ACK_RATE_BITS` | `32000` | `ackfilter` 整形速率 |
 | `E2E_ACK_COUNT` | `400` | `ackfilter` 构造的纯 ACK 数 |
 
-典型输出（本机实测）：
+典型输出（本机实测，单次运行；具体计数/字节会随机器和时序波动）：
 
 ```
-e2e-tun: [shape] injected=2500 in 1.50s (1667 pps), delivered=2501 packets/3000048 bytes
-e2e-tun: [shape] shaped=1003262 B/s (configured 1000000 B/s, +0.3%), peak backlog=1477200 B, drops=0, ingress_drops=0
+e2e-tun: [shape] injected=2500 in 1.50s (1667 pps), delivered=2500 packets/3000000 bytes
+e2e-tun: [shape] shaped=1000486 B/s (configured 1000000 B/s, +0.0%), peak backlog=1465200 B, drops=0, ingress_drops=0
 e2e-tun: PASS [shape]: shaper honoured the configured rate and the queue drained
 e2e-tun: [rtt] interval=100ms: tin0 target=5.0ms interval=100.0ms; tin1 target=36.0ms interval=131.0ms
 e2e-tun: [rtt] interval=40ms: tin0 target=5.0ms interval=40.0ms; tin1 target=36.0ms interval=72.0ms
