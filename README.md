@@ -73,16 +73,18 @@ curl -s 127.0.0.1:9090/metrics | head
 curl -s 127.0.0.1:9090/healthz
 ```
 
-`/metrics` exports global/per-tin counters, queue depth, classify hit ratio and
-connection counts; the per-tin sojourn fields are currently always `0` (see
-the RUNBOOK). `/healthz` returns 503 until the first engine snapshot;
-`/status` returns the same JSON as `tun-cake status -json`. Details
-and a scrape example are in
+`/metrics` exports global/per-tin counters, queue depth, drop ratios and RTT
+sojourn histograms; the per-tin `avg`/`peak` delay fields are fed by that
+histogram (they are engine-internal sojourn, not end-to-end TCP RTT).
+`/healthz` returns 503 until the first engine snapshot; `/status` returns the
+same JSON as `tun-cake status -json`. Details and a scrape example are in
 [docs/manual/observability.md](docs/manual/observability.md); configuration
 keys are in
 [docs/manual/configuration.md](docs/manual/configuration.md). For metric
 semantics, alert thresholds and the latency/drop/backlog decision trees, see
-[docs/RUNBOOK.md](docs/RUNBOOK.md).
+[docs/RUNBOOK.md](docs/RUNBOOK.md); for startup failures, log recipes and
+metric interpretation, see
+[docs/manual/troubleshooting.md](docs/manual/troubleshooting.md).
 
 ## Real TUN smoke test
 
@@ -234,8 +236,18 @@ categories:
 | `flow.close` | info | connection queue drained |
 | `ack.filter` | info | redundant TCP ACK filtered (drop accounting) |
 | `runner.error` | error | TUN source read, sink write or dequeue failures |
+| `session.error` | error | runner stopped with a non-cancel error |
+| `engine.error` | error | engine construction failed at startup |
+| `control.error` | error | control-plane listen/serve failed |
+| `metrics.error` | error | metrics listener failed |
 
-Query the stream with the tracekit CLI (from the tracekit repository):
+The full per-event field list (including `sojourn`/`age` in nanoseconds and the
+`flow`/`tin` labels) is tabulated in
+[docs/manual/troubleshooting.md §7](docs/manual/troubleshooting.md#7-trace-接入点核对).
+Query the stream with the tracekit CLI. The copy vendored in `third_party/`
+is **library-only**, so build the CLI from a
+[tracekit](https://github.com/medivhc/tracekit) checkout (or install a released
+binary) rather than from this repository:
 
 ```bash
 go build -o /tmp/tracekit ./cmd/tracekit

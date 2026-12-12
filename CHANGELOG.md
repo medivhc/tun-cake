@@ -4,6 +4,31 @@ All notable changes to tun-cake are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Post-1.2.0 documentation and contract hardening.
+
+### Added
+
+- `docs/manual/troubleshooting.md`: a deployment triage guide covering
+  startup/permission failures, runtime throughput/loss/latency symptoms, JSON
+  log recipes, a metric interpretation table, and a trace event/field
+  cross-check against `internal/trace/kit.go`.
+- `tests/contract/metrics_contract_test.go` (P14): freezes the `/metrics`
+  family names, TYPE/HELP, enum labels, queue-depth/drop-ratio math,
+  cumulative RTT histogram buckets and `/status` JSON fields.
+- `configs/grafana/` and `configs/prometheus/` are now linked from the
+  troubleshooting and observability guides.
+
+### Fixed
+
+- README no longer claims the per-tin sojourn fields are always `0`; they are
+  driven by the P13 RTT histogram.
+- Corrected the trace event tables to list the actual `kv` fields, split
+  enqueue vs dequeue, and document the startup/session/error events.
+- Noted that `third_party/tracekit` is library-only, so the query CLI must be
+  built from the tracekit repository.
+
 ## [1.2.0] - 2026-12-12
 
 Release-engineering release. It folds P11 GA hardening (24-hour soak, limit

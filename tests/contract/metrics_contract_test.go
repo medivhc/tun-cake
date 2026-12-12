@@ -5,6 +5,8 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -294,6 +296,24 @@ func TestMetricsExpositionContract(t *testing.T) {
 		}
 		if _, ok := p.helps[name]; !ok {
 			t.Errorf("%s has no # HELP", name)
+		}
+	}
+
+	// The operator docs must list every family the contract guarantees. Both
+	// the reference table and the troubleshooting interpretation table are
+	// checked so the duplicated view cannot drift.
+	for _, doc := range []string{
+		filepath.Join("..", "..", "docs", "manual", "observability.md"),
+		filepath.Join("..", "..", "docs", "manual", "troubleshooting.md"),
+	} {
+		raw, err := os.ReadFile(doc)
+		if err != nil {
+			t.Fatalf("read %s: %v", doc, err)
+		}
+		for name := range required {
+			if !strings.Contains(string(raw), name) {
+				t.Errorf("%s is missing from %s", name, filepath.Base(doc))
+			}
 		}
 	}
 

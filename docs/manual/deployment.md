@@ -268,11 +268,20 @@ sudo tc qdisc replace dev <iface> root noqueue
 
 ## 9. 常见故障
 
+更完整的启动/运行期/日志/metrics/trace 排查见
+[troubleshooting.md](troubleshooting.md)。
+
 | 现象 | 可能原因 | 处理 |
 |---|---|---|
 | `open TUN: operation not permitted` | 缺 root/`CAP_NET_ADMIN` | 用 root 或补 capability |
 | `open TUN: no such file or directory` | 设备未创建或名字不符 | 先 `ip tuntap add`，核对 `-tun` |
 | 启动即退出、配置校验失败 | `target > interval`、`rate` 在 1..7 bit/s 等 | 按报错修正，见参数表 |
+| `metrics listen ...: address already in use` | 端口被占用 | 换端口；确认没有重复实例 |
+| `tracekit: invalid level` | `-trace-level` 拼写错误 | 用 `trace\|debug\|info\|warn\|error\|fatal` |
+| `control: connect ... is tun-cake -run active?` | 守护进程未开或 `-socket` 不一致 | 先 `-run`；核对 `-socket` 与运行用户 |
+| `/healthz` 返回 503 | 首份快照未发布（`-stats-interval` 未到） | 等一个间隔；看 `snapshot_age_seconds` |
+| `/metrics` 连不上 | `-metrics-listen` 为空或 bind 失败 | 看日志 `metrics listener ready`/`metrics server` |
 | 吞吐远高于 `-rate` | 内部单位误用或底层另有整形 | 检查 `RateBytes()` 与底层 qdisc |
 | 延迟抖动大 | 底层还有队列 / Go timer 抖动 | 底层改 `noqueue`；关注 G1 基准 |
-| 大量丢包但 AQM 计数为 0 | 入口 channel 满（`IngressDrops`） | 增大 `IngressQueue` 或降低上游突发 |
+| 大量丢包但 AQM 计数为 0 | 入口 channel 满（`IngressDrops`） | 配置文件调大 `ingress_queue` 或降低上游突发 |
+| `runner error` stage=`source.read`/`sink.write` | TUN 设备被删、权限、MTU/帧长 | 看设备与内核日志；核对 MTU |
