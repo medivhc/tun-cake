@@ -50,6 +50,7 @@ const (
 	ReasonBlue
 	ReasonOverlimit
 	ReasonAckFilter
+	ReasonBuffer
 )
 
 // Rand is the random source used by BLUE. Tests inject a fixed sequence.

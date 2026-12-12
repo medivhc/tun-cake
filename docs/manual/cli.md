@@ -31,7 +31,7 @@ tun-cake version
 | `-target` | duration | `5ms` | 允许的持续 sojourn |
 | `-ecn` | bool | `true` | 对 ECN 可用包标记而非丢弃 |
 | `-wash` | bool | `false` | 入队时清零 DSCP（保留 ECN） |
-| `-limit` | int | `10240` | 包数上限；参与 `bufferLimit` 计算，当前未执行溢出丢弃 |
+| `-limit` | int | `10240` | 全局包数上限；与 bufferLimit 一起执行，超限从最长队列丢包 |
 | `-seed` | uint64 | `0` | hash/BLUE 种子；`0`=哈希随机、BLUE PRNG 回退为 `1` |
 | `-run` | bool | `false` | 打开 TUN 并启动数据面 |
 | `-config` | string | 空 | JSON 配置文件；优先级：默认值 < 文件 < 显式开关 |

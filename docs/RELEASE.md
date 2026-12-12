@@ -1,7 +1,10 @@
 # Release and verification
 
-> Current release: **1.1.0** (`main`, P10 acceptance).
+> Current release: **1.1.0** (`main`, P10 acceptance; P11 GA hardening in
+> `p11-ga-hardening`).
 > Feature list and known limitations: [../CHANGELOG.md](../CHANGELOG.md).
+> 24-hour soak plan, leak triage and the release checklist:
+> [SOAK.md](SOAK.md).
 
 This page documents how tun-cake is versioned and packaged, records the
 clean-room verification performed for 1.0.0, and the P10 acceptance run for
@@ -162,6 +165,27 @@ It produced the full throughput/latency/RSS summary. That 1-repeat run is a
 packaging smoke test; the baselines are in
 [benchmarks.md §12–§14](benchmarks.md#12-真实-tun-端到端吞吐--p99--队列丢弃--内存p5--p7).
 
+### 3.6 P11 GA hardening (1.1.x)
+
+P11 adds the long-run gate and the fixes it found. The automated 24-hour soak
+lives in `scripts/soak-tun.sh` (profiles `quick` and `full`); the methodology,
+pass/fail thresholds, leak-triage steps and the complete release checklist are
+in [SOAK.md](SOAK.md).
+
+Release gate:
+
+```bash
+sudo scripts/e2e-tun.sh acceptance     # real TUN acceptance
+sudo scripts/soak-tun.sh               # ~2 min quick, every merge
+sudo SOAK_PROFILE=full scripts/soak-tun.sh   # 24 h, release gate
+```
+
+The soak found and P11 fixed: `-limit`/bufferLimit was accounted but not
+enforced, the Runner reserved 64 KiB per read buffer (≈40× RSS on a 1500-byte
+link), DRR could spin under many bulk flows behind one host (delaying
+SIGTERM shutdown), and the metrics HTTP server had no read/write/idle
+timeouts. Each fix has a regression test; see `docs/SOAK.md` §6.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to
@@ -193,8 +217,16 @@ The important ones for operators:
 
 - Single Engine goroutine, single-direction shaping; not a full forwarding
   gateway.
-- `-limit` is accounted but not enforced, so sustained overload grows backlog
-  and p99. Size memory for the backlog budget.
+- From P11, `-limit` and the rate×interval byte budget are enforced: when the
+  queue exceeds either bound the engine drops from the longest queue
+  (`buffer_drops`). Size `-limit`/`-interval` for the intended backlog; an
+  undersized budget now drops instead of growing RSS.
+- The DRR selector caps the per-packet deficit scan (resident flows + 1) so a
+  noisy host with many bulk flows cannot pin a core. In that extreme case
+  service remains round-robin but per-host fairness is approximate.
+- tracekit NDJSON segments rotate at 8 MiB but are not deleted automatically.
+  Keep `-trace-dir ""` for soak/benchmarks, or add external retention before
+  enabling tracing on a high-pps production link.
 - W-15 is merged in 1.1.0: the steady-state packet path is allocation-free and
   the §13 numbers supersede the pre-W-15 §12 memory figures. The unshaped
   userspace ceiling and RSS still depend on CPU, packet size and direction.

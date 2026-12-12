@@ -173,6 +173,8 @@ func reasonName(r aqm.DropReason) string {
 		return "overlimit"
 	case aqm.ReasonAckFilter:
 		return "ack_filter"
+	case aqm.ReasonBuffer:
+		return "buffer"
 	default:
 		return "none"
 	}

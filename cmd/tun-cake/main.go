@@ -125,7 +125,7 @@ func newDaemonFlagSet(cfg *config.Config, cfgPath string) (*flag.FlagSet, *daemo
 	fs.DurationVar(&cfg.Target, "target", cfg.Target, "Cobalt target sojourn")
 	fs.BoolVar(&cfg.ECN, "ecn", cfg.ECN, "mark ECN-capable packets instead of dropping")
 	fs.BoolVar(&cfg.Wash, "wash", cfg.Wash, "clear packet DSCP on enqueue (preserves ECN)")
-	fs.IntVar(&cfg.Limit, "limit", cfg.Limit, "packet limit used for bufferLimit; overflow is not enforced yet")
+	fs.IntVar(&cfg.Limit, "limit", cfg.Limit, "hard packet limit; overflow drops the longest queue")
 	fs.Uint64Var(&cfg.Seed, "seed", cfg.Seed, "hash/BLUE seed (0 = random; tests pin it)")
 	fs.DurationVar(&cfg.StatsInterval, "stats-interval", cfg.StatsInterval, "snapshot publish interval")
 	fs.DurationVar(&cfg.ConnTimeout, "conn-timeout", cfg.ConnTimeout, "idle connection retention in the flow table")
@@ -271,10 +271,7 @@ func runDaemon() {
 		if listenErr != nil {
 			abortSession(tr, session, "metrics.error", "metrics listen "+*f.metricsListen, listenErr)
 		}
-		httpSrv = &http.Server{
-			Handler:           control.NewHTTPHandler(pub, version),
-			ReadHeaderTimeout: 5 * time.Second,
-		}
+		httpSrv = control.NewHTTPServer(pub, version)
 		go func() {
 			if serveErr := httpSrv.Serve(ln); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
 				log.Error("metrics server", "err", serveErr)

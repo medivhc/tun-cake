@@ -11,6 +11,27 @@ import (
 	"github.com/medivhc/tun-cake/internal/config"
 )
 
+func TestHTTPServerHasConnectionTimeouts(t *testing.T) {
+	p := NewPublisher(config.Default(), "/tmp/x.sock", "1.2.3", 1)
+	srv := NewHTTPServer(p, "1.2.3")
+	if srv.Handler == nil {
+		t.Fatal("server has no handler")
+	}
+	for name, got := range map[string]time.Duration{
+		"ReadHeaderTimeout": srv.ReadHeaderTimeout,
+		"ReadTimeout":       srv.ReadTimeout,
+		"WriteTimeout":      srv.WriteTimeout,
+		"IdleTimeout":       srv.IdleTimeout,
+	} {
+		if got <= 0 {
+			t.Errorf("%s = %s, want > 0", name, got)
+		}
+	}
+	if srv.MaxHeaderBytes <= 0 {
+		t.Errorf("MaxHeaderBytes = %d, want > 0", srv.MaxHeaderBytes)
+	}
+}
+
 func TestHTTPHandlerNoSnapshot(t *testing.T) {
 	p := NewPublisher(config.Default(), "/tmp/x.sock", "1.2.3", 1)
 	h := NewHTTPHandler(p, "1.2.3")
