@@ -127,33 +127,38 @@ type FlowSnapshot struct {
 
 // TinSnapshot is a per-tin view.
 type TinSnapshot struct {
-	SentPackets    uint64        `json:"sent_packets"`
-	SentBytes      uint64        `json:"sent_bytes"`
-	Dropped        uint64        `json:"dropped"`
-	ECNMarked      uint64        `json:"ecn_marked"`
-	AckDrops       uint64        `json:"ack_drops"`
-	ClassifyHits   uint64        `json:"classify_hits"`
-	ClassifyMisses uint64        `json:"classify_misses"`
-	BacklogBytes   int           `json:"backlog_bytes"`
-	ActiveSparse   int           `json:"active_sparse"`
-	ActiveBulk     int           `json:"active_bulk"`
-	ActiveDecaying int           `json:"active_decaying"`
-	AvgDelay       time.Duration `json:"avg_delay_ns"`
-	PeakDelay      time.Duration `json:"peak_delay_ns"`
-	BaseDelay      time.Duration `json:"base_delay_ns"`
-	FlowQuantum    uint16        `json:"flow_quantum"`
-	TinQuantum     uint16        `json:"tin_quantum"`
-	TinDeficit     int32         `json:"tin_deficit"`
-	Target         time.Duration `json:"target_ns"`
-	Interval       time.Duration `json:"interval_ns"`
+	SentPackets    uint64            `json:"sent_packets"`
+	SentBytes      uint64            `json:"sent_bytes"`
+	Dropped        uint64            `json:"dropped"`
+	ECNMarked      uint64            `json:"ecn_marked"`
+	AckDrops       uint64            `json:"ack_drops"`
+	ClassifyHits   uint64            `json:"classify_hits"`
+	ClassifyMisses uint64            `json:"classify_misses"`
+	BacklogBytes   int               `json:"backlog_bytes"`
+	QueuedPackets  int               `json:"queued_packets"`
+	ActiveSparse   int               `json:"active_sparse"`
+	ActiveBulk     int               `json:"active_bulk"`
+	ActiveDecaying int               `json:"active_decaying"`
+	AvgDelay       time.Duration     `json:"avg_delay_ns"`
+	PeakDelay      time.Duration     `json:"peak_delay_ns"`
+	BaseDelay      time.Duration     `json:"base_delay_ns"`
+	RTT            HistogramSnapshot `json:"rtt_histogram"`
+	FlowQuantum    uint16            `json:"flow_quantum"`
+	TinQuantum     uint16            `json:"tin_quantum"`
+	TinDeficit     int32             `json:"tin_deficit"`
+	Target         time.Duration     `json:"target_ns"`
+	Interval       time.Duration     `json:"interval_ns"`
 }
 
 // Snapshot is the full engine view.
 type Snapshot struct {
-	Global       CounterSnapshot `json:"global"`
-	Tins         []TinSnapshot   `json:"tins"`
-	Flows        []FlowSnapshot  `json:"flows,omitempty"`
-	ActiveQueues int             `json:"active_queues"`
+	Global            CounterSnapshot   `json:"global"`
+	Tins              []TinSnapshot     `json:"tins"`
+	Flows             []FlowSnapshot    `json:"flows,omitempty"`
+	ActiveQueues      int               `json:"active_queues"`
+	QueueDepthPackets int               `json:"queue_depth_packets"`
+	QueueDepthBytes   int               `json:"queue_depth_bytes"`
+	RTT               HistogramSnapshot `json:"rtt_histogram"`
 }
 
 // Collector owns the global counters plus a mutable tin snapshot slice.

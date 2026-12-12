@@ -444,8 +444,9 @@ OS 的 GC heap。
      P10 基线，用于对比，不代表当前行为。）
   2. 仍为单 Engine goroutine、单方向；不限速 2.0 Gbit/s 是本次宿主的用户态
      上限，换 CPU/包长会变。
-  3. `avg_delay`/`peak_delay` 指标尚未接线，本节时延全部来自 `tunbench` 的
-     用户态收发时间戳，包含两端调度与 socket 开销。
+  3. 本节时延全部来自 `tunbench` 的用户态收发时间戳，包含两端调度与 socket
+     开销。P13 起 `/metrics` 提供 `tun_cake_rtt_seconds` 直方图与
+     `avg_delay`/`peak_delay`，但那是引擎内 sojourn，不是端到端 RTT。
   4. `drop%` 是 daemon 的 `drops/(packets+drops)`，`loss%` 是 iperf3 服务端在
      已观察序列内的 gap；测试结束时仍在队列里、或服务端退出后才写出的包不会
      进入 `loss%`。两者口径不同，不应混用。

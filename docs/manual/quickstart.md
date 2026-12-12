@@ -185,8 +185,8 @@ sudo ip link del tun-cake0
 三个最容易误判的点：
 
 - `ingress` 是入口 channel 满导致的隐性丢包，**不进入 `drops_total`**。
-- `tun_cake_tin_avg_delay_seconds` / `peak` 当前**恒为 0**（Engine 未写入）；
-  用 `backlog_bytes × 8 / rate_bits` 估算引擎内排队。
+- `tun_cake_tin_avg_delay_seconds` / `peak` 与 `tun_cake_rtt_seconds` 都是
+  **引擎内 sojourn（RTT 代理）**，不是端到端 TCP RTT；`peak` 重启归零。
 - `buffer` 丢弃从 P11 起真实生效：backlog 超过 `limit` 包数或 `bufferLimit`
   字节上限时从最长队列丢包，可据此判断队列是否到达预算上界。
 

@@ -76,6 +76,10 @@ sudo ./tun-cake -run -metrics-listen 127.0.0.1:9090
 | `tun_cake_bytes_total` | counter | — | 已交付线上字节 |
 | `tun_cake_drops_total` | counter | — | AQM/队列丢弃总数 |
 | `tun_cake_ecn_marks_total` | counter | — | CE 标记总数 |
+| `tun_cake_drop_ratio` | gauge | — | 累计丢包率，含 ingress：`(drops+ingress)/(packets+drops+ingress)` |
+| `tun_cake_aqm_drop_ratio` | gauge | — | 累计 AQM 丢包率，不含 ingress：`drops/(packets+drops)` |
+| `tun_cake_queue_depth_packets` | gauge | — | 引擎当前排队包数 |
+| `tun_cake_queue_depth_bytes` | gauge | — | 引擎当前排队线上字节 |
 | `tun_cake_drop_reasons_total` | counter | `reason` | `blue\|overlimit\|ack\|buffer\|ingress` |
 | `tun_cake_classify_packets_total` | counter | `result` | `hit\|miss` |
 | `tun_cake_classify_hit_ratio` | gauge | — | 命中率 0..1 |
@@ -85,18 +89,29 @@ sudo ./tun-cake -run -metrics-listen 127.0.0.1:9090
 | `tun_cake_tin_sent_bytes_total` | gauge | `tin` | 每 tin 交付字节（名字带 `_total`，类型是 gauge） |
 | `tun_cake_tin_dropped_packets_total` | gauge | `tin` | 每 tin 丢弃（名字带 `_total`，类型是 gauge） |
 | `tun_cake_tin_ecn_marks_total` | gauge | `tin` | 每 tin CE 标记（名字带 `_total`，类型是 gauge） |
+| `tun_cake_tin_drop_ratio` | gauge | `tin` | 每 tin 累计丢包率：`dropped/(sent+dropped)` |
 | `tun_cake_tin_backlog_bytes` | gauge | `tin` | 每 tin 排队字节 |
-| `tun_cake_tin_avg_delay_seconds` | gauge | `tin` | 每 tin 平均驻留；**当前恒为 `0`**（Engine 未写入） |
-| `tun_cake_tin_peak_delay_seconds` | gauge | `tin` | 每 tin 峰值驻留；**当前恒为 `0`**（Engine 未写入） |
+| `tun_cake_tin_queued_packets` | gauge | `tin` | 每 tin 排队包数 |
+| `tun_cake_tin_avg_delay_seconds` | gauge | `tin` | 每 tin 平均驻留（来自 RTT 直方图） |
+| `tun_cake_tin_peak_delay_seconds` | gauge | `tin` | 每 tin 峰值驻留（自启动累计） |
+| `tun_cake_tin_target_seconds` | gauge | `tin` | 每 tin Cobalt target |
+| `tun_cake_tin_interval_seconds` | gauge | `tin` | 每 tin Cobalt 控制间隔 |
 | `tun_cake_tin_classify_packets_total` | counter | `tin`,`result` | 每 tin 命中/未命中 |
 | `tun_cake_tin_active_flows` | gauge | `tin`,`state` | `sparse\|bulk\|decaying` |
+| `tun_cake_rtt_seconds` | histogram | — | 全局 RTT 代理直方图（入队→出队驻留） |
+| `tun_cake_tin_rtt_seconds` | histogram | `tin` | 每 tin RTT 代理直方图 |
 
 计数语义与 `status`/`flows` 完全一致：`drops` 是各类丢弃的聚合，
 `drop_reasons_total` 是可归因明细；二者不重复相加。`ack` 只有在
 `-ack-filter filter|aggressive` 时才可能非 0；`buffer` 从 P11 起在
 backlog 超过 `limit`/bufferLimit 时增长（从最长队列丢弃）。
 
-### 2.3 Prometheus 抓取示例
+> **RTT 代理说明**：`tun_cake_rtt_seconds` 测量的是包在引擎队列内的
+> 入队到出队驻留时间（sojourn），**不是端到端 TCP RTT**。它适合发现
+> bufferbloat 与队列堆积，桶边界覆盖 100µs..5s。真正的端到端 RTT 仍
+> 需在链路对端测量。`_sum` 与 `_count` 可用于 `rate()` 求平均驻留。
+
+### 2.3 Prometheus 抓取与告警资源
 
 ```yaml
 scrape_configs:
@@ -104,9 +119,22 @@ scrape_configs:
     scrape_interval: 5s
     static_configs:
       - targets: ["127.0.0.1:9090"]
+
+rule_files:
+  - /etc/prometheus/tun-cake-alerts.yml
 ```
 
-可用告警起点：
+仓库内提供可直接导入的资产：
+
+| 文件 | 用途 |
+|---|---|
+| [`configs/prometheus/tun-cake-alerts.yml`](../../configs/prometheus/tun-cake-alerts.yml) | Prometheus 告警规则：可用性、丢包、队列、时延、分类 |
+| [`configs/grafana/tun-cake-dashboard.json`](../../configs/grafana/tun-cake-dashboard.json) | Grafana 面板：吞吐、队列深度、RTT 分位、丢包率、每 tin 视图 |
+
+Grafana 导入时选择 Prometheus 数据源（模板变量 `DS_PROMETHEUS`）。`uid`
+为 `tun-cake-observability`，重复导入会覆盖同名面板。
+
+常用 PromQL 起点：
 
 ```promql
 # 5 分钟内没有成功发布快照
@@ -115,6 +143,10 @@ time() - tun_cake_snapshot_age_seconds > 30
 rate(tun_cake_drops_total[1m]) > 100
 # 某 tin 队列持续积压
 tun_cake_tin_backlog_bytes > 1e6
+# RTT 代理 P99（秒）
+histogram_quantile(0.99, sum by (le) (rate(tun_cake_rtt_seconds_bucket[5m])))
+# 平均驻留（秒）
+rate(tun_cake_rtt_seconds_sum[5m]) / rate(tun_cake_rtt_seconds_count[5m])
 ```
 
 完整的指标语义、告警分级、完整 rules 示例和时延/丢包/队列堆积决策树见
