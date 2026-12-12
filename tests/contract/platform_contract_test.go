@@ -16,7 +16,7 @@ import (
 func TestPlatformMatrixContract(t *testing.T) {
 	readme := readContractText(t, "README.md")
 	for _, want := range []string{
-		"| Linux | amd64 / arm64 | GA (0.2.0) |",
+		"| Linux | amd64 / arm64 | GA (0.2.1) |",
 		"| macOS | amd64 / arm64 | W-32 package only |",
 		"| Windows | amd64 | W-30 preview |",
 		"| Android | arm64 | W-31 preview |",
@@ -31,7 +31,7 @@ func TestPlatformMatrixContract(t *testing.T) {
 
 	platforms := readContractText(t, filepath.Join("docs", "PLATFORMS.md"))
 	for _, want := range []string{
-		"| Linux | amd64 / arm64 | GA（0.2.0） |",
+		"| Linux | amd64 / arm64 | GA（0.2.1） |",
 		"| macOS | amd64 / arm64 | W-32 仅打包 |",
 		"| Windows | amd64 | W-30 预览",
 		"| Android | arm64 | W-31 预览",

@@ -62,6 +62,7 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
+| 2026-12-13 | P32 / `p32-release-iter` | [RELEASE.md §3.9](../RELEASE.md#39-p32-021-patch-release-drill-2026-12-13) | 0.2.1 发布清单 PASS；Windows zip 与 Android AAR 产物 smoke PASS |
 | 2026-12-13 | P29 / `p29-android-e2e` | [android-e2e.md](android-e2e.md) | 主机连接/断流/重连 PASS；真机执行被环境阻塞（无 Android SDK/NDK/adb） |
 | 2026-12-13 | P29 / `p29-win-smoke` | [p29-win-smoke.md](p29-win-smoke.md) | 构建机交叉编译 + Windows 打包 PASS；原生 Windows/Wintun 运行待 CI 或目标机 |
 | 2026-12-13 | P29 / `p29-windows-e2e` | [p29-windows-e2e.md](p29-windows-e2e.md) | 主机关键路径 + windows/amd64 交叉编译 PASS；真实 Wintun 冒烟待目标环境 |
