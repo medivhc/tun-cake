@@ -436,6 +436,11 @@ func (tin *Tin) ActivateOnEnqueue(f *Flow) {
 		f.Set = SetSparse
 		tin.NewFlows.PushBack(f)
 		tin.SparseCount++
+		// Design §5.4: a newly activated flow starts with one host-scaled
+		// quantum instead of zero. Without this the selector promotes it to
+		// bulk on the very first dequeue, before it has received the burst
+		// that makes new/sparse treatment useful.
+		f.Deficit = tin.initialQuantum(f)
 	case SetSparseWait:
 		// The flow emptied while still in the bulk rotation; on return it is
 		// accounted as bulk and contributes to the host load.
@@ -446,6 +451,26 @@ func (tin *Tin) ActivateOnEnqueue(f *Flow) {
 		tin.BulkCount++
 		tin.incHostBulk(f)
 	}
+}
+
+// initialQuantum returns the first quantum granted to a newly activated flow.
+// It mirrors cake_get_flow_quantum's host division (design §5.4/§7.3) without
+// the per-round dither, which only compensates division roundoff on repeated
+// recharges. load <= 1 keeps FlowQuantum exact, matching drr.QuantumFor's
+// undithered path.
+func (tin *Tin) initialQuantum(f *Flow) int32 {
+	q := uint32(tin.FlowQuantum)
+	if q == 0 {
+		q = DefaultFlowQuantum
+	}
+	load := tin.HostLoadFor(f, tin.flowMode())
+	if load <= 1 {
+		return int32(q)
+	}
+	if load > Queues {
+		load = Queues
+	}
+	return int32((q * (65535 / uint32(load))) >> 16)
 }
 
 // OnFlowDeficitExhausted performs cake_dequeue's sparse -> bulk transition

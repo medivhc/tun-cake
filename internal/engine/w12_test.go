@@ -261,3 +261,64 @@ func TestAQMQueueEmptyTransitionsUnresponsive(t *testing.T) {
 		t.Fatalf("unresponsive count = %d, want 0", tin.UnresponsiveCount)
 	}
 }
+
+// TestW12NewFlowBurstKeepsSparsePriority exercises the design §5.4/§7.3
+// activation rule end to end: a newly arriving burst must be drained from the
+// sparse/new list before the already-queued bulk flow, and must not be AQM
+// dropped just because the tin is congested.
+func TestW12NewFlowBurstKeepsSparsePriority(t *testing.T) {
+	e := newCodelEngine(t, false)
+	const bulkPkts, newPkts = 40, 8
+	var bulkHash, newHash uint32
+	for i := 0; i < bulkPkts; i++ {
+		res, err := e.Enqueue(aqmPacket(64, 1006, 0), 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bulkHash = res.FlowHash
+	}
+	// Drain the bulk flow past its initial quantum so it is a resident bulk
+	// flow (old list) when the new burst arrives.
+	for i := 0; i < 32; i++ {
+		out, err := e.Dequeue(0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out == nil {
+			t.Fatalf("bulk drain %d returned nil", i)
+		}
+	}
+	if f := flowOf(t, e, bulkHash); f.Set != flowset.SetBulk {
+		t.Fatalf("bulk flow set = %v after a quantum, want bulk", f.Set)
+	}
+	for i := 0; i < newPkts+4; i++ {
+		res, err := e.Enqueue(aqmPacket(64, 1007, 0), clock.Timestamp(10*time.Millisecond))
+		if err != nil {
+			t.Fatal(err)
+		}
+		newHash = res.FlowHash
+	}
+
+	now := clock.Timestamp(10 * time.Millisecond)
+	for i := 0; i < newPkts; i++ {
+		out, err := e.Dequeue(now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out == nil {
+			t.Fatalf("dequeue %d returned nil; new burst was not fully served", i)
+		}
+		if sport := binary.BigEndian.Uint16(out.Data[20:22]); sport != 1007 {
+			t.Fatalf("dequeue %d served sport %d before the new-flow burst completed", i, sport)
+		}
+	}
+	if f := flowOf(t, e, newHash); f.Dropped != 0 {
+		t.Fatalf("new flow dropped %d packets during its initial burst", f.Dropped)
+	}
+	if f := flowOf(t, e, bulkHash); f.Dropped != 0 {
+		t.Fatalf("bulk flow was dropped before it was even scheduled: %d", f.Dropped)
+	}
+	if f := flowOf(t, e, newHash); f.Set != flowset.SetSparse {
+		t.Fatalf("new flow set = %v after one quantum, want sparse", f.Set)
+	}
+}

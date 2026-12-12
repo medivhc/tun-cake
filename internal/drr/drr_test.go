@@ -19,19 +19,37 @@ func TestSelectFlowAddsQuantumAndMovesToOld(t *testing.T) {
 	b.SetData(make([]byte, 64))
 	tin.Enqueue(f, b, 0)
 
+	// Design §5.4 seeds the first quantum on activation.
+	if f.Deficit != 1000 || tin.NewFlows.Len() != 1 {
+		t.Fatalf("activation: deficit=%d new=%d", f.Deficit, tin.NewFlows.Len())
+	}
+
 	var s drr.Selector
 	got, ok := s.SelectFlow(tin, true)
 	if !ok || got != f {
 		t.Fatalf("SelectFlow = %v %v", got, ok)
 	}
-	if f.Deficit <= 0 {
-		t.Fatalf("deficit = %d, want > 0", f.Deficit)
+	if f.Deficit <= 0 || tin.NewFlows.Len() != 1 {
+		t.Fatalf("initial quantum: deficit=%d new=%d", f.Deficit, tin.NewFlows.Len())
+	}
+	s.Charge(tin, f, 1000)
+	if f.Deficit != 0 {
+		t.Fatalf("after first quantum: deficit = %d, want 0", f.Deficit)
+	}
+
+	// Recharging a depleted sparse flow promotes it and moves it to old.
+	got, ok = s.SelectFlow(tin, true)
+	if !ok || got != f {
+		t.Fatalf("SelectFlow after depletion = %v %v", got, ok)
+	}
+	if f.Deficit != 1000 || f.Set != flowset.SetBulk {
+		t.Fatalf("recharge: deficit=%d set=%v", f.Deficit, f.Set)
 	}
 	if tin.OldFlows.Len() != 1 || tin.NewFlows.Len() != 0 {
 		t.Fatalf("lists new=%d old=%d", tin.NewFlows.Len(), tin.OldFlows.Len())
 	}
 	s.Charge(tin, f, 200)
-	if f.Deficit != 800 || tin.TinDeficit != -200 {
+	if f.Deficit != 800 || tin.TinDeficit != -1200 {
 		t.Fatalf("charge: flow=%d tin=%d", f.Deficit, tin.TinDeficit)
 	}
 }

@@ -122,12 +122,14 @@ func TestACKFilterWithDRR(t *testing.T) {
 	}
 
 	// With most ACK bytes gone, DRR must split the remaining service evenly
-	// between the equal-sized data flows.
+	// between the equal-sized data flows. The run stops mid-round, and a
+	// newly activated flow holds one 1514 B quantum before rotation, so allow
+	// the ceil(1514/300)=5 packet intra-round skew rather than a fixed 2.
 	diff := filtered.FlowDelivered[1] - filtered.FlowDelivered[2]
 	if diff < 0 {
 		diff = -diff
 	}
-	if diff > 2 {
+	if diff > 5 {
 		t.Fatalf("filtered data not DRR-fair: flows delivered %d/%d (diff %d)",
 			filtered.FlowDelivered[1], filtered.FlowDelivered[2], diff)
 	}
