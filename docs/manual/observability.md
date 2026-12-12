@@ -110,6 +110,11 @@ backlog 超过 `limit`/bufferLimit 时增长（从最长队列丢弃）。
 > 入队到出队驻留时间（sojourn），**不是端到端 TCP RTT**。它适合发现
 > bufferbloat 与队列堆积，桶边界覆盖 100µs..5s。真正的端到端 RTT 仍
 > 需在链路对端测量。`_sum` 与 `_count` 可用于 `rate()` 求平均驻留。
+>
+> **契约**：上表里的指标族名、`TYPE`、必需标签（`tin`/`reason`/`state`/
+> `le`）与直方图累计语义由
+> [`tests/contract/metrics_contract_test.go`](../../tests/contract/metrics_contract_test.go)
+> 固定。重命名或改类型会被契约测试拦截，属于不兼容变更。
 
 ### 2.3 Prometheus 抓取与告警资源
 
