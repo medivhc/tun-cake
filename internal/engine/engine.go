@@ -313,7 +313,7 @@ func (e *Engine) Dequeue(now clock.Timestamp) (*pkt.Buffer, error) {
 	// ShouldDrop says drop; it may still be ECN-marked.
 	const maxAQMDropsPerDequeue = 256
 	for drops := 0; ; drops++ {
-		action, reason := f.Cvars.ShouldDrop(tin.CParams, now, b.EnqueueTS, 0, b.CanMarkECN(), e.rand)
+		action, reason := f.Cvars.ShouldDrop(tin.CParams, now, b.EnqueueTS, uint32(tin.BulkCount), b.CanMarkECN(), e.rand)
 		if action == aqm.ActionMark {
 			if b.SetCE() {
 				e.stats.Global.ECNMark()

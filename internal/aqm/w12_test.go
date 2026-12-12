@@ -288,3 +288,85 @@ func TestAQ11QueueEmptyBacksOff(t *testing.T) {
 		t.Fatalf("last backoff: %+v", v)
 	}
 }
+
+// TestAQ05bAlreadyCEOpsAreMarkable covers the kernel's INET_ECN_set_ce
+// success set: an already-CE packet still takes the mark path (SetCE is
+// idempotent at the packet layer), and it must not be converted into a drop.
+func TestAQ05bAlreadyCEOpsAreMarkable(t *testing.T) {
+	p := testParams()
+	p.ECN = true
+	v := aqm.Vars{Count: 1, RecInvSqrt: aqm.InvSqrt(1), Dropping: true, DropNext: ms(6)}
+	action, reason := v.ShouldDrop(p, ms(6), 0, 0, true, fixedRand{})
+	if action != aqm.ActionMark || reason != aqm.ReasonNone {
+		t.Fatalf("already-CE packet: action=%d reason=%d", action, reason)
+	}
+	if !v.ECNMarked || v.Count != 2 {
+		t.Fatalf("state after mark: %+v", v)
+	}
+}
+
+// TestAQ12BLUEActivationBalances checks that QueueFull and QueueEmpty form a
+// complete rise/fall cycle: BLUE becomes active once, decays after a quiet
+// target period, and never marks ECN.
+func TestAQ12BLUEActivationBalances(t *testing.T) {
+	p := testParams()
+	p.ECN = true
+	var v aqm.Vars
+
+	if !v.QueueFull(p, ms(10)) {
+		t.Fatal("QueueFull did not report BLUE activation")
+	}
+	if v.PDrop != p.PInc || !v.Dropping || v.Count != 1 || v.DropNext != ms(10) {
+		t.Fatalf("after QueueFull: %+v", v)
+	}
+	action, reason := v.ShouldDrop(p, ms(10), 0, 0, false, fixedRand{v: 0})
+	if action != aqm.ActionDrop || reason != aqm.ReasonCongested || v.ECNMarked {
+		t.Fatalf("BLUE active verdict: action=%d reason=%d marked=%v", action, reason, v.ECNMarked)
+	}
+
+	if v.QueueFull(p, ms(11)) {
+		t.Fatal("QueueFull reported activation twice inside one target window")
+	}
+	down := false
+	now := ms(10)
+	for i := 0; i < 64 && !down; i++ {
+		now += p.Target + 1
+		down = v.QueueEmpty(p, now)
+	}
+	if !down || v.PDrop != 0 {
+		t.Fatalf("BLUE did not decay: down=%v p_drop=%d", down, v.PDrop)
+	}
+	if v.ECNMarked {
+		t.Fatal("QueueEmpty must not set ECNMarked")
+	}
+}
+
+// TestAQ13BulkFlowCountRaisesDropThreshold checks the mtu_time*bulk_flows term
+// from design §6.3. A moderate sojourn that is over target on an idle tin must
+// not be considered persistent when enough bulk flows are resident.
+func TestAQ13BulkFlowCountRaisesDropThreshold(t *testing.T) {
+	p := aqm.Params{
+		Interval: ms(100),
+		Target:   ms(5),
+		MTUTime:  ms(1),
+		ECN:      false,
+	}
+	// 8ms > target and > 4*mtu_time, but < 2*mtu_time*8 = 16ms.
+	var idle aqm.Vars
+	if action, _ := idle.ShouldDrop(p, ms(8), 0, 0, false, fixedRand{}); action != aqm.ActionDeliver {
+		t.Fatalf("idle-tin first verdict = %d, want deliver", action)
+	}
+	if action, _ := idle.ShouldDrop(p, ms(8), 0, 0, false, fixedRand{}); action != aqm.ActionDrop {
+		t.Fatalf("idle-tin second verdict = %d, want drop", action)
+	}
+
+	var busy aqm.Vars
+	for i := 0; i < 4; i++ {
+		if action, _ := busy.ShouldDrop(p, ms(8), 0, 8, false, fixedRand{}); action != aqm.ActionDeliver {
+			t.Fatalf("busy-tin verdict %d = %d, want deliver", i, action)
+		}
+	}
+	if busy.Dropping || busy.Count != 0 {
+		t.Fatalf("busy tin entered dropping state: %+v", busy)
+	}
+}

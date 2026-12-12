@@ -99,9 +99,18 @@ Post-1.2.0 documentation and contract hardening.
   `scripts/e2e-windows.ps1` smoke script document and verify the port.
   Wall-clock benchmark tests now tolerate virtualized hosts whose QPC tick
   cannot resolve a sub-millisecond run.
+- **W-12 AQM hardening**: deterministic coverage for already-CE ECN verdicts
+  (AQ-05b), the full BLUE rise/fall cycle (AQ-12), the `mtu_time*bulk_flows`
+  drop guard (AQ-13), and an engine-level new-flow burst test. `flowset` now
+  seeds a newly active flow with one host-scaled DRR quantum (design §5.4)
+  instead of zero, so it remains sparse for its initial burst instead of being
+  promoted to bulk on the first dequeue.
 
 ### Fixed
 
+- W-12: `Engine.Dequeue` now passes the resident bulk-flow count to
+  `Cobalt.ShouldDrop`; previously the `sojourn > 2*mtu_time*bulk_flows` term
+  was disabled by a hard-coded zero.
 - Removed the stale `docs/RUNBOOK.md` claim that `limit` is only a calculated
   value; P11 enforces `limit`/`bufferLimit` on enqueue. `troubleshooting.md`
   now quotes the actual `/dev/net/tun` and MTU-permission errors and documents
