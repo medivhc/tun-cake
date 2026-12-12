@@ -69,6 +69,12 @@ jobs:
             tail -n 300 full-test.log 2>/dev/null || echo 'no full-test.log'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          # Step summaries are not visible anonymously either; annotations are.
+          if [ -f full-test.log ]; then
+            tail -n 80 full-test.log | tr -d '\r' | while IFS= read -r line; do
+              printf '::error title=Windows full test suite::%s\n' "${line//%/%25}"
+            done
+          fi
 
   windows-cross-compile:
     name: windows/amd64 cross-compile
