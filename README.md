@@ -175,6 +175,46 @@ sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/user-acceptance.sh call bloat
 Method, thresholds and measured results live in
 [docs/acceptance/README.md](docs/acceptance/README.md). Latency is the in-engine
 enqueue→dequeue sojourn (the RTT proxy), not end-to-end TCP RTT.
+### Manual Linux TUN walkthrough
+
+To see the same path without the script, create a throw-away network namespace
+and TUN device on Linux:
+
+```bash
+go build -o bin/tun-cake ./cmd/tun-cake
+
+sudo ip netns add cake-lab
+sudo ip netns exec cake-lab ip link set lo up
+sudo ip netns exec cake-lab ip tuntap add dev cake0 mode tun
+sudo ip netns exec cake-lab ip link set cake0 mtu 1500 up
+sudo ip netns exec cake-lab ip addr add 10.10.0.1/24 dev cake0
+
+# terminal 1: daemon reads/writes cake0; the control socket lives on the host
+sudo ip netns exec cake-lab ./bin/tun-cake -run -tun cake0 \
+  -rate 8000000 -socket /tmp/tun-cake-lab.sock -trace-dir ""
+
+# terminal 2: send synthetic UDP into the TUN, then read the counters
+sudo ip netns exec cake-lab python3 - <<'PY'
+import socket, time
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+payload = b"x" * 1200
+for _ in range(2000):
+    s.sendto(payload, ("10.10.0.2", 9999))
+    time.sleep(0.0005)
+PY
+./bin/tun-cake status -socket /tmp/tun-cake-lab.sock
+./bin/tun-cake flows -socket /tmp/tun-cake-lab.sock -active
+
+# cleanup: Ctrl-C terminal 1, then
+sudo ip netns del cake-lab
+```
+
+The daemon is an in-place qdisc: it reads from `cake0` and writes back to the
+same device (bring-up topology), so this example validates classification,
+queueing, shaping and counters, not end-to-end forwarding. The script above
+automates the same setup and adds throughput/RTT/ECN/limit assertions; the
+mixed bulk/sparse integration test is in
+[tests/integration/w15_e2e_test.go](tests/integration/w15_e2e_test.go).
 
 For throughput, one-way p99 latency and queue-drop measurements on the same
 kind of TUN + veth topology, use the benchmark script:
