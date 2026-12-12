@@ -28,23 +28,23 @@ Cobalt target/interval，并交付 ACK filter；本迭代补上**运行期平滑
 
 ### 目标清单
 
-- [ ] 新增 RTT 平滑估计器：per-tin EWMA（首个样本初始化，后续 alpha=1/8），
+- [x] 新增 RTT 平滑估计器：per-tin EWMA（首个样本初始化，后续 alpha=1/8），
       记录样本数并在 `status`/metrics 暴露 `base_delay_ns`
-- [ ] 新增 `-rtt-auto`（配置键 `rtt_auto`）：平滑 RTT 高于 per-tin 静态
+- [x] 新增 `-rtt-auto`（配置键 `rtt_auto`）：平滑 RTT 高于 per-tin 静态
       target 时按比例收紧 target/interval，下限为静态 target 的 1/4；
       低于静态 target 时回到静态值。默认关闭，保持 CAKE 静态语义
-- [ ] engine 接线：dequeue 路径采样 sojourn、周期性重算 per-tin
+- [x] engine 接线：dequeue 路径采样 sojourn、周期性重算 per-tin
       `CParams`，`Reconfigure` 重置估计器和基准参数；不改变包/流记账
-- [ ] ACK filter 量化：全局/tin/flow 增加 `ack_drop_bytes`，指标
+- [x] ACK filter 量化：全局/tin/flow 增加 `ack_drop_bytes`，指标
       `tun_cake_ack_dropped_bytes_total`；保持 `ack_drops` 语义不变
-- [ ] 单元测试：`rtt=200ms` 时静态 target/interval 缩放；EWMA 收敛与
+- [x] 单元测试：`rtt=200ms` 时静态 target/interval 缩放；EWMA 收敛与
       target/interval 上下界；ACK 丢包计数、字节数、吞吐改善断言
-- [ ] 集成测试：真实 engine 路径下比较静态 vs `-rtt-auto` 的 sojourn
+- [x] 集成测试：真实 engine 路径下比较静态 vs `-rtt-auto` 的 sojourn
       峰值/p99、交付字节与丢弃；ACK 过滤在双向流量下减少队列包数并
       提高截止时间内交付的数据
-- [ ] 基准对比：新增 RTT 自适应 static/adaptive 场景与 ACK filter A/B
+- [x] 基准对比：新增 RTT 自适应 static/adaptive 场景与 ACK filter A/B
       列，实测数字追加到 `docs/benchmarks.md`
-- [ ] 文档：README、manual（参数/CLI/可观测性）、CHANGELOG 同步；
+- [x] 文档：README、manual（参数/CLI/可观测性）、CHANGELOG 同步；
       `bash -n`、`gofmt`、`go build ./...`、`go vet ./...`、
       `go test -count=1 ./...` 全绿；`scripts/e2e-tun.sh rtt ackfilter`
       通过

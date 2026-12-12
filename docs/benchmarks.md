@@ -832,3 +832,78 @@ vet、test（21 包）、`scripts/release.sh` 双架构 tarball + `SHA256SUMS` +
 manifest + 包内 `-version`、真实 TUN 验收和 RUNBOOK drill。报告写入
 `dist/release-checklist-report.md`；本次结果 PASS（dirty 警告在提交后会由
 `--strict` 消除）。
+
+## 18. P17 RTT 自适应 + ACK 过滤（1.2.0 后续）
+
+2026-12-12 在 `p17-rtt-ack`（基于 `main` `a24d65b`）上用确定性虚拟时钟实测。
+两类场景都只切换一个变量，其余 seed、到达顺序和整形参数完全相同，因此墙钟
+只作为成本参考，不参与吞吐结论。
+
+### 18.1 平滑 RTT 驱动的 target/interval
+
+`-rtt-auto` 每 32 个交付包把 per-tin EWMA sojourn（alpha=1/8）折叠一次：
+`BaseDelay > baseTarget` 时 `target = max(baseTarget²/BaseDelay, baseTarget/4)`，
+`interval` 随 target 等比收紧且不低于 `2*target`；`BaseDelay ≤ baseTarget`
+时回到静态值。静态路径（默认）逐值不变。
+
+**负载**：2 条 UDP 流，每 20 ms 各突发 8 × 1500 B（合计约 9.6 Mbit/s 对
+8 Mbit/s 链路，1.2× 过载），持续 400 个突发/8 s；ECN 关闭，队列只能靠
+CoDel 丢弃控制。
+
+```sh
+# 静态（默认）
+go run ./bench/cmd/tun-cake-bench -mode=rttadaptive -rtt-auto=false \
+  -rate=8000000 -flows=2 -rtt-burst-packets=8 -rtt-bursts=400 \
+  -rtt-period=20ms -rtt-horizon=10s -size=1500
+
+# 自适应
+go run ./bench/cmd/tun-cake-bench -mode=rttadaptive -rtt-auto=true \
+  -rate=8000000 -flows=2 -rtt-burst-packets=8 -rtt-bursts=400 \
+  -rtt-period=20ms -rtt-horizon=10s -size=1500
+```
+
+| 策略 | 交付 | 丢弃 | 平均 sojourn | p50 | p99 | 峰值 | 最终 target / interval | BaseDelay |
+|---|---:|---:|---:|---:|---:|---:|---|---:|
+| 静态 | 8,001,000 B / 5,334 包 | 1,066（18.0%） | 25.27 ms | 14.5 ms | **94.0 ms** | **99.0 ms** | 5 ms / 100 ms | 13.01 ms |
+| `-rtt-auto` | 7,882,500 B / 5,255 包 | 1,145（19.3%） | **9.89 ms** | **10.0 ms** | **22.5 ms** | **34.0 ms** | 2.70 ms / 54.08 ms | 12.04 ms |
+
+- p99 从 94.0 ms 降到 22.5 ms（**-76%**），峰值从 99.0 ms 降到 34.0 ms
+  （-66%），平均从 25.27 ms 降到 9.89 ms（-61%）。
+- 代价是交付量少 **1.5%**（8.001 MB → 7.883 MB）、丢弃多 79 包（+7.4%）；
+  两条路径 `buffer_drops=0`，没有把 AQM 丢弃转成不可解释的队列溢出。
+- 最终 `target` 2.70 ms、`interval` 54.08 ms 都在
+  `[baseTarget/4, baseTarget]` 与 `≥2*target` 边界内；`BaseDelay` 12 ms
+  说明控制器确实由平滑估计驱动，而不是读瞬时值。
+- `go test ./bench -run TestRTTAdaptiveAB` 与
+  `go test ./tests/integration -run TestP17RTTAdaptiveIntegration` 固定了
+  「p99 ≤ 静态的 75%、交付 ≥ 静态的 97%、无 buffer drops」这三条关系。
+
+结论：`-rtt-auto` 适合「时延优先、可接受略高丢弃」的接入链路；默认关闭，
+需要在站点用真实业务流量验证后再打开。
+
+### 18.2 ACK filter A/B（含字节数）
+
+同一确定性场景（100 个 40 B 纯 ACK + 20 个 300 B 数据包，8 Mbit 形，
+2 s 虚拟截止）新增 `ack_drop_bytes` 列，用来直接看上行省掉的字节：
+
+```sh
+for m in none filter aggressive; do
+  go run ./bench/cmd/tun-cake-bench -mode=ackfilter -ack-filter=$m \
+    -rate=16000 -ack-acks=100 -ack-data=20 -ack-payload=260 -ack-horizon=2s
+done
+```
+
+| 模式 | 截止交付数据 | 交付 ACK | `ack_drops` | `ack_drop_bytes` | 入队后队列 |
+|---|---:|---:|---:|---:|---:|
+| `none` | 7 包 / 2,100 B | 53 | 0 | 0 B | 120 |
+| `filter` | **14 包 / 4,200 B** | 2 | 98 | **3,920 B** | 22 |
+| `aggressive` | **14 包 / 4,200 B** | 1 | 99 | **3,960 B** | 21 |
+
+- `filter` 在相同截止时间内把数据交付翻倍，同时省掉 3,920 B 上行 ACK；
+  `ack_drop_bytes == ack_drops * 40 B` 严格对账。
+- `aggressive` 只多丢 1 个相邻 ACK，队列再缩短 1 包；收益与风险都在
+  `docs/manual/parameters.md` §6.1 的保守规则内。
+- `go test ./internal/engine -run TestW14ACKFilterAccountingAndTrace`、
+  `go test ./tests/integration -run TestW14ACKFilterImprovesDataThroughput`
+  和 `go test ./bench -run TestACKFilterAB` 固定了丢弃计数、字节数和
+  吞吐改善。

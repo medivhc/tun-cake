@@ -34,8 +34,11 @@ func (e *Engine) recordAckDrop(tin *flowset.Tin, f *flowset.Flow, victim *pkt.Bu
 	e.accountDequeued(victim.Len)
 	e.stats.Global.Drop()
 	e.stats.Global.AckDrop()
+	e.stats.Global.AckDropBytes(victim.Len)
 	f.AckDropped++
+	f.AckDropBytes += uint64(victim.Len)
 	tin.AckDrops++
+	tin.AckDropBytes += uint64(victim.Len)
 	ev := trace.Event{
 		Kind: trace.EvAckDrop, At: now, Len: victim.Len,
 		FlowHash: f.Hash, Tin: tinIdx, Reason: aqm.ReasonAckFilter,

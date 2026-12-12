@@ -89,7 +89,7 @@ func TestW14ACKFilterImprovesDataThroughput(t *testing.T) {
 		payload  = 260 // 300-byte data segments
 		horizon  = 2 * time.Second
 	)
-	run := func(mode config.ACKFilterMode) (uint64, uint64, uint64) {
+	run := func(mode config.ACKFilterMode) (uint64, uint64, uint64, uint64) {
 		cfg := config.Default()
 		cfg.RateBits = 16_000 // 2000 B/s
 		cfg.ACKFilter = mode
@@ -111,19 +111,22 @@ func TestW14ACKFilterImprovesDataThroughput(t *testing.T) {
 		queued := uint64(e.QueueLen())
 		useful := drainUsefulBytes(t, e, clock.Timestamp(horizon))
 		snap := e.SnapshotAt(clock.Timestamp(horizon))
-		return useful, snap.Global.AckDrops, queued
+		return useful, snap.Global.AckDrops, snap.Global.AckDropBytes, queued
 	}
 
-	base, baseAckDrops, baseQueued := run(config.ACKNone)
-	filtered, ackDrops, filteredQueued := run(config.ACKFilter)
-	t.Logf("data bytes by deadline: none=%d filter=%d; ack drops=%d queued %d->%d",
-		base, filtered, ackDrops, baseQueued, filteredQueued)
+	base, baseAckDrops, baseAckBytes, baseQueued := run(config.ACKNone)
+	filtered, ackDrops, ackBytes, filteredQueued := run(config.ACKFilter)
+	t.Logf("data bytes by deadline: none=%d filter=%d; ack drops/bytes=%d/%d queued %d->%d",
+		base, filtered, ackDrops, ackBytes, baseQueued, filteredQueued)
 
-	if baseAckDrops != 0 {
-		t.Fatalf("none mode ack drops = %d", baseAckDrops)
+	if baseAckDrops != 0 || baseAckBytes != 0 {
+		t.Fatalf("none mode ack drops/bytes = %d/%d", baseAckDrops, baseAckBytes)
 	}
 	if ackDrops != acks-2 {
 		t.Fatalf("filter ack drops = %d, want %d", ackDrops, acks-2)
+	}
+	if ackBytes != ackDrops*40 {
+		t.Fatalf("filter ack bytes = %d, want %d", ackBytes, ackDrops*40)
 	}
 	if filteredQueued != baseQueued-ackDrops {
 		t.Fatalf("queued after filter = %d, want %d", filteredQueued, baseQueued-ackDrops)

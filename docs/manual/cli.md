@@ -29,6 +29,7 @@ tun-cake version
 | `-rate` | uint64 | `0` | 整形速率，单位 **bit/s**；0=不限速 |
 | `-interval` / `-rtt` | duration | `100ms` | CAKE RTT/控制律窗口；每 tin 由此推导 target/interval |
 | `-target` | duration | `5ms` | 允许的持续 sojourn |
+| `-rtt-auto` | bool | `false` | 用平滑 RTT 代理收紧每 tin target/interval（下限 target/4） |
 | `-ecn` | bool | `true` | 对 ECN 可用包标记而非丢弃 |
 | `-wash` | bool | `false` | 入队时清零 DSCP（保留 ECN） |
 | `-limit` | int | `10240` | 全局包数上限；与 bufferLimit 一起执行，超限从最长队列丢包 |

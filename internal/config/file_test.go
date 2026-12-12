@@ -20,6 +20,7 @@ func TestLoadBytesFull(t *testing.T) {
 	  "tin_mode": "diffserv4",
 	  "interval": "120ms",
 	  "target": "6ms",
+	  "rtt_auto": true,
 	  "ecn": false,
 	  "wash": true,
 	  "fwmark": 16,
@@ -47,6 +48,9 @@ func TestLoadBytesFull(t *testing.T) {
 	}
 	if c.Interval != 120*time.Millisecond || c.Target != 6*time.Millisecond {
 		t.Fatalf("durations: %s %s", c.Interval, c.Target)
+	}
+	if !c.RTTAuto {
+		t.Fatal("rtt_auto was not parsed")
 	}
 	if c.ECN || !c.Wash || c.FwMark != 16 || c.Priority != 7 {
 		t.Fatalf("switches: %+v", c)

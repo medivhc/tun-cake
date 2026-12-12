@@ -123,6 +123,7 @@ func newDaemonFlagSet(cfg *config.Config, cfgPath string) (*flag.FlagSet, *daemo
 	fs.DurationVar(&cfg.Interval, "interval", cfg.Interval, "Cobalt interval (alias: rtt)")
 	fs.DurationVar(&cfg.Interval, "rtt", cfg.Interval, "alias for -interval; CAKE RTT parameter")
 	fs.DurationVar(&cfg.Target, "target", cfg.Target, "Cobalt target sojourn")
+	fs.BoolVar(&cfg.RTTAuto, "rtt-auto", cfg.RTTAuto, "adapt target/interval from the smoothed RTT proxy")
 	fs.BoolVar(&cfg.ECN, "ecn", cfg.ECN, "mark ECN-capable packets instead of dropping")
 	fs.BoolVar(&cfg.Wash, "wash", cfg.Wash, "clear packet DSCP on enqueue (preserves ECN)")
 	fs.IntVar(&cfg.Limit, "limit", cfg.Limit, "hard packet limit; overflow drops the longest queue")

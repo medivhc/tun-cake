@@ -100,6 +100,8 @@ func applyFileField(c *Config, key string, raw json.RawMessage) error {
 		return unmarshalDuration(raw, &c.Interval)
 	case "target":
 		return unmarshalDuration(raw, &c.Target)
+	case "rtt_auto":
+		return unmarshal(raw, &c.RTTAuto)
 	case "ecn":
 		return unmarshal(raw, &c.ECN)
 	case "wash":

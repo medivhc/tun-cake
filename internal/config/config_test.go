@@ -19,6 +19,9 @@ func TestDefaultMatchesDesign(t *testing.T) {
 	if c.Interval != 100*time.Millisecond || c.Target != 5*time.Millisecond {
 		t.Fatalf("interval/target = %v/%v", c.Interval, c.Target)
 	}
+	if c.RTTAuto {
+		t.Fatal("rtt_auto must default to false")
+	}
 	if c.Limit != 10240 || c.RateBits != 0 {
 		t.Fatalf("limit/rate = %d/%d", c.Limit, c.RateBits)
 	}

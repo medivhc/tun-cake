@@ -28,6 +28,7 @@ func TestDefaultConfigContract(t *testing.T) {
 		{"tin", c.TinMode, config.TinBestEffort},
 		{"interval", c.Interval, 100 * time.Millisecond},
 		{"target", c.Target, 5 * time.Millisecond},
+		{"rtt-auto", c.RTTAuto, false},
 		{"ecn", c.ECN, true},
 		{"wash", c.Wash, false},
 		{"overhead", c.Overhead, int32(0)},
