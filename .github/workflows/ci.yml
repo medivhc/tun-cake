@@ -52,7 +52,23 @@ jobs:
       - name: VirtualClock and Wintun packet-boundary tests
         run: go test -count=1 -v ./internal/clock ./internal/tunio
       - name: Full test suite
-        run: go test -count=1 ./...
+        shell: bash
+        run: |
+          set -o pipefail
+          go test -count=1 -timeout 10m ./... 2>&1 | tee full-test.log
+
+      # Job logs need admin rights on this repository, so surface the failing
+      # tests in the public step summary as well.
+      - name: Surface failing tests
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo '### Windows full test suite failure'
+            echo '```'
+            tail -n 300 full-test.log 2>/dev/null || echo 'no full-test.log'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   windows-cross-compile:
     name: windows/amd64 cross-compile
