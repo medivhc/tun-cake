@@ -164,6 +164,7 @@ tun-cake status
   packets       1016 (bytes=1.2 MiB)
   drops         3 (blue=1 overlimit=0 ack=0 buffer=0 ingress=0)
   queues        active=2 flows=5 active_flows=2
+  connections   new=5 closed=3 abnormal=0
 
 tins
 TIN  BACKLOG  SENT  BYTES    DROPS  ACKDROPS  ECN  HIT%    ACTIVE(S/B/D)  AVG DELAY
@@ -172,7 +173,8 @@ TIN  BACKLOG  SENT  BYTES    DROPS  ACKDROPS  ECN  HIT%    ACTIVE(S/B/D)  AVG DE
 
 `status` JSON 顶层字段包括：`version`、`pid`、`started_at`、`uptime_ns`、
 `socket`、`snapshot_at`、`config`、`global`（全局计数器）、`tins`、
-`active_queues`、`flow_count`、`active_flows`、`classify_hit_rate`。分类命中率定义为
+`active_queues`、`flow_count`、`active_flows`、`classify_hit_rate`、
+`connections`（`new`/`closed`/`abnormal` 连接生命周期计数）。分类命中率定义为
 `classify_hits / (classify_hits + classify_misses) * 100`；命中表示包复用了
 已有 flow-table 项，未命中表示新建了一项。
 
@@ -219,6 +221,10 @@ showing 1 of 1 flows
   活跃连接；超时后从快照中消失。`-conn-timeout 0` 只显示活动连接。
 - 同一 hash 的项被新 flow 复用（way collision）时，统计会随队列一起合并；
   这是与内核 set-associative 表一致的取舍。
+- 连接的新建、正常关闭和异常替换分别计入 `connections.new` /
+  `connections.closed` / `connections.abnormal`，并暴露为
+  `tun_cake_connections_total{event=...}`；`abnormal` 指仍有排队包的行走廊
+  被复用，不是 TCP RST 计数。
 
 JSON 输出为：
 

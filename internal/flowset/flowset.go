@@ -66,6 +66,11 @@ type Flow struct {
 	DPort     uint16
 	HasPorts  bool
 
+	// ConnClosed marks that the engine counted this row's current connection
+	// generation as closed (idle timeout or row reuse). Returning traffic
+	// starts a new generation without allocating a second table row.
+	ConnClosed bool
+
 	Cvars aqm.Vars
 
 	Index int // index into Tin.Flows/Backlogs
@@ -230,20 +235,36 @@ func (t *Table) Tin(i uint8) *Tin {
 	return t.Tins[i]
 }
 
+// LookupOutcome describes what LookupOrCreate did to the selected row. It lets
+// the engine count connection lifecycle events without a second hot-path map.
+type LookupOutcome struct {
+	Created   bool // this call started a new flow-table row or identity
+	Displaced bool // the selected row previously held a connection
+	Active    bool // the displaced row still had queued packets
+	Closed    bool // the displaced row's generation was already counted closed
+}
+
 // LookupOrCreate returns the flow for a classifier result, performing the
 // exact cake_hash() set-associative lookup and (for dual-src/dual-dst/triple)
 // host-table allocation from design §5.3.
 func (t *Table) LookupOrCreate(tinIdx uint8, r classify.Result) (f *Flow, created bool) {
+	f, out := t.LookupOrCreateWithOutcome(tinIdx, r)
+	return f, out.Created
+}
+
+// LookupOrCreateWithOutcome is LookupOrCreate plus the lifecycle details the
+// engine needs for connection-level counters and the trace observer.
+func (t *Table) LookupOrCreateWithOutcome(tinIdx uint8, r classify.Result) (f *Flow, out LookupOutcome) {
 	tin := t.Tin(tinIdx)
 	if tin == nil {
-		return nil, false
+		return nil, LookupOutcome{}
 	}
 	hash := r.FlowHash
 	idx := int(hash % Queues)
 
 	// Fast path: the direct way is reserved for exactly this flow.
 	if tin.used[idx] && tin.Tags[idx] == hash {
-		return &tin.Flows[idx], false
+		return &tin.Flows[idx], LookupOutcome{}
 	}
 
 	inner := idx % SetWays
@@ -280,6 +301,12 @@ func (t *Table) LookupOrCreate(tinIdx uint8, r classify.Result) (f *Flow, create
 	}
 
 	f = &tin.Flows[slot]
+	out = LookupOutcome{Created: !matched}
+	if !matched {
+		out.Displaced = f.Packets > 0
+		out.Active = f.QLen > 0
+		out.Closed = f.ConnClosed
+	}
 	if !matched && f.QLen == 0 {
 		// A fresh flow (or a way collision on an idle slot) must not inherit
 		// the previous occupant's connection statistics or Cobalt state.
@@ -298,9 +325,15 @@ func (t *Table) LookupOrCreate(tinIdx uint8, r classify.Result) (f *Flow, create
 		f.SPort = 0
 		f.DPort = 0
 		f.HasPorts = false
+		f.ConnClosed = false
 		f.Deficit = 0
 		f.Cvars = aqm.Vars{}
 		f.Detach()
+	}
+	if !matched {
+		// A collision merge keeps the queued packets but starts a new
+		// connection generation on the merged row.
+		f.ConnClosed = false
 	}
 	f.Index = slot
 	f.Hash = hash
@@ -315,7 +348,7 @@ func (t *Table) LookupOrCreate(tinIdx uint8, r classify.Result) (f *Flow, create
 	if allocDstHost(r.FlowMode) {
 		f.DstHost = tin.allocHost(r.DstHostTag, false)
 	}
-	return f, !matched
+	return f, out
 }
 
 // allocHost returns the host-table index for tag, using the same 1024x8

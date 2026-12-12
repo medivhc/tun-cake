@@ -22,6 +22,7 @@ go test ./tests/contract -count=1 -v
 | `tun_windows_contract_test.go` | Wintun 公共契约（windows）：适配器名长度在加载驱动前被拒绝 |
 | `tun_android_contract_test.go` | Android 公共契约（android 编译）：`Open` 返回 `ErrUnsupported` 并提示 `VpnService.establish() + OpenFD` |
 | `session_contract_test.go` | `Supervisor` 注入契约：Source/Sink 工厂收到当前代际 device、重建保留配置并重新创建工厂、取消关闭当前 device |
+| `obs_contract_test.go` | 连接生命周期计数：新连接、ConnTimeout 空闲关闭（不重复计数）、超时后同一五元组返回开启新代际且不增加 classify miss |
 
 CLI 测试在 `TestMain` 中构建两个二进制；`-h`/未知 flag 的退出码与 Go
 `flag` 包的默认语义一致（`0` / `2`），配置错误统一为 `1`。

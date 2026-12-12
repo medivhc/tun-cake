@@ -66,6 +66,8 @@ func WriteStatus(w io.Writer, st *Status, format string) error {
 	writeKV(tw, "ecn marks", strconv.FormatUint(st.Global.ECNMarks, 10))
 	writeKV(tw, "queues", fmt.Sprintf("active=%d flows=%d active_flows=%d",
 		st.ActiveQueues, st.FlowCount, st.ActiveFlows))
+	writeKV(tw, "connections", fmt.Sprintf("new=%d closed=%d abnormal=%d",
+		st.Connections.New, st.Connections.Closed, st.Connections.Abnormal))
 	if err := tw.Flush(); err != nil {
 		return err
 	}

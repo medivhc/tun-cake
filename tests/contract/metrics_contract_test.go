@@ -232,6 +232,7 @@ func publishSample(t *testing.T) (*control.Publisher, *promText) {
 			Packets: 100, Bytes: 6400, Drops: 4, IngressDrops: 1,
 			ECNMarks: 2, ClassifyHits: 90, ClassifyMisses: 10,
 		},
+		Connections: stats.ConnectionSnapshot{New: 5, Closed: 3, Abnormal: 1},
 		Tins: []stats.TinSnapshot{{
 			SentPackets: 100, SentBytes: 6400, Dropped: 4, ECNMarked: 2,
 			ClassifyHits: 90, ClassifyMisses: 10, BacklogBytes: 640,
@@ -286,6 +287,7 @@ func TestMetricsExpositionContract(t *testing.T) {
 		"tun_cake_classify_hit_ratio":          "gauge",
 		"tun_cake_active_queues":               "gauge",
 		"tun_cake_flows":                       "gauge",
+		"tun_cake_connections_total":           "counter",
 		"tun_cake_tin_sent_packets_total":      "gauge",
 		"tun_cake_tin_sent_bytes_total":        "gauge",
 		"tun_cake_tin_dropped_packets_total":   "gauge",
@@ -360,6 +362,18 @@ func TestMetricsExpositionContract(t *testing.T) {
 	}
 	for _, state := range []string{"active", "idle"} {
 		p.mustSeries(t, "tun_cake_flows", map[string]string{"state": state})
+	}
+	for _, event := range []string{"new", "closed", "abnormal"} {
+		p.mustSeries(t, "tun_cake_connections_total", map[string]string{"event": event})
+	}
+	if got := p.mustSeries(t, "tun_cake_connections_total", map[string]string{"event": "new"}); got != 5 {
+		t.Errorf("connections new = %v, want 5", got)
+	}
+	if got := p.mustSeries(t, "tun_cake_connections_total", map[string]string{"event": "closed"}); got != 3 {
+		t.Errorf("connections closed = %v, want 3", got)
+	}
+	if got := p.mustSeries(t, "tun_cake_connections_total", map[string]string{"event": "abnormal"}); got != 1 {
+		t.Errorf("connections abnormal = %v, want 1", got)
 	}
 	for _, state := range []string{"sparse", "bulk", "decaying"} {
 		p.mustSeries(t, "tun_cake_tin_active_flows", map[string]string{"tin": "0", "state": state})
@@ -518,7 +532,12 @@ func TestStatusJSONContract(t *testing.T) {
 	var st struct {
 		QueueDepthPackets int `json:"queue_depth_packets"`
 		QueueDepthBytes   int `json:"queue_depth_bytes"`
-		RTT               struct {
+		Connections       struct {
+			New      uint64 `json:"new"`
+			Closed   uint64 `json:"closed"`
+			Abnormal uint64 `json:"abnormal"`
+		} `json:"connections"`
+		RTT struct {
 			Count  uint64  `json:"count"`
 			SumNS  uint64  `json:"sum_ns"`
 			Bounds []int64 `json:"bounds_ns"`
@@ -540,6 +559,9 @@ func TestStatusJSONContract(t *testing.T) {
 	}
 	if st.QueueDepthPackets != 3 || st.QueueDepthBytes != 640 {
 		t.Errorf("queue depth = %d/%d, want 3/640", st.QueueDepthPackets, st.QueueDepthBytes)
+	}
+	if st.Connections.New != 5 || st.Connections.Closed != 3 || st.Connections.Abnormal != 1 {
+		t.Errorf("/status connections = %+v, want 5/3/1", st.Connections)
 	}
 	if st.RTT.Count != 2 || st.RTT.SumNS != uint64(55*time.Millisecond) {
 		t.Errorf("rtt = count %d sum %d", st.RTT.Count, st.RTT.SumNS)

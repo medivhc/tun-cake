@@ -218,6 +218,7 @@ journalctl -u tun-cake -o cat | jq -r 'select(.msg=="trace session started") | .
 | `tun_cake_classify_hit_ratio` | gauge | 命中率 0..1 | 短连接场景天然低，不宜单独分页 |
 | `tun_cake_active_queues` | gauge | 非空队列数 | 高低本身不代表故障 |
 | `tun_cake_flows` | gauge | `active/idle` 连接数 | idle 受 `-conn-timeout` 影响 |
+| `tun_cake_connections_total` | counter | `new/closed/abnormal` 连接生命周期 | `new` 与 `closed+abnormal` 的差 = 当前未退休代际；`abnormal` 增长看流表碰撞 |
 | `tun_cake_tin_sent_packets_total` | gauge | 每 tin 交付包数 | 名字带 `_total` 但是 gauge，重启归零 |
 | `tun_cake_tin_sent_bytes_total` | gauge | 每 tin 交付字节 | 同上 |
 | `tun_cake_tin_dropped_packets_total` | gauge | 每 tin 丢弃 | 定位哪类流量被丢 |

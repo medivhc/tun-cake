@@ -184,18 +184,19 @@ func (e *Engine) Enqueue(b *pkt.Buffer, now clock.Timestamp) (EnqueueResult, err
 
 	b.EnqueueTS = now
 	b.AdjustedLen = e.adjustedLen(b.Len)
-	f, created := e.table.LookupOrCreate(res.Tin, res)
+	f, lookup := e.table.LookupOrCreateWithOutcome(res.Tin, res)
 	if f == nil {
 		e.stats.Global.Drop()
 		return EnqueueResult{Tin: res.Tin, FlowHash: res.FlowHash, Dropped: true}, fmt.Errorf("engine: no flow")
 	}
-	if created {
+	if lookup.Created {
 		e.stats.Global.ClassifyMiss()
 		tin.ClassifyMisses++
 	} else {
 		e.stats.Global.ClassifyHit()
 		tin.ClassifyHits++
 	}
+	e.accountConnectionLookup(f, lookup, now)
 	tin.Enqueue(f, b, now)
 	e.accountQueued(b.Len)
 	e.overflow.Update(res.Tin, f.Index)
@@ -216,7 +217,7 @@ func (e *Engine) Enqueue(b *pkt.Buffer, now clock.Timestamp) (EnqueueResult, err
 	// heap, matching CAKE's buffer-limit behaviour.
 	droppedSelf := e.trimBuffer(now, b)
 
-	if created && e.wantsConn() {
+	if lookup.Created && e.wantsConn() {
 		e.observer.OnEvent(trace.Event{
 			Kind: trace.EvFlowNew, At: now, FlowHash: res.FlowHash,
 			Tin: res.Tin, Conn: connInfo(f, "sparse"),
@@ -233,6 +234,54 @@ func (e *Engine) Enqueue(b *pkt.Buffer, now clock.Timestamp) (EnqueueResult, err
 		out.Reason = aqm.ReasonBuffer
 	}
 	return out, nil
+}
+
+// accountConnectionLookup updates the connection lifecycle counters without
+// adding a second hot-path map. A row reuse ends the previous generation
+// (cleanly or abnormally), and returning traffic after an idle timeout opens a
+// new generation on the same row.
+func (e *Engine) accountConnectionLookup(f *flowset.Flow, lookup flowset.LookupOutcome, now clock.Timestamp) {
+	if lookup.Displaced {
+		switch {
+		case lookup.Closed:
+			// The previous generation was already counted when it aged out.
+		case lookup.Active:
+			e.stats.Global.ConnectionAbnormal()
+		default:
+			e.stats.Global.ConnectionClosed()
+		}
+	}
+	if lookup.Created {
+		e.stats.Global.ConnectionNew()
+		return
+	}
+	if f.Packets == 0 {
+		return
+	}
+	if !f.ConnClosed && !e.connectionIdleExpired(f, now) {
+		return
+	}
+	if !f.ConnClosed {
+		e.stats.Global.ConnectionClosed()
+	}
+	f.ConnClosed = false
+	e.stats.Global.ConnectionNew()
+}
+
+// connectionIdleExpired reports whether an idle row has outlived ConnTimeout.
+// Active rows and rows still in a scheduler list are never expired here.
+func (e *Engine) connectionIdleExpired(f *flowset.Flow, now clock.Timestamp) bool {
+	if f == nil || f.Packets == 0 || f.QLen > 0 || f.Set != flowset.SetNone {
+		return false
+	}
+	idle := now - f.LastSeen
+	if idle < 0 {
+		idle = 0
+	}
+	if e.cfg.ConnTimeout <= 0 {
+		return idle > 0
+	}
+	return idle > clock.Timestamp(e.cfg.ConnTimeout)
 }
 
 // trimBuffer drops from the longest flow until both the byte buffer limit and

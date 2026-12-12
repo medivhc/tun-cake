@@ -42,6 +42,7 @@ func sampleSnapshot() stats.Snapshot {
 			{Tin: 0, State: "idle", Active: false, AgeNS: int64(30 * time.Second), IdleNS: int64(5 * time.Second)},
 			{Tin: 1, State: "sparse", Active: true, AgeNS: int64(time.Second)},
 		},
+		Connections:       stats.ConnectionSnapshot{New: 7, Closed: 4, Abnormal: 2},
 		ActiveQueues:      2,
 		QueueDepthPackets: 3,
 		QueueDepthBytes:   700,
@@ -138,6 +139,7 @@ func TestWriterExportsStructuredRecords(t *testing.T) {
 		t.Fatalf("aqm ratio = %v", r1.Drops.AQMRatio)
 	}
 	if r1.Conntrack.Rows != 3 || r1.Conntrack.Active != 2 || r1.Conntrack.Idle != 1 ||
+		r1.Conntrack.New != 7 || r1.Conntrack.Closed != 4 || r1.Conntrack.Abnormal != 2 ||
 		r1.Conntrack.Bulk != 1 || r1.Conntrack.Sparse != 1 ||
 		r1.Conntrack.ByState["idle"] != 1 || r1.Conntrack.OldestAgeNS != int64(30*time.Second) ||
 		r1.Conntrack.MaxIdleNS != int64(5*time.Second) {

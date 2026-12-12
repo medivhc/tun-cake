@@ -117,6 +117,9 @@ type ConntrackRecord struct {
 	Rows        int            `json:"rows"`
 	Active      int            `json:"active"`
 	Idle        int            `json:"idle"`
+	New         uint64         `json:"new"`
+	Closed      uint64         `json:"closed"`
+	Abnormal    uint64         `json:"abnormal"`
 	Sparse      int            `json:"sparse"`
 	Bulk        int            `json:"bulk"`
 	Decaying    int            `json:"decaying"`
@@ -395,6 +398,9 @@ func buildRecord(at time.Time, s stats.Snapshot, prev stats.Snapshot, havePrev b
 	}
 
 	rec.Conntrack = conntrackRecord(s.Flows)
+	rec.Conntrack.New = s.Connections.New
+	rec.Conntrack.Closed = s.Connections.Closed
+	rec.Conntrack.Abnormal = s.Connections.Abnormal
 	rec.Tins = make([]TinRecord, 0, len(s.Tins))
 	reset := false
 	var prevTins []stats.TinSnapshot
