@@ -84,6 +84,8 @@ Post-1.2.0 documentation and contract hardening.
   `docs/PLATFORMS.md`, `.github/workflows/ci.yml` (windows/amd64 build,
   cross-compile and VirtualClock/full tests) and the optional
   `scripts/e2e-windows.ps1` smoke script document and verify the port.
+  Wall-clock benchmark tests now tolerate virtualized hosts whose QPC tick
+  cannot resolve a sub-millisecond run.
 
 ### Fixed
 
