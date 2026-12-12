@@ -4,6 +4,54 @@ All notable changes to tun-cake are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - P11 GA hardening
+
+Long-run stability, leak fixes and the release gate for GA.
+
+### Added
+
+- **24-hour soak automation** in `scripts/soak-tun.sh`: real TUN inside a
+  throw-away network namespace, phased load (warmup / steady / overload /
+  burst / buffer / idle / reconnect), `quick` (~2 min) and `full` (24 h)
+  profiles, periodic RSS / VmHWM / fd / thread / flow / backlog / snapshot-age
+  sampling to JSONL, restart cycles, idle-expiry and buffer-limit checks.
+- **`docs/SOAK.md`**: soak methodology, pass/fail thresholds, leak triage and
+  the full release checklist.
+- **Accelerated integration tests** in `tests/integration/soak_test.go`:
+  flow churn stays bounded and `Runner` start/stop does not leak goroutines.
+- `-limit`/bufferLimit enforcement: `internal/overflow` max-heap tracks flow
+  backlog; `Engine.trimBuffer` drops from the longest queue and reports
+  `buffer` drops.
+- `internal/control.NewHTTPServer` with `ReadHeaderTimeout`, `ReadTimeout`,
+  `WriteTimeout`, `IdleTimeout` and `MaxHeaderBytes`.
+
+### Changed
+
+- `NewRunner` sizes the read-buffer pool from the configured MTU instead of
+  always reserving 64 KiB per buffer; unknown MTU keeps the protocol maximum.
+- Metrics HTTP server uses the hardened constructor and per-connection
+  timeouts.
+
+### Fixed
+
+- **DRR livelock / shutdown hang**: under many bulk flows behind one host the
+  per-host quantum divisor could shrink the effective quantum to ~0, so
+  `SelectFlow` rotated the whole list without ever finding a positive deficit
+  and a single dequeue pinned a core. The selector now caps the scan at the
+  resident flow count + 1 and force-serves the head; `Charge` clamps the
+  negative deficit so forced service cannot wrap int32.
+- **Shutdown latency under overload**: the runner checks `ctx.Done()` per
+  packet instead of per batch, so SIGTERM is honoured promptly.
+- **RSS amplification**: 64 KiB per read buffer × the ingress queue dominated
+  memory on a 1500-byte link; buffer sizing now follows the MTU.
+
+### Tests
+
+- `internal/engine/bufferlimit_test.go` (byte/packet caps),
+  `internal/engine/runner_pool_test.go` (MTU-sized pool),
+  `internal/drr/drr_test.go::TestSelectFlowBoundedUnderHostOverload`,
+  `internal/control/http_test.go::TestHTTPServerHasConnectionTimeouts`.
+
 ## [1.1.0] - 2026-12-12
 
 Release-engineering and end-to-end acceptance release. It merges the W-15

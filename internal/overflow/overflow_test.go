@@ -9,6 +9,56 @@ import (
 	"github.com/medivhc/tun-cake/internal/pkt"
 )
 
+func TestHeapTracksBacklogChanges(t *testing.T) {
+	tab := flowset.New(1, nil, nil)
+	a, _ := tab.LookupOrCreate(0, classify.Result{Tin: 0, FlowHash: 11})
+	b, _ := tab.LookupOrCreate(0, classify.Result{Tin: 0, FlowHash: 12})
+	tin := tab.Tin(0)
+
+	enqueue := func(f *flowset.Flow, n int) {
+		buf := &pkt.Buffer{}
+		buf.SetData(make([]byte, n))
+		tin.Enqueue(f, buf, 0)
+	}
+
+	enqueue(a, 100)
+	enqueue(b, 200)
+
+	var h overflow.Heap
+	h.Start(tab.Tins)
+	if h.Len() != 2 {
+		t.Fatalf("Len = %d, want 2", h.Len())
+	}
+	if _, flow, ok := h.Longest(); !ok || flow != b.Index {
+		t.Fatalf("longest = %d, want %d", flow, b.Index)
+	}
+
+	// Growing a above b must move it to the root after Update.
+	enqueue(a, 500)
+	h.Update(0, a.Index)
+	if _, flow, ok := h.Longest(); !ok || flow != a.Index {
+		t.Fatalf("after grow longest = %d, want %d", flow, a.Index)
+	}
+
+	// Draining b removes it from the heap.
+	tin.DequeueHead(b)
+	h.Update(0, b.Index)
+	if h.Len() != 1 {
+		t.Fatalf("Len after drain = %d, want 1", h.Len())
+	}
+	if _, flow, _ := h.Longest(); flow != a.Index {
+		t.Fatalf("remaining longest = %d, want %d", flow, a.Index)
+	}
+
+	h.Remove(0, a.Index)
+	if h.Len() != 0 {
+		t.Fatalf("Len after remove = %d, want 0", h.Len())
+	}
+	if _, _, ok := h.Longest(); ok {
+		t.Fatal("empty heap returned an entry")
+	}
+}
+
 func TestDropLongestFlow(t *testing.T) {
 	tab := flowset.New(1, nil, nil)
 	tin := tab.Tin(0)

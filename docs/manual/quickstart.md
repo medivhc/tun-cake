@@ -63,7 +63,8 @@ metrics listen:
 要点：
 
 - `-rate` 单位是 **bit/s**，`0` 表示不限速。写 `100000000` 才是 100 Mbit/s。
-- `-limit` 当前只参与 `bufferLimit` 计算，**不执行溢出丢弃**。
+- `-limit` 是每个 tin 的包数上限；与按 rate×interval 推导的字节上限共同
+  构成队列预算，超限时从最长队列丢包（`buffer` 丢弃）。
 - `-ack-filter` 默认 `none`；需要时用 `filter` 或 `aggressive`。
 - `tun` 默认 `tun-cake0`，控制 socket 默认 `./out/tun-cake.sock`。
 
@@ -186,7 +187,8 @@ sudo ip link del tun-cake0
 - `ingress` 是入口 channel 满导致的隐性丢包，**不进入 `drops_total`**。
 - `tun_cake_tin_avg_delay_seconds` / `peak` 当前**恒为 0**（Engine 未写入）；
   用 `backlog_bytes × 8 / rate_bits` 估算引擎内排队。
-- `buffer` 丢弃当前**恒为 0**；`limit` 只计算不执行，不能当内存保护。
+- `buffer` 丢弃从 P11 起真实生效：backlog 超过 `limit` 包数或 `bufferLimit`
+  字节上限时从最长队列丢包，可据此判断队列是否到达预算上界。
 
 更多指标语义、告警阈值和排障决策树见 [observability.md](observability.md) 与
 [../RUNBOOK.md](../RUNBOOK.md)。

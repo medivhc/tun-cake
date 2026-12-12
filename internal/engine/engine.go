@@ -18,6 +18,7 @@ import (
 	"github.com/medivhc/tun-cake/internal/config"
 	"github.com/medivhc/tun-cake/internal/drr"
 	"github.com/medivhc/tun-cake/internal/flowset"
+	"github.com/medivhc/tun-cake/internal/overflow"
 	"github.com/medivhc/tun-cake/internal/pkt"
 	"github.com/medivhc/tun-cake/internal/shaper"
 	"github.com/medivhc/tun-cake/internal/stats"
@@ -59,6 +60,7 @@ type Engine struct {
 	observer   trace.Observer
 	stats      *stats.Collector
 	ackFilter  ackfilter.Filter
+	overflow   overflow.Heap
 
 	qlen        int
 	bufferUsed  int
@@ -103,6 +105,7 @@ func New(cfg config.Config, clk clock.Clock, observer trace.Observer) (*Engine, 
 		bufferLimit: computeBufferLimit(rateBytes, cfg.Interval, cfg.Limit, mtu),
 		rand:        rand.New(rand.NewSource(seed)),
 	}
+	e.overflow.Start(e.table.Tins)
 	e.publishTinSnapshot()
 	return e, nil
 }
@@ -169,6 +172,7 @@ func (e *Engine) Enqueue(b *pkt.Buffer, now clock.Timestamp) (EnqueueResult, err
 	}
 	tin.Enqueue(f, b, now)
 	e.accountQueued(b.Len)
+	e.overflow.Update(res.Tin, f.Index)
 
 	// ACK filter runs after the trigger packet is queued (design §9.2) and
 	// before any overflow/limit decision. The victim's backlog was already
@@ -176,8 +180,15 @@ func (e *Engine) Enqueue(b *pkt.Buffer, now clock.Timestamp) (EnqueueResult, err
 	if e.cfg.ACKFilter != config.ACKNone {
 		if victim := e.ackFilter.OnEnqueue(f, e.cfg.ACKFilter); victim != nil {
 			e.recordAckDrop(tin, f, victim, res.Tin, now)
+			e.overflow.Update(res.Tin, f.Index)
 		}
 	}
+
+	// Enforce the byte/queue limits from the enqueue path (design §10.2).
+	// Without this, sustained overload grows the flow FIFOs without bound and
+	// the process RSS follows the backlog. Drops go through the longest-queue
+	// heap, matching CAKE's buffer-limit behaviour.
+	droppedSelf := e.trimBuffer(now, b)
 
 	if created && e.wantsConn() {
 		e.observer.OnEvent(trace.Event{
@@ -189,7 +200,60 @@ func (e *Engine) Enqueue(b *pkt.Buffer, now clock.Timestamp) (EnqueueResult, err
 		Kind: trace.EvEnqueue, At: now, Len: b.Len,
 		FlowHash: res.FlowHash, Tin: res.Tin, Deficit: f.Deficit,
 	})
-	return EnqueueResult{Tin: res.Tin, FlowHash: res.FlowHash, Queued: true}, nil
+	out := EnqueueResult{Tin: res.Tin, FlowHash: res.FlowHash, Queued: !droppedSelf}
+	if droppedSelf {
+		out.Dropped = true
+		out.DroppedSelf = true
+		out.Reason = aqm.ReasonBuffer
+	}
+	return out, nil
+}
+
+// trimBuffer drops from the longest flow until both the byte buffer limit and
+// the packet limit are satisfied. It returns true when the packet that was
+// just enqueued is the one that got dropped, so the caller can keep ownership
+// of that buffer instead of the queue.
+func (e *Engine) trimBuffer(now clock.Timestamp, current *pkt.Buffer) bool {
+	droppedSelf := false
+	for e.bufferUsed > e.bufferLimit || e.qlen > e.cfg.Limit {
+		tinIdx, flowIdx, ok := e.overflow.Longest()
+		if !ok {
+			break
+		}
+		tin := e.table.Tin(tinIdx)
+		if tin == nil {
+			e.overflow.Remove(tinIdx, flowIdx)
+			continue
+		}
+		f := &tin.Flows[flowIdx]
+		victim := tin.DequeueHead(f)
+		if victim == nil {
+			e.overflow.Update(tinIdx, flowIdx)
+			continue
+		}
+		tin.Dropped++
+		f.Dropped++
+		f.Cvars.QueueFull(tin.CParams, now)
+		e.stats.Global.Drop()
+		e.stats.Global.BufferDrop()
+		e.accountDequeued(victim.Len)
+		e.observer.OnEvent(trace.Event{
+			Kind: trace.EvDrop, At: now, Len: victim.Len,
+			FlowHash: f.Hash, Tin: tinIdx, Reason: aqm.ReasonBuffer,
+			Sojourn: now - victim.EnqueueTS,
+		})
+		if f.QLen == 0 {
+			e.queueEmpty(tin, f, now)
+		}
+		e.overflow.Update(tinIdx, flowIdx)
+		if victim == current {
+			// The caller still owns this buffer; do not recycle it twice.
+			droppedSelf = true
+		} else {
+			victim.Recycle()
+		}
+	}
+	return droppedSelf
 }
 
 // Dequeue returns the next due packet, or (nil, nil) when the shaper is not due
@@ -212,6 +276,7 @@ func (e *Engine) Dequeue(now clock.Timestamp) (*pkt.Buffer, error) {
 		return nil, nil
 	}
 	b := tin.DequeueHead(f)
+	e.overflow.Update(uint8(tinIdx), f.Index)
 	if b == nil {
 		e.queueEmpty(tin, f, now)
 		return nil, nil
@@ -257,6 +322,7 @@ func (e *Engine) Dequeue(now clock.Timestamp) (*pkt.Buffer, error) {
 		b.Recycle()
 
 		b = tin.DequeueHead(f)
+		e.overflow.Update(uint8(tinIdx), f.Index)
 		if b == nil {
 			e.queueEmpty(tin, f, now)
 			return nil, nil
@@ -266,6 +332,7 @@ func (e *Engine) Dequeue(now clock.Timestamp) (*pkt.Buffer, error) {
 	e.shaper.Advance(tin, b.AdjustedLen, now, false)
 	e.selector.Charge(tin, f, b.AdjustedLen)
 	e.accountDequeued(b.Len)
+	e.overflow.Update(uint8(tinIdx), f.Index)
 	e.stats.Global.Packet(b.Len)
 	tin.SentPackets++
 	tin.SentBytes += uint64(b.Len)

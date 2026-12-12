@@ -121,6 +121,23 @@ It uses iperf3 for throughput and `scripts/tunbench` for timestamped UDP
 latency, and reports medians from the daemon's `/status` counters. Results and
 caveats live in [docs/benchmarks.md](docs/benchmarks.md) §12.
 
+## Long-run stability
+
+`scripts/soak-tun.sh` runs the real TUN data plane inside a throw-away network
+namespace with phased load, restart cycles and periodic RSS / fd / thread /
+flow / backlog sampling. `quick` is the per-merge gate; `full` is the 24-hour
+release gate:
+
+```bash
+sudo scripts/soak-tun.sh                              # ~2 min, quick
+sudo SOAK_PROFILE=full SOAK_DURATION=3600 scripts/soak-tun.sh  # 1 h shortened full
+sudo SOAK_PROFILE=full scripts/soak-tun.sh            # 24 h release gate
+```
+
+Pass/fail thresholds, leak triage and the release checklist are in
+[docs/SOAK.md](docs/SOAK.md). `KEEP=1` keeps the summary, JSONL samples and
+daemon log.
+
 ## Release
 
 The current release is **1.1.0**; see [CHANGELOG.md](CHANGELOG.md) for the

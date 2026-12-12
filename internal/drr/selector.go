@@ -51,11 +51,31 @@ func (s *Selector) SelectTin(tins []*flowset.Tin, shaped bool) (*flowset.Tin, in
 	return nil, 0, false
 }
 
+// maxDeficit bounds how negative a flow's deficit may become. The bound is a
+// safety valve for the bounded-scan path in SelectFlow: without it a flow that
+// is repeatedly force-served under extreme host overload would eventually
+// underflow int32 and then be served far too often. 2^20 bytes is far beyond
+// any legitimate cross-round credit.
+const maxDeficit = -1 << 20
+
 // SelectFlow selects a flow with positive deficit, maintaining the
 // new/old/decaying lists. It returns false when no flow can be served.
+//
+// The deficit rotation normally finds a servable flow within one pass. Under
+// extreme host isolation (noisy host: the per-host quantum divisor can shrink
+// the effective quantum below the packet size) the number of rotations needed
+// before a flow turns positive grows with the number of resident flows, and an
+// unbounded loop turns one packet into a CPU stall for the whole daemon. Cap
+// the scan at the number of resident flows and, if the cap is reached, serve
+// the list head anyway: DRR keeps rolling even when the credits are tiny, and
+// forward progress (and shutdown latency) stays bounded.
 func (s *Selector) SelectFlow(t *flowset.Tin, first bool) (*flowset.Flow, bool) {
 	if t == nil {
 		return nil, false
+	}
+	budget := t.NewFlows.Len() + t.OldFlows.Len() + t.DecayingFlows.Len() + 1
+	if budget < 1 {
+		budget = 1
 	}
 	for {
 		l := pickList(t, first)
@@ -68,10 +88,11 @@ func (s *Selector) SelectFlow(t *flowset.Tin, first bool) (*flowset.Flow, bool) 
 		}
 		first = false
 
-		if f.Deficit > 0 {
+		if f.Deficit > 0 || budget <= 0 {
 			s.CursorFlow = f.Index
 			return f, true
 		}
+		budget--
 
 		// Deficit exhausted: mirror cake_dequeue's sparse/bulk transition.
 		t.OnFlowDeficitExhausted(f)
@@ -114,9 +135,14 @@ func (s *Selector) quantum(t *flowset.Tin, f *flowset.Flow) uint16 {
 }
 
 // Charge subtracts the billable packet length from the flow and tin deficits.
+// The flow deficit is clamped so repeated forced service in the extreme
+// host-isolation path cannot wrap int32.
 func (s *Selector) Charge(t *flowset.Tin, f *flowset.Flow, adjustedLen int) {
 	if f != nil {
 		f.Deficit -= int32(adjustedLen)
+		if f.Deficit < maxDeficit {
+			f.Deficit = maxDeficit
+		}
 	}
 	if t != nil {
 		t.TinDeficit -= int32(adjustedLen)

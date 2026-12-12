@@ -41,7 +41,7 @@
 | `ATMMode` | — | `none` | `none\|atm\|ptm` | 计费修正模型 |
 | `ACKFilter` | `-ack-filter` | `none` | `none\|filter\|aggressive` | 已生效；默认关闭，见 §6.1 |
 | `MemoryLimit` | — | `0` | 字节 | 保留字段；`0` 名义上表示自动，但当前未参与任何内存限制 |
-| `Limit` | `-limit` | `10240` | 包 | 参与 `bufferLimit` 计算；当前未执行整表溢出丢弃 |
+| `Limit` | `-limit` | `10240` | 包 | 全局包数上限；与 `bufferLimit` 一起执行，超限从最长队列丢包 |
 | `BatchSize` | — | `64` | 包 | Runner 每次 Dequeue 批上限 |
 | `IngressQueue` | — | `1024` | 包 | 入口 channel 容量；满则丢新包并计数 |
 | `Seed` | `-seed` | `0` | uint64 | `0`=哈希随机、BLUE PRNG 回退为 `1`；固定值可复现哈希/BLUE 行为 |
@@ -141,6 +141,6 @@ Timestamp、ECE/CWR 与未知 TCP option 按内核 `cake_ack_filter()` 规则保
    `"rtt"`。CLI 同时给出 `-interval`/`-rtt` 时以最后一个参数为准；配置文件
    **不要同时写 `interval` 和 `rtt`**，因为 JSON map 遍历顺序不确定。
 2. `MemoryLimit` 字段已定义但尚未参与 bufferLimit 计算。
-3. `Limit`/`bufferLimit` 已计算，但 Enqueue 的整表溢出/字节上限丢弃尚未接线；
-   因此 `buffer` 计数当前恒为 `0`。
+3. `Limit`/`bufferLimit` 从 P11 起会在入队/出队路径执行：超限时从最长队列
+   丢包并计入 `buffer` 丢弃；`buffer` 不再恒为 0。
 4. `StatsInterval` 现用于控制面快照发布；`ConnTimeout` 用于连接表空闲保留。
