@@ -42,6 +42,20 @@ All notable changes to tun-cake are documented here. The format follows
   the current blocker (the P27 runner has no Android SDK/NDK or adb device), and
   `android/README.md` / `docs/PLATFORMS.md` link to it. Real-device execution
   is still pending and is not reported as a device PASS.
+- **P29 Windows build/packaging smoke**: `scripts/smoke-windows.ps1` runs the
+  native no-driver build/vet/key-test/`-version` checks and asserts that a
+  missing `wintun.dll` produces the documented non-zero error.
+  `scripts/smoke-windows-build.sh` cross-compiles windows/amd64, compiles every
+  test binary, checks PE32+/amd64 headers, executes the tests under Wine when
+  available, and verifies the Windows release zip (`SHA256SUMS`, manifest,
+  scripts, `WINDOWS.txt`, no bundled DLL). The Windows zip now ships
+  `scripts/smoke-windows.ps1`, `scripts/e2e-windows.ps1` and `WINDOWS.txt`; the
+  release checklist and CI validate them. Evidence:
+  `docs/acceptance/p29-win-smoke.md`. `make windows-smoke` exposes the
+  build-host flow; `release.sh`/`release-checklist.sh`
+  now use `go env GOHOSTOS/GOHOSTARCH` for the host smoke-run decision, so a
+  shell with `GOOS=windows` no longer tries to execute the Windows `.exe` on
+  the Linux build host.
 
 ## [0.2.0] - 2026-12-13
 

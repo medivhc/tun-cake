@@ -25,8 +25,9 @@
 #   GO              go binary (default: discover /usr/local/go/bin/go)
 #   VERSION         expected version (default: `var version` in main.go)
 #
-# Requirements: git, bash, Go, tar, sha256sum, Python 3 (e2e/drill), root and
-# /dev/net/tun for --e2e / --drill / --soak.
+# Requirements: git, bash, Go, tar, zip, unzip, sha256sum, od/head (packaging
+# checks), Python 3 (e2e/drill), root and /dev/net/tun for --e2e / --drill /
+# --soak.
 set -euo pipefail
 
 log() { printf 'release-checklist: %s\n' "$*"; }
@@ -259,6 +260,21 @@ check_test() {
   echo "$ok packages ok, 0 FAIL"
 }
 
+# pe_machine fails unless the file is a PE32+ amd64 image. od keeps the
+# packaging gate free of extra host dependencies.
+pe_machine() {
+  local f=$1 magic machine off
+  [ -f "$f" ] || { echo "missing $f"; return 1; }
+  [ "$(head -c 2 "$f")" = "MZ" ] || { echo "$f: missing MZ header"; return 1; }
+  off=$(od -An -tu4 -j60 -N4 "$f" | tr -d ' \n')
+  [ -n "$off" ] || { echo "$f: cannot read PE offset"; return 1; }
+  magic=$(od -An -tx2 -j$((off + 24)) -N2 "$f" | tr -d ' \n')
+  machine=$(od -An -tx2 -j$((off + 4)) -N2 "$f" | tr -d ' \n')
+  [ "$magic" = "020b" ] || { echo "$f: not PE32+ (magic $magic)"; return 1; }
+  [ "$machine" = "8664" ] || { echo "$f: machine $machine (want 8664/amd64)"; return 1; }
+  echo "PE32+ amd64"
+}
+
 check_release() {
   local out="$WORK/release"
   rm -rf "$out"
@@ -283,7 +299,7 @@ check_release() {
   fi
 
   local host_arch tarball name required extracted
-  host_arch=$("$GO" env GOARCH)
+  host_arch=$("$GO" env GOHOSTARCH)
   tarball="$out/tun-cake-$VERSION-linux-$host_arch.tar.gz"
   [ -f "$tarball" ] || { echo "missing $tarball"; return 1; }
   name=$(basename "$tarball" .tar.gz)
@@ -314,7 +330,9 @@ scripts/user-acceptance.sh"
     return 1
   }
 
-  # Windows artifacts are zip archives with .exe binaries.
+  # Windows artifacts are zip archives with .exe binaries and Windows-only
+  # operator scripts. wintun.dll must stay out of the archive: the operator's
+  # DLL has to match their OS build and architecture.
   local winzip="$out/tun-cake-$VERSION-windows-amd64.zip"
   [ -f "$winzip" ] || { echo "missing $winzip"; return 1; }
   command -v unzip >/dev/null 2>&1 || {
@@ -323,12 +341,29 @@ scripts/user-acceptance.sh"
   }
   local wlist="$WORK/zip-list.txt"
   unzip -Z1 "$winzip" >"$wlist" || return 1
-  for f in bin/tun-cake.exe bin/tunbench.exe README.md CHANGELOG.md; do
-    grep -qx "tun-cake-$VERSION-windows-amd64/$f" "$wlist" || {
+  local wname="tun-cake-$VERSION-windows-amd64"
+  for f in bin/tun-cake.exe bin/tunbench.exe README.md CHANGELOG.md WINDOWS.txt \
+    scripts/e2e-windows.ps1 scripts/smoke-windows.ps1 docs/PLATFORMS.md \
+    docs/acceptance/p29-win-smoke.md; do
+    grep -qx "$wname/$f" "$wlist" || {
       echo "Windows zip is missing $f"
       return 1
     }
   done
+  if grep -qE '(^|/)wintun\.dll$' "$wlist"; then
+    echo "Windows zip must not bundle wintun.dll"
+    return 1
+  fi
+  local wdir="$WORK/windows-extract"
+  rm -rf "$wdir"
+  mkdir -p "$wdir"
+  unzip -q "$winzip" -d "$wdir" || return 1
+  pe_machine "$wdir/$wname/bin/tun-cake.exe" >/dev/null || return 1
+  pe_machine "$wdir/$wname/bin/tunbench.exe" >/dev/null || return 1
+  grep -qi 'wintun.dll' "$wdir/$wname/WINDOWS.txt" || {
+    echo "WINDOWS.txt does not explain wintun.dll"
+    return 1
+  }
 
   # macOS packages are cross-compiled; verify layout and that the daemon is a
   # valid Go binary without executing it on this host.

@@ -11,7 +11,9 @@
 # Each Linux/macOS tarball and Windows zip contains the static daemon and
 # tunbench binaries, README/CHANGELOG, the full docs tree, example configs, and
 # the operator scripts (acceptance, benchmark, soak, RUNBOOK drill and release
-# checklist). The Android artifact is the gomobile AAR consumed by
+# checklist). Windows zips additionally ship WINDOWS.txt plus the
+# smoke-windows.ps1 / e2e-windows.ps1 scripts; wintun.dll is never bundled.
+# The Android artifact is the gomobile AAR consumed by
 # android/app.
 #
 # Usage:
@@ -52,6 +54,8 @@ if [ -n "$(git -C "$ROOT" status --porcelain 2>/dev/null || true)" ]; then
   DIRTY="+dirty"
 fi
 GO_VERSION=$("$GO" version | awk '{print $3}')
+HOST_OS=$("$GO" env GOHOSTOS)
+HOST_ARCH=$("$GO" env GOHOSTARCH)
 
 TARGETS=${TARGETS:-"linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64"}
 ANDROID=${ANDROID:-auto}
@@ -109,13 +113,32 @@ for target in $TARGETS; do
     die "$name: tun-cake is not a readable Go binary"
   "$GO" version -m "$dir/bin/tunbench$ext" >/dev/null 2>&1 || \
     die "$name: tunbench is not a readable Go binary"
-  if [ "$os" = "$( "$GO" env GOOS )" ] && [ "$arch" = "$( "$GO" env GOARCH )" ]; then
+  if [ "$os" = "$HOST_OS" ] && [ "$arch" = "$HOST_ARCH" ]; then
     got=$("$dir/bin/tun-cake$ext" -version)
     [ "$got" = "$VERSION" ] || die "$name -version = '$got', want '$VERSION'"
     log "  host smoke: tun-cake -version = $got"
   fi
 
   if [ "$os" = "windows" ]; then
+    # Windows operators need the PowerShell smoke scripts and a quickstart;
+    # wintun.dll itself is intentionally not bundled (license and arch match).
+    mkdir -p "$dir/scripts"
+    cp "$ROOT/scripts/e2e-windows.ps1" "$ROOT/scripts/smoke-windows.ps1" "$dir/scripts/"
+    cat >"$dir/WINDOWS.txt" <<EOF
+tun-cake $VERSION (windows/amd64)
+
+1. Put a matching amd64 wintun.dll next to bin\\tun-cake.exe
+   (https://www.wintun.net/). The DLL is not bundled because its license and
+   architecture must match the operating system.
+2. Run the daemon from an elevated prompt, for example:
+      bin\\tun-cake.exe -run -tun tun-cake0 -mtu 1500 -rate 1000000000
+3. Build/run smoke without a driver (build, tests, -version, missing-DLL hint):
+      powershell -ExecutionPolicy Bypass -File scripts\\smoke-windows.ps1
+4. Real Wintun traffic smoke (elevated, DLL present, spare 10.99.0.0/24):
+      powershell -ExecutionPolicy Bypass -File scripts\\e2e-windows.ps1 -TunCakeExe bin\\tun-cake.exe -WintunDll wintun.dll
+
+Docs: docs\\PLATFORMS.md, docs\\acceptance\\p29-win-smoke.md
+EOF
     command -v zip >/dev/null 2>&1 || die "zip is required for Windows artifacts"
     (cd "$STAGE" && zip -qr "$OUT/$name.zip" "$name")
     ARTIFACTS+=("$OUT/$name.zip")

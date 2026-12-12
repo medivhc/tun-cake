@@ -254,6 +254,10 @@ Copy-Item .\wintun.dll .\bin\wintun.dll
 `CGO_ENABLED=0` 可生成单文件静态二进制；`wintun.dll` 仍是运行时依赖，
 不会被打进 exe。
 
+发布 zip（`tun-cake-<version>-windows-amd64.zip`）额外包含
+`scripts/smoke-windows.ps1`、`scripts/e2e-windows.ps1` 和根目录的
+`WINDOWS.txt` 快速说明；`wintun.dll` 因许可证/架构匹配原因不打包。
+
 #### 9.1.3 创建接口并启动
 
 以管理员身份打开 PowerShell：
@@ -340,13 +344,42 @@ go test -count=1 -v ./internal/clock ./internal/tunio
 go test -count=1 ./...
 ```
 
+本机或 CI 也可以用同一入口做完整构建/运行冒烟：
+
+```powershell
+pwsh -File scripts\smoke-windows.ps1              # 构建、vet、测试、-version、缺 DLL 提示
+pwsh -File scripts\smoke-windows.ps1 -E2E         # 已提权且 wintun.dll 就绪时追加真实冒烟
+```
+
+`smoke-windows.ps1` 不需要管理员或 `wintun.dll`：它验证 `tun-cake.exe
+-version`，并断言缺少 `wintun.dll` 时 `-run` 以非零退出且错误文本包含
+`wintun`。报告默认写入 `dist\windows-smoke-report.md`。
+
 `internal/tunio` 的 Wintun 测试使用 fake session，因此不需要安装驱动，也不会
 在 CI 中创建真实适配器。`TestWintunPacketLoopSmoke` 覆盖 receive ring →
 `Device.Read` → `Device.Write` → send ring 的最小闭环，逐字节断言没有
 packet-info/vnet 头。真实适配器验证走下面的 `scripts/e2e-windows.ps1`
 （需要管理员权限和 `wintun.dll`）；Go 测试套件里没有会隐式加载驱动的用例。
 
-#### 9.3.3 真实 Wintun 冒烟（可选）
+#### 9.3.3 构建机打包冒烟（Linux/macOS）
+
+没有 Windows 机器时，`scripts/smoke-windows-build.sh` 在构建机上验证可验证的
+全部环节：
+
+```bash
+scripts/smoke-windows-build.sh                  # 交叉编译 + 测试编译 + release zip
+make windows-smoke                              # 同上，经 Makefile
+scripts/smoke-windows-build.sh --no-release     # 只做编译/PE/测试编译
+```
+
+它执行 `windows/amd64` 全量 `go build`/`go vet`、为每个包编译测试二进制
+（有 Wine 时还会执行 clock/tunio/contract），检查 `tun-cake.exe` 的
+PE32+/amd64 头与内嵌版本，随后调用 `scripts/release.sh` 生成 Windows zip，
+校验 `SHA256SUMS`、`release-manifest.txt`、`bin/*.exe` 的 PE 头、Windows
+脚本、`WINDOWS.txt`，并确认 zip 没有捆绑 `wintun.dll`。报告写入
+`dist/windows-smoke-report.md`。
+
+#### 9.3.4 真实 Wintun 冒烟（可选）
 
 仓库提供 `scripts/e2e-windows.ps1`，它要求：
 
@@ -386,11 +419,14 @@ CI 只覆盖 Linux 主机测试、windows/amd64 和 android/arm64 的构建/测�
 | 平台 | 一键入口 | 人工步骤 | 证据 |
 |---|---|---|---|
 | Windows | `scripts/e2e-windows.ps1` | 管理员 PowerShell、`wintun.dll`、网段 | daemon 日志、`tun_cake_packets_total`、适配器清理 |
+| Windows 构建机 | `scripts/smoke-windows-build.sh` | 无（Linux/macOS 构建机） | 报告、zip 布局、PE32+/amd64、SHA256SUMS |
 | Android | `scripts/e2e-android.sh` | 首次安装授权 VPN（其余由脚本驱动 Start/Traffic/Disconnect/Reconnect/Rebuild/Stop） | logcat、`statusJSON`、状态面板截图 |
 
 完整前置条件、判定标准和 Evidence 模板见
 [`docs/acceptance/platform-acceptance.md`](acceptance/platform-acceptance.md)；
 Android 关键路径的自动化细节、主机侧等价测试和当前阻塞点见
-[`docs/acceptance/android-e2e.md`](acceptance/android-e2e.md)。
+[`docs/acceptance/android-e2e.md`](acceptance/android-e2e.md)；Windows 构建/
+打包冒烟和产物清单见
+[`docs/acceptance/p29-win-smoke.md`](acceptance/p29-win-smoke.md)。
 契约测试 `tests/contract/platform_contract_test.go` 会检查平台矩阵、CI 文件、
 build tag 和这些验收资产是否仍然存在，防止文档与构建路径再次漂移。

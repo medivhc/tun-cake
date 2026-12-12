@@ -63,6 +63,7 @@ work 目录和 `daemon.log`。
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
 | 2026-12-13 | P29 / `p29-android-e2e` | [android-e2e.md](android-e2e.md) | 主机连接/断流/重连 PASS；真机执行被环境阻塞（无 Android SDK/NDK/adb） |
+| 2026-12-13 | P29 / `p29-win-smoke` | [p29-win-smoke.md](p29-win-smoke.md) | 构建机交叉编译 + Windows 打包 PASS；原生 Windows/Wintun 运行待 CI 或目标机 |
 | 2026-12-13 | P29 / `p29-windows-e2e` | [p29-windows-e2e.md](p29-windows-e2e.md) | 主机关键路径 + windows/amd64 交叉编译 PASS；真实 Wintun 冒烟待目标环境 |
 | 2026-12-13 | P27 / `p27-android-e2e` | [android-e2e.md](android-e2e.md) | 主机关键路径 PASS；真机执行被环境阻塞（无 Android SDK/NDK/adb） |
 | 2026-12-12 | 1.2.0 / `p16-product-deepening` | [2026-12-12-p16.md](2026-12-12-p16.md) | 3/3 PASS |
@@ -103,7 +104,8 @@ Evidence 模板见 [platform-acceptance.md](platform-acceptance.md)。只有
 `scripts/e2e-windows.ps1` / `scripts/e2e-android.sh` 在目标环境通过后，才应
 把对应平台记为真机 PASS；Android 的 critical_path 主机覆盖见上一节，
 Windows 的 critical_path、离线用例和指标脚本修复见
-[p29-windows-e2e.md](p29-windows-e2e.md)。
+[p29-windows-e2e.md](p29-windows-e2e.md)，构建/打包冒烟与产物清单见
+[p29-win-smoke.md](p29-win-smoke.md)。
 
 ## 限制
 
