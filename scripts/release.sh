@@ -7,8 +7,8 @@
 #   release-manifest.txt
 #
 # Each tarball contains the static daemon and tunbench binaries, README/
-# CHANGELOG, the full docs tree, example configs, and the real-TUN smoke and
-# benchmark scripts.
+# CHANGELOG, the full docs tree, example configs, and the operator scripts
+# (acceptance, benchmark, soak, RUNBOOK drill and release checklist).
 #
 # Usage:
 #   scripts/release.sh                       # build linux/amd64 + linux/arm64
@@ -56,7 +56,9 @@ mkdir -p "$STAGE/share/docs" "$STAGE/share/configs" "$STAGE/share/scripts"
 cp "$ROOT/README.md" "$ROOT/CHANGELOG.md" "$STAGE/share/"
 cp -r "$ROOT/docs/." "$STAGE/share/docs/"
 cp -r "$ROOT/configs/." "$STAGE/share/configs/"
-cp "$ROOT/scripts/e2e-tun.sh" "$ROOT/scripts/bench-tun.sh" "$STAGE/share/scripts/"
+cp "$ROOT/scripts/e2e-tun.sh" "$ROOT/scripts/bench-tun.sh" \
+  "$ROOT/scripts/soak-tun.sh" "$ROOT/scripts/runbook-drill.sh" \
+  "$ROOT/scripts/release-checklist.sh" "$STAGE/share/scripts/"
 
 TARBALLS=()
 for target in $TARGETS; do

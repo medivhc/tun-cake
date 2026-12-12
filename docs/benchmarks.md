@@ -5,7 +5,9 @@
 > §12 为 P5 建立、P7 在 `main` `d5e1c7d` 上复测的**真实 TUN**
 > 吞吐 / 时延 / 内存基线；§13 为 W-15 调优迭代（`9f392aa` →
 > `w15-bench-tuning`）；§14 为 P10 在 1.1.0 发布 tarball 上的一键验收；
-> §15 为 P12 在 `main` `a14f2f0` 上的 1/8/64/256 连接梯度压测。
+> §15 为 P10 在 1.1.0 发布 tarball 上的一键验收；
+> §16 为 P12 在 `main` `a14f2f0` 上的 1/8/64/256 连接梯度压测；
+> §17 为 W-16 在 1.2.0 上的发布门禁实测。
 > 目的：给 W-15 的 G1 门禁提供**可复现的软件基线**，并把吞吐、时延、抖动一起纳入回归。
 >
 > §1–§11 测**内存数据面**：合成 IPv4 包 → `engine.Enqueue/Dequeue`，不打开 TUN、
@@ -552,7 +554,8 @@ buffer 还池，ACK 密集时每包泄漏一个 64 KiB 缓冲（benchmark 中表
 ### 13.4 真实 TUN 冒烟（P10 前的三场景）
 
 W-15 合入时 `scripts/e2e-tun.sh` 默认依次运行 `shape`、`ecn`、`ackfilter`；
-P10 起默认验收集改为 `shape`/`rtt`/`ecn`（见 §14），`ackfilter` 仍可单独运行。
+P10 起默认验收集改为 `shape`/`rtt`/`ecn`（见 §14），1.2.0 起再加 `buffer`
+（见 §17），`ackfilter` 仍可单独运行。
 每个场景使用独立 netns，可用位置参数或 `E2E_SCENARIOS` 选择。本次在共享
 开发机上的实测：
 
@@ -568,7 +571,7 @@ ACK 场景通过 netns 内的 raw socket 直接构造 IPv4+TCP ACK 写入 TUN，
 复现：
 
 ```sh
-sudo scripts/e2e-tun.sh acceptance      # shape rtt ecn（当前默认）
+sudo scripts/e2e-tun.sh acceptance      # 1.2.0 默认：shape rtt ecn buffer
 sudo scripts/e2e-tun.sh ecn             # 只跑 ECN
 sudo E2E_SCENARIOS="shape ackfilter" scripts/e2e-tun.sh
 ```
@@ -636,7 +639,7 @@ sudo scripts/e2e-tun.sh ackfilter         # 可选的 ACK filter 场景
 同一 tarball 的 1-repeat 基准冒烟（`TUNCAKE_BIN` + `TUNBENCH_BIN`、无 Go）
 也跑通了完整摘要表；稳定基线仍看 §12（P5/P7）与 §13（W-15）。
 
-## 15. 并发梯度：1/8/64/256 连接（P12 bench-iter）
+## 16. 并发梯度：1/8/64/256 连接（P12 bench-iter）
 
 P12 在 `main` `a14f2f0` 上新增 `-mode connsweep`：把同一份合成负载按
 1/8/64/256 条**连接**（一个连接 = 一个五元组 = 一个 engine flow）重放，
@@ -646,7 +649,7 @@ P12 在 `main` `a14f2f0` 上新增 `-mode connsweep`：把同一份合成负载�
 1. 连接数从 1 涨到 256 时，单包成本、时延和公平性是否退化？
 2. 同一聚合速率下，更多连接会不会改变 AQM/ECN 行为？
 
-### 15.1 方法与场景
+### 16.1 方法与场景
 
 | 项 | 值 |
 |---|---|
@@ -662,7 +665,7 @@ P12 在 `main` `a14f2f0` 上新增 `-mode connsweep`：把同一份合成负载�
 轻载每个连接提供相同的包数（1/8/64/256 分别每连接 200k/25k/3125/781–782 包），
 因此公平性不受包长大小的提供偏差影响。过载同样按连接轮转发包。
 
-### 15.2 单包路径（Go benchmark）
+### 16.2 单包路径（Go benchmark）
 
 ```sh
 go test ./bench -run '^$' -bench BenchmarkEngineFlowScale \
@@ -682,7 +685,7 @@ go test ./bench -run '^$' -bench BenchmarkEngineFlowScale \
   300 倍余量；但 256 离 64k 流的目标还很远，不能外推。
 - 所有点仍为 **0 B/op、0 allocs/op**，W-15 的 0-alloc 门禁没有被破坏。
 
-### 15.3 轻载：100 Mbit + 10k pps（5 次中位数）
+### 16.3 轻载：100 Mbit + 10k pps（5 次中位数）
 
 | 连接 | 交付 / 丢弃 | ECN | virtual_pps | 墙钟 pps（中位，范围） | sojourn p50/p90/p99/max | 抖动 p99 | 公平性 |
 |---:|---|---:|---:|---|---:|---:|---:|
@@ -698,7 +701,7 @@ go test ./bench -run '^$' -bench BenchmarkEngineFlowScale \
 - 每个连接都恰好获得提供量：256 连接时每连接 781–782 包 / 540,336 B，
   256 个连接的 min/max 服务比都是 1.0000。
 
-### 15.4 过载：10 Mbit + 10k pps（20k 包，5 次中位数）
+### 16.4 过载：10 Mbit + 10k pps（20k 包，5 次中位数）
 
 | 连接 | 交付 / 丢弃 | ECN 标记 | 墙钟 pps（中位，范围） | p50/p90/p99/max | 抖动 p99 | 公平性 |
 |---:|---|---:|---|---:|---:|---:|
@@ -718,7 +721,7 @@ go test ./bench -run '^$' -bench BenchmarkEngineFlowScale \
 - 墙钟 pps 仍从 0.512 M 降到 0.465 M（-9.2%），与轻载趋势一致；过载下
   GC/宿主抖动更大，范围比中位数更值得看。
 
-### 15.5 与上一轮对比
+### 16.5 与上一轮对比
 
 上一轮 §13 的 W-15 基线（`w15-bench-tuning`，`d5c74ef`）与本次同机重叠点：
 
@@ -747,7 +750,7 @@ go test ./bench -run '^$' -bench BenchmarkEngineFlowScale \
 - 残留：256 连接只覆盖到 64k 目标的 0.4%，下一步应扩到 1024/4096/64k，
   并在强制 `limit` 后复测过载 p99/backlog/RSS。
 
-### 15.6 复现
+### 16.6 复现
 
 ```sh
 # 单包路径：连接数 × 包长
@@ -776,4 +779,52 @@ done
 每个点之间 `debug.FreeOSMemory()`。但过载场景建议按上面的每点独立进程方式，
 避免上一轮的 buffer 池和 backlog 影响下一轮的墙钟。`-json` 的
 `per_connection` 字段包含每个连接的 `offered_packets/bytes` 和
-`delivered_packets/bytes`，`fairness_min_max` 即 §15.1 定义的 min/max 服务比。
+`delivered_packets/bytes`，`fairness_min_max` 即 §16.1 定义的 min/max 服务比。
+
+## 17. W-16 一键发布门禁（1.2.0）
+
+2026-12-12 在 `w16-release`（基于 `main` `1648f44`）上实测。真实 TUN 验收
+使用发布脚本构建的静态二进制；RUNBOOK drill 和 release checklist 各生成一份
+markdown 报告。
+
+### 17.1 真实 TUN 验收（4 场景）
+
+```sh
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance
+```
+
+| 场景 | 输入 | 结果 | 门禁 |
+|---|---|---|---|
+| `shape` | 2500×1200 B @ 1667 pps，8 Mbit | 交付 2500 包 / 3,000,000 B；**1,001,339 B/s**（配置 1,000,000 B/s，**+0.1%**）；峰值 backlog 1,465,200 B；drops=0，ingress=0 | 速率 ±20%、队列排空、0 丢弃、0 ingress 溢出 |
+| `rtt` | diffserv4，8 Mbit，interval 100ms → 40ms | tin0 target 5ms / interval 100ms；tin1（rate/16）target 36ms，interval **131ms → 72ms** | 低速率 tin 的 target/interval 更大；改 interval 后同步收缩 |
+| `ecn` | 2000×1000 B ECT(0) @ 12k pps，8 Mbit | 交付 2000；`ecn_marks=124`，`drops=0` | CE 标记 > 0、无 ingress 溢出、队列排空 |
+| `buffer` | 2000×1200 B @ 12k pps，8 Mbit，`-limit 100`，AQM 关闭 | 交付 239；`buffer_drops=1758`，总 drops 1761，峰值 backlog 120,000 B | buffer drops > 0、backlog ≤ 约 2× 限长、队列排空、无非 buffer 异常丢包 |
+
+`buffer` 是 P11 limit enforcement 的端到端回归：AQM 被 `-interval/-target 1h`
+关闭后，超限包必须从最长队列丢弃并计入 `buffer_drops`，不能再无限涨 backlog。
+
+### 17.2 RUNBOOK drill
+
+`scripts/runbook-drill.sh` 在一次性 netns 内跑通 7 项运维路径：
+
+| 检查 | 结果 |
+|---|---|
+| 配置拒绝（target > interval） | PASS，非 0 退出并给出 `exceeds interval` |
+| `status` / `flows` JSON（version/pid/tins/flows/snapshot_at） | PASS，version=1.2.0 |
+| `/healthz`、`/metrics`、`/status` | PASS，5 个关键指标键存在 |
+| 过载观测（packets/backlog/ECN/drops） | PASS，ecn=75，队列排空 |
+| 陈旧 socket 恢复（SIGKILL 后重启） | PASS |
+| SIGTERM 退出 | PASS，0s 内退出并删除 socket |
+| 带保存配置重启 | PASS，rate/tin/conn-timeout 生效 |
+
+### 17.3 自动发布检查清单
+
+```sh
+sudo scripts/release-checklist.sh --full
+```
+
+覆盖：git 状态、版本与 CHANGELOG/docs 一致性、shell 语法、`gofmt`、build、
+vet、test（21 包）、`scripts/release.sh` 双架构 tarball + `SHA256SUMS` +
+manifest + 包内 `-version`、真实 TUN 验收和 RUNBOOK drill。报告写入
+`dist/release-checklist-report.md`；本次结果 PASS（dirty 警告在提交后会由
+`--strict` 消除）。
