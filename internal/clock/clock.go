@@ -31,14 +31,15 @@ type Timer interface {
 	Reset(deadline Timestamp) bool
 }
 
-// SystemClock is the production clock. It uses time.Now, which carries a
-// monotonic component on Linux, so wall-clock jumps do not affect deadlines.
+// SystemClock is the production clock. Its epoch is platform-specific:
+// Unix-like builds use time.Now, while Windows uses QueryPerformanceCounter so
+// wall-clock changes cannot move deadlines.
 type SystemClock struct{}
 
 var _ Clock = SystemClock{}
 
 // Now implements Clock.
-func (SystemClock) Now() Timestamp { return Timestamp(time.Now().UnixNano()) }
+func (SystemClock) Now() Timestamp { return systemNow() }
 
 // NewTimer implements Clock.
 func (SystemClock) NewTimer(deadline Timestamp) Timer {
@@ -69,7 +70,7 @@ func (t *systemTimer) arm(deadline Timestamp) {
 }
 
 func until(deadline Timestamp) time.Duration {
-	d := time.Duration(deadline - Timestamp(time.Now().UnixNano()))
+	d := time.Duration(deadline - systemNow())
 	if d < 0 {
 		return 0
 	}

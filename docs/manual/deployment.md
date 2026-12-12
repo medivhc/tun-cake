@@ -46,8 +46,8 @@
 
 | 项 | 要求 | 说明 |
 |---|---|---|
-| 内核 | Linux | MVP 只支持 Linux；`/dev/net/tun` 必须存在 |
-| 权限 | root 或 `CAP_NET_ADMIN` | 打开/配置 TUN 需要 |
+| 内核/系统 | Linux 或 Windows 10/11 x64 | Linux 需要 `/dev/net/tun`；Windows 使用 Wintun + `wintun.dll`，详见 [PLATFORMS](../PLATFORMS.md) |
+| 权限 | root/`CAP_NET_ADMIN`（Linux）或管理员（Windows） | 打开/配置 TUN 或 Wintun 适配器需要 |
 | 架构 | amd64/arm64 等 Go 支持平台 | 无 cgo，单二进制 |
 | Go | 1.23.1+（仅构建时） | 与 `go.mod`、`wireguard/tun` 一致 |
 | 底层链路 | `noqueue` 或仅 `fq_codel` | **禁止**再套一层整形 qdisc，否则时序被二次污染 |

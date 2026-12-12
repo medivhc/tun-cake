@@ -13,6 +13,7 @@
 | 阶段 1 数据面 | W-10 TUN 收发、W-11 分类、W-12 Cobalt AQM、W-13 DRR 整形、W-14 RTT/sparse/ACK filter、W-15 端到端集成 | 完成 |
 | 阶段 2 产品化 | P3 配置/日志/指标、P4 真实 TUN 冒烟、P5 基准、P6 并发与重连、P7 发布验收、P9 engine/CLI 拆分、P10 发布 tarball 验收、P11 GA 长稳硬化、P12 并发梯度压测、P13 可观测性、P14 指标契约、P15 文档迭代、W-16 一键发布门禁 | 完成 |
 | P16 产品深化 | 用户视角端到端验收（`call`/`fair`/`bloat`）、`docs/acceptance/` 报告与一键脚本 | 完成 |
+| 平台扩展 | W-30 Windows/amd64 Wintun 数据面、QPC 单调时钟、windows/amd64 CI 与 `docs/PLATFORMS.md` | 完成 |
 
 release：`1.2.0`（W-16）已打包并验证 `linux/amd64`、`linux/arm64`。
 

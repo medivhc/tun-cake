@@ -282,20 +282,26 @@ func TestTUNWriteFrameBoundaryContract(t *testing.T) {
 }
 
 // TestTUNOpenConfigContract pins the validation that happens before touching
-// the kernel interface, so it is safe on a machine without CAP_NET_ADMIN.
+// the kernel interface, so it is safe on a machine without CAP_NET_ADMIN or a
+// Wintun driver.
 func TestTUNOpenConfigContract(t *testing.T) {
-	if runtime.GOOS != "linux" {
+	switch runtime.GOOS {
+	case "linux", "windows":
+		if _, err := tunio.Open(tunio.Config{MultiQueue: true}); !errors.Is(err, tunio.ErrUnsupported) {
+			t.Fatalf("Open(multi-queue) error = %v, want ErrUnsupported", err)
+		}
+		mtus := []int{1, 60, 67}
+		if runtime.GOOS == "windows" {
+			mtus = append(mtus, tunio.MaxPacketSize+1)
+		}
+		for _, mtu := range mtus {
+			if _, err := tunio.Open(tunio.Config{MTU: mtu}); !errors.Is(err, tunio.ErrInvalidMTU) {
+				t.Fatalf("Open(MTU %d) error = %v, want ErrInvalidMTU", mtu, err)
+			}
+		}
+	default:
 		if _, err := tunio.Open(tunio.Config{}); !errors.Is(err, tunio.ErrUnsupported) {
 			t.Fatalf("Open on %s = %v, want ErrUnsupported", runtime.GOOS, err)
-		}
-		return
-	}
-	if _, err := tunio.Open(tunio.Config{MultiQueue: true}); !errors.Is(err, tunio.ErrUnsupported) {
-		t.Fatalf("Open(multi-queue) error = %v, want ErrUnsupported", err)
-	}
-	for _, mtu := range []int{1, 60, 67} {
-		if _, err := tunio.Open(tunio.Config{MTU: mtu}); !errors.Is(err, tunio.ErrInvalidMTU) {
-			t.Fatalf("Open(MTU %d) error = %v, want ErrInvalidMTU", mtu, err)
 		}
 	}
 }

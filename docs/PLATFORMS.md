@@ -9,6 +9,7 @@
 | Linux | amd64 / arm64 | GA（1.2.0） | `wireguard/tun` + `/dev/net/tun` |
 | Android | arm64 | W-31 预览 | `VpnService.establish()` fd + `tunio.OpenFD` |
 | Android | armv7 / x86 | 未验证 | 同上，需自行交叉编译 |
+| Windows | amd64 | W-30 预览 | Wintun（`wintun.dll` 会话） |
 | 其他 | — | 不支持 | `tunio.Open` 返回 `ErrUnsupported` |
 
 Android 只支持 **fd 路径**：应用不能打开 `/dev/net/tun`，必须由
@@ -203,3 +204,150 @@ engine 热路径。
 | 重启 VPN 后统计归零 | 正常：flow/计数器按 Engine 代际重置 |
 | 整机断网 | 示例只路由 10.8.0.0/24；若改成默认路由，必须先接 fwdstack 上游 |
 | 后台被冻结 | 确认前台服务通知、电池优化白名单和 Android 版本限制 |
+
+## 9. Windows / wintun（W-30 预览）
+
+## 2. Windows 安装
+
+### 2.1 前置条件
+
+- Windows 10/11 x64（与二进制架构一致）。
+- 管理员权限：创建/打开 Wintun 适配器、配置接口地址和路由。
+- `wintun.dll`：从 <https://www.wintun.net/> 下载与 `tun-cake.exe` 相同架构的
+  版本，放在 `tun-cake.exe` 同一目录（或确保它在 `PATH`/DLL 搜索路径中）。
+  Wintun 驱动由该 DLL 在首次创建适配器时安装/加载。
+- 建议在测试机或专用网关上运行；接口地址/路由由运维显式配置。
+
+### 2.2 构建
+
+```powershell
+# 在仓库根目录
+$env:GOOS = "windows"
+$env:GOARCH = "amd64"
+$env:CGO_ENABLED = "0"
+go build -o bin\tun-cake.exe .\cmd\tun-cake
+Copy-Item .\wintun.dll .\bin\wintun.dll
+```
+
+`CGO_ENABLED=0` 可生成单文件静态二进制；`wintun.dll` 仍是运行时依赖，
+不会被打进 exe。
+
+### 2.3 创建接口并启动
+
+以管理员身份打开 PowerShell：
+
+```powershell
+# 1. 启动 daemon：指定适配器名、MTU 和整形速率
+.\bin\tun-cake.exe -run -tun "tun-cake0" -mtu 1500 `
+  -rate 100000000 -metrics-listen 127.0.0.1:9090
+
+# 2. 另一个管理员窗口配置接口地址（示例）
+$if = Get-NetAdapter -Name "tun-cake0"
+New-NetIPAddress -InterfaceIndex $if.ifIndex -IPAddress 10.99.0.1 -PrefixLength 24
+Set-NetIPInterface -InterfaceIndex $if.ifIndex -NlMtu 1500
+
+# 3. 查看统计
+Invoke-RestMethod http://127.0.0.1:9090/status
+(Invoke-WebRequest http://127.0.0.1:9090/metrics -UseBasicParsing).Content
+```
+
+接口地址、路由、DNS 和 Windows 防火墙策略不属于 tun-cake 数据面；daemon
+只负责 TUN/Wintun 的包读写、AQM 与整形。`-mtu` 用于引擎的包缓冲和
+`mtu_time` 计算，Wintun 适配器的系统 MTU 请用 `Set-NetIPInterface` 同步设置。
+
+### 2.4 停止与清理
+
+`Ctrl+C` 或 `Stop-Process` 会关闭 Wintun 会话并释放适配器。适配器和接口
+地址由 Windows 保留；需要彻底清理时：
+
+```powershell
+Remove-NetIPAddress -IPAddress 10.99.0.1 -Confirm:$false
+Remove-NetAdapter -Name "tun-cake0" -Confirm:$false   # 或设备管理器卸载
+```
+
+Wintun 适配器是持久设备，重复启动同名 daemon 会复用已有适配器。
+
+## 3. Windows 包边界与时钟语义
+
+### 3.1 包边界
+
+- `wintun.Session.ReceivePacket` 返回一个完整的三层 IP 包；`tunio` 在
+  `ReleaseReceivePacket` 前把数据复制到调用方缓冲区。
+- `wintun.Session.AllocateSendPacket` 分配的 ring slot 只容纳一个包；
+  `tunio` 原样复制，不加 Linux 的 4 字节 packet-info 前缀。
+- 发送 ring 满时 Wintun 返回 `ERROR_BUFFER_OVERFLOW`。与 WireGuard 的
+  Windows 后端一致，`tunio` 把这次写入视为**静默丢弃**（返回 `len(p), nil`），
+  避免瞬时的驱动背压导致 Runner 退出。上游 AQM 的丢弃/ECN 计数仍然有效。
+- 不支持 GSO/TSO/vnet header；每个 `Read`/`Write` 都按一个 IP 包计费。
+  超过 65535 字节的写请求会返回错误，不会被截断。
+
+### 3.2 单调时钟
+
+Windows 的 `clock.SystemClock` 使用
+`QueryPerformanceCounter`/`QueryPerformanceFrequency` 映射到
+`clock.Timestamp` 纳秒：
+
+- QPC 不随墙钟调整，满足 engine 对单调 deadline 的要求；
+- 定时器仍由 Go 的 `time.Timer` 驱动，`Reset` 使用 QPC 差值换算；
+- 虚拟化 Windows（Hyper-V/Azure 等）的 QPC 粒度可能粗到约 1 ms；短于一个
+  tick 的墙钟测量会得到 0，此时 `bench` 的 `delivered_pps` 也报告 0，而
+  `virtual_pps`（虚拟时钟）仍然精确。engine 的 deadline 是 100 ms 量级，
+  不受该粒度影响；
+- `VirtualClock` 在所有平台行为一致，是 CI 中无驱动环境的主要测试时钟。
+
+## 4. 验证
+
+### 4.1 Linux（当前开发机）
+
+```bash
+gofmt -l .
+go build ./...
+go vet ./...
+go test -count=1 ./...
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...
+```
+
+### 4.2 Windows（无驱动环境）
+
+GitHub Actions 的 `windows-latest` job 会执行：
+
+```powershell
+go build ./...
+go vet ./...
+go test -count=1 -v ./internal/clock ./internal/tunio
+go test -count=1 ./...
+```
+
+`internal/tunio` 的 Wintun ring 测试使用 fake session，因此不需要安装驱动；
+真实适配器测试只在设置 `TUN_CAKE_E2E=1` 且具备管理员权限时运行。
+
+### 4.3 真实 Wintun 冒烟（可选）
+
+仓库提供 `scripts/e2e-windows.ps1`，它要求：
+
+- 管理员 PowerShell；
+- 已构建的 `tun-cake.exe` 和匹配的 `wintun.dll`；
+- 空闲的 `10.99.0.0/24` 地址段。
+
+脚本会启动 daemon、配置测试接口、发送 UDP 包，并断言
+`tun_cake_packets_total` 增长。示例：
+
+```powershell
+.\scripts\e2e-windows.ps1 -TunCakeExe .\bin\tun-cake.exe -WintunDll .\wintun.dll
+```
+
+若环境不支持 Wintun（无驱动签名、非管理员、DLL 缺失），脚本会明确失败并
+打印所需条件；CI 默认不运行该脚本。
+
+## 5. 已知限制
+
+- Windows 只验证 `windows/amd64`；`windows/arm64` 未纳入发布矩阵。
+- 适配器名称最长 128 个字符；重名会复用已有 Wintun 适配器。
+- 没有 Wintun 链接状态回调，`tunio` 在会话启动时发布一次 `EventUp`；
+  MTU 变化不会自动上报。
+- 接口地址/路由/防火墙需外部配置；daemon 不修改 Windows 网络配置。
+- `wintun.dll` 版本必须与进程架构一致；缺失时启动错误会提示检查 DLL。
+- 仅支持单队列；多队列配置返回 `tunio.ErrUnsupported`。
+- 控制面使用 Unix domain socket；需要 Windows 10 1803+ 的 AF_UNIX 支持。
+  不需要查询接口时可用 `-socket ""` 关闭控制面；`-metrics-listen` 的 HTTP
+  指标不受影响。
