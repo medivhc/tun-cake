@@ -195,19 +195,24 @@ DSCP 映射、优先级和 tin 间权重是否符合预期。
 | `tun_cake_tin_dropped_packets_total` | **gauge** | `tin` | 该 tin 被丢弃包数（AQM） |
 | `tun_cake_tin_ecn_marks_total` | **gauge** | `tin` | 该 tin CE 标记数 |
 | `tun_cake_tin_backlog_bytes` | gauge | `tin` | 该 tin 当前排队字节 |
-| `tun_cake_tin_avg_delay_seconds` | gauge | `tin` | 平均 sojourn；**当前 main 恒为 0** |
-| `tun_cake_tin_peak_delay_seconds` | gauge | `tin` | 峰值 sojourn；**当前 main 恒为 0** |
+| `tun_cake_tin_queued_packets` | gauge | `tin` | 该 tin 当前排队包数 |
+| `tun_cake_tin_avg_delay_seconds` | gauge | `tin` | 每 tin 平均 sojourn（来自 RTT 直方图） |
+| `tun_cake_tin_peak_delay_seconds` | gauge | `tin` | 每 tin 峰值 sojourn（自启动累计） |
+| `tun_cake_tin_target_seconds` | gauge | `tin` | 每 tin Cobalt target |
+| `tun_cake_tin_interval_seconds` | gauge | `tin` | 每 tin Cobalt 控制间隔 |
 | `tun_cake_tin_classify_packets_total` | counter | `tin`,`result` | 每 tin 命中/未命中 |
 | `tun_cake_tin_active_flows` | gauge | `tin`,`state=sparse\|bulk\|decaying` | 每 tin 活跃流状态分布 |
+| `tun_cake_rtt_seconds` | histogram | — | 全局 RTT 代理（入队→出队 sojourn） |
+| `tun_cake_tin_rtt_seconds` | histogram | `tin` | 每 tin RTT 代理 |
 
 > **类型陷阱**：四个 `tun_cake_tin_*_total`（sent/dropped/ecn）在代码里以
 > `gauge` 暴露，尽管名字带 `_total`。它们仍然单调递增（进程生命周期内），
 > `rate()`/`increase()` 通常可用，但不要依赖类型元数据做自动推断。
 >
-> **延迟陷阱**：`avg_delay_seconds` / `peak_delay_seconds` 目前没有从
-> Engine 写入，恒为 `0`。判断排队时延请用
-> `backlog_bytes / (rate_bytes)` 估算（见 §2.8），或使用
-> `docs/benchmarks.md` 的基准方法；不要因为它们是 0 就认为“没有时延”。
+> **延迟说明**：`avg_delay_seconds` / `peak_delay_seconds` 与
+> `tun_cake_rtt_seconds` 都是引擎内**入队到出队 sojourn**（RTT 代理），不是
+> 端到端 TCP RTT。它们反映队列堆积/bufferbloat；端到端时延仍需在对端测量。
+> `peak` 是进程生命周期内的最大值，重启归零。
 
 ### 2.7 常用 PromQL
 
@@ -436,7 +441,7 @@ groups:
 | `tun_cake_active_queues` | 有流量就非 0；高低本身不代表故障 |
 | `tun_cake_flows{state="idle"}` | 受 `conn_timeout` 影响，短连接场景天然高 |
 | `tun_cake_classify_hit_ratio` | 短连接/扫描会天然低；适合观察，不适合单独分页 |
-| `tun_cake_tin_avg_delay_seconds` / `peak` | 当前 main 恒为 0，不能作为告警依据 |
+| `tun_cake_tin_avg_delay_seconds` / `peak` | 反映引擎内 sojourn；峰值重启归零，适合趋势不适合单点分页 |
 | `tun_cake_tin_sent_*` 绝对值 | 重启归零；只看 `rate`/占比 |
 | `tun_cake_ecn_marks_total` 绝对值 | 标记是正常拥塞信号，应看比例和趋势 |
 
@@ -759,7 +764,7 @@ sudo systemctl restart tun-cake
 | `limit` / `bufferLimit` | 已执行（P11） | backlog 超限时从最长队列丢包；按内存/RTT 预算设置 |
 | `memory_limit` | 保留字段 | 配置不会改变内存上限 |
 | `ack_filter` | 已接线（W-14） | 默认 `none`；启用后按 ACK filter 规则丢弃并计入 `ack` |
-| `avg_delay` / `peak_delay` | 未写入 | 指标恒 0；用 backlog/rate 估算 |
+| `avg_delay` / `peak_delay` | 已接线 | 引擎内 sojourn（RTT 代理）；同时提供 `_rtt_seconds` 直方图 |
 | `tin` 权重/每 tin 速率 | 部分接线 | diffserv4 设了每 tin 速率；不要假设完整 CAKE 调度 |
 | 热更新 | 不支持 | 改配置必须重启 |
 | 真实 TUN pps/RTT | 冒烟已覆盖，容量基准有限 | `scripts/e2e-tun.sh` 验证真实 TUN 读写；p99/队列丢弃基准仍需按站点自测 |
@@ -1227,7 +1232,7 @@ idle/reconnect 分阶段注入流量，采样 `/proc/<pid>` 和控制面 `status
 
 | 限制 | 影响 | 运维建议 |
 |---|---|---|
-| `tun_cake_tin_avg_delay_seconds` / `peak` 恒 0 | 不能直接看引擎内 sojourn | 用 `backlog × 8 / rate_bits` 估算；基准见 `docs/benchmarks.md` |
+| `tun_cake_tin_avg_delay_seconds` / `peak` 可用了 | 反映引擎内 sojourn（RTT 代理），峰值重启归零 | 用 `tun_cake_rtt_seconds` 分位数与 `target_seconds` 对比；端到端 RTT 仍在对端测 |
 | `buffer` 丢弃与限长联动 | `buffer` 只在 backlog 超过 `bufferLimit` 或 `limit` 时增长 | 看到 `buffer` 增长说明限长生效；先核对 backlog 是否符合预期 |
 | `ack` 过滤默认关闭 | 默认 `ack_filter=none`，`ack` 恒 0 | 需要时显式启用并观察重传 |
 | `limit` 与 rate×interval 共同决定队列上限 | 超出后从最长队列丢包，可能影响吞吐/时延 | 按业务 RTT 和内存预算设置 `limit`/`-interval`；监控 `buffer_drops` |

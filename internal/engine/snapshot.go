@@ -21,11 +21,19 @@ func (e *Engine) SnapshotAt(now clock.Timestamp) stats.Snapshot {
 	if len(s.Tins) != len(e.table.Tins) {
 		s.Tins = make([]stats.TinSnapshot, len(e.table.Tins))
 	}
+	s.QueueDepthPackets = e.qlen
+	s.QueueDepthBytes = e.bufferUsed
+	hists := make([]stats.HistogramSnapshot, 0, len(e.table.Tins))
 	for i, t := range e.table.Tins {
 		if t == nil {
 			continue
 		}
+		queued := 0
+		for j := range t.Flows {
+			queued += t.Flows[j].QLen
+		}
 		s.Tins[i].BacklogBytes = t.TinBacklog
+		s.Tins[i].QueuedPackets = queued
 		s.Tins[i].SentPackets = t.SentPackets
 		s.Tins[i].SentBytes = t.SentBytes
 		s.Tins[i].Dropped = t.Dropped
@@ -41,7 +49,15 @@ func (e *Engine) SnapshotAt(now clock.Timestamp) stats.Snapshot {
 		s.Tins[i].TinDeficit = t.TinDeficit
 		s.Tins[i].Target = time.Duration(t.CParams.Target)
 		s.Tins[i].Interval = time.Duration(t.CParams.Interval)
+		if i < len(e.rttHist) {
+			h := e.rttHist[i].Snapshot()
+			s.Tins[i].RTT = h
+			s.Tins[i].AvgDelay = h.Average()
+			s.Tins[i].PeakDelay = e.rttMax[i]
+			hists = append(hists, h)
+		}
 	}
+	s.RTT = stats.MergeHistogramSnapshots(hists)
 	s.Flows = e.flowSnapshots(now)
 	active := 0
 	for i := range s.Flows {

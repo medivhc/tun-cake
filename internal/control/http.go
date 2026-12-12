@@ -112,6 +112,15 @@ func writeMetrics(w io.Writer, st *Status, version string) {
 	promValue(w, "tun_cake_drops_total", g.Drops)
 	metricHeader(w, "tun_cake_ecn_marks_total", "counter", "Packets marked CE instead of dropped.")
 	promValue(w, "tun_cake_ecn_marks_total", g.ECNMarks)
+	metricHeader(w, "tun_cake_drop_ratio", "gauge", "Cumulative drop ratio including ingress drops: (drops+ingress)/(packets+drops+ingress).")
+	promValueF(w, "tun_cake_drop_ratio", divRatio(g.Drops+g.IngressDrops, g.Packets+g.Drops+g.IngressDrops))
+	metricHeader(w, "tun_cake_aqm_drop_ratio", "gauge", "Cumulative drop ratio excluding ingress drops: drops/(packets+drops).")
+	promValueF(w, "tun_cake_aqm_drop_ratio", divRatio(g.Drops, g.Packets+g.Drops))
+
+	metricHeader(w, "tun_cake_queue_depth_packets", "gauge", "Packets currently queued in the engine.")
+	promValue(w, "tun_cake_queue_depth_packets", uint64(st.QueueDepthPackets))
+	metricHeader(w, "tun_cake_queue_depth_bytes", "gauge", "Wire bytes currently queued in the engine.")
+	promValue(w, "tun_cake_queue_depth_bytes", uint64(st.QueueDepthBytes))
 
 	metricHeader(w, "tun_cake_drop_reasons_total", "counter", "Drops attributed to a specific mechanism.")
 	for _, x := range []struct {
@@ -153,6 +162,10 @@ func writeMetrics(w io.Writer, st *Status, version string) {
 		{"tun_cake_tin_dropped_packets_total", "Packets dropped per tin.", func(t TinSnapshot) float64 { return float64(t.Dropped) }},
 		{"tun_cake_tin_ecn_marks_total", "Packets CE-marked per tin.", func(t TinSnapshot) float64 { return float64(t.ECNMarked) }},
 		{"tun_cake_tin_backlog_bytes", "Queued bytes per tin.", func(t TinSnapshot) float64 { return float64(t.BacklogBytes) }},
+		{"tun_cake_tin_queued_packets", "Packets queued per tin.", func(t TinSnapshot) float64 { return float64(t.QueuedPackets) }},
+		{"tun_cake_tin_drop_ratio", "Cumulative drop ratio per tin: dropped/(sent+dropped).", func(t TinSnapshot) float64 { return divRatio(t.Dropped, t.SentPackets+t.Dropped) }},
+		{"tun_cake_tin_target_seconds", "Cobalt target sojourn per tin in seconds.", func(t TinSnapshot) float64 { return float64(t.Target) / float64(time.Second) }},
+		{"tun_cake_tin_interval_seconds", "Cobalt control interval per tin in seconds.", func(t TinSnapshot) float64 { return float64(t.Interval) / float64(time.Second) }},
 		{"tun_cake_tin_avg_delay_seconds", "Average sojourn per tin in seconds.", func(t TinSnapshot) float64 { return float64(t.AvgDelay) / float64(time.Second) }},
 		{"tun_cake_tin_peak_delay_seconds", "Peak sojourn per tin in seconds.", func(t TinSnapshot) float64 { return float64(t.PeakDelay) / float64(time.Second) }},
 	} {
@@ -177,6 +190,51 @@ func writeMetrics(w io.Writer, st *Status, version string) {
 		fmt.Fprintf(w, "tun_cake_tin_active_flows{tin=%s,state=%s} %s\n", tin, promQuote("bulk"), promFloat(float64(t.ActiveBulk)))
 		fmt.Fprintf(w, "tun_cake_tin_active_flows{tin=%s,state=%s} %s\n", tin, promQuote("decaying"), promFloat(float64(t.ActiveDecaying)))
 	}
+
+	writeHistogram(w, "tun_cake_rtt_seconds",
+		"RTT proxy histogram: engine enqueue-to-dequeue sojourn in seconds (not end-to-end TCP RTT).",
+		"", st.RTT)
+	for i, t := range st.Tins {
+		writeHistogram(w, "tun_cake_tin_rtt_seconds",
+			"Per-tin RTT proxy histogram: engine enqueue-to-dequeue sojourn in seconds.",
+			"tin="+promQuote(strconv.Itoa(i)), t.RTT)
+	}
+}
+
+func divRatio(n, d uint64) float64 {
+	if d == 0 {
+		return 0
+	}
+	return float64(n) / float64(d)
+}
+
+func writeHistogram(w io.Writer, name, help, extra string, h stats.HistogramSnapshot) {
+	metricHeader(w, name, "histogram", help)
+	for i, bound := range h.Bounds {
+		if i >= len(h.Buckets) {
+			break
+		}
+		labels := "le=" + promQuote(promFloat(bound.Seconds()))
+		if extra != "" {
+			labels = extra + "," + labels
+		}
+		fmt.Fprintf(w, "%s_bucket{%s} %s\n", name, labels, promFloat(float64(h.Buckets[i])))
+	}
+	infLabels := `le="+Inf"`
+	if extra != "" {
+		infLabels = extra + "," + infLabels
+	}
+	fmt.Fprintf(w, "%s_bucket{%s} %s\n", name, infLabels, promFloat(float64(h.Count)))
+	metricSeries(w, name+"_sum", extra, promFloat(float64(h.SumNS)/float64(time.Second)))
+	metricSeries(w, name+"_count", extra, promFloat(float64(h.Count)))
+}
+
+func metricSeries(w io.Writer, name, labels, value string) {
+	if labels == "" {
+		fmt.Fprintf(w, "%s %s\n", name, value)
+		return
+	}
+	fmt.Fprintf(w, "%s{%s} %s\n", name, labels, value)
 }
 
 func metricHeader(w io.Writer, name, typ, help string) {

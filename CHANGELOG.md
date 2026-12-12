@@ -4,6 +4,28 @@ All notable changes to tun-cake are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - P13 observability
+
+Queue/loss/latency metrics, dashboard and alert samples.
+
+### Added
+
+- `/metrics` now exposes `tun_cake_queue_depth_packets`,
+  `tun_cake_queue_depth_bytes`, cumulative `tun_cake_drop_ratio` /
+  `tun_cake_aqm_drop_ratio`, per-tin `tun_cake_tin_queued_packets` and
+  `tun_cake_tin_drop_ratio`, plus the `tun_cake_rtt_seconds` /
+  `tun_cake_tin_rtt_seconds` sojourn histograms with 100µs..5s buckets.
+- `tun_cake_tin_avg_delay_seconds` / `peak_delay_seconds` are now wired from
+  the in-engine sojourn histogram instead of being permanently zero.
+- `configs/grafana/tun-cake-dashboard.json`: importable Grafana dashboard
+  covering health, throughput, queue depth, RTT quantiles, drop reasons and
+  per-tin views.
+- `configs/prometheus/tun-cake-alerts.yml`: alerting rules for availability,
+  stale snapshots, drop ratio, queue backlog, sojourn quantiles and
+  classifier hit ratio.
+- `internal/stats/histogram.go`: allocation-free fixed-bucket histogram with
+  cumulative snapshots and per-tin merge helpers.
+
 ## [Unreleased] - P11 GA hardening
 
 Long-run stability, leak fixes and the release gate for GA.
@@ -159,6 +181,7 @@ release packaging added by P7.
   a full forwarding gateway.
 - `-limit` is accounted but not yet enforced, so sustained overload can grow
   the backlog. See `docs/benchmarks.md` §12.4.
-- Per-tin `avg_delay` / `peak_delay` metrics are not wired yet.
+- Per-tin `avg_delay` / `peak_delay` and the RTT histogram are engine-internal
+  sojourn proxies, not end-to-end TCP RTT.
 - The unshaped userspace ceiling on the benchmark host is about 2.0 Gbit/s at
   1200 B UDP; production capacity depends on CPU, packet size and direction.

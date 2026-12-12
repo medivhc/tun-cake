@@ -1,0 +1,159 @@
+# Prometheus alerting rules for tun-cake.
+#
+# Load with:
+#   prometheus --config.file=prometheus.yml
+# where prometheus.yml contains:
+#   rule_files:
+#     - /etc/prometheus/tun-cake-alerts.yml
+#
+# Metrics are explained in docs/manual/observability.md. All expressions use
+# the aggregate metric names; add {instance=~"..."} to scope to one daemon.
+
+groups:
+  - name: tun-cake.availability
+    rules:
+      - alert: TunCakeDown
+        expr: max by (instance) (tun_cake_up) == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "tun-cake engine is not publishing snapshots ({{ $labels.instance }})"
+          description: >-
+            tun_cake_up has been 0 for over a minute. The daemon may have
+            exited, failed to attach the TUN device, or stalled before the
+            first stats interval. Check the daemon logs for "runner error"
+            and verify /healthz.
+
+      - alert: TunCakeSnapshotStale
+        expr: tun_cake_snapshot_age_seconds > 30
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "tun-cake metrics are stale ({{ $labels.instance }})"
+          description: >-
+            The published snapshot is older than 30s, so counters have stopped
+            advancing. Look for a blocked engine goroutine or an oversized
+            -stats-interval.
+
+  - name: tun-cake.loss
+    rules:
+      - alert: TunCakeHighDropRatio
+        expr: tun_cake_drop_ratio > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "tun-cake dropping >5% of packets ({{ $labels.instance }})"
+          description: >-
+            Sustained drop ratio above 5%. Cross-check tun_cake_drop_reasons_total
+            to see whether loss is BLUE/overlimit (AQM reacting to overload) or
+            buffer/ingress (queue limit or malformed input).
+
+      - alert: TunCakeCriticalDropRatio
+        expr: tun_cake_drop_ratio > 0.20
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "tun-cake dropping >20% of packets ({{ $labels.instance }})"
+          description: >-
+            Heavy sustained loss. The configured shaper rate is probably far
+            below offered load, or the queue limit is too small for the RTT.
+
+      - alert: TunCakeIngressDrops
+        expr: rate(tun_cake_drop_reasons_total{reason="ingress"}[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "tun-cake ingress drops ({{ $labels.instance }})"
+          description: >-
+            Packets are being rejected before entering the queue (short reads or
+            malformed frames). This usually indicates a TUN/MTU mismatch rather
+            than congestion.
+
+      - alert: TunCakeBufferDrops
+        expr: rate(tun_cake_drop_reasons_total{reason="buffer"}[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "tun-cake buffer-limit drops ({{ $labels.instance }})"
+          description: >-
+            The queue limit/bufferLimit is being exceeded and the longest queue
+            is dropping packets. Consider raising -limit or lowering the shaper
+            rate so AQM can absorb bursts.
+
+  - name: tun-cake.queue
+    rules:
+      - alert: TunCakeQueueBacklog
+        expr: tun_cake_queue_depth_bytes > 1e6
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "tun-cake engine queue >1MB ({{ $labels.instance }})"
+          description: >-
+            The global queue has held more than 1MB for 5 minutes. Persistent
+            backlog means offered load exceeds the shaped rate or the AQM target
+            is too large for the configured RTT.
+
+      - alert: TunCakeTinBacklog
+        expr: tun_cake_tin_backlog_bytes > 1e6
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "tun-cake tin {{ $labels.tin }} backlog >1MB ({{ $labels.instance }})"
+          description: >-
+            One traffic class is starving the others. Check per-tin drop ratio
+            and retune -tin-mode or diffserv classification.
+
+  - name: tun-cake.latency
+    rules:
+      - alert: TunCakeHighSojournP99
+        expr: >-
+          histogram_quantile(
+            0.99,
+            sum by (le) (rate(tun_cake_rtt_seconds_bucket[5m]))
+          ) > 0.2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "tun-cake p99 sojourn >200ms ({{ $labels.instance }})"
+          description: >-
+            The 99th percentile enqueue-to-dequeue latency (RTT proxy) exceeded
+            200ms for 5 minutes. Compare against tun_cake_tin_target_seconds: a
+            large gap points at under-provisioned shaping or bufferbloat.
+
+      - alert: TunCakeHighSojournP50
+        expr: >-
+          histogram_quantile(
+            0.50,
+            sum by (le) (rate(tun_cake_rtt_seconds_bucket[5m]))
+          ) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "tun-cake median sojourn >50ms ({{ $labels.instance }})"
+          description: >-
+            Even the median packet waits over 50ms in the queue. This is the
+            classic bufferbloat signature; reduce the shaper rate or target.
+
+  - name: tun-cake.classification
+    rules:
+      - alert: TunCakeLowClassifyHitRatio
+        expr: tun_cake_classify_hit_ratio < 0.5
+        for: 10m
+        labels:
+          severity: info
+        annotations:
+          summary: "tun-cake classifier hit ratio <50% ({{ $labels.instance }})"
+          description: >-
+            Most packets are allocating new flow-table entries. Workloads with
+            many short-lived flows legitimately look like this; otherwise check
+            for a spoofed/varying 5-tuple.

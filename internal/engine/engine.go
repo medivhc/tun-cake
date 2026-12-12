@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"time"
 
 	"github.com/medivhc/tun-cake/internal/ackfilter"
 	"github.com/medivhc/tun-cake/internal/aqm"
@@ -66,6 +67,9 @@ type Engine struct {
 	bufferUsed  int
 	bufferLimit int
 
+	rttHist []stats.Histogram
+	rttMax  []time.Duration
+
 	rand *rand.Rand
 }
 
@@ -94,6 +98,10 @@ func New(cfg config.Config, clk clock.Clock, observer trace.Observer) (*Engine, 
 	if seed == 0 {
 		seed = 1
 	}
+	rttHist := make([]stats.Histogram, tinCount)
+	for i := range rttHist {
+		rttHist[i] = stats.NewRTTHistogram()
+	}
 	e := &Engine{
 		cfg:         cfg,
 		clk:         clk,
@@ -103,6 +111,8 @@ func New(cfg config.Config, clk clock.Clock, observer trace.Observer) (*Engine, 
 		observer:    observer,
 		stats:       stats.NewCollector(),
 		bufferLimit: computeBufferLimit(rateBytes, cfg.Interval, cfg.Limit, mtu),
+		rttHist:     rttHist,
+		rttMax:      make([]time.Duration, tinCount),
 		rand:        rand.New(rand.NewSource(seed)),
 	}
 	e.overflow.Start(e.table.Tins)
@@ -336,6 +346,16 @@ func (e *Engine) Dequeue(now clock.Timestamp) (*pkt.Buffer, error) {
 	e.stats.Global.Packet(b.Len)
 	tin.SentPackets++
 	tin.SentBytes += uint64(b.Len)
+	sojourn := time.Duration(now - b.EnqueueTS)
+	if sojourn < 0 {
+		sojourn = 0
+	}
+	if tinIdx < len(e.rttHist) {
+		e.rttHist[tinIdx].Observe(sojourn)
+		if sojourn > e.rttMax[tinIdx] {
+			e.rttMax[tinIdx] = sojourn
+		}
+	}
 	e.observer.OnEvent(trace.Event{
 		Kind: trace.EvDeliver, At: now, Len: b.Len,
 		FlowHash: f.Hash, Tin: uint8(tinIdx), Sojourn: now - b.EnqueueTS, Deficit: f.Deficit,

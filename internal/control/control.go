@@ -37,20 +37,23 @@ type ConfigView struct {
 // much larger than a summary. The full snapshot stays behind the publisher for
 // the flows query.
 type Status struct {
-	Version         string                `json:"version"`
-	PID             int                   `json:"pid"`
-	StartedAt       time.Time             `json:"started_at"`
-	UptimeNS        int64                 `json:"uptime_ns"`
-	Socket          string                `json:"socket,omitempty"`
-	SnapshotAt      time.Time             `json:"snapshot_at"`
-	Config          ConfigView            `json:"config"`
-	Global          stats.CounterSnapshot `json:"global"`
-	Tins            []stats.TinSnapshot   `json:"tins"`
-	ActiveQueues    int                   `json:"active_queues"`
-	FlowCount       int                   `json:"flow_count"`
-	ActiveFlows     int                   `json:"active_flows"`
-	ClassifyHitRate float64               `json:"classify_hit_rate"`
-	flows           []stats.FlowSnapshot
+	Version           string                  `json:"version"`
+	PID               int                     `json:"pid"`
+	StartedAt         time.Time               `json:"started_at"`
+	UptimeNS          int64                   `json:"uptime_ns"`
+	Socket            string                  `json:"socket,omitempty"`
+	SnapshotAt        time.Time               `json:"snapshot_at"`
+	Config            ConfigView              `json:"config"`
+	Global            stats.CounterSnapshot   `json:"global"`
+	Tins              []stats.TinSnapshot     `json:"tins"`
+	ActiveQueues      int                     `json:"active_queues"`
+	QueueDepthPackets int                     `json:"queue_depth_packets"`
+	QueueDepthBytes   int                     `json:"queue_depth_bytes"`
+	RTT               stats.HistogramSnapshot `json:"rtt_histogram"`
+	FlowCount         int                     `json:"flow_count"`
+	ActiveFlows       int                     `json:"active_flows"`
+	ClassifyHitRate   float64                 `json:"classify_hit_rate"`
+	flows             []stats.FlowSnapshot
 }
 
 // Request is the single JSON line sent by the CLI.
@@ -142,20 +145,23 @@ func (p *Publisher) PublishAt(s stats.Snapshot, now time.Time) {
 		}
 	}
 	st := &Status{
-		Version:         p.version,
-		PID:             p.pid,
-		StartedAt:       p.started,
-		UptimeNS:        now.Sub(p.started).Nanoseconds(),
-		Socket:          p.socket,
-		SnapshotAt:      now,
-		Config:          configView(p.cfg),
-		Global:          s.Global,
-		Tins:            s.Tins,
-		ActiveQueues:    s.ActiveQueues,
-		FlowCount:       len(s.Flows),
-		ActiveFlows:     active,
-		ClassifyHitRate: hitRate(s.Global),
-		flows:           s.Flows,
+		Version:           p.version,
+		PID:               p.pid,
+		StartedAt:         p.started,
+		UptimeNS:          now.Sub(p.started).Nanoseconds(),
+		Socket:            p.socket,
+		SnapshotAt:        now,
+		Config:            configView(p.cfg),
+		Global:            s.Global,
+		Tins:              s.Tins,
+		ActiveQueues:      s.ActiveQueues,
+		QueueDepthPackets: s.QueueDepthPackets,
+		QueueDepthBytes:   s.QueueDepthBytes,
+		RTT:               s.RTT,
+		FlowCount:         len(s.Flows),
+		ActiveFlows:       active,
+		ClassifyHitRate:   hitRate(s.Global),
+		flows:             s.Flows,
 	}
 	p.current.Store(st)
 }

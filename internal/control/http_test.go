@@ -94,12 +94,22 @@ func TestHTTPHandlerMetricsAndStatus(t *testing.T) {
 		`tun_cake_tin_sent_packets_total{tin="0"} 100`,
 		`tun_cake_tin_classify_packets_total{tin="0",result="miss"} 10`,
 		`tun_cake_tin_active_flows{tin="0",state="bulk"} 0`,
+		"tun_cake_queue_depth_packets 0",
+		"tun_cake_queue_depth_bytes 0",
+		"tun_cake_drop_ratio 0.038461538461538464",
+		`# TYPE tun_cake_rtt_seconds histogram`,
+		`tun_cake_rtt_seconds_bucket{le="+Inf"} 0`,
+		"tun_cake_rtt_seconds_count 0",
+		`tun_cake_tin_rtt_seconds_count{tin="0"} 0`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("metrics missing %q in:\n%s", want, body)
 		}
 	}
-	if strings.Contains(body, "NaN") || strings.Contains(body, "+Inf") {
+	// promFloat clamps NaN/Inf values to 0, so a bare " NaN" value is always a
+	// bug. The only legitimate "+Inf" is the histogram's implicit overflow
+	// bucket label, which is asserted separately above.
+	if strings.Contains(body, " NaN") {
 		t.Fatalf("invalid metric value in:\n%s", body)
 	}
 

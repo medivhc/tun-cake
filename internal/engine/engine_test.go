@@ -100,6 +100,44 @@ func TestShaperDelaysSecondPacket(t *testing.T) {
 	}
 }
 
+func TestQueueDepthAndRTTHistogram(t *testing.T) {
+	clk := clock.NewVirtualClock(0)
+	e, err := engine.New(config.Default(), clk, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Enqueue(buffer(64), 0); err != nil {
+		t.Fatal(err)
+	}
+	snap := e.SnapshotAt(clock.Timestamp(0))
+	if snap.QueueDepthPackets != 1 || snap.QueueDepthBytes <= 0 {
+		t.Fatalf("queue depth before dequeue = packets %d bytes %d", snap.QueueDepthPackets, snap.QueueDepthBytes)
+	}
+	if snap.Tins[0].QueuedPackets != 1 {
+		t.Fatalf("tin queued packets = %d", snap.Tins[0].QueuedPackets)
+	}
+	if snap.RTT.Count != 0 {
+		t.Fatalf("rtt count before dequeue = %d", snap.RTT.Count)
+	}
+	out, err := e.Dequeue(clock.Timestamp(5 * time.Millisecond))
+	if err != nil || out == nil {
+		t.Fatalf("dequeue: %p %v", out, err)
+	}
+	snap = e.SnapshotAt(clock.Timestamp(5 * time.Millisecond))
+	if snap.QueueDepthPackets != 0 || snap.QueueDepthBytes != 0 {
+		t.Fatalf("queue depth after dequeue = packets %d bytes %d", snap.QueueDepthPackets, snap.QueueDepthBytes)
+	}
+	if snap.RTT.Count != 1 {
+		t.Fatalf("rtt count = %d, want 1", snap.RTT.Count)
+	}
+	if snap.RTT.Average() != 5*time.Millisecond {
+		t.Fatalf("rtt average = %s, want 5ms", snap.RTT.Average())
+	}
+	if len(snap.Tins[0].RTT.Buckets) == 0 || snap.Tins[0].RTT.Count != 1 {
+		t.Fatalf("tin rtt = %+v", snap.Tins[0].RTT)
+	}
+}
+
 func TestAdjustedLen(t *testing.T) {
 	cfg := config.Default()
 	cfg.Overhead = 4
