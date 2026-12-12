@@ -18,9 +18,9 @@
 | P23 跨平台验收 | README/PLATFORMS 平台矩阵与构建路径复核、Wintun/Android fd 冒烟测试 | 完成 |
 | P25 契约与平台验收准备 | 平台矩阵/CI/build tag/OpenFD/Wintun/session 注入契约测试、Android 真机脚本与 Windows/Android Evidence runbook | 完成 |
 | P26 可观测性迭代 | 连接级 `connections` new/closed/abnormal 计数、`/metrics` 与 `status` 命名对齐、runtime JSONL 同步、契约与文档更新 | 完成 |
-| W-32 发布工程 | `make dist` 一键构建 Linux/macOS/Windows/Android 产物、版本统一到 1.3.0、产物启动/交叉校验与 CI 上传 | 完成 |
+| W-32 发布工程 | `make dist` 一键构建 Linux/macOS/Windows/Android 产物、版本统一到 0.2.0、产物启动/交叉校验与 CI 上传 | 完成 |
 
-release：`1.3.0`（W-32 发布工程）统一版本并打包 `linux/amd64`、`linux/arm64`、
+release：`0.2.0`（W-32 发布工程）统一版本并打包 `linux/amd64`、`linux/arm64`、
 `darwin/amd64`、`darwin/arm64`、`windows/amd64` 与 Android `arm64` AAR；
 macOS 包目前仅验证 CLI/tunbench 可启动，TUN 数据面尚未支持。历史基准/验收
 数字仍以 `1.2.0` 包为准。
