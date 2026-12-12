@@ -33,8 +33,9 @@ import (
 	tk "medivhc/tracekit"
 )
 
-// version is reported by `status` and `-version`.
-const version = "0.13.0"
+// version is reported by `status` and `-version`. It is a var so release
+// builds can override it with -ldflags "-X main.version=...".
+var version = "1.0.0"
 
 func main() {
 	if len(os.Args) > 1 {

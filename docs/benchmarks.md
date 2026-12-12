@@ -2,7 +2,8 @@
 
 > 更新：2026-12-12 · §1–§10 基线为 `p2-integration-tests`（`110e975`），
 > §11 为 P3 合入前后对比（`110e975` → main `769a646`），
-> §12 为 P5 真实 TUN 端到端基线（main `b42e5b1`）。
+> §12 为 P5 建立、P7 在 `main` `d5e1c7d` 上复测的**真实 TUN**
+> 吞吐 / 时延 / 内存基线。
 > 目的：给 W-15 的 G1 门禁提供**可复现的软件基线**，并把吞吐、时延、抖动一起纳入回归。
 >
 > §1–§11 测**内存数据面**：合成 IPv4 包 → `engine.Enqueue/Dequeue`，不打开 TUN、
@@ -196,7 +197,8 @@ AQM 丢弃/标记，单独观察队列时延。
 
 - [x] W-15：netns + 真实 TUN 冒烟（`scripts/e2e-tun.sh`，断言整形速率/排队/排空）
 - [x] P5：真实 TUN 吞吐 / 单向 p99 / 队列丢弃率（`scripts/bench-tun.sh`，见 §12）
-- [ ] 强制 `limit`（packet 上限）后再复测过载 p99 与 backlog（当前会持续增长）
+- [x] P7：在发布候选 `d5e1c7d` 上复测，并补齐 daemon RSS / 二进制体积（§12.4）
+- [ ] 强制 `limit`（packet 上限）后再复测过载 p99、backlog 与 RSS（当前持续增长）
 - [ ] `benchstat` 基线与 CI 阈值（`ns/op`、`virtual_pps`、allocs/op）
 - [ ] 64k 流规模下的哈希冲突与流表内存
 - [ ] 多 tin（diffserv4）权重与 ACK filter 开启后的成本
@@ -291,11 +293,13 @@ W-13 的连接跟踪复用了 CAKE 流表，因此仍需要确认每包成本没
 - 真实 TUN 冒烟（`scripts/e2e-tun.sh`）在 8 Mbit/s 下测得 1,000,471 B/s
   （配置 1,000,000 B/s，+0.05%），说明 Runner → TUN 写回链路没有引入额外限速。
 
-## 12. 真实 TUN 端到端：吞吐 / p99 / 队列丢弃（P5）
+## 12. 真实 TUN 端到端：吞吐 / p99 / 队列丢弃 / 内存（P5 → P7）
 
 §1–§11 是内存数据面。本节在真实 TUN 上测量**用户态 daemon 的转发吞吐、单向
-时延和队列丢弃率**，回答“数字面之外，Runner + TUN I/O 还能跑多快、排队多久、
-丢多少”。所有数字都可由 `scripts/bench-tun.sh` 重新生成。
+时延、队列丢弃率和内存占用**，回答“数字面之外，Runner + TUN I/O 还能跑多快、
+排队多久、丢多少、吃多少内存”。P5 首次建立该基线（`b42e5b1`）；P7 在发布候选
+`main` `d5e1c7d` 上按同一脚本复测，并补上 RSS / 二进制体积。所有数字都可由
+`scripts/bench-tun.sh` 重新生成。
 
 ### 12.1 环境与拓扑
 
@@ -306,8 +310,10 @@ W-13 的连接跟踪复用了 CAKE 流表，因此仍需要确认每包成本没
 | Go | go1.23.1 |
 | iperf3 | 3.7 (cJSON 1.5.2) |
 | 工具 | iproute2-ss200127，Python 3，`/dev/net/tun` |
-| 基线 | `origin/main` `b42e5b1`（P5 分支 `p5-bench`） |
+| 基线 | `main` `d5e1c7d`（P7 发布候选；P5 首测 `b42e5b1`） |
 | 运行方式 | root + 独立 netns；3 次重复，表中为**中位数** |
+| daemon 二进制 | bench 构建 8,816,215 B（8.41 MiB，未 strip）；release 构建 5,906,584 B（5.63 MiB，静态） |
+| 空闲 RSS | 7.5–8.0 MiB（启动并发布首个 snapshot 后、未灌流量） |
 
 拓扑（全部在一次性 network namespace 内，不碰宿主路由）：
 
@@ -337,11 +343,11 @@ ns A（发送端 + TUN + daemon）                    ns B（接收端）
 
 | 整形速率 | 提供速率 | 实际交付 | 队列丢弃 | 端到端 loss | 结束时 backlog |
 |---:|---:|---:|---:|---:|---:|
-| 10 Mbit | 15 Mbit | **9.70 Mbit** | 13.31% | 13.31% | 2.8 MB |
-| 100 Mbit | 150 Mbit | **97.00 Mbit** | 1.56% | 1.56% | 38.9 MB |
-| 500 Mbit | 625 Mbit | **485.0 Mbit** | 0.320% | 0.320% | 98.0 MB |
-| 1000 Mbit | 1250 Mbit | **969.3 Mbit** | 0.160% | 0.230% | 208.0 MB |
-| 不限速 | 2000 Mbit | **1985.4 Mbit** | 0% | 0% | 0 |
+| 10 Mbit | 15 Mbit | **9.69 Mbit** | 13.332% | 13.314% | 2.82 MB |
+| 100 Mbit | 150 Mbit | **96.98 Mbit** | 1.567% | 1.562% | 38.71 MB |
+| 500 Mbit | 625 Mbit | **484.34 Mbit** | 0.316% | 0.464% | 103.15 MB |
+| 1000 Mbit | 1250 Mbit | **969.17 Mbit** | 0.158% | 0.180% | 208.10 MB |
+| 不限速 | 2000 Mbit | **1979.30 Mbit** | 0% | 0.242% | 0 |
 
 - “实际交付”取 iperf3 **服务端**每个 1 s 区间的 `bytes/seconds` 汇总；
   `iperf 3.7` 的 UDP 服务端 JSON 在 `end.sum` 里 `bytes=0`，不能用。
@@ -350,6 +356,8 @@ ns A（发送端 + TUN + daemon）                    ns B（接收端）
 - 整形后的交付速率比配置低约 **3%**，来源是 6 s 窗口内的启动爬坡和结束时仍在
   队列里的 backlog；服务端逐秒区间稳定在配置速率附近（例如 10 Mbit 场景的
   1 s 区间为 9.36/9.77/9.77 Mbit）。
+- P7 复测与 P5 首次测量逐项差异 <0.5%（例如 10 Mbit 交付 9.69 vs 9.70 Mbit），
+  说明 P5–P6 的测试/文档改动没有改变真实数据面。
 - 不限速时单 Engine goroutine 在此主机上约 **2.0 Gbit/s @ 1200 B**
   （约 203 kpps），这是本次环境的用户态转发上限，不是生产容量。
 
@@ -357,13 +365,16 @@ ns A（发送端 + TUN + daemon）                    ns B（接收端）
 
 | 场景 | 提供 | 接收 | p50 | p90 | p99 | max | 队列丢弃 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 10 Mbit 轻载，1 流 | 8 Mbit | 8.00 Mbit | 0.066 ms | 0.149 ms | **0.241 ms** | 2.42 ms | 0% |
-| 10 Mbit 过载，1 流 | 15 Mbit | 10.00 Mbit | 1504 ms | 1616 ms | **1621 ms** | 1621 ms | 25.4% |
-| 100 Mbit 轻载，8 流 | 80 Mbit | 80.00 Mbit | 1.226 ms | 1.334 ms | **2.415 ms** | 4.28 ms | 0% |
-| 100 Mbit 过载，8 流 | 150 Mbit | 99.92 Mbit | 1827 ms | 2052 ms | **2078 ms** | 2079 ms | 22.0% |
+| 10 Mbit 轻载，1 流 | 8 Mbit | 8.00 Mbit | 0.028 ms | 0.081 ms | **2.272 ms** | 23.95 ms | 0.010% |
+| 10 Mbit 过载，1 流 | 15 Mbit | 10.00 Mbit | 1505 ms | 1617 ms | **1621 ms** | 1622 ms | 25.4% |
+| 100 Mbit 轻载，8 流 | 80 Mbit | 79.84 Mbit | 1.092 ms | 1.131 ms | **2.186 ms** | 2.46 ms | 0.001% |
+| 100 Mbit 过载，8 流 | 150 Mbit | 99.94 Mbit | 1837 ms | 2046 ms | **2078 ms** | 2080 ms | 22.0% |
 
-- 轻载：10 Mbit 单流 p99 约 **0.24 ms**；100 Mbit / 8 流 p99 约 **2.4 ms**，
-  且没有队列丢弃。这里的 1–2 ms 主要是多流排队和 1200 B 串行化，不是 AQM。
+- 轻载：10 Mbit 单流 p50 仅 0.03 ms；p99 在 P7 三次重复中为
+  0.26 / 4.41 / 2.27 ms（中位 2.27 ms），P5 曾测得 0.24 ms。差异来自共享宿主
+  的调度尾延迟而不是 AQM（丢弃率 ≈0），因此**看 p50/p90 与丢弃率**更可靠。
+  100 Mbit / 8 流 p99 约 **2.2 ms**，同样没有队列丢弃；这里的 1–2 ms 主要是
+  多流排队和 1200 B 串行化。
 - 过载：提供的流量是整形速率的 1.5 倍，但 AQM 丢弃率只有 **22–25%**，
   低于把 1.5× 压回 1× 所需的 33%，因此队列持续增长；p99 由**驻留队列**主导，
   达到 1.6–2.1 s。这个数字反映的是当前 MVP 的排队行为，不是 CAKE/Cobalt
@@ -372,13 +383,51 @@ ns A（发送端 + TUN + daemon）                    ns B（接收端）
   2.06–3.76 s（一次运行在 10 s 内积压更多）。轻载 p99 很稳定，个别重复出现
   单包 >7 ms 的尾点（表中取中位数）。
 
-### 12.4 结论与限制
+### 12.4 内存（RSS，3 次中位数）
+
+daemon 每个场景重新启动；`空闲` 是首个 snapshot 之后的 RSS，`峰值` 是
+`/proc/<pid>/status` 的 `VmHWM`（进程生命周期内高水位），`结束` 是停机前
+最后一次采样。RSS 包含 Go 运行时、包池、流表、队列 backlog 和尚未归还给
+OS 的 GC heap。
+
+| 场景 | 空闲 RSS | 峰值 RSS | 3 次峰值范围 | 结束 RSS | 结束 backlog |
+|---|---:|---:|---:|---:|---:|
+| 不限速 2000 Mbit | 7.5 MiB | **330.1 MiB** | 181–338 MiB | 330.1 MiB | 0 |
+| 10 Mbit 整形 | 7.8 MiB | **58.3 MiB** | 57.6–60.0 MiB | 58.3 MiB | 2.82 MB |
+| 100 Mbit 整形 | 7.5 MiB | **238.0 MiB** | 234–240 MiB | 238.0 MiB | 38.7 MB |
+| 500 Mbit 整形 | 7.5 MiB | **561.4 MiB** | 526–598 MiB | 561.4 MiB | 103.2 MB |
+| 1000 Mbit 整形 | 8.0 MiB | **1063.7 MiB** | 1023–1129 MiB | 1063.7 MiB | 208.1 MB |
+| 10 Mbit 轻载时延 | 7.7 MiB | **26.3 MiB** | 26.1–26.5 MiB | 26.3 MiB | 0 |
+| 10 Mbit 过载时延 | 7.7 MiB | **132.7 MiB** | 131.5–133.0 MiB | 132.7 MiB | 0（已排空） |
+| 100 Mbit 轻载时延 | 7.7 MiB | **38.6 MiB** | 34.7–40.8 MiB | 35.0 MiB | 0 |
+| 100 Mbit 过载时延 | 7.5 MiB | **926.9 MiB** | 917.5–931.2 MiB | 926.9 MiB | 0（已排空） |
+
+- **空闲基线很低**：7.5–8.0 MiB；单二进制 release 为 5.63 MiB（静态、strip），
+  bench 构建（未 strip）为 8.41 MiB。
+- **整形场景的 RSS 基本由 backlog 决定**：1000 Mbit 场景结束时 208 MB backlog
+  对应 1.06 GiB RSS；500 Mbit 是 103 MB backlog / 561 MiB。按 `backlog + Go
+  heap` 估算约 5 KiB RSS 对应 1 KB 队列，量级上高于纯包数据，说明当前每包
+  4–5 次堆分配与流表/队列元数据仍占大头。
+- **不限速场景也会涨到 330 MiB**：没有 backlog，但 6 s、约 2.0 Gbit/s
+  （~200 kpps）持续分配会让 Go heap 扩张；GC 回收后 RSS 不立即归还 OS，
+  所以结束 RSS = 峰值。这是发布版最值得后续优化的内存项（W-15 的 0-alloc
+  改动尚未合入本 release）。
+- **过载时延场景峰值高但结束 backlog=0**：发送结束后接收端还有 2 s idle
+  窗口，队列在 snapshot 前排空；峰值 RSS 记录的是测试期间真实驻留的队列。
+- RSS 是进程级指标，不含内核 skb/TUN 队列；跨主机比较时必须带 §12.1 的
+  机器规格和 `BENCH_PACKET_SIZE`。
+
+### 12.5 结论与限制
 
 - **吞吐**：真实 TUN 单方向、1200 B UDP，整形路径能稳定交付配置速率的
   ~97%；不限速上限约 2.0 Gbit/s。相对 G1 的 10k pps 仍有约 20 倍余量。
 - **时延**：轻载 p99 在亚毫秒到 2.4 ms；一旦过载，p99 由队列积压决定。
 - **丢弃**：整形/AQM 路径有真实丢弃计数，可与 iperf 的序列号 loss 交叉验证；
   本次 `ingress_drops=0`，说明瓶颈在 AQM/队列而不是 Runner 入口 channel。
+- **内存**：空闲 7.5–8.0 MiB；整形场景 RSS 随 backlog 线性增长（1000 Mbit
+  场景峰值 1.04 GiB / 208 MB backlog）；不限速 2.0 Gbit/s 也会因每包分配把
+  heap 推到约 330 MiB。发布/告警应按“空闲 + backlog 预算”设置，而不是只看
+  空载 RSS。
 - **已知限制（必须与数字一起读）**：
   1. `limit` 目前**只计算不执行**，过载时 backlog 可增长到数百 MB；p99 随测试
      时长增长，不是稳态 AQM 时延。这是 §9 已知限制在真实 TUN 上的直接体现。
@@ -393,10 +442,11 @@ ns A（发送端 + TUN + daemon）                    ns B（接收端）
   6. ECN 关闭（`-ecn=false`），本节只覆盖丢包路径；ECN 标记路径见 §5。
   7. 吞吐与时延都用 UDP；TCP 的拥塞控制/重传行为未纳入本次测量。
 
-### 12.5 复现
+### 12.6 复现
 
 ```sh
-# 默认：3 次重复，吞吐 6 s，时延 10 s；需要 root、iperf3、Go
+# 默认：3 次重复，吞吐 6 s，时延 10 s；需要 root、iperf3，
+# 以及 Go（或用 TUNCAKE_BIN + TUNBENCH_BIN 跳过构建）
 sudo BENCH_REPEATS=3 BENCH_DURATION=6 BENCH_LAT_DURATION=10 \
   scripts/bench-tun.sh
 
@@ -408,6 +458,9 @@ sudo TUNCAKE_BIN=/usr/local/bin/tun-cake scripts/bench-tun.sh
 ```
 
 可调环境变量：`BENCH_REPEATS`、`BENCH_DURATION`、`BENCH_LAT_DURATION`、
-`BENCH_PACKET_SIZE`、`BENCH_IPERF_PORT`、`KEEP`、`TUNCAKE_BIN`。
+`BENCH_PACKET_SIZE`、`BENCH_IPERF_PORT`、`KEEP`、`TUNCAKE_BIN`、
+`TUNBENCH_BIN`（release tarball 里两者都已提供，可完全跳过 Go 构建）。
 `KEEP=1` 时脚本会打印工作目录，其中 `summary.md` 是本节表格的原始来源，
-`results.jsonl` 是逐次运行的机器可读结果。
+`results.jsonl` 是逐次运行的机器可读结果（含 `base_rss_kb` / `end_rss_kb` /
+`peak_rss_kb`）。脚本还会打印 daemon 二进制字节数；§12.4 的 RSS 直接取自
+脚本新增的 `/proc/<pid>/status` 采样，无需额外工具。

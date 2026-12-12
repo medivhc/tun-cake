@@ -1,0 +1,74 @@
+# Changelog
+
+All notable changes to tun-cake are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - 2026-12-12
+
+First production-oriented release. It consolidates the W-10…W-14 data plane,
+the P1–P6 hardening/documentation/benchmark work merged into `main`, and the
+release packaging added by P7.
+
+### Added
+
+- **Data plane**
+  - TUN frame I/O with IPv4/IPv6 parsing and a pooled packet buffer.
+  - CAKE set-associative flow table with triple / dual-srchost / dual-dsthost /
+    hosts flow modes and 1024 queues per tin.
+  - Cobalt AQM (CoDel + BLUE) with ECN CE marking and the CAKE drop state
+    machine.
+  - DRR++ scheduling with per-tin deficits, sparse/bulk/decaying flow rotation
+    and host-load-aware quantum.
+  - Diffserv `besteffort` / `diffserv3` / `diffserv4` / `diffserv8` /
+    `precedence` tin layouts using the kernel DSCP tables.
+  - Global + per-tin token-bucket shaper with RTT-derived target/interval and
+    per-tin quantum.
+  - CAKE-style TCP ACK filter (`none` / `filter` / `aggressive`) wired after
+    enqueue.
+- **Operations**
+  - JSON configuration file with strict key/type validation; precedence is
+    defaults < file < CLI flags.
+  - Unix-socket control plane: `status`, `flows` and config snapshots, with
+    table/JSON output.
+  - Prometheus `/metrics`, `/healthz` and `/status` HTTP endpoints.
+  - `log/slog` text/JSON logging and tracekit NDJSON tracing
+    (`flow.new`, `flow.close`, `ack.filter`, `queue.*`, `runner.error`).
+  - Connection tracking in the CAKE flow table with idle retention.
+- **Testing and benchmarks**
+  - Deterministic virtual-clock integration and contract tests.
+  - Real-TUN end-to-end smoke test in throw-away network namespaces.
+  - `scripts/bench-tun.sh`: real-TUN throughput, one-way p99 latency, queue
+    drops, daemon RSS and binary size, plus a machine-readable results file.
+- **Release packaging**
+  - `CHANGELOG.md`, `scripts/release.sh` and `docs/RELEASE.md` (packaging,
+    versioning and the clean-room verification record).
+  - Static `linux/amd64` and `linux/arm64` tarballs with `SHA256SUMS` and a
+    `release-manifest.txt` containing version, commit and Go version. Each
+    tarball ships both `bin/tun-cake` and `bin/tunbench`, the full docs tree,
+    and the `e2e-tun.sh` / `bench-tun.sh` scripts so smoke tests and benchmarks
+    run without a Go toolchain.
+
+### Changed
+
+- Version is now overridable at build time with
+  `-ldflags "-X main.version=..."`; the default is `1.0.0`.
+- `docs/benchmarks.md` §12 records the P5/P7 real-TUN baseline including
+  throughput, latency, daemon memory and the host specification.
+
+### Fixed
+
+- Release builds are reproducible with `-trimpath` and no cgo
+  (`CGO_ENABLED=0`).
+- Documentation cross-references for the quickstart, RUNBOOK and benchmark
+  sections now match the shipped CLI and scripts.
+
+### Known limitations
+
+- Single Engine goroutine and primarily single-direction shaping; this is not
+  a full forwarding gateway.
+- `-limit` is accounted but not yet enforced, so sustained overload can grow
+  the backlog. See `docs/benchmarks.md` §12.4.
+- Per-tin `avg_delay` / `peak_delay` metrics are not wired yet.
+- The unshaped userspace ceiling on the benchmark host is about 2.0 Gbit/s at
+  1200 B UDP; production capacity depends on CPU, packet size and direction.

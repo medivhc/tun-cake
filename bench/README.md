@@ -36,7 +36,8 @@ sudo BENCH_REPEATS=3 BENCH_DURATION=6 BENCH_LAT_DURATION=10 \
 
 脚本在独立 network namespace 内创建 TUN + veth，用 iperf3 测吞吐、
 `scripts/tunbench` 测单向时延，并从 daemon 的 `/status` 快照差读取
-`drops`/`ingress_drops`。数字与限制见 benchmarks §12。
+`drops`/`ingress_drops`。每个场景还会读 `/proc/<pid>/status` 记录 daemon 的
+空闲/峰值/结束 RSS，并打印二进制字节数。数字与限制见 benchmarks §12。
 
 常用开关：`-n`、`-flows`、`-sizes`、`-pattern cbr|poisson`、`-interval`、
 `-burst`、`-burst-gap`、`-rate`（bit/s）、`-target`、`-aqm-interval`、`-flow`、

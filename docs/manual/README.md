@@ -14,6 +14,9 @@
 | [observability.md](observability.md) | 结构化日志、`/metrics`、`/healthz`、Prometheus 抓取 | 运维、监控 |
 | [parameters.md](parameters.md) | CLI 参数与 `config.Config` 字段总表、单位与默认值 | 开发、调参 |
 
+发布打包、版本注入与 1.0.0 干净目录验收记录见
+[../RELEASE.md](../RELEASE.md)。
+
 ## 当前实现状态（重要）
 
 | 能力 | 状态 | 说明 |
@@ -27,9 +30,9 @@
 | 真实 TUN 冒烟 | 已有 | `scripts/e2e-tun.sh`（netns + UDP 灌流 + shaper 断言） |
 | DRR++ / 精确整形（W-13） | **已合入 main** | sparse/bulk 提升、host-load quantum、shaper 边界 |
 | RTT 自适应 / ACK filter（W-14） | **已合入 main** | per-tin target/interval、dual-src host 计数、ACK filter（默认关闭） |
-| 端到端门禁 G1（W-15） | 未开始 | 10k pps、确定性轨迹断言 |
+| 端到端门禁 G1（W-15） | 分支已实现、未合入 | `w15-bench-tuning`（0-alloc、ACK filter/DRR A/B、3 个 E2E 场景）；1.0.0 基线不含 |
 
-在端到端门禁 G1（W-15）完成前，`-run` 仍只适合开发联调，**不要用于生产转发**。
+在端到端门禁 G1（W-15）合入 main 前，`-run` 仍只适合开发联调，**不要用于生产转发**。
 
 ## 快速索引
 
