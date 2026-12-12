@@ -158,10 +158,11 @@ tun-cake 的依赖图。
 
 真机验收使用 `scripts/e2e-android.sh`：它构建 AAR/APK、安装到 adb 设备、
 启动 demo，并通过导出 smoke action 依次验证 `started engine around fd=`、
-`tunnel ready`、`traffic probe complete ... forwarded=true`、
-`rebuilt engine around fd=` 和 `stopped engine running=false`。首次 VPN 授权
-仍需人工确认；其余阶段不再依赖坐标点击。完整判据、Evidence 模板、主机侧
-等价测试和当前环境阻塞点见
+`tunnel ready`、`traffic probe complete ... forwarded=true`、断流后的
+`disconnected engine running=true` 与 `forwarded=false`、重连后的
+`reconnected engine around fd=` 与 `reconnect=true`、`rebuilt engine around fd=`
+和 `stopped engine running=false`。首次 VPN 授权仍需人工确认；其余阶段不再
+依赖坐标点击。完整判据、Evidence 模板、主机侧等价测试和当前环境阻塞点见
 [`docs/acceptance/android-e2e.md`](acceptance/android-e2e.md)（入口清单也保留在
 [`platform-acceptance.md`](acceptance/platform-acceptance.md)）。
 
@@ -385,7 +386,7 @@ CI 只覆盖 Linux 主机测试、windows/amd64 和 android/arm64 的构建/测�
 | 平台 | 一键入口 | 人工步骤 | 证据 |
 |---|---|---|---|
 | Windows | `scripts/e2e-windows.ps1` | 管理员 PowerShell、`wintun.dll`、网段 | daemon 日志、`tun_cake_packets_total`、适配器清理 |
-| Android | `scripts/e2e-android.sh` | 首次安装授权 VPN（其余由脚本驱动 Start/Traffic/Rebuild/Stop） | logcat、`statusJSON`、状态面板截图 |
+| Android | `scripts/e2e-android.sh` | 首次安装授权 VPN（其余由脚本驱动 Start/Traffic/Disconnect/Reconnect/Rebuild/Stop） | logcat、`statusJSON`、状态面板截图 |
 
 完整前置条件、判定标准和 Evidence 模板见
 [`docs/acceptance/platform-acceptance.md`](acceptance/platform-acceptance.md)；

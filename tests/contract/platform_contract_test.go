@@ -250,11 +250,17 @@ func TestAndroidCriticalPathE2EAssetsContract(t *testing.T) {
 		"SMOKE_START",
 		"SMOKE_TRAFFIC",
 		"SMOKE_STATUS",
+		"SMOKE_DISCONNECT",
+		"SMOKE_RECONNECT",
 		"SMOKE_REBUILD",
 		"SMOKE_STOP",
 		"tunnel ready",
 		"traffic probe complete",
 		"forwarded=true",
+		"forwarded=false",
+		"disconnected engine running=true",
+		"reconnected engine around fd=",
+		"reconnect=true",
 		"rebuild=true",
 		"stopped engine running=false",
 	} {
@@ -284,13 +290,31 @@ func TestAndroidCriticalPathE2EAssetsContract(t *testing.T) {
 		}
 	}
 
+	reconnectTest := readContractText(t, filepath.Join("mobile", "tuncake", "reconnect_test.go"))
+	for _, want := range []string{
+		"TestReconnectAfterStreamLoss",
+		"TestDisconnectReconnectLifecycle",
+		"Disconnect()",
+		"Rebuild(",
+		"LastError",
+	} {
+		if !strings.Contains(reconnectTest, want) {
+			t.Errorf("mobile/tuncake/reconnect_test.go is missing %q", want)
+		}
+	}
+
 	doc := readContractText(t, filepath.Join("docs", "acceptance", "android-e2e.md"))
 	for _, want := range []string{
 		"scripts/e2e-android.sh",
 		"TestServiceCriticalPath",
+		"TestReconnectAfterStreamLoss",
+		"SMOKE_DISCONNECT",
+		"SMOKE_RECONNECT",
 		"service start",
 		"tunnel attach",
 		"traffic forwarding",
+		"断流",
+		"重连",
 		"ANDROID_HOME",
 		"阻塞",
 	} {
@@ -304,6 +328,9 @@ func TestAndroidCriticalPathE2EAssetsContract(t *testing.T) {
 		"scripts/e2e-android.sh",
 		"docs/acceptance/android-e2e.md",
 		"traffic probe complete",
+		"Disconnect",
+		"Reconnect",
+		"disconnected engine running=true",
 	} {
 		if !strings.Contains(appReadme, want) {
 			t.Errorf("android/README.md is missing %q", want)

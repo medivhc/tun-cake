@@ -15,7 +15,7 @@
 | 主机数据面 | fd → engine → fd、Wintun fake ring、session 重建 | `go test ./...` | 是（无需驱动/设备） |
 | 交叉编译 | windows/amd64、android/arm64 全量构建与测试编译 | `.github/workflows/ci.yml`、`android.yml` | 是 |
 | **真实 Windows** | Wintun 适配器、DLL、包转发、指标增长 | `scripts/e2e-windows.ps1` | 否（需管理员 + DLL） |
-| **真实 Android** | VpnService 授权、fd 切换、重建代际 | `scripts/e2e-android.sh` | 否（需 adb 设备） |
+| **真实 Android** | VpnService 授权、fd 切换、断流/重连、重建代际 | `scripts/e2e-android.sh` | 否（需 adb 设备） |
 
 真实设备结果按 §5 的 Evidence 模板记录；CI 的交叉编译结果不能替代真实
 数据面验收。
@@ -75,33 +75,44 @@ scripts/e2e-android.sh
 ```
 
 脚本依次执行：`build-android-aar.sh`、Gradle 构建 debug APK、`adb install`、
-启动 `MainActivity`，然后通过导出 smoke action 发送 Start/Traffic/Rebuild/
-Stop（首次安装只保留 VPN 授权弹窗为人工步骤）。关键日志：
+启动 `MainActivity`，然后通过导出 smoke action 发送
+Start/Traffic/Disconnect/Traffic/Reconnect/Traffic/Rebuild/Stop（首次安装只保留
+VPN 授权弹窗为人工步骤）。关键日志：
 
 ```text
 TunCakeVpnService: started engine around fd=...
 TunCakeVpnService: tunnel ready ... running=true mtu=1500
 TunCakeDemo:       traffic probe complete ... forwarded=true packets=...
 TunCakeDemo:       smoke status {"running":true,...}
+TunCakeVpnService: disconnected engine running=true last_error=...
+TunCakeDemo:       traffic probe complete ... forwarded=false packets=...
+TunCakeVpnService: reconnected engine around fd=...
+TunCakeVpnService: tunnel ready ... reconnect=true running=true mtu=1500
+TunCakeDemo:       traffic probe complete ... forwarded=true packets=...
 TunCakeVpnService: rebuilt engine around fd=...
 TunCakeVpnService: stopped engine running=false
 ```
 
 `started` + `tunnel ready` 证明 fd 已交给 Go、supervisor 已接管；`traffic
 probe complete ... forwarded=true` 证明 `snapshot.global.packets` 在探针期间
-增长（真实转发路径）；`rebuilt` 验证 fd 代际切换，`stopped` 验证干净退出。
-跳过构建可传 `--apk <path>` 或 `--skip-build`；不做转发/重建/停止可分别传
-`--no-traffic` / `--no-rebuild` / `--no-stop`。完整说明见
-[`android-e2e.md`](android-e2e.md)。
+增长（真实转发路径）；断流阶段的 `disconnected` + `forwarded=false` 证明 fd
+失效后计数不再增长；重连阶段的 `reconnected` + `reconnect=true` +
+`forwarded=true` 证明新 fd 已接管；`rebuilt` 验证 fd 代际切换，`stopped`
+验证干净退出。跳过构建可传 `--apk <path>` 或 `--skip-build`；不做转发/重连/
+重建/停止可分别传 `--no-traffic` / `--no-reconnect` / `--no-rebuild` /
+`--no-stop`。完整说明见 [`android-e2e.md`](android-e2e.md)。
 
 ### 3.2 手工复核
 
 1. 在 Activity 状态面板确认 `"running": true`、`"mtu": 1500`；
 2. 点 **Traffic** 后 `snapshot.global.packets` / `bytes` 增长；
-3. 点 **Rebuild fd** 后状态持续刷新，计数器从新代际重新开始，`last_error`
+3. 点 **Disconnect** 后 `running` 仍为 true、`last_error` 非空；再点 **Traffic**
+   时 `snapshot.global.packets` 不再增长；
+4. 点 **Reconnect** 后 `last_error` 清空；再点 **Traffic** 后计数恢复增长；
+5. 点 **Rebuild fd** 后状态持续刷新，计数器从新代际重新开始，`last_error`
    为空；
-4. 点 **Stop** 后 `running` 为 false，前台通知消失；
-5. 若测试真机性能，按 [`docs/PLATFORMS.md` §6](../PLATFORMS.md#6-性能基线与省电评估)
+6. 点 **Stop** 后 `running` 为 false，前台通知消失；
+7. 若测试真机性能，按 [`docs/PLATFORMS.md` §6](../PLATFORMS.md#6-性能基线与省电评估)
    记录硬件、核绑定、包长、Doze/充电状态。
 
 ## 4. 与 fwdstack 的边界

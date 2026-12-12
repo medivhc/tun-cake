@@ -42,6 +42,7 @@ If your environment blocks the wrapper distribution download, replace
 ```java
 Tuncake.start(fd, configJSON);
 Tuncake.rebuild(newFd);
+Tuncake.disconnect();   // demo smoke hook: model a lost VpnService fd
 Tuncake.stop();
 Tuncake.statusJSON();
 Tuncake.lastError();
@@ -71,6 +72,8 @@ emulator build with `ANDROID_TARGETS=android/arm64,android/amd64`.
 |---|---|
 | Start | `VpnService.prepare()` + `establish()`, then `Tuncake.start` |
 | Rebuild fd | `establish()` again, then `Tuncake.rebuild(newFd)` (old PFD closed after the new generation is attached) |
+| Disconnect | `Tuncake.disconnect()` + close the PFD, but keep the supervisor and foreground service alive; `running` stays true and `last_error` reports the outage |
+| Reconnect | `establish()` again, then `Tuncake.rebuild(newFd)` (or `start` if stopped); `last_error` clears and traffic resumes |
 | Traffic | Sends 2000 UDP datagrams to `10.8.0.1:9`; they enter the demo route and are shaped by the engine |
 | Stop | `Tuncake.stop()`, close the PFD, stop the foreground service |
 
@@ -81,9 +84,9 @@ engine snapshot as the Linux daemon.
 ## Real-device E2E smoke (issue #11 / P27)
 
 The acceptance critical path is **service start → tunnel attach → traffic
-forwarding → fd rebuild → clean stop**. `scripts/e2e-android.sh` drives the demo
-through exported smoke actions on `MainActivity`, so it does not depend on
-screen coordinates or `uiautomator`:
+forwarding → stream loss → reconnect → traffic forwarding → fd rebuild → clean
+stop**. `scripts/e2e-android.sh` drives the demo through exported smoke actions
+on `MainActivity`, so it does not depend on screen coordinates or `uiautomator`:
 
 ```bash
 export ANDROID_HOME=$HOME/Android/Sdk
@@ -101,19 +104,24 @@ started engine around fd=...                 # Tuncake.start returned
 tunnel ready ... running=true mtu=1500       # supervisor attached the VpnService fd
 traffic probe complete ... forwarded=true     # global packet counter increased
 smoke status {"running":true,...}             # statusJSON is readable
+disconnected engine running=true ...          # stream loss: supervisor alive, fd unusable
+traffic probe complete ... forwarded=false    # no packets cross the lost interface
+reconnected engine around fd=...              # new VpnService fd attached
+tunnel ready ... reconnect=true               # reconnected generation is running
+traffic probe complete ... forwarded=true     # traffic resumed after reconnect
 rebuilt engine around fd=...                 # fd generation replaced
 stopped engine running=false                 # clean shutdown
 ```
 
 Only the first VPN consent dialog is manual; Android ties the grant to the app
-and device. Use `--no-traffic`, `--no-rebuild`, `--no-stop` to shorten a run and
-`--auto-grant` for a best-effort `appops set <pkg> ACTIVATE_VPN allow`. Failure
-prints the last relevant logcat.
+and device. Use `--no-traffic`, `--no-reconnect`, `--no-rebuild`, `--no-stop` to
+shorten a run and `--auto-grant` for a best-effort
+`appops set <pkg> ACTIVATE_VPN allow`. Failure prints the last relevant logcat.
 
 The same critical path runs on the Linux host without a device:
 
 ```bash
-go test ./mobile/tuncake -run CriticalPath -v -count=1
+go test ./mobile/tuncake -run 'CriticalPath|Reconnect' -v -count=1
 go test ./tests/integration -run AndroidFD -v -count=1
 ```
 
@@ -131,14 +139,20 @@ fallback steps are in
 3. Press **Traffic**. `snapshot.global.packets` / `bytes` increase; optionally
    vary `rate_bits` in `TunCakeVpnService.CONFIG_JSON` and observe queue/drop
    counters at saturation.
-4. Press **Rebuild fd**. The status keeps reporting but counters restart at the
+4. Press **Disconnect**. `running` stays true, `last_error` is non-empty, and a
+   further **Traffic** run reports `forwarded=false`.
+5. Press **Reconnect**. `last_error` clears and **Traffic** reports
+   `forwarded=true` again.
+6. Press **Rebuild fd**. The status keeps reporting but counters restart at the
    new generation; no `last_error`. This is the lifecycle acceptance.
-5. Press **Stop**. `running` becomes false; the notification disappears.
+7. Press **Stop**. `running` becomes false; the notification disappears.
 
 The current CI covers android/arm64 Go build and test compilation. The
-real-device screenshot/log step requires a physical device; the repository
-runner used for P27 had no Android SDK/NDK or adb device, so the real-device
-result is still pending. See `docs/PLATFORMS.md` for the measurement matrix.
+real-device screenshot/log step requires a physical device; the runners used
+for P27/P29 had no Android SDK/NDK or adb device, so the real-device result is
+still pending. Host-side `CriticalPath`/`Reconnect` tests and the
+`GOOS=android` build/test compile pass. See `docs/PLATFORMS.md` for the
+measurement matrix.
 
 ## Notes
 

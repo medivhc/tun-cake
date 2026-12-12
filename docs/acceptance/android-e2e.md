@@ -1,10 +1,11 @@
-# Android VpnService E2E 验收（P27 / issue #11）
+# Android VpnService E2E 验收（P27 / P29 / issue #11）
 
-> 日期：2026-12-13 · 分支 `p27-android-e2e`
+> 日期：2026-12-13 · 分支 `p29-android-e2e`（P27 基线）
 > 关联：[Issue #11 W-31 Android 支持：VpnService fd 接入](https://github.com/medivhc/tun-cake/issues/11)
 >
-> 目标：把「VPN service 启动 → 隧道建立 → 流量转发」固定成可复现的真机
-> 冒烟，并说明当前执行环境为什么还不能给出真机 PASS。
+> 目标：把「VPN service 启动 → 隧道建立 → 流量转发 → 断流 → 重连」固定成
+> 可复现的真机冒烟，并说明当前执行环境为什么还不能给出真机 PASS。P27 先固定
+> 启动/转发/重建/停止，P29 补上断流与重连。
 
 ## 1. 关键路径与判据
 
@@ -17,12 +18,21 @@ UI 路径，不依赖 `uiautomator` 坐标点击：
 | tunnel attach | 同上 | `tunnel ready ... running=true mtu=1500` | supervisor 已接管 VpnService fd |
 | traffic forwarding | `SMOKE_TRAFFIC` / Traffic 按钮 | `traffic probe complete ... forwarded=true` | `snapshot.global.packets` 比发送前增长 |
 | status snapshot | `SMOKE_STATUS` | `smoke status {"running":true,...}` | 状态面板同源 JSON 可读 |
+| stream loss | `SMOKE_DISCONNECT` / Disconnect 按钮 | `disconnected engine running=true last_error=...` | supervisor 仍存活、当前 fd 失效；再次 Traffic 必须 `forwarded=false` |
+| reconnect | `SMOKE_RECONNECT` / Reconnect 按钮 | `reconnected engine around fd=...` + `tunnel ready ... reconnect=true` | 新 fd 接管，`last_error` 清空，Traffic 恢复 `forwarded=true` |
 | fd rebuild | `SMOKE_REBUILD` / Rebuild fd 按钮 | `rebuilt engine around fd=...` + `tunnel ready ... rebuild=true` | 新代际 fd 接管，配置不丢 |
 | clean stop | `SMOKE_STOP` / Stop 按钮 | `stopped engine running=false` | 前台服务停止、无残留错误 |
 
 traffic 证据里的 `packets=` 是 tun-cake `snapshot.global.packets`，即引擎从
 VpnService fd 读入并写回 TUN 的包数；`forwarded=true` 表示计数在探测窗口内
 确实增长。它验证的是 in-place qdisc 数据路径，不是公网转发。
+
+`running` 表示 **supervisor 仍存活**，不等于数据面可用。断流阶段
+`Tuncake.disconnect()` 会关闭当前 device、把存的 fd 置为无效；supervisor
+继续重试 Open，所以 `running:true` 且 `last_error` 非空。此时 Traffic 探针
+必须报告 `forwarded=false`；重连阶段由 `VpnService.establish()` 生成新 fd 并
+调用 `Tuncake.rebuild(newFd)`，新引擎建立后 `last_error` 清空、计数从新代际
+重新开始。
 
 ## 2. 前置条件
 
@@ -54,6 +64,7 @@ scripts/e2e-android.sh
 | `--skip-build` | 不构建，但要求 APK 已存在 |
 | `--traffic-timeout <s>` | 等待转发票数增长的超时（默认 60s） |
 | `--no-traffic` | 只验证启动/隧道，不验证转发 |
+| `--no-reconnect` | 跳过断流/重连阶段（默认执行） |
 | `--no-rebuild` | 跳过 fd 重建代际 |
 | `--no-stop` | 结束后保持 VPN 运行 |
 | `--auto-grant` | 先尝试 `appops set <pkg> ACTIVATE_VPN allow`；并非所有 ROM 有效 |
@@ -61,30 +72,58 @@ scripts/e2e-android.sh
 成功时最后一行形如：
 
 ```text
-e2e-android: PASS model=Pixel Android 14 sdk=34 traffic_packets=2000 ...
+e2e-android: PASS model=Pixel Android 14 sdk=34 traffic_packets=2000 \
+reconnect_traffic_packets=2000 ...
 ```
 
 任一步失败都会以非零退出，并打印最近的 `TunCakeVpnService` /
 `TunCakeDemo` logcat。首次授权仍未完成时，脚本会等待
 `started engine around fd=` 直到 `--timeout`。
 
-### 3.1 人工兜底
+### 3.1 断流与重连
+
+P29 在关键路径中增加两段可脚本化阶段：
+
+```text
+SMOKE_DISCONNECT -> disconnected engine running=true last_error=...
+                 -> SMOKE_TRAFFIC 必须 traffic probe complete ... forwarded=false
+SMOKE_RECONNECT  -> reconnected engine around fd=...
+                 -> tunnel ready ... reconnect=true
+                 -> SMOKE_TRAFFIC 必须 traffic probe complete ... forwarded=true
+```
+
+断流由 `TunCakeVpnService.ACTION_DISCONNECT` 触发：`Tuncake.disconnect()` 关闭
+当前 device、把 fd 置为无效，但保留 supervisor 和前台服务。脚本随后读取
+`SMOKE_STATUS`，要求 `"running":true`（supervisor 仍在重试），并发送一次
+Traffic；因为 fd 已失效，探针必须在 8 秒窗口后报告 `forwarded=false`。
+这证明断流不是“看起来断了但计数还在涨”。
+
+重连由 `ACTION_RECONNECT` 触发：`VpnService.establish()` 重新取得 fd，
+`Tuncake.rebuild(newFd)` 接管新代际。脚本等待 `reconnected engine around fd=`
+和 `tunnel ready ... reconnect=true`，再发送一次 Traffic 并要求
+`forwarded=true` 且 `packets>0`。最后仍执行 Rebuild fd 与 Stop，覆盖代际替换
+和干净退出。
+
+### 3.2 人工兜底
 
 若 ROM 禁止 `am start` 注入 action，或授权弹窗无法自动化：
 
 1. 手动打开 demo，点 **Start** 并授权；
 2. 点 **Traffic**，确认状态面板 `snapshot.global.packets` 增长；
-3. 点 **Rebuild fd**，确认 `last_error` 为空且计数从新代际开始；
-4. 点 **Stop**，确认 `running:false`、前台通知消失；
-5. 用 `adb logcat -s TunCakeVpnService TunCakeDemo` 和状态面板截图作为证据。
+3. 点 **Disconnect**，确认 `running:true`、`last_error` 非空；再点 **Traffic**，
+   确认计数不再增长（`forwarded=false`）；
+4. 点 **Reconnect**，确认 `last_error` 清空；再点 **Traffic**，确认计数恢复增长；
+5. 点 **Rebuild fd**，确认 `last_error` 为空且计数从新代际开始；
+6. 点 **Stop**，确认 `running:false`、前台通知消失；
+7. 用 `adb logcat -s TunCakeVpnService TunCakeDemo` 和状态面板截图作为证据。
 
 ## 4. 主机侧可复现检查（CI 可执行）
 
 没有设备时仍可在 Linux 主机复现同一条 Go 数据路径：
 
 ```bash
-# facade + session + engine + fd 后端的关键路径
-go test ./mobile/tuncake -run CriticalPath -v -count=1
+# facade + session + engine + fd 后端的关键路径 + 断流/重连
+go test ./mobile/tuncake -run 'CriticalPath|Reconnect' -v -count=1
 
 # OpenFD -> engine -> OpenFD 的最小帧回环
 go test ./tests/integration -run AndroidFD -v -count=1
@@ -95,8 +134,11 @@ GOOS=android GOARCH=arm64 CGO_ENABLED=0 go test -exec=true -count=1 ./...
 ```
 
 `TestServiceCriticalPath` 覆盖 start、statusJSON、包回环、计数增长和 stop；
-它使用 socketpair 代替 VpnService fd。这证明 Go 侧路径没有回归，但**不能
-替代**真实 `VpnService.establish()`、VPN 授权和内核 TUN 行为。
+`TestReconnectAfterStreamLoss` 覆盖断流后 supervisor 存活、`LastError` 暴露
+故障、`Rebuild(newFd)` 后恢复回环；`TestDisconnectReconnectLifecycle` 覆盖
+Stop → Start 的干净重连。它们使用 socketpair 代替 VpnService fd。这证明 Go
+侧路径没有回归，但**不能替代**真实 `VpnService.establish()`、VPN 授权和内核
+TUN 行为。
 
 ### 4.1 critical_path 覆盖矩阵
 
@@ -106,35 +148,61 @@ GOOS=android GOARCH=arm64 CGO_ENABLED=0 go test -exec=true -count=1 ./...
 | tunnel attach | 同一测试通过 `OpenFD` 接入 socketpair，校验 `tun`/`mtu` | `tunnel ready ... running=true mtu=1500` | `VpnService.establish()` 返回的真实 fd |
 | traffic forwarding | `TestServiceCriticalPath` 逐字节回环 + `snapshot.global.packets` 增长；`tests/integration.TestAndroidFDEngineSmoke` 覆盖 `OpenFD→engine→OpenFD` | `traffic probe complete ... forwarded=true packets=N` | 真实 TUN/驱动、路由、Doze/省电 |
 | status snapshot | `TestServiceCriticalPath` 解析与 UI 同源的 `StatusJSON` | `smoke status {"running":true,...}` | Android UI 线程与状态面板 |
+| stream loss | `TestReconnectAfterStreamLoss`：`Disconnect()` 后 `Running()==true`、`LastError()!=""`、状态不暴露失效 fd | `disconnected engine running=true`；再次 Traffic `forwarded=false` | 系统撤销 VPN、Doze/省电、真实 fd 失效时机 |
+| reconnect | `TestReconnectAfterStreamLoss`：`Rebuild(newFd)` 后 `LastError()==""` 并再次回环；`TestDisconnectReconnectLifecycle` 覆盖 Stop→Start | `reconnected engine around fd=...` + `reconnect=true` + `forwarded=true` | `VpnService.establish()` 时机、系统重连策略 |
 | fd rebuild | `mobile/tuncake.TestEngineForwardsAcrossRebuild`：新 fd 回环、旧代际关闭、`LastError` 清空 | `rebuilt engine around fd=...` + `rebuild=true` | Android 侧 fd 替换时机与系统生命周期 |
 | clean stop | `TestServiceCriticalPath`：`Stop` 后 `Running()==false`、`LastError()==""` | `stopped engine running=false` | 前台服务/通知清理 |
 
-结论：主机侧覆盖 **6 个阶段的 Go 数据路径**（其中 rebuild 由独立测试覆盖），
-真机脚本覆盖 **6 个阶段的 Android 集成**；只有真机脚本能证明授权、
-`VpnService.establish()`、真实 TUN/驱动和系统生命周期。当前设备环境缺失，
-所以不能把上表的主机 PASS 当作真机 PASS。
+结论：主机侧覆盖 **8 个阶段的 Go 数据路径**（其中 stream loss/reconnect 与
+rebuild 由独立测试覆盖），真机脚本覆盖 **8 个阶段的 Android 集成**；只有
+真机脚本能证明授权、`VpnService.establish()`、真实 TUN/驱动和系统生命周期。
+当前设备环境缺失，所以不能把上表的主机 PASS 当作真机 PASS。
 
 ## 5. 当前执行环境与阻塞点（2026-12-13）
 
-本次 `cl-w08` 执行环境没有 Android 工具链，也没有 adb 设备：
+本次 `cl-w13` 执行环境没有 Android 工具链，也没有 adb 设备或模拟器：
 
 ```text
 $ echo "$ANDROID_HOME" "$ANDROID_SDK_ROOT" "$ANDROID_NDK_HOME"
 (empty)
 $ command -v adb
 (not found)
+$ command -v emulator
+(not found)
 $ ls "$HOME/Android/Sdk"
 (not found)
 ```
 
-因此本轮只能完成：
+本轮实际执行并通过的主机侧命令：
 
-- 真机脚本与关键路径自动化补强（traffic / status / stop 断言、稳定日志）；
-- 主机侧等价 E2E 测试并通过；
-- 构建与验收文档、阻塞点说明。
+```text
+$ go test ./mobile/tuncake -run 'CriticalPath|Reconnect' -v -count=1
+--- PASS: TestServiceCriticalPath (0.01s)
+--- PASS: TestReconnectAfterStreamLoss (0.01s)
+--- PASS: TestDisconnectReconnectLifecycle (0.00s)
+
+$ go test ./tests/integration -run 'AndroidFD|Reconnect' -v -count=1
+--- PASS: TestAndroidFDEngineSmoke (0.01s)
+--- PASS: TestClientReconnect (0.00s)
+
+$ go test ./... -count=1
+ok  github.com/medivhc/tun-cake/...            （全部包通过）
+
+$ CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build ./...
+$ CGO_ENABLED=0 GOOS=android GOARCH=arm64 go vet ./...
+$ CGO_ENABLED=0 GOOS=android GOARCH=arm64 go test -exec=true -count=1 ./...
+（android/arm64 构建、vet 与测试编译全部通过；测试不能执行）
+```
+
+因此本轮完成的是：
+
+- 真机脚本与关键路径自动化补强（断流/重连阶段、负向 traffic 断言、稳定日志）；
+- Go facade/session 的断流与重连支持及主机侧等价 E2E 测试；
+- `GOOS=android GOARCH=arm64` 全量构建与测试编译、契约测试与文档同步。
 
 **未执行**：真实设备上的 VPN 授权、`VpnService.establish()`、隧道收发和
-真机 logcat/截图。故当前不能把 Android 记为真机 PASS。
+真机 logcat/截图；Android APK 也因缺少 SDK 未构建。故当前不能把 Android
+记为真机 PASS。
 
 解除阻塞需要：提供 Android SDK + NDK 与一台 arm64 设备/模拟器（或带
 self-hosted device 的 CI），然后执行 §3 并按下表回填 Evidence。
@@ -148,9 +216,9 @@ self-hosted device 的 CI），然后执行 §3 并按下表回填 Evidence。
 | 构建 | commit、AAR/APK 构建命令、Go 版本 |
 | VPN | 授权状态、Builder MTU、路由、是否 Doze |
 | 命令 | `scripts/e2e-android.sh ...`（含选项） |
-| 结果 | PASS/FAIL、`traffic_packets` |
-| 证据 | `started engine around fd=`、`tunnel ready`、`traffic probe complete`、`rebuilt engine around fd=`、`stopped engine running=false`、状态面板截图 |
-| 备注 | 重建后计数是否归零、是否复现授权弹窗 |
+| 结果 | PASS/FAIL、`traffic_packets`、`reconnect_traffic_packets` |
+| 证据 | `started engine around fd=`、`tunnel ready`、`traffic probe complete`、`disconnected engine running=true`、断流时 `forwarded=false`、`reconnected engine around fd=`、`tunnel ready ... reconnect=true`、重连后 `forwarded=true`、`rebuilt engine around fd=`、`stopped engine running=false`、状态面板截图 |
+| 备注 | 重建后计数是否归零、断流时 `last_error` 内容、是否复现授权弹窗 |
 
 ## 7. 排障
 
@@ -158,7 +226,9 @@ self-hosted device 的 CI），然后执行 §3 并按下表回填 Evidence。
 |---|---|
 | 脚本超时等 `started engine` | 是否已授予 VPN 权限；`adb logcat` 是否有 `establish returned null` / 其他 VPN 占用 |
 | `tunnel ready` 后 traffic 不增长 | Demo 是否路由 `10.8.0.0/24`；statusJSON 的 `last_error`；MTU 是否与 Builder 一致 |
-| `traffic probe complete forwarded=false` | engine 是否真的在读 fd；检查 `last_error`、`snapshot.tun_frames` 和 `--traffic-timeout` |
-| `am start` 注入 action 失败 | ROM 限制后台启动；改用 §3.1 手工步骤或 `--auto-grant` |
-| rebuild 后计数归零 | 预期行为：flow/计数器按 Engine 代际重置 |
+| `traffic probe complete forwarded=false` | 正常阶段：engine 是否真的在读 fd，检查 `last_error`、`snapshot.tun_frames` 和 `--traffic-timeout`；断流阶段出现 `forwarded=false` 才是预期 |
+| 断流后 `forwarded=true` | fd 没有被真正关闭或 supervisor 仍指向旧 device；检查 `Tuncake.disconnect()` 与 `pfd.close()` |
+| 重连后 `last_error` 不清空 | 检查 `Tuncake.rebuild(newFd)` 是否收到新 fd、`tunnel ready ... reconnect=true`；旧代际关闭错误不应覆盖新代际 |
+| `am start` 注入 action 失败 | ROM 限制后台启动；改用 §3.2 手工步骤或 `--auto-grant` |
+| rebuild 后计数归零 | 预期行为：flow/计数器按 Engine 代际重置；重连同样从新代际重新计数 |
 | 整机断网 | 示例只路由 `10.8.0.0/24`；生产默认路由必须先接 fwdstack 上游 |

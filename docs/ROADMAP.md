@@ -1,6 +1,6 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p27-android-e2e`（Android E2E 验收）
+> 更新：2026-12-13 · 当前迭代 `p29-android-e2e`（Android 连接 / 断流 / 重连 E2E）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -19,6 +19,7 @@
 | P25 契约与平台验收准备 | 平台矩阵/CI/build tag/OpenFD/Wintun/session 注入契约测试、Android 真机脚本与 Windows/Android Evidence runbook | 完成 |
 | P26 可观测性迭代 | 连接级 `connections` new/closed/abnormal 计数、`/metrics` 与 `status` 命名对齐、runtime JSONL 同步、契约与文档更新 | 完成 |
 | W-32 发布工程 | `make dist` 一键构建 Linux/macOS/Windows/Android 产物、版本统一到 1.3.0、产物启动/交叉校验与 CI 上传 | 完成 |
+| P27 Android E2E | VpnService 启动/隧道/转发/重建/停止脚本化，主机关键路径测试与 Evidence 模板 | 完成（真机待环境） |
 
 release：`1.3.0`（W-32 发布工程）统一版本并打包 `linux/amd64`、`linux/arm64`、
 `darwin/amd64`、`darwin/arm64`、`windows/amd64` 与 Android `arm64` AAR；
@@ -28,15 +29,21 @@ macOS 包目前仅验证 CLI/tunbench 可启动，TUN 数据面尚未支持。�
 P16 在 `p16-product-deepening` 完成用户视角验收；实测数字见
 [docs/acceptance/2026-12-12-p16.md](acceptance/2026-12-12-p16.md)。
 
-## 1.1 当前迭代：P27 Android E2E 验收
+## 1.1 当前迭代：P29 Android 连接 / 断流 / 重连 E2E
 
-对应 issue #11 的真机验收补强。目标是把「VPN service 启动 → 隧道建立 →
-流量转发」变成可复现脚本与证据，而不是只依赖人工点击。
+在 P27 的「启动 → 隧道 → 转发 → 重建 → 停止」基础上，对应 issue #11 补上
+连接生命周期中的断流与重连，目标是让 Android 侧的网络中断恢复也能脚本化
+复现，而不是只验证“第一次连上”。
 
-- [x] 主机关键路径 E2E：`TestServiceCriticalPath` 覆盖 start → fd 隧道 →
-  包回环 → `statusJSON` 计数增长 → stop。
-- [x] 真机脚本自动化 traffic/status/rebuild/stop，并固定 logcat 证据 token。
-- [x] 构建/验收文档与 Evidence 模板（`docs/acceptance/android-e2e.md`）。
+- [x] facade/session 断流模拟：`Tuncake.disconnect()` 关闭当前 device、失效
+  fd，supervisor 保持运行并暴露 `last_error`；`Tuncake.rebuild(newFd)` 恢复。
+- [x] 主机重连 E2E：`TestReconnectAfterStreamLoss` 覆盖断流 → 错误可见 →
+  新 fd 回环；`TestDisconnectReconnectLifecycle` 覆盖 Stop → Start。
+- [x] 真机脚本新增 Disconnect → Traffic(`forwarded=false`) → Reconnect →
+  Traffic(`forwarded=true`) 阶段，固定 `disconnected` / `reconnected` /
+  `reconnect=true` logcat token，并提供 `--no-reconnect`。
+- [x] 文档与 Evidence 模板同步（`docs/acceptance/android-e2e.md`、
+  `android/README.md`、`docs/PLATFORMS.md`）。
 - [ ] 真机执行并回填 Evidence；当前 runner 无 Android SDK/NDK 与 adb 设备，
   结论为“主机路径 PASS，真机待环境”。
 
