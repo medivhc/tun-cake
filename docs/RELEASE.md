@@ -1,6 +1,6 @@
 # Release and verification
 
-> Current release: **1.3.0** (W-32 publish engineering: unified versioning,
+> Current release: **0.2.0** (W-32 publish engineering: unified versioning,
 > `make dist`, Linux/macOS/Windows/Android artifacts and CI uploads).
 > Feature list and known limitations: [../CHANGELOG.md](../CHANGELOG.md).
 > 24-hour soak plan, leak triage and the release checklist:
@@ -8,7 +8,7 @@
 
 This page documents how tun-cake is versioned and packaged, records the
 clean-room verification performed for 1.0.0, the P10 acceptance run for 1.1.0,
-and the automated 1.2.0 release gate, and describes the 1.3.0 release-
+and the automated 1.2.0 release gate, and describes the 0.2.0 release-
 engineering cut that adds macOS/Windows/Android artifacts, `make dist` and CI
 uploads.
 
@@ -16,7 +16,7 @@ uploads.
 
 - Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   1.0.0 was the first production-oriented release; 1.1.0 merged W-15, P8 and
-  P9; 1.2.0 added P11–P13 and the W-16 one-click release gate; 1.3.0 unifies
+  P9; 1.2.0 added P11–P13 and the W-16 one-click release gate; 0.2.0 unifies
   the version string across the daemon, Android facade, example app and docs,
   and packages Linux, macOS, Windows and Android artifacts from one script.
 - The version lives in `cmd/tun-cake/main.go` (`var version`), with matching
@@ -264,13 +264,13 @@ test, tarball build) needs Go. `acceptance` now includes the `buffer` scenario
 (`shape rtt ecn buffer`) to cover P11 limit enforcement in addition to shaping,
 RTT-adaptive parameters and ECN.
 
-### 3.8 W-32 publish engineering (1.3.0)
+### 3.8 W-32 publish engineering (0.2.0)
 
-1.3.0 is the first cut produced by one command for every packaged platform:
+0.2.0 is the first cut produced by one command for every packaged platform:
 
 - The daemon version (`cmd/tun-cake/main.go`), the Android facade
   (`mobile/tuncake.Version`) and the example app
-  (`android/app/build.gradle.kts`) all report **1.3.0**; the checklist rejects
+  (`android/app/build.gradle.kts`) all report **0.2.0**; the checklist rejects
   drift.
 - `make dist` (wrapping `scripts/release.sh`) emits `linux/amd64`,
   `linux/arm64`, `darwin/amd64`, `darwin/arm64` and `windows/amd64` archives
@@ -285,7 +285,7 @@ RTT-adaptive parameters and ECN.
 - macOS packages are build/start verification only: there is no utun backend
   yet, so `tunio.Open` keeps returning `ErrUnsupported` on darwin.
 - Historical benchmark and acceptance numbers stay tied to the 1.2.0 package;
-  they are not re-measured by the 1.3.0 version bump.
+  they are not re-measured by the 0.2.0 version bump.
 
 ## 4. Problems found during clean-room testing (and fixes)
 
@@ -324,7 +324,7 @@ RTT-adaptive parameters and ECN.
    and keep the explicit `ErrUnsupported` TUN path. CI cross-compiles
    `darwin/arm64`; `make dist` checks both darwin archives.
 
-## 5. Known limitations in 1.3.0
+## 5. Known limitations in 0.2.0
 
 See `CHANGELOG.md` and [benchmarks.md §13.5](benchmarks.md#135-结论与残留).
 The important ones for operators:

@@ -27,7 +27,7 @@ import (
 
 // Version is the mobile facade version. Keep it in sync with the example app
 // (android/app/build.gradle.kts) and cmd/tun-cake.
-const Version = "1.3.0"
+const Version = "0.2.0"
 
 var (
 	// opMu serializes Start and Stop so a VpnService restart cannot race with

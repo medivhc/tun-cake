@@ -33,10 +33,10 @@ All notable changes to tun-cake are documented here. The format follows
   `android/README.md` / `docs/PLATFORMS.md` link to it. Real-device execution
   is still pending and is not reported as a device PASS.
 
-## [1.3.0] - 2026-12-13
+## [0.2.0] - 2026-12-13
 
 Release-engineering release for the P26 observability cut. It unifies every
-version reference on 1.3.0, turns the packager into a one-command `make dist`
+version reference on 0.2.0, turns the packager into a one-command `make dist`
 flow that produces Linux, macOS, Windows and Android artifacts, verifies that
 the locally runnable binaries start, and publishes the set from CI. It also
 folds in the P23-P26 platform/contract/observability work and the W-10 TUN
@@ -185,7 +185,7 @@ frame statistics landed since 1.2.0.
   `golang.org/x/net/ipv6` linked by `wireguard/tun` (which no longer links on
   current Go) and keep the explicit `ErrUnsupported` TUN path; CI cross-compiles
   `darwin/arm64` to keep this honest.
-- Version is now **1.3.0** across `cmd/tun-cake`, the Android facade
+- Version is now **0.2.0** across `cmd/tun-cake`, the Android facade
   (`mobile/tuncake`), the example app (`android/app/build.gradle.kts`),
   `README.md`, `docs/RELEASE.md`, the runbooks and the user manual. The
   1.2.0 package remains the historical baseline for the benchmark and
