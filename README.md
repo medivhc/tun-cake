@@ -11,7 +11,7 @@ and the process that creates the TUN interface.
 
 | Platform | Arch | Status | TUN backend | Build / entry point |
 |---|---|---|---|---|
-| Linux | amd64 / arm64 | GA (1.2.0) | `wireguard/tun` + `/dev/net/tun` | `go build ./cmd/tun-cake` |
+| Linux | amd64 / arm64 | GA (0.2.0) | `wireguard/tun` + `/dev/net/tun` | `go build ./cmd/tun-cake` |
 | Windows | amd64 | W-30 preview | Wintun session via `wintun.dll` | `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o bin/tun-cake.exe ./cmd/tun-cake` |
 | Android | arm64 | W-31 preview | `VpnService.establish()` fd + `tunio.OpenFD` | `scripts/build-android-aar.sh` then `(cd android && ./gradlew :app:assembleDebug)` |
 | Android | armv7 / x86 | unverified | same fd path | cross-compile only |
@@ -284,33 +284,39 @@ Reports are written to `dist/release-checklist-report.md` and
 
 ## Release
 
-The current release is **1.2.0**; see [CHANGELOG.md](CHANGELOG.md) for the
+The current release is **0.2.0**; see [CHANGELOG.md](CHANGELOG.md) for the
 feature list and known limitations, and
 [docs/RELEASE.md](docs/RELEASE.md) for the packaging and clean-room
-verification record. Build reproducible static tarballs with:
+verification record. Build reproducible Linux, Windows and Android artifacts
+with:
 
 ```bash
 scripts/release.sh
-# dist/tun-cake-1.2.0-linux-amd64.tar.gz
-# dist/tun-cake-1.2.0-linux-arm64.tar.gz
+# dist/tun-cake-0.2.0-linux-amd64.tar.gz
+# dist/tun-cake-0.2.0-linux-arm64.tar.gz
+# dist/tun-cake-0.2.0-windows-amd64.zip
+# dist/tun-cake-0.2.0-android-arm64.aar   (when ANDROID_HOME is set)
 # dist/SHA256SUMS, dist/release-manifest.txt
 ```
 
-Each tarball contains `bin/tun-cake`, `bin/tunbench`, `README.md`,
-`CHANGELOG.md`, the full `docs/` tree, example configs, and
+Linux tarballs and Windows zips contain `bin/tun-cake[.exe]`,
+`bin/tunbench[.exe]`, `README.md`, `CHANGELOG.md`, the full `docs/` tree,
+example configs, and
 `scripts/{e2e-tun,bench-tun,soak-tun,runbook-drill,release-checklist,user-acceptance}.sh`.
-The version is injected at build time
-(`-ldflags "-X main.version=..."`) and reported by `tun-cake -version` and the
-control-plane `/status`. Set `VERSION`, `TARGETS` or `OUT` to override the
-defaults. Release artifacts are not committed; the manifest records the commit,
-Go version and SHA-256 of every tarball.
+The Android artifact is the gomobile AAR consumed by the example app. The
+version is injected at build time (`-ldflags "-X main.version=..."`) and
+reported by `tun-cake -version` and the control-plane `/status`. Set `VERSION`,
+`TARGETS`, `ANDROID=auto|1|0` or `OUT` to override the defaults. Release
+artifacts are not committed; the manifest records the commit, Go version and
+SHA-256 of every artifact. CI (`.github/workflows/release.yml`) uploads the
+same set on `v*` tags and manual dispatch.
 
 Run the packaged acceptance and benchmark scripts without a Go toolchain:
 
 ```bash
 cd dist && sha256sum -c SHA256SUMS
-tar -xzf tun-cake-1.2.0-linux-amd64.tar.gz
-cd tun-cake-1.2.0-linux-amd64
+tar -xzf tun-cake-0.2.0-linux-amd64.tar.gz
+cd tun-cake-0.2.0-linux-amd64
 sudo install -m 0755 bin/tun-cake /usr/local/bin/tun-cake
 sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance
 sudo TUNCAKE_BIN=$PWD/bin/tun-cake TUNBENCH_BIN=$PWD/bin/tunbench \

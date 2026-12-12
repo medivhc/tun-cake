@@ -1,25 +1,30 @@
 # Release and verification
 
-> Current release: **1.2.0** (P11 GA hardening, P12 concurrent benchmarks,
-> P13 observability and the W-16 release gate).
+> Current release: **0.2.0** (W-15 release engineering: unified versioning,
+> Linux/Windows/Android artifacts and CI uploads).
 > Feature list and known limitations: [../CHANGELOG.md](../CHANGELOG.md).
 > 24-hour soak plan, leak triage and the release checklist:
 > [SOAK.md](SOAK.md).
 
 This page documents how tun-cake is versioned and packaged, records the
 clean-room verification performed for 1.0.0, the P10 acceptance run for 1.1.0,
-and the automated 1.2.0 release gate.
+and the automated 1.2.0 release gate, and describes the 0.2.0 release-
+engineering cut that adds Windows and Android artifacts plus CI uploads.
 
 ## 1. Versioning
 
 - Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   1.0.0 was the first production-oriented release; 1.1.0 merged W-15, P8 and
-  P9; 1.2.0 adds P11–P13 and the W-16 one-click release gate.
-- The version lives in `cmd/tun-cake/main.go` (`var version`) and can be
-  overridden at build time:
+  P9; 1.2.0 added P11–P13 and the W-16 one-click release gate; 0.2.0 unifies
+  the version string across the daemon, Android facade, example app and docs,
+  and packages Linux, Windows and Android artifacts from one script.
+- The version lives in `cmd/tun-cake/main.go` (`var version`), with matching
+  values in `mobile/tuncake` (`Version`) and
+  `android/app/build.gradle.kts` (`versionName`). It can be overridden at build
+  time:
 
   ```bash
-  go build -trimpath -ldflags "-X main.version=1.2.1" ./cmd/tun-cake
+  go build -trimpath -ldflags "-X main.version=0.2.1" ./cmd/tun-cake
   ```
 
 - `tun-cake -version` and the control-plane `status` report the injected value.
@@ -28,13 +33,17 @@ and the automated 1.2.0 release gate.
 
 ## 2. Release artifacts
 
-`scripts/release.sh` builds static, reproducible tarballs:
+`scripts/release.sh` builds static, reproducible Linux, Windows and Android
+artifacts:
 
 ```bash
-scripts/release.sh                          # linux/amd64 + linux/arm64
-VERSION=1.2.1 scripts/release.sh            # explicit version
-TARGETS="linux/amd64" scripts/release.sh    # one target
-OUT=/tmp/release scripts/release.sh         # alternate output directory
+scripts/release.sh                           # linux + windows + android (auto)
+VERSION=0.2.1 scripts/release.sh             # explicit version
+TARGETS="linux/amd64" scripts/release.sh     # one binary target
+ANDROID=1 scripts/release.sh                 # require the AAR (fail if no SDK)
+ANDROID=0 scripts/release.sh                 # skip the AAR
+ANDROID_TARGETS=android/arm64 scripts/release.sh
+OUT=/tmp/release scripts/release.sh          # alternate output directory
 ```
 
 Output in `dist/` (not committed):
@@ -42,15 +51,17 @@ Output in `dist/` (not committed):
 ```text
 tun-cake-<version>-linux-amd64.tar.gz
 tun-cake-<version>-linux-arm64.tar.gz
+tun-cake-<version>-windows-amd64.zip
+tun-cake-<version>-android-arm64.aar        # when ANDROID_HOME is available
 SHA256SUMS
 release-manifest.txt
 ```
 
-Each tarball contains:
+Linux tarballs and Windows zips contain:
 
 ```text
-bin/tun-cake             static daemon (-trimpath, CGO_ENABLED=0, stripped)
-bin/tunbench             one-way latency generator used by bench-tun.sh
+bin/tun-cake[.exe]       static daemon (-trimpath, CGO_ENABLED=0, stripped)
+bin/tunbench[.exe]       one-way latency generator used by bench-tun.sh
 README.md, CHANGELOG.md
 docs/                    full docs tree (manual, RUNBOOK, benchmarks, DESIGN)
 configs/                 example JSON config
@@ -62,6 +73,12 @@ scripts/release-checklist.sh automated pre-release checklist
 scripts/user-acceptance.sh user-story acceptance (call/fair/bloat) with report
 ```
 
+The Android artifact is the gomobile AAR built by
+`scripts/build-android-aar.sh`; it is packaged directly as
+`tun-cake-<version>-android-arm64.aar`. `ANDROID=auto` (the default) skips it
+with a warning when no Android SDK is configured, while `ANDROID=1` makes a
+missing SDK a release error (this is what CI uses).
+
 Verification:
 
 ```bash
@@ -71,8 +88,13 @@ cat release-manifest.txt
 ```
 
 `release-manifest.txt` records the version, source commit, Go version, build
-time, host and the size/SHA-256 of every tarball, so an artifact can be traced
-back to an exact commit without keeping the tarballs in git.
+time, host and the size/SHA-256 of every artifact, so an artifact can be
+traced back to an exact commit without keeping binaries in git.
+
+`.github/workflows/release.yml` runs the same packager on `v*` tags and manual
+dispatch, builds the AAR with the runner's Android SDK/NDK, and uploads all
+artifacts plus `SHA256SUMS`/`release-manifest.txt` via
+`actions/upload-artifact`.
 
 ## 3. Clean-room verification (1.0.0, 2026-12-12)
 
@@ -228,6 +250,23 @@ test, tarball build) needs Go. `acceptance` now includes the `buffer` scenario
 (`shape rtt ecn buffer`) to cover P11 limit enforcement in addition to shaping,
 RTT-adaptive parameters and ECN.
 
+### 3.8 W-15 release engineering (0.2.0)
+
+0.2.0 is the first cut produced by one packager for every supported platform:
+
+- The daemon version (`cmd/tun-cake/main.go`), the Android facade
+  (`mobile/tuncake.Version`) and the example app
+  (`android/app/build.gradle.kts`) all report **0.2.0**; the checklist rejects
+  drift.
+- `scripts/release.sh` emits `linux/amd64`, `linux/arm64` and
+  `windows/amd64` archives plus an Android `arm64` AAR, and writes one
+  `SHA256SUMS`/`release-manifest.txt` over the whole set.
+- `.github/workflows/release.yml` builds and uploads the same artifacts on
+  `v*` tags or manual dispatch, so the release can be downloaded without a
+  local Go/Android toolchain.
+- Historical benchmark and acceptance numbers stay tied to the 1.2.0 package;
+  they are not re-measured by the 0.2.0 version bump.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to
@@ -259,7 +298,7 @@ RTT-adaptive parameters and ECN.
    report, documented in `docs/acceptance/`, and ships the script in the
    tarball.
 
-## 5. Known limitations in 1.2.0
+## 5. Known limitations in 0.2.0
 
 See `CHANGELOG.md` and [benchmarks.md §13.5](benchmarks.md#135-结论与残留).
 The important ones for operators:

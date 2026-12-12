@@ -195,7 +195,15 @@ check_version() {
       return 1
     }
   done
-  echo "version=$VERSION main.go/CHANGELOG/README/RELEASE/manual agree"
+  grep -q "^const Version = \"$VERSION\"" "$ROOT/mobile/tuncake/tuncake.go" || {
+    echo "mobile/tuncake Version != $VERSION"
+    return 1
+  }
+  grep -q "versionName = \"$VERSION\"" "$ROOT/android/app/build.gradle.kts" || {
+    echo "android versionName != $VERSION"
+    return 1
+  }
+  echo "version=$VERSION main.go/mobile/android/CHANGELOG/README/RELEASE/manual agree"
 }
 
 check_shell_syntax() {
@@ -297,7 +305,24 @@ scripts/user-acceptance.sh"
     echo "packaged -version '$got' != '$VERSION'"
     return 1
   }
-  echo "built $(cd "$out" && ls -1 tun-cake-*.tar.gz | tr '\n' ' ')"
+
+  # Windows artifacts are zip archives with .exe binaries.
+  local winzip="$out/tun-cake-$VERSION-windows-amd64.zip"
+  [ -f "$winzip" ] || { echo "missing $winzip"; return 1; }
+  command -v unzip >/dev/null 2>&1 || {
+    echo "unzip is required to verify the Windows artifact"
+    return 1
+  }
+  local wlist="$WORK/zip-list.txt"
+  unzip -Z1 "$winzip" >"$wlist" || return 1
+  for f in bin/tun-cake.exe bin/tunbench.exe README.md CHANGELOG.md; do
+    grep -qx "tun-cake-$VERSION-windows-amd64/$f" "$wlist" || {
+      echo "Windows zip is missing $f"
+      return 1
+    }
+  done
+
+  echo "built $(cd "$out" && ls -1 tun-cake-*.tar.gz tun-cake-*.zip | tr '\n' ' ')"
   echo "SHA256SUMS ok, manifest version=$VERSION commit=$commit, packaged -version=$got"
 }
 

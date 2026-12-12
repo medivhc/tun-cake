@@ -1,0 +1,65 @@
+name: release-artifacts
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: package linux/windows/android
+    runs-on: ubuntu-latest
+    env:
+      ANDROID: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # gomobile bind needs a JDK for the generated Java glue.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # The hosted Ubuntu image ships the Android SDK and several NDK
+      # versions. Fail early with a clear message instead of letting the
+      # packager fail halfway through a tagged release.
+      - name: Verify Android SDK/NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          [ -n "$sdk" ] || { echo "Android SDK not found (ANDROID_HOME)"; exit 1; }
+          echo "ANDROID_HOME=$sdk"
+          ls "$sdk/ndk" >/dev/null 2>&1 || {
+            echo "Android NDK not found under $sdk/ndk"
+            exit 1
+          }
+          ls -1 "$sdk/ndk" | tail -n 5
+
+      - name: Build release artifacts
+        run: scripts/release.sh
+
+      - name: Show release manifest
+        run: cat dist/release-manifest.txt
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: tun-cake-${{ github.ref_name }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.aar
+            dist/SHA256SUMS
+            dist/release-manifest.txt
+          if-no-files-found: error
+          retention-days: 30

@@ -15,7 +15,7 @@ import (
 func TestPlatformMatrixContract(t *testing.T) {
 	readme := readContractText(t, "README.md")
 	for _, want := range []string{
-		"| Linux | amd64 / arm64 | GA (1.2.0) |",
+		"| Linux | amd64 / arm64 | GA (0.2.0) |",
 		"| Windows | amd64 | W-30 preview |",
 		"| Android | arm64 | W-31 preview |",
 		"| Other | — | unsupported |",
@@ -29,7 +29,7 @@ func TestPlatformMatrixContract(t *testing.T) {
 
 	platforms := readContractText(t, filepath.Join("docs", "PLATFORMS.md"))
 	for _, want := range []string{
-		"| Linux | amd64 / arm64 | GA（1.2.0） |",
+		"| Linux | amd64 / arm64 | GA（0.2.0） |",
 		"| Windows | amd64 | W-30 预览",
 		"| Android | arm64 | W-31 预览",
 		"| 其他 | — | 不支持 |",
@@ -68,6 +68,62 @@ func TestPlatformCIContract(t *testing.T) {
 	} {
 		if !strings.Contains(android, want) {
 			t.Errorf(".github/workflows/android.yml is missing %q", want)
+		}
+	}
+}
+
+// TestReleaseArtifactsContract pins the W-15 release surface: one packager for
+// Linux, Windows and Android, a checklist that rejects version drift, and a CI
+// job that uploads the artifacts.
+func TestReleaseArtifactsContract(t *testing.T) {
+	release := readContractText(t, filepath.Join("scripts", "release.sh"))
+	for _, want := range []string{
+		"windows/amd64",
+		"tun-cake$ext",
+		".zip",
+		"build-android-aar.sh",
+		".aar",
+		"SHA256SUMS",
+		"release-manifest.txt",
+	} {
+		if !strings.Contains(release, want) {
+			t.Errorf("scripts/release.sh is missing %q", want)
+		}
+	}
+
+	checklist := readContractText(t, filepath.Join("scripts", "release-checklist.sh"))
+	for _, want := range []string{
+		"mobile/tuncake/tuncake.go",
+		"android/app/build.gradle.kts",
+		"windows-amd64.zip",
+		"tun-cake.exe",
+	} {
+		if !strings.Contains(checklist, want) {
+			t.Errorf("scripts/release-checklist.sh is missing %q", want)
+		}
+	}
+
+	workflow := readContractText(t, filepath.Join(".github", "workflows", "release.yml"))
+	for _, want := range []string{
+		"scripts/release.sh",
+		"actions/upload-artifact",
+		"dist/*.zip",
+		"dist/*.aar",
+		"release-manifest.txt",
+	} {
+		if !strings.Contains(workflow, want) {
+			t.Errorf(".github/workflows/release.yml is missing %q", want)
+		}
+	}
+
+	doc := readContractText(t, filepath.Join("docs", "RELEASE.md"))
+	for _, want := range []string{
+		"tun-cake-<version>-windows-amd64.zip",
+		"tun-cake-<version>-android-arm64.aar",
+		".github/workflows/release.yml",
+	} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("docs/RELEASE.md is missing %q", want)
 		}
 	}
 }

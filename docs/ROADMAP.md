@@ -18,7 +18,8 @@
 | P23 跨平台验收 | README/PLATFORMS 平台矩阵与构建路径复核、Wintun/Android fd 冒烟测试 | 完成 |
 | P25 契约与平台验收准备 | 平台矩阵/CI/build tag/OpenFD/Wintun/session 注入契约测试、Android 真机脚本与 Windows/Android Evidence runbook | 完成 |
 
-release：`1.2.0`（W-16）已打包并验证 `linux/amd64`、`linux/arm64`。
+release：`0.2.0`（W-15 发布工程）统一版本并打包 `linux/amd64`、`linux/arm64`、
+`windows/amd64` 与 Android `arm64` AAR；历史基准/验收数字仍以 `1.2.0` 包为准。
 
 P16 在 `p16-product-deepening` 完成用户视角验收；实测数字见
 [docs/acceptance/2026-12-12-p16.md](acceptance/2026-12-12-p16.md)。

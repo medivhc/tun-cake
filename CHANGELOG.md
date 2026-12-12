@@ -6,9 +6,31 @@ All notable changes to tun-cake are documented here. The format follows
 
 ## [Unreleased]
 
-Post-1.2.0 documentation and contract hardening.
+Nothing yet.
+
+## [0.2.0] - 2026-12-13
+
+Release-engineering and platform-contract release. It unifies every version
+reference on 0.2.0, extends the release packager to Linux, Windows and Android
+artifacts, and publishes the artifacts from CI. It also folds in the P23/P24
+platform work, P25 contract hardening and the W-10 TUN frame statistics landed
+since 1.2.0.
 
 ### Added
+
+- **W-15 release engineering**: `scripts/release.sh` now builds Linux
+  `tar.gz`, Windows `zip` (`.exe` binaries) and an Android `arm64` AAR in one
+  run, records every artifact in `SHA256SUMS`/`release-manifest.txt`, and
+  supports `ANDROID=auto|1|0` plus `ANDROID_TARGETS`. `.github/workflows/release.yml`
+  builds the full set on tags (`v*`) or manual dispatch and uploads it with
+  `actions/upload-artifact`.
+- **W-10 TUN frame statistics**: the Linux, fd (Android) and Wintun backends
+  now keep lock-free rx/tx packet, byte and error counters (`tunio.FrameStats`,
+  `StatsDevice`); `engine.Runner` attaches them to every published snapshot as
+  `tun_frames`, and `/status` plus `/metrics`
+  (`tun_cake_tun_{rx,tx}_{packets,bytes,errors}_total`) expose them without
+  entering the data path. Counters are cumulative per device and reset when a
+  session rebuild creates a new device.
 
 - **W-10 TUN frame statistics**: the Linux, fd (Android) and Wintun backends
   now keep lock-free rx/tx packet, byte and error counters (`tunio.FrameStats`,
@@ -120,6 +142,20 @@ Post-1.2.0 documentation and contract hardening.
   seeds a newly active flow with one host-scaled DRR quantum (design §5.4)
   instead of zero, so it remains sparse for its initial burst instead of being
   promoted to bulk on the first dequeue.
+
+### Changed
+
+- Version is now **0.2.0** across `cmd/tun-cake`, the Android facade
+  (`mobile/tuncake`), the example app (`android/app/build.gradle.kts`),
+  `README.md`, `docs/RELEASE.md`, the runbooks and the user manual. The
+  1.2.0 package remains the historical baseline for the benchmark and
+  acceptance numbers.
+- `scripts/release.sh` defaults to `linux/amd64 linux/arm64 windows/amd64`
+  plus an Android AAR when the SDK is available. Windows artifacts are zip
+  archives with `.exe` binaries; `SHA256SUMS` now covers tarballs, zips and
+  the AAR.
+- The default release documentation now lists the Linux, Windows and Android
+  outputs and the CI artifact workflow instead of Linux-only tarballs.
 
 ### Fixed
 

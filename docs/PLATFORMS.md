@@ -6,7 +6,7 @@
 
 | 平台 | 架构 | 状态 | TUN 后端 |
 |---|---|---|---|
-| Linux | amd64 / arm64 | GA（1.2.0） | `wireguard/tun` + `/dev/net/tun` |
+| Linux | amd64 / arm64 | GA（0.2.0） | `wireguard/tun` + `/dev/net/tun` |
 | Android | arm64 | W-31 预览（P23 验收） | `VpnService.establish()` fd + `tunio.OpenFD` |
 | Android | armv7 / x86 | 未验证 | 同上，需自行交叉编译 |
 | Windows | amd64 | W-30 预览（P23 验收） | Wintun（`wintun.dll` 会话） |

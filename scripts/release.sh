@@ -2,18 +2,24 @@
 # Build reproducible release artifacts for tun-cake.
 #
 # Output (dist/ by default):
-#   tun-cake-<version>-<os>-<arch>.tar.gz
+#   tun-cake-<version>-<os>-<arch>.tar.gz      Linux
+#   tun-cake-<version>-<os>-<arch>.zip        Windows
+#   tun-cake-<version>-android-<arch>.aar     Android (optional)
 #   SHA256SUMS
 #   release-manifest.txt
 #
-# Each tarball contains the static daemon and tunbench binaries, README/
-# CHANGELOG, the full docs tree, example configs, and the operator scripts
-# (acceptance, benchmark, soak, RUNBOOK drill and release checklist).
+# Each Linux tarball / Windows zip contains the static daemon and tunbench
+# binaries, README/CHANGELOG, the full docs tree, example configs, and the
+# operator scripts (acceptance, benchmark, soak, RUNBOOK drill and release
+# checklist). The Android artifact is the gomobile AAR consumed by
+# android/app.
 #
 # Usage:
-#   scripts/release.sh                       # build linux/amd64 + linux/arm64
-#   VERSION=1.0.1 scripts/release.sh         # explicit version
-#   TARGETS="linux/amd64" scripts/release.sh # one target
+#   scripts/release.sh                       # linux + windows + android (auto)
+#   VERSION=0.2.1 scripts/release.sh         # explicit version
+#   TARGETS="linux/amd64" scripts/release.sh # one binary target
+#   ANDROID=0 scripts/release.sh             # skip the Android AAR
+#   ANDROID=1 scripts/release.sh             # require the AAR (fail without SDK)
 #   OUT=/tmp/release scripts/release.sh      # alternate output directory
 #
 # The version defaults to the `var version` in cmd/tun-cake/main.go. Release
@@ -44,14 +50,21 @@ if [ -n "$(git -C "$ROOT" status --porcelain 2>/dev/null || true)" ]; then
 fi
 GO_VERSION=$("$GO" version | awk '{print $3}')
 
-TARGETS=${TARGETS:-"linux/amd64 linux/arm64"}
+TARGETS=${TARGETS:-"linux/amd64 linux/arm64 windows/amd64"}
+ANDROID=${ANDROID:-auto}
+ANDROID_TARGETS=${ANDROID_TARGETS:-android/arm64}
+case "$ANDROID" in
+  auto|1|0) ;;
+  *) die "ANDROID must be auto, 1 or 0 (got '$ANDROID')" ;;
+esac
+
 OUT=${OUT:-"$ROOT/dist"}
 STAGE="$OUT/stage"
 rm -rf "$STAGE"
 mkdir -p "$STAGE" "$OUT"
 
-# Shared payload for every target. Ship the full docs tree so the README's
-# RUNBOOK/benchmark links resolve inside the tarball.
+# Shared payload for every binary target. Ship the full docs tree so the
+# README's RUNBOOK/benchmark links resolve inside the archive.
 mkdir -p "$STAGE/share/docs" "$STAGE/share/configs" "$STAGE/share/scripts"
 cp "$ROOT/README.md" "$ROOT/CHANGELOG.md" "$STAGE/share/"
 cp -r "$ROOT/docs/." "$STAGE/share/docs/"
@@ -61,7 +74,7 @@ cp "$ROOT/scripts/e2e-tun.sh" "$ROOT/scripts/bench-tun.sh" \
   "$ROOT/scripts/release-checklist.sh" "$ROOT/scripts/user-acceptance.sh" \
   "$STAGE/share/scripts/"
 
-TARBALLS=()
+ARTIFACTS=()
 for target in $TARGETS; do
   os=${target%/*}
   arch=${target#*/}
@@ -70,15 +83,19 @@ for target in $TARGETS; do
 
   name="tun-cake-$VERSION-$os-$arch"
   dir="$STAGE/$name"
+  ext=""
+  if [ "$os" = "windows" ]; then
+    ext=".exe"
+  fi
   log "building $name"
   mkdir -p "$dir/bin"
   (
     cd "$ROOT"
     CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" "$GO" build \
       -trimpath -ldflags "-s -w -X main.version=$VERSION" \
-      -o "$dir/bin/tun-cake" ./cmd/tun-cake
+      -o "$dir/bin/tun-cake$ext" ./cmd/tun-cake
     CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" "$GO" build \
-      -trimpath -ldflags "-s -w" -o "$dir/bin/tunbench" ./scripts/tunbench
+      -trimpath -ldflags "-s -w" -o "$dir/bin/tunbench$ext" ./scripts/tunbench
   )
   cp -r "$STAGE/share/." "$dir/"
 
@@ -88,15 +105,46 @@ for target in $TARGETS; do
     [ "$got" = "$VERSION" ] || die "$name -version = '$got', want '$VERSION'"
   fi
 
-  tar -C "$STAGE" -czf "$OUT/$name.tar.gz" "$name"
-  TARBALLS+=("$OUT/$name.tar.gz")
-  log "  $(stat -c %s "$OUT/$name.tar.gz") bytes"
+  if [ "$os" = "windows" ]; then
+    command -v zip >/dev/null 2>&1 || die "zip is required for Windows artifacts"
+    (cd "$STAGE" && zip -qr "$OUT/$name.zip" "$name")
+    ARTIFACTS+=("$OUT/$name.zip")
+    log "  $(stat -c %s "$OUT/$name.zip") bytes"
+  else
+    tar -C "$STAGE" -czf "$OUT/$name.tar.gz" "$name"
+    ARTIFACTS+=("$OUT/$name.tar.gz")
+    log "  $(stat -c %s "$OUT/$name.tar.gz") bytes"
+  fi
 done
+
+# Android is optional locally: auto skips with a warning when no SDK is
+# configured, while ANDROID=1 (used by CI) turns that into a release error.
+if [ "$ANDROID" != "0" ]; then
+  SDK=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
+  if [ -z "$SDK" ]; then
+    if [ "$ANDROID" = "1" ]; then
+      die "android: ANDROID_HOME/ANDROID_SDK_ROOT is not set (use ANDROID=0 to skip)"
+    fi
+    log "android: skipped (no Android SDK; set ANDROID=1 to require, ANDROID=0 to silence)"
+  else
+    suffix=$(printf '%s' "$ANDROID_TARGETS" | tr ',/' '--')
+    aar="$OUT/tun-cake-$VERSION-$suffix.aar"
+    log "building android AAR ($ANDROID_TARGETS)"
+    ( cd "$ROOT" && ANDROID_HOME="$SDK" ANDROID_TARGETS="$ANDROID_TARGETS" \
+        ./scripts/build-android-aar.sh )
+    [ -f "$ROOT/android/app/libs/tuncake.aar" ] || die "android: missing built AAR"
+    cp "$ROOT/android/app/libs/tuncake.aar" "$aar"
+    ARTIFACTS+=("$aar")
+    log "  $(stat -c %s "$aar") bytes"
+  fi
+fi
 
 # SHA256SUMS is relative to dist/ so users can run `sha256sum -c` in place.
 (
   cd "$OUT"
-  sha256sum ./*.tar.gz >SHA256SUMS
+  for a in "${ARTIFACTS[@]}"; do
+    sha256sum "$(basename "$a")"
+  done >SHA256SUMS
 )
 
 # Human- and machine-readable manifest. Every entry is `key=value`.
@@ -107,11 +155,11 @@ done
   echo "go=$GO_VERSION"
   echo "built_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "host=$(uname -srm)"
-  for tb in "${TARBALLS[@]}"; do
-    base=$(basename "$tb" .tar.gz)
-    echo "artifact=$base.tar.gz"
-    echo "artifact_bytes=$(stat -c %s "$tb")"
-    echo "artifact_sha256=$(sha256sum "$tb" | awk '{print $1}')"
+  for a in "${ARTIFACTS[@]}"; do
+    base=$(basename "$a")
+    echo "artifact=$base"
+    echo "artifact_bytes=$(stat -c %s "$a")"
+    echo "artifact_sha256=$(sha256sum "$a" | awk '{print $1}')"
   done
 } >"$OUT/release-manifest.txt"
 
@@ -119,8 +167,8 @@ rm -rf "$STAGE"
 
 log "version $VERSION (commit $COMMIT$DIRTY)"
 log "artifacts in $OUT:"
-for tb in "${TARBALLS[@]}"; do
-  log "  $(basename "$tb")"
+for a in "${ARTIFACTS[@]}"; do
+  log "  $(basename "$a")"
 done
 log "  SHA256SUMS"
 log "  release-manifest.txt"

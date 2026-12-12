@@ -6,7 +6,7 @@
 [parameters.md](parameters.md)，告警阈值与决策树见
 [../RUNBOOK.md](../RUNBOOK.md)。
 
-> 版本：与 `main` 1.2.0 + P13 指标 + P14 指标契约同步。
+> 版本：与 `main` 0.2.0 + P13 指标 + P14 指标契约 + W-10 TUN 帧统计同步。
 > 指标族名、类型、必需标签由
 > [`tests/contract/metrics_contract_test.go`](../../tests/contract/metrics_contract_test.go)
 > 固定；trace 事件名由 `internal/trace/kit.go` 的常量和
