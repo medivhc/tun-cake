@@ -1,7 +1,7 @@
 # 快速上手（Quickstart）
 
 > 目标：5 分钟内完成「构建 → 校验配置 → 真实 TUN 冒烟 → 观察指标」。
-> 适用版本：`1.3.0`。生产部署前请继续读
+> 适用版本：`1.3.0`（`main` 另含未发版的 P27 Android E2E 文档）。生产部署前请继续读
 > [deployment.md](deployment.md) 与 [../RUNBOOK.md](../RUNBOOK.md) 的已知限制。
 
 ## 0. 前提
@@ -13,6 +13,14 @@
 | 构建 | Go 1.23.1+（与 `go.mod` 一致） |
 | 冒烟脚本 | `iproute2`、Python 3、root |
 | 可选 | `iperf3`（自测吞吐）、`jq`（查看 JSON） |
+
+> 本节是 **Linux TUN** 路径。Windows/wintun 与 Android VpnService 是
+> preview，不走手工 `ip tuntap` 流程：Windows 用管理员 PowerShell +
+> `wintun.dll`（`scripts/e2e-windows.ps1`），Android 用
+> `scripts/build-android-aar.sh` + `scripts/e2e-android.sh`。真机判据、
+> critical_path 主机覆盖和 Evidence 模板见
+> [platform-acceptance.md](../acceptance/platform-acceptance.md) 与
+> [android-e2e.md](../acceptance/android-e2e.md)。
 
 当前仍是 MVP：**单个 Engine goroutine、单方向优先、TUN 读入后再写回同一个
 TUN**。它是数据面 bring-up/联调形态，不是完整的转发网关；不要把生产流量直接
@@ -55,10 +63,11 @@ tun-cake -version          # 1.3.0
 应看到类似输出：
 
 ```text
-tun-cake configuration: tun=tun-cake0 mtu=0 rate=100000000bit/s flow=triple tin=besteffort interval=100ms target=5ms ecn=true wash=false fwmark=0x0 priority=0 overhead=0 mpu=0 atm=none ackfilter=none memlimit=0 limit=10240 batch=64 ingress_queue=1024 seed=0 stats_interval=1s conn_timeout=30s
+tun-cake configuration: tun=tun-cake0 mtu=0 rate=100000000bit/s flow=triple tin=besteffort interval=100ms target=5ms rtt_auto=false ecn=true wash=false fwmark=0x0 priority=0 overhead=0 mpu=0 atm=none ackfilter=none memlimit=0 limit=10240 batch=64 ingress_queue=1024 seed=0 stats_interval=1s conn_timeout=30s
 internal rate: 12500000 B/s (MIN_RATE clamped at 64 B/s)
 control socket: ./out/tun-cake.sock
 metrics listen:
+runtime export:
 ```
 
 要点：
@@ -208,3 +217,6 @@ sudo ip link del tun-cake0
 - 参数单位、默认值与实现状态：[parameters.md](parameters.md)
 - 指标、告警与故障排查：[observability.md](observability.md)、[../RUNBOOK.md](../RUNBOOK.md)
 - 合成流量基准与基线数字：[../benchmarks.md](../benchmarks.md)
+- Windows/Android 平台验收与 critical_path 覆盖：
+  [platform-acceptance.md](../acceptance/platform-acceptance.md)、
+  [android-e2e.md](../acceptance/android-e2e.md)

@@ -98,6 +98,22 @@ GOOS=android GOARCH=arm64 CGO_ENABLED=0 go test -exec=true -count=1 ./...
 它使用 socketpair 代替 VpnService fd。这证明 Go 侧路径没有回归，但**不能
 替代**真实 `VpnService.establish()`、VPN 授权和内核 TUN 行为。
 
+### 4.1 critical_path 覆盖矩阵
+
+| 关键路径阶段 | 主机侧测试（CI 可执行） | 真机脚本断言 | 主机侧未覆盖 |
+|---|---|---|---|
+| service start | `mobile/tuncake.TestServiceCriticalPath`：`Start` 后 `Running` 为真、`StatusJSON.running=true` | `started engine around fd=...` | 系统 VPN 授权弹窗、前台服务/通知 |
+| tunnel attach | 同一测试通过 `OpenFD` 接入 socketpair，校验 `tun`/`mtu` | `tunnel ready ... running=true mtu=1500` | `VpnService.establish()` 返回的真实 fd |
+| traffic forwarding | `TestServiceCriticalPath` 逐字节回环 + `snapshot.global.packets` 增长；`tests/integration.TestAndroidFDEngineSmoke` 覆盖 `OpenFD→engine→OpenFD` | `traffic probe complete ... forwarded=true packets=N` | 真实 TUN/驱动、路由、Doze/省电 |
+| status snapshot | `TestServiceCriticalPath` 解析与 UI 同源的 `StatusJSON` | `smoke status {"running":true,...}` | Android UI 线程与状态面板 |
+| fd rebuild | `mobile/tuncake.TestEngineForwardsAcrossRebuild`：新 fd 回环、旧代际关闭、`LastError` 清空 | `rebuilt engine around fd=...` + `rebuild=true` | Android 侧 fd 替换时机与系统生命周期 |
+| clean stop | `TestServiceCriticalPath`：`Stop` 后 `Running()==false`、`LastError()==""` | `stopped engine running=false` | 前台服务/通知清理 |
+
+结论：主机侧覆盖 **6 个阶段的 Go 数据路径**（其中 rebuild 由独立测试覆盖），
+真机脚本覆盖 **6 个阶段的 Android 集成**；只有真机脚本能证明授权、
+`VpnService.establish()`、真实 TUN/驱动和系统生命周期。当前设备环境缺失，
+所以不能把上表的主机 PASS 当作真机 PASS。
+
 ## 5. 当前执行环境与阻塞点（2026-12-13）
 
 本次 `cl-w08` 执行环境没有 Android 工具链，也没有 adb 设备：

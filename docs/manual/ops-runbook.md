@@ -1,6 +1,6 @@
 # 运维 Runbook：TUN 权限、缓冲与 AQM 调参
 
-> 适用版本：`1.3.0`（P11 `limit` 强制执行、P13 指标、P17 RTT/ACK 记账、W-10 TUN 帧统计）。
+> 适用版本：`1.3.0`（P11 `limit` 强制执行、P13 指标、P17 RTT/ACK 记账、W-10 TUN 帧统计；`main` 另含未发版的 P27 Android E2E 文档）。
 > 面向：首次上线、值班排障、容量调参。
 >
 > 本文只覆盖三类高频问题：**TUN 打不开/权限**、**缓冲与丢包归因**、
@@ -344,6 +344,24 @@ AQM 实际关闭，丢包只能来自 `buffer`；e2e 的 `buffer` 场景就是�
    期望最后一行：
    `e2e-tun: PASS [acceptance]: all scenarios (shape rtt ecn buffer) succeeded`。
 
+### 4.1 平台差异（Linux / Windows / Android）
+
+`scripts/e2e-tun.sh` 只适用于 **Linux**：它依赖 `ip netns`、`/dev/net/tun`
+和 root。其他平台不要套用本节的 netns 命令：
+
+| 平台 | 验收入口 | 说明 |
+|---|---|---|
+| Windows/wintun | `scripts/e2e-windows.ps1`（管理员 PowerShell） | 需要同架构 `wintun.dll`；断言 `tun_cake_packets_total` 增长 |
+| Android/VpnService | `scripts/e2e-android.sh`（adb 设备） | 首次 VPN 授权是人工步骤；其余 Start/Traffic/Rebuild/Stop 由脚本驱动 |
+| Linux | `scripts/e2e-tun.sh acceptance` | 本手册 §1–§4 的默认路径 |
+
+Android 的 critical_path 在当前无 SDK/NDK/adb 的执行环境中**主机侧 PASS、
+真机 BLOCKED**；主机侧由 `TestServiceCriticalPath`、
+`TestEngineForwardsAcrossRebuild`、`TestAndroidFDEngineSmoke` 覆盖，
+覆盖矩阵和证据模板见 [android-e2e.md](../acceptance/android-e2e.md)。
+Windows/Android 的完整前置条件见
+[platform-acceptance.md](../acceptance/platform-acceptance.md)。
+
 ---
 
 ## 5. 相关文档
@@ -354,3 +372,5 @@ AQM 实际关闭，丢包只能来自 `buffer`；e2e 的 `buffer` 场景就是�
 - 指标语义、告警、决策树：[../RUNBOOK.md](../RUNBOOK.md)
 - 值班短路径、升级/回滚：[../ops.md](../ops.md)
 - 参数总表与单位：[parameters.md](parameters.md)
+- Windows/Android 平台验收：[../acceptance/platform-acceptance.md](../acceptance/platform-acceptance.md)
+- Android critical_path 覆盖与阻塞说明：[../acceptance/android-e2e.md](../acceptance/android-e2e.md)
