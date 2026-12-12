@@ -1,0 +1,138 @@
+//go:build linux || android
+
+package tunio
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"sync"
+
+	"golang.org/x/sys/unix"
+)
+
+// fdDevice is the packet-oriented backend used when the platform hands us a
+// TUN file descriptor instead of a device name. Android's VpnService is the
+// main user: establish() returns a descriptor for a raw IP interface with no
+// packet-info header and no vnet header.
+//
+// The implementation only depends on read(2)/write(2) on the descriptor, so it
+// is deliberately independent of wireguard/tun. The event surface is minimal:
+// Android has no netlink link-state channel, so one EventUp is queued at open
+// time and Close closes the channel.
+type fdDevice struct {
+	file *os.File
+	mtu  int
+	name string
+
+	events chan Event
+
+	closeOnce sync.Once
+	closeErr  error
+}
+
+var (
+	_ Device      = (*fdDevice)(nil)
+	_ EventDevice = (*fdDevice)(nil)
+)
+
+// OpenFD wraps an already-open TUN file descriptor, such as the one returned by
+// Android VpnService.establish().
+//
+// OpenFD duplicates fd, sets the duplicate non-blocking so Close can interrupt
+// a pending Read through the Go poller, and takes ownership of the duplicate
+// only. The caller keeps ownership of fd and must close it (on Android, close
+// the ParcelFileDescriptor). Passing an fd that is not a TUN descriptor is
+// allowed but produces whatever read/write semantics that descriptor has.
+//
+// cfg.MTU is required for correct framing: Android exposes no MTU ioctl on this
+// path, so a zero MTU falls back to 1500. Reads with a buffer smaller than the
+// configured MTU fail with io.ErrShortBuffer instead of silently truncating an
+// IP packet.
+func OpenFD(fd int, cfg Config) (Device, error) {
+	if fd < 0 {
+		return nil, fmt.Errorf("tunio: invalid file descriptor %d", fd)
+	}
+	if cfg.MultiQueue {
+		return nil, fmt.Errorf("%w: multi-queue TUN is not in the MVP", ErrUnsupported)
+	}
+
+	name := cfg.Name
+	if name == "" {
+		name = DefaultName
+	}
+	mtu := cfg.MTU
+	if mtu <= 0 {
+		mtu = 1500
+	}
+	if mtu < 68 {
+		return nil, fmt.Errorf("%w: %d (IPv4 minimum is 68)", ErrInvalidMTU, mtu)
+	}
+
+	dup, err := unix.Dup(fd)
+	if err != nil {
+		return nil, fmt.Errorf("tunio: dup fd %d: %w", fd, err)
+	}
+	// The caller's descriptor may be blocking. Make the duplicate pollable so
+	// os.File can cancel a blocked Read when the VPN is rebuilt.
+	if err := unix.SetNonblock(dup, true); err != nil {
+		_ = unix.Close(dup)
+		return nil, fmt.Errorf("tunio: set non-blocking fd %d: %w", fd, err)
+	}
+	unix.CloseOnExec(dup)
+
+	file := os.NewFile(uintptr(dup), "tun:"+name)
+	if file == nil {
+		_ = unix.Close(dup)
+		return nil, fmt.Errorf("tunio: wrap fd %d", fd)
+	}
+
+	d := &fdDevice{
+		file:   file,
+		mtu:    mtu,
+		name:   name,
+		events: make(chan Event, 1),
+	}
+	d.events <- EventUp
+	return d, nil
+}
+
+// Read implements Device. Android TUN returns exactly one IP packet per read;
+// there is no 4-byte packet-info prefix on this path.
+func (d *fdDevice) Read(p []byte) (int, error) {
+	if len(p) < d.mtu {
+		return 0, io.ErrShortBuffer
+	}
+	n, err := d.file.Read(p)
+	if err != nil {
+		return 0, err
+	}
+	if n == 0 {
+		return 0, io.ErrNoProgress
+	}
+	return n, nil
+}
+
+// Write implements Device. The frame is written as-is, without a packet-info
+// prefix or vnet header.
+func (d *fdDevice) Write(p []byte) (int, error) {
+	return d.file.Write(p)
+}
+
+// MTU implements Device.
+func (d *fdDevice) MTU() (int, error) { return d.mtu, nil }
+
+// Name implements Device.
+func (d *fdDevice) Name() (string, error) { return d.name, nil }
+
+// Events implements EventDevice.
+func (d *fdDevice) Events() <-chan Event { return d.events }
+
+// Close implements Device. It is safe to call more than once.
+func (d *fdDevice) Close() error {
+	d.closeOnce.Do(func() {
+		close(d.events)
+		d.closeErr = d.file.Close()
+	})
+	return d.closeErr
+}

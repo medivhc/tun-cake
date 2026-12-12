@@ -1,0 +1,220 @@
+package com.medivhc.tuncake.demo
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.VpnService
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.Gravity
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import com.medivhc.tuncake.Tuncake
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Minimal demo UI: start/stop the VpnService, force a TUN generation rebuild,
+ * generate traffic into the demo route, and show the live tun-cake snapshot.
+ */
+class MainActivity : Activity() {
+
+    private lateinit var status: TextView
+    private lateinit var logView: TextView
+    private val handler = Handler(Looper.getMainLooper())
+    private val trafficRunning = AtomicBoolean(false)
+    private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
+
+    private val statusPoll = object : Runnable {
+        override fun run() {
+            status.text = buildStatus()
+            handler.postDelayed(this, 1000)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 48, 32, 24)
+        }
+        val title = TextView(this).apply {
+            text = "tun-cake · Android VPN demo"
+            textSize = 20f
+        }
+        val hint = TextView(this).apply {
+            text = "Only 10.8.0.0/24 is routed to the TUN. The demo exercises " +
+                "VpnService fd → engine → TUN on the real Android packet path."
+            textSize = 13f
+            setPadding(0, 8, 0, 16)
+        }
+        status = TextView(this).apply {
+            textSize = 12f
+            setTextIsSelectable(true)
+            setPadding(0, 0, 0, 16)
+        }
+
+        root.addView(title)
+        root.addView(hint)
+        // Keep the controls above the (large) JSON panel so they stay reachable.
+        root.addView(buttonRow())
+
+        logView = TextView(this).apply {
+            textSize = 11f
+            setTextIsSelectable(true)
+            setPadding(0, 16, 0, 0)
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(status)
+            addView(logView)
+        }
+        root.addView(
+            ScrollView(this).apply {
+                addView(content)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    0,
+                    1f,
+                )
+            },
+        )
+        setContentView(root)
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
+        }
+    }
+
+    private fun buttonRow(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.START
+            addView(actionButton("Start") { requestVpn() })
+            addView(actionButton("Rebuild fd") { sendAction(TunCakeVpnService.ACTION_REBUILD) })
+            addView(actionButton("Traffic") { generateTraffic() })
+            addView(actionButton("Stop") { sendAction(TunCakeVpnService.ACTION_STOP) })
+        }
+    }
+
+    private fun actionButton(label: String, onClick: () -> Unit): Button {
+        return Button(this).apply {
+            text = label
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun requestVpn() {
+        val prepare = VpnService.prepare(this)
+        if (prepare != null) {
+            startActivityForResult(prepare, REQUEST_VPN)
+        } else {
+            sendAction(TunCakeVpnService.ACTION_START)
+        }
+    }
+
+    @Deprecated("Activity result API is enough for a one-screen demo")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_VPN) {
+            if (resultCode == RESULT_OK) {
+                sendAction(TunCakeVpnService.ACTION_START)
+            } else {
+                appendLog("VPN permission denied")
+            }
+        }
+    }
+
+    private fun sendAction(action: String) {
+        val intent = Intent(this, TunCakeVpnService::class.java).setAction(action)
+        startForegroundService(intent)
+        appendLog("sent $action")
+    }
+
+    private fun generateTraffic() {
+        if (!Tuncake.running()) {
+            appendLog("start the VPN before generating traffic")
+            return
+        }
+        if (!trafficRunning.compareAndSet(false, true)) {
+            appendLog("traffic generator already running")
+            return
+        }
+        Thread {
+            val started = System.nanoTime()
+            try {
+                DatagramSocket().use { socket ->
+                    val target = InetAddress.getByName(DEMO_TARGET)
+                    val payload = ByteArray(1000) { (it % 251).toByte() }
+                    repeat(PACKET_COUNT) { i ->
+                        socket.send(DatagramPacket(payload, payload.size, target, DEMO_PORT))
+                        if (i % 500 == 0) {
+                            Thread.sleep(10)
+                        }
+                    }
+                }
+                val elapsedMs = (System.nanoTime() - started) / 1_000_000
+                val pps = if (elapsedMs > 0) PACKET_COUNT * 1000L / elapsedMs else 0
+                appendLog(
+                    "sent $PACKET_COUNT UDP datagrams to $DEMO_TARGET:$DEMO_PORT " +
+                        "(${elapsedMs} ms, ~$pps pps; use Perfetto for a pinned-core baseline)",
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "traffic generator failed", e)
+                appendLog("traffic error: ${e.message}")
+            } finally {
+                trafficRunning.set(false)
+            }
+        }.start()
+    }
+
+    private fun buildStatus(): String {
+        val raw = Tuncake.statusJSON()
+        val pretty = try {
+            org.json.JSONObject(raw).toString(2)
+        } catch (_: Exception) {
+            raw
+        }
+        val err = Tuncake.lastError()
+        return if (err.isBlank()) pretty else "$pretty\nlast_error: $err"
+    }
+
+    private fun appendLog(message: String) {
+        runOnUiThread {
+            val stamp = timeFormat.format(Date())
+            logView.text = "$stamp  $message\n${logView.text}"
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        handler.post(statusPoll)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(statusPoll)
+        super.onPause()
+    }
+
+    companion object {
+        private const val TAG = "TunCakeDemo"
+        private const val REQUEST_VPN = 31
+        private const val DEMO_TARGET = "10.8.0.1"
+        private const val DEMO_PORT = 9
+        private const val PACKET_COUNT = 2000
+    }
+}

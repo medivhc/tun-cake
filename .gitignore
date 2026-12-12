@@ -4,3 +4,12 @@
 # Local build and release artifacts.
 /bin/
 /dist/
+
+# Android demo build outputs.
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/app/libs/*.aar
+/android/app/libs/*.jar
+/android/local.properties
+/android/.kotlin/

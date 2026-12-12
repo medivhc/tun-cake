@@ -10,6 +10,17 @@ Post-1.2.0 documentation and contract hardening.
 
 ### Added
 
+- **W-31 Android support (preview)**: `tunio.OpenFD` wraps a
+  `VpnService.establish()` descriptor with raw IP framing (no packet-info or
+  vnet header), a non-blocking duplicate so `Close` interrupts `Read`, and an
+  `io.ErrShortBuffer` guard tied to the configured MTU. `internal/session`
+  supervises Engine/Runner generations across `rebuild`/suspend/resume without
+  losing the parsed configuration, and exposes source/sink factories for a
+  future fwdstack forwarding path. `mobile/tuncake` is the gomobile facade
+  (`start`/`rebuild`/`stop`/`statusJSON`) used by the minimal `android/`
+  VpnService demo, and `.github/workflows/android.yml` builds and compiles all
+  tests for `android/arm64`. `docs/PLATFORMS.md` documents the platform matrix,
+  framing, lifecycle, performance measurement and limitations.
 - `docs/manual/troubleshooting.md`: a deployment triage guide covering
   startup/permission failures, runtime throughput/loss/latency symptoms, JSON
   log recipes, a metric interpretation table, and a trace event/field
