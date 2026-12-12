@@ -1,8 +1,8 @@
 # bench — 合成流量与性能基线
 
-不依赖真实 TUN、不读墙钟；使用 VirtualClock 驱动 `internal/engine`，可在 CI
-与容器内复现。合成流量生成器已移到 `internal/testgen`，由基准命令与集成测试
-共用。
+不依赖真实 TUN；使用 VirtualClock 驱动 `internal/engine`，可在 CI 与容器内
+复现。只有 `-mode soak` 用墙钟限定长跑时长，其余场景不读墙钟。合成流量
+生成器已移到 `internal/testgen`，由基准命令与集成测试共用。
 
 ```sh
 # 空跑（pool + copy）
@@ -18,6 +18,18 @@ go run ./bench/cmd/tun-cake-bench -mode engine -n 500000 -flows 100 \
 # 饱和排队：关闭 AQM，只看队列时延/抖动
 go run ./bench/cmd/tun-cake-bench -mode engine -n 100000 -flows 100 \
   -sizes 64,512,1500 -interval 0 -rate 100000000 -target 1h -aqm-interval 1h
+
+# 多客户端并发：1/4/2 条连接，每客户端发包数相同
+go run ./bench/cmd/tun-cake-bench -mode multiclient -n 90000 \
+  -clients 1,4,2 -sizes 512 -interval 10us -rate 50000000
+
+# 长跑：按墙钟至少 5 分钟，输出吞吐与 heap/RSS/GC 画像
+go run ./bench/cmd/tun-cake-bench -mode soak -duration 5m \
+  -flows 256 -sizes 64,512,1500 -interval 100us
+
+# 可选：写 pprof（可与任意模式组合）
+go run ./bench/cmd/tun-cake-bench -mode soak -duration 2m \
+  -cpuprofile /tmp/tun-cake-cpu.pprof -memprofile /tmp/tun-cake-heap.pprof
 
 # Go benchmark
 go test ./bench -run '^$' -bench . -benchmem -benchtime=2s -count=5 -cpu=1
@@ -41,7 +53,15 @@ sudo BENCH_REPEATS=3 BENCH_DURATION=6 BENCH_LAT_DURATION=10 \
 
 常用开关：`-n`、`-flows`、`-sizes`、`-pattern cbr|poisson`、`-interval`、
 `-burst`、`-burst-gap`、`-rate`（bit/s）、`-target`、`-aqm-interval`、`-flow`、
-`-tin`、`-json`、`-repeat`。
+`-tin`、`-json`、`-repeat`、`-clients`（multiclient）、`-duration` /
+`-soak-batch` / `-max-packets` / `-soak-sample`（soak）、`-cpuprofile`、`-memprofile`。
+
+完整矩阵与 A/B 数字见 [`../docs/bench-parallel.md`](../docs/bench-parallel.md)；
+一键运行：
+
+```sh
+BENCH_SOAK=300 BENCH_OUT=/tmp/tun-cake-bench scripts/bench-matrix.sh
+```
 
 注意：
 

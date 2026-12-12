@@ -581,7 +581,32 @@ sudo E2E_SCENARIOS="shape ackfilter" scripts/e2e-tun.sh
 - 残留：真实 `Runner` 的 channel/timer 成本仍未计入本文；64k 流规模与
   `benchstat` CI 阈值仍是后续 TODO。
 
-## 14. P10 一键验收（1.1.0）
+## 14. 并行基准矩阵（多客户端 / 长跑 / 内存画像）
+
+`tc-parallel-bench` 在 §1–§13 的单流矩阵之外增加三个可复现模式：
+
+- `-mode multiclient`：多客户端、连接数不均等时的每客户端交付与
+  `fairness_min_max`。
+- `-mode soak -duration 5m`：按墙钟限时的长跑，流式生成包，输出
+  heap / `total_alloc` / GC / RSS 画像。
+- `-cpuprofile` / `-memprofile`：任意模式下直接写 pprof。
+
+公共基线 `9fe52e9`、`p9-refactor` `ef8a4d3` 与本分支的同负载 A/B、完整参数和
+复现命令见 [`bench-parallel.md`](bench-parallel.md)。摘要：
+
+| 指标 | base `9fe52e9` | p9 `ef8a4d3` | tc（W-15 + 本分支） |
+|---|---:|---:|---:|
+| engine 100 流 / 64 B | 405 ns / 5 allocs | 414 ns / 5 allocs | **281 ns / 0 allocs** |
+| 不限速 100 流 | 2.00 Mpps | 1.94 Mpps | **2.86 Mpps** |
+| 5 min 长跑吞吐 | 0.954 Mpps | 1.048 Mpps | **3.603 Mpps** |
+| 5 min `total_alloc` | 113.9 GB | 126.6 GB | **26.0 MB** |
+| 5 min GC 次数 | 48,127 | 52,642 | **6** |
+
+长跑结束时三棵树的 `heap_alloc` 均低于开始值，没有保留内存增长；P9 相对
+base 的长跑吞吐 +9.9%，未发现需要修复的分配或泄漏回归。CI 只跑短矩阵
+（`go test ./bench ./tests/contract`），5 分钟长跑由
+`BENCH_SOAK=300 scripts/bench-matrix.sh` 在夜间或本机执行。
+## 15. P10 一键验收（1.1.0）
 
 P10 把吞吐、RTT 自适应和 AQM 三个场景收进同一个脚本：
 

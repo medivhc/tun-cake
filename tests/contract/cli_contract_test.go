@@ -274,4 +274,58 @@ func TestBenchCLIContract(t *testing.T) {
 			t.Fatalf("len = %d, want 2", len(rs))
 		}
 	})
+
+	t.Run("multiclient JSON reports per-client fairness", func(t *testing.T) {
+		stdout, stderr, code := run(t, benchBin,
+			"-mode", "multiclient", "-n", "300", "-clients", "1,2",
+			"-sizes", "512", "-interval", "10us", "-json")
+		if code != 0 {
+			t.Fatalf("exit = %d, stderr=%s", code, stderr)
+		}
+		var r bench.MultiClientResult
+		if err := json.Unmarshal([]byte(stdout), &r); err != nil {
+			t.Fatalf("invalid JSON: %v\n%s", err, stdout)
+		}
+		if r.Mode != "multiclient" || len(r.Clients) != 2 || r.Delivered == 0 {
+			t.Fatalf("result = mode=%q clients=%d delivered=%d", r.Mode, len(r.Clients), r.Delivered)
+		}
+		if r.Fairness <= 0 || r.Fairness > 1 {
+			t.Fatalf("fairness = %f", r.Fairness)
+		}
+		for _, c := range r.Clients {
+			if c.OfferedPackets == 0 || c.DeliveredPackets == 0 {
+				t.Fatalf("client %+v", c)
+			}
+		}
+	})
+
+	t.Run("soak requires duration and reports memory", func(t *testing.T) {
+		_, stderr, code := run(t, benchBin, "-mode", "soak")
+		if code != 1 {
+			t.Fatalf("exit = %d, want 1; stderr=%s", code, stderr)
+		}
+		if !strings.Contains(stderr, "needs -duration") {
+			t.Fatalf("stderr = %q", stderr)
+		}
+
+		stdout, stderr, code := run(t, benchBin,
+			"-mode", "soak", "-duration", "40ms", "-flows", "8",
+			"-sizes", "512", "-interval", "10us", "-soak-sample", "8", "-json")
+		if code != 0 {
+			t.Fatalf("exit = %d, stderr=%s", code, stderr)
+		}
+		var r bench.SoakResult
+		if err := json.Unmarshal([]byte(stdout), &r); err != nil {
+			t.Fatalf("invalid JSON: %v\n%s", err, stdout)
+		}
+		if r.Mode != "soak" || r.Processed == 0 || r.Delivered == 0 {
+			t.Fatalf("result = mode=%q processed=%d delivered=%d", r.Mode, r.Processed, r.Delivered)
+		}
+		if r.Duration < 40_000_000 {
+			t.Fatalf("duration = %s", r.Duration)
+		}
+		if r.Memory.TotalAllocDelta == 0 {
+			t.Fatalf("memory stats missing: %+v", r.Memory)
+		}
+	})
 }
