@@ -39,17 +39,18 @@ const (
 
 // Flow is one per-flow queue and its Cobalt state.
 type Flow struct {
-	head, tail *pkt.Buffer
-	QLen       int
-	Backlog    int // packet bytes, excluding truesize
-	Deficit    int32
-	Set        SetState
-	Hash       uint32
-	SrcHost    uint16
-	DstHost    uint16
-	Dropped    uint64
-	ECNMarked  uint64
-	AckDropped uint64
+	head, tail   *pkt.Buffer
+	QLen         int
+	Backlog      int // packet bytes, excluding truesize
+	Deficit      int32
+	Set          SetState
+	Hash         uint32
+	SrcHost      uint16
+	DstHost      uint16
+	Dropped      uint64
+	ECNMarked    uint64
+	AckDropped   uint64
+	AckDropBytes uint64
 
 	// Connection-tracking view. The tuple is the most recent packet's
 	// identity; a flow hash can aggregate several five-tuples in host modes,
@@ -173,6 +174,7 @@ type Tin struct {
 	Dropped        uint64
 	ECNMarked      uint64
 	AckDrops       uint64
+	AckDropBytes   uint64
 	ClassifyHits   uint64
 	ClassifyMisses uint64
 
@@ -288,6 +290,7 @@ func (t *Table) LookupOrCreate(tinIdx uint8, r classify.Result) (f *Flow, create
 		f.Dropped = 0
 		f.ECNMarked = 0
 		f.AckDropped = 0
+		f.AckDropBytes = 0
 		f.IPVersion = 0
 		f.Proto = 0
 		f.Src = netip.Addr{}

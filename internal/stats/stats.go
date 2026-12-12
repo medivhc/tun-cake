@@ -15,6 +15,7 @@ type Counters struct {
 	ecnMarks     atomic.Uint64
 	overlimits   atomic.Uint64
 	ackDrops     atomic.Uint64
+	ackDropBytes atomic.Uint64
 	blueDrops    atomic.Uint64
 	bufferDrops  atomic.Uint64
 	ingressDrops atomic.Uint64
@@ -32,6 +33,7 @@ type CounterSnapshot struct {
 	ECNMarks       uint64 `json:"ecn_marks"`
 	Overlimits     uint64 `json:"overlimits"`
 	AckDrops       uint64 `json:"ack_drops"`
+	AckDropBytes   uint64 `json:"ack_drop_bytes"`
 	BlueDrops      uint64 `json:"blue_drops"`
 	BufferDrops    uint64 `json:"buffer_drops"`
 	IngressDrops   uint64 `json:"ingress_drops"`
@@ -56,8 +58,16 @@ func (c *Counters) ECNMark() { c.ecnMarks.Add(1) }
 // Overlimit records one shaper overlimit event.
 func (c *Counters) Overlimit() { c.overlimits.Add(1) }
 
-// AckDrop records one ACK-filter drop.
+// AckDrop records one ACK-filter drop. AckDropBytes records the wire bytes
+// removed by the filter so the upstream saving can be reported directly.
 func (c *Counters) AckDrop() { c.ackDrops.Add(1) }
+
+// AckDropBytes records bytes removed by the ACK filter.
+func (c *Counters) AckDropBytes(n int) {
+	if n > 0 {
+		c.ackDropBytes.Add(uint64(n))
+	}
+}
 
 // BlueDrop records one BLUE-triggered drop.
 func (c *Counters) BlueDrop() { c.blueDrops.Add(1) }
@@ -83,6 +93,7 @@ func (c *Counters) Snapshot() CounterSnapshot {
 		ECNMarks:       c.ecnMarks.Load(),
 		Overlimits:     c.overlimits.Load(),
 		AckDrops:       c.ackDrops.Load(),
+		AckDropBytes:   c.ackDropBytes.Load(),
 		BlueDrops:      c.blueDrops.Load(),
 		BufferDrops:    c.bufferDrops.Load(),
 		IngressDrops:   c.ingressDrops.Load(),
@@ -95,34 +106,35 @@ func (c *Counters) Snapshot() CounterSnapshot {
 // flowset.SetState to keep stats free of a flowset dependency; State is the
 // stable string form used by the control API.
 type FlowSnapshot struct {
-	Tin        uint8  `json:"tin"`
-	Hash       uint32 `json:"hash"`
-	Set        uint8  `json:"set"`
-	State      string `json:"state"`
-	Active     bool   `json:"active"`
-	QLen       int    `json:"qlen"`
-	Backlog    int    `json:"backlog_bytes"`
-	Deficit    int32  `json:"deficit"`
-	Dropped    uint64 `json:"dropped"`
-	ECNMarked  uint64 `json:"ecn_marked"`
-	AckDropped uint64 `json:"ack_drops"`
-	Packets    uint64 `json:"packets"`
-	Bytes      uint64 `json:"bytes"`
-	FirstSeen  int64  `json:"first_seen_ns"`
-	LastSeen   int64  `json:"last_seen_ns"`
-	AgeNS      int64  `json:"age_ns"`
-	IdleNS     int64  `json:"idle_ns"`
-	Count      uint32 `json:"cobalt_count"`
-	RecInvSqrt uint32 `json:"rec_inv_sqrt"`
-	Dropping   bool   `json:"dropping"`
-	DropNext   int64  `json:"drop_next_ns"`
-	PDrop      uint32 `json:"p_drop"`
-	IPVersion  uint8  `json:"ip_version"`
-	Proto      string `json:"proto"`
-	Src        string `json:"src"`
-	Dst        string `json:"dst"`
-	SPort      uint16 `json:"sport,omitempty"`
-	DPort      uint16 `json:"dport,omitempty"`
+	Tin          uint8  `json:"tin"`
+	Hash         uint32 `json:"hash"`
+	Set          uint8  `json:"set"`
+	State        string `json:"state"`
+	Active       bool   `json:"active"`
+	QLen         int    `json:"qlen"`
+	Backlog      int    `json:"backlog_bytes"`
+	Deficit      int32  `json:"deficit"`
+	Dropped      uint64 `json:"dropped"`
+	ECNMarked    uint64 `json:"ecn_marked"`
+	AckDropped   uint64 `json:"ack_drops"`
+	AckDropBytes uint64 `json:"ack_drop_bytes"`
+	Packets      uint64 `json:"packets"`
+	Bytes        uint64 `json:"bytes"`
+	FirstSeen    int64  `json:"first_seen_ns"`
+	LastSeen     int64  `json:"last_seen_ns"`
+	AgeNS        int64  `json:"age_ns"`
+	IdleNS       int64  `json:"idle_ns"`
+	Count        uint32 `json:"cobalt_count"`
+	RecInvSqrt   uint32 `json:"rec_inv_sqrt"`
+	Dropping     bool   `json:"dropping"`
+	DropNext     int64  `json:"drop_next_ns"`
+	PDrop        uint32 `json:"p_drop"`
+	IPVersion    uint8  `json:"ip_version"`
+	Proto        string `json:"proto"`
+	Src          string `json:"src"`
+	Dst          string `json:"dst"`
+	SPort        uint16 `json:"sport,omitempty"`
+	DPort        uint16 `json:"dport,omitempty"`
 }
 
 // TinSnapshot is a per-tin view.
@@ -132,6 +144,7 @@ type TinSnapshot struct {
 	Dropped        uint64            `json:"dropped"`
 	ECNMarked      uint64            `json:"ecn_marked"`
 	AckDrops       uint64            `json:"ack_drops"`
+	AckDropBytes   uint64            `json:"ack_drop_bytes"`
 	ClassifyHits   uint64            `json:"classify_hits"`
 	ClassifyMisses uint64            `json:"classify_misses"`
 	BacklogBytes   int               `json:"backlog_bytes"`

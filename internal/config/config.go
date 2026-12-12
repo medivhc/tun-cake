@@ -132,6 +132,7 @@ type Config struct {
 
 	Interval time.Duration // CAKE interval; CLI alias "rtt"
 	Target   time.Duration
+	RTTAuto  bool // adapt target/interval from the smoothed RTT proxy
 
 	ECN      bool
 	Wash     bool   // clear packet DSCP on enqueue, preserving ECN
@@ -163,6 +164,7 @@ func Default() Config {
 		TinMode:       TinBestEffort,
 		Interval:      100 * time.Millisecond,
 		Target:        5 * time.Millisecond,
+		RTTAuto:       false,
 		ECN:           true,
 		Wash:          false,
 		Overhead:      0,
@@ -240,10 +242,10 @@ func (c Config) Validate() error {
 // human-friendly units; internal code must use the typed fields instead.
 func (c Config) String() string {
 	return fmt.Sprintf(
-		"tun=%s mtu=%d rate=%dbit/s flow=%s tin=%s interval=%s target=%s "+
+		"tun=%s mtu=%d rate=%dbit/s flow=%s tin=%s interval=%s target=%s rtt_auto=%t "+
 			"ecn=%t wash=%t fwmark=0x%x priority=%d overhead=%d mpu=%d atm=%s "+
 			"ackfilter=%s memlimit=%d limit=%d batch=%d ingress_queue=%d seed=%d stats_interval=%s conn_timeout=%s",
-		c.TunName, c.MTU, c.RateBits, c.FlowMode, c.TinMode, c.Interval, c.Target,
+		c.TunName, c.MTU, c.RateBits, c.FlowMode, c.TinMode, c.Interval, c.Target, c.RTTAuto,
 		c.ECN, c.Wash, c.FwMark, c.Priority, c.Overhead, c.MPU, c.ATMMode,
 		c.ACKFilter, c.MemoryLimit, c.Limit, c.BatchSize, c.IngressQueue, c.Seed,
 		c.StatsInterval, c.ConnTimeout)

@@ -8,6 +8,7 @@
 
   "interval": "100ms",
   "target": "5ms",
+  "rtt_auto": false,
 
   "ecn": true,
   "wash": false,

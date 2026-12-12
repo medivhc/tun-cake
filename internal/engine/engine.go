@@ -69,9 +69,16 @@ type Engine struct {
 
 	rttHist []stats.Histogram
 	rttMax  []time.Duration
+	rttEst  []aqm.RTTEstimator
+	baseAQM []aqm.Params
 
 	rand *rand.Rand
 }
+
+// rttAdaptEvery is the number of delivered packets between adaptive target
+// updates. It is small enough to react inside a burst and large enough that
+// the EWMA has seen several samples.
+const rttAdaptEvery = 32
 
 // New validates cfg and builds an engine. observer may be nil.
 func New(cfg config.Config, clk clock.Clock, observer trace.Observer) (*Engine, error) {
@@ -102,6 +109,13 @@ func New(cfg config.Config, clk clock.Clock, observer trace.Observer) (*Engine, 
 	for i := range rttHist {
 		rttHist[i] = stats.NewRTTHistogram()
 	}
+	rttEst := make([]aqm.RTTEstimator, tinCount)
+	baseAQM := make([]aqm.Params, tinCount)
+	for i := range baseAQM {
+		if i < len(tinCfgs) {
+			baseAQM[i] = tinCfgs[i].CParams
+		}
+	}
 	e := &Engine{
 		cfg:         cfg,
 		clk:         clk,
@@ -113,6 +127,8 @@ func New(cfg config.Config, clk clock.Clock, observer trace.Observer) (*Engine, 
 		bufferLimit: computeBufferLimit(rateBytes, cfg.Interval, cfg.Limit, mtu),
 		rttHist:     rttHist,
 		rttMax:      make([]time.Duration, tinCount),
+		rttEst:      rttEst,
+		baseAQM:     baseAQM,
 		rand:        rand.New(rand.NewSource(seed)),
 	}
 	e.overflow.Start(e.table.Tins)
@@ -355,6 +371,7 @@ func (e *Engine) Dequeue(now clock.Timestamp) (*pkt.Buffer, error) {
 		if sojourn > e.rttMax[tinIdx] {
 			e.rttMax[tinIdx] = sojourn
 		}
+		e.observeRTT(uint8(tinIdx), sojourn)
 	}
 	e.observer.OnEvent(trace.Event{
 		Kind: trace.EvDeliver, At: now, Len: b.Len,
@@ -419,7 +436,41 @@ func (e *Engine) Reconfigure(cfg config.Config) error {
 		t.FlowMode = tinCfgs[i].FlowMode
 	}
 	e.bufferLimit = computeBufferLimit(rateBytes, cfg.Interval, cfg.Limit, mtu)
+	// A reconfigure starts a new adaptation baseline: the static per-tin pair
+	// is authoritative until the estimator has seen rttAdaptEvery samples.
+	for i := range e.rttEst {
+		e.rttEst[i].Reset()
+		if i < len(tinCfgs) {
+			e.baseAQM[i] = tinCfgs[i].CParams
+		}
+	}
 	return nil
+}
+
+// observeRTT feeds one delivered sojourn into the per-tin EWMA and, when
+// RTTAuto is enabled, periodically re-derives that tin's Cobalt target and
+// interval. A zero sojourn is common when the queue is idle; including it
+// would bias the estimate down and disable adaptation during bursts, so idle
+// samples are skipped.
+func (e *Engine) observeRTT(tinIdx uint8, sojourn time.Duration) {
+	if int(tinIdx) >= len(e.rttEst) {
+		return
+	}
+	if sojourn <= 0 {
+		return
+	}
+	est := &e.rttEst[tinIdx]
+	est.Observe(clock.Timestamp(sojourn))
+	if !e.cfg.RTTAuto || est.Samples < rttAdaptEvery || est.Samples%rttAdaptEvery != 0 {
+		return
+	}
+	tin := e.table.Tin(tinIdx)
+	if tin == nil || int(tinIdx) >= len(e.baseAQM) {
+		return
+	}
+	target, interval := aqm.AdaptiveTarget(e.baseAQM[tinIdx], est.Estimate())
+	tin.CParams.Target = target
+	tin.CParams.Interval = interval
 }
 
 // Drain removes all queued packets, ignoring the shaper. It is used on shutdown

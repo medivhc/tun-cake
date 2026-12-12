@@ -29,6 +29,22 @@ Post-1.2.0 documentation and contract hardening.
   and known limitations.
 - `scripts/release.sh` / `release-checklist.sh` now package and verify
   `scripts/user-acceptance.sh`.
+- **P17 RTT adaptation (opt-in `-rtt-auto` / `rtt_auto`)**: a per-tin EWMA of
+  the enqueue→dequeue sojourn (alpha=1/8, first sample initialises) now drives
+  Cobalt `target`/`interval`. When the smoothed RTT proxy exceeds the static
+  target, `target = max(baseTarget²/BaseDelay, baseTarget/4)` and `interval`
+  scales down but never below `2*target`; it restores the static pair once the
+  delay drops. Default off so the kernel-parity static derivation is
+  unchanged. The estimate is exposed as `base_delay_ns` in `status` and
+  `tun_cake_tin_base_delay_seconds` in `/metrics`.
+- ACK filter byte accounting: `ack_drop_bytes` in global/tin/flow status and
+  `tun_cake_ack_dropped_bytes_total` / `tun_cake_tin_ack_dropped_bytes_total`
+  in `/metrics`, reconciled against the dropped ACK lengths.
+- `bench/cmd/tun-cake-bench -mode=rttadaptive` and `bench.RunRTTAdaptiveScenario`:
+  deterministic static-vs-adaptive comparison; `TestRTTAdaptiveAB`,
+  `TestP17RTTAdaptiveIntegration` and the extended ACK A/B test pin the
+  latency/delivery tradeoff. Measured numbers are in `docs/benchmarks.md` §18.
+- `internal/aqm/rtt.go`: `RTTEstimator` and `AdaptiveTarget` unit tests.
 
 ### Fixed
 

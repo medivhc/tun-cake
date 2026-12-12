@@ -39,6 +39,7 @@ func (e *Engine) SnapshotAt(now clock.Timestamp) stats.Snapshot {
 		s.Tins[i].Dropped = t.Dropped
 		s.Tins[i].ECNMarked = t.ECNMarked
 		s.Tins[i].AckDrops = t.AckDrops
+		s.Tins[i].AckDropBytes = t.AckDropBytes
 		s.Tins[i].ClassifyHits = t.ClassifyHits
 		s.Tins[i].ClassifyMisses = t.ClassifyMisses
 		s.Tins[i].ActiveSparse = t.SparseCount
@@ -49,6 +50,9 @@ func (e *Engine) SnapshotAt(now clock.Timestamp) stats.Snapshot {
 		s.Tins[i].TinDeficit = t.TinDeficit
 		s.Tins[i].Target = time.Duration(t.CParams.Target)
 		s.Tins[i].Interval = time.Duration(t.CParams.Interval)
+		if i < len(e.rttEst) {
+			s.Tins[i].BaseDelay = time.Duration(e.rttEst[i].Estimate())
+		}
 		if i < len(e.rttHist) {
 			h := e.rttHist[i].Snapshot()
 			s.Tins[i].RTT = h
@@ -101,29 +105,30 @@ func (e *Engine) flowSnapshots(now clock.Timestamp) []stats.FlowSnapshot {
 
 func flowSnapshot(tin uint8, f *flowset.Flow, now, idle clock.Timestamp, active bool) stats.FlowSnapshot {
 	s := stats.FlowSnapshot{
-		Tin:        tin,
-		Hash:       f.Hash,
-		Set:        uint8(f.Set),
-		State:      flowSetName(f.Set),
-		Active:     active,
-		QLen:       f.QLen,
-		Backlog:    f.Backlog,
-		Deficit:    f.Deficit,
-		Dropped:    f.Dropped,
-		ECNMarked:  f.ECNMarked,
-		AckDropped: f.AckDropped,
-		Packets:    f.Packets,
-		Bytes:      f.Bytes,
-		FirstSeen:  int64(f.FirstSeen),
-		LastSeen:   int64(f.LastSeen),
-		IdleNS:     int64(idle),
-		Count:      f.Cvars.Count,
-		RecInvSqrt: f.Cvars.RecInvSqrt,
-		Dropping:   f.Cvars.Dropping,
-		DropNext:   int64(f.Cvars.DropNext),
-		PDrop:      f.Cvars.PDrop,
-		IPVersion:  f.IPVersion,
-		Proto:      protoName(f.Proto),
+		Tin:          tin,
+		Hash:         f.Hash,
+		Set:          uint8(f.Set),
+		State:        flowSetName(f.Set),
+		Active:       active,
+		QLen:         f.QLen,
+		Backlog:      f.Backlog,
+		Deficit:      f.Deficit,
+		Dropped:      f.Dropped,
+		ECNMarked:    f.ECNMarked,
+		AckDropped:   f.AckDropped,
+		AckDropBytes: f.AckDropBytes,
+		Packets:      f.Packets,
+		Bytes:        f.Bytes,
+		FirstSeen:    int64(f.FirstSeen),
+		LastSeen:     int64(f.LastSeen),
+		IdleNS:       int64(idle),
+		Count:        f.Cvars.Count,
+		RecInvSqrt:   f.Cvars.RecInvSqrt,
+		Dropping:     f.Cvars.Dropping,
+		DropNext:     int64(f.Cvars.DropNext),
+		PDrop:        f.Cvars.PDrop,
+		IPVersion:    f.IPVersion,
+		Proto:        protoName(f.Proto),
 	}
 	if f.FirstSeen != 0 && now > f.FirstSeen {
 		s.AgeNS = int64(now - f.FirstSeen)

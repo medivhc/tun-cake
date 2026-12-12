@@ -21,7 +21,7 @@ import (
 
 func main() {
 	var (
-		mode     = flag.String("mode", "engine", "workload: engine|noop|empty|ackfilter|connsweep|multiclient|soak")
+		mode     = flag.String("mode", "engine", "workload: engine|noop|empty|ackfilter|rttadaptive|connsweep|multiclient|soak")
 		packets  = flag.Int("n", 100000, "number of synthetic packets")
 		flows    = flag.Int("flows", 100, "number of flows (1..65535)")
 		connsRaw = flag.String("conns", "1,8,64,256", "comma-separated connection counts (connsweep mode)")
@@ -51,6 +51,12 @@ func main() {
 		ackData    = flag.Int("ack-data", 20, "data packets (ackfilter mode)")
 		ackPayload = flag.Int("ack-payload", 260, "TCP payload bytes per data packet (ackfilter mode)")
 		ackHorizon = flag.Duration("ack-horizon", 2*time.Second, "virtual deadline (ackfilter mode)")
+
+		rttBursts   = flag.Int("rtt-bursts", 8, "bursts (rttadaptive mode)")
+		rttBurst    = flag.Int("rtt-burst-packets", 200, "packets per flow per burst (rttadaptive mode)")
+		rttPeriod   = flag.Duration("rtt-period", 200*time.Millisecond, "burst period (rttadaptive mode)")
+		rttHorizon  = flag.Duration("rtt-horizon", 8*time.Second, "virtual deadline (rttadaptive mode)")
+		rttAdaptive = flag.Bool("rtt-auto", true, "run the adaptive controller (rttadaptive mode)")
 
 		clientsRaw = flag.String("clients", "1,4,2", "comma-separated connection count per concurrent client (multiclient mode)")
 		soakFor    = flag.Duration("duration", 0, "wall-clock soak duration, e.g. 5m (soak mode)")
@@ -127,9 +133,35 @@ func main() {
 			obs.Mode, obs.ACKs, obs.DataPackets, obs.Queued)
 		fmt.Printf("  delivered: data=%d packets/%d bytes acks=%d\n",
 			obs.DeliveredDataPackets, obs.DeliveredDataBytes, obs.DeliveredACKs)
-		fmt.Printf("  drops: ack=%d total=%d\n", obs.AckDrops, obs.Drops)
+		fmt.Printf("  drops: ack=%d/%d bytes total=%d\n", obs.AckDrops, obs.AckDropBytes, obs.Drops)
 		fmt.Printf("  virtual=%s wall=%s data_sojourn_p99=%s\n",
 			obs.VirtualSpan, obs.Wall, obs.DataSojournP99)
+		return
+	}
+
+	if *mode == "rttadaptive" {
+		obs, err := bench.RunRTTAdaptiveScenario(*rttAdaptive, *flows, *rttBurst, *rttBursts, *size, *rate, *rttPeriod, *rttHorizon)
+		if err != nil {
+			fail("%v", err)
+		}
+		if *asJSON {
+			enc := json.NewEncoder(os.Stdout)
+			enc.SetIndent("", "  ")
+			if err := enc.Encode(obs); err != nil {
+				fail("%v", err)
+			}
+			return
+		}
+		fmt.Printf("mode=rttadaptive policy=%s flows=%d bursts=%d packets/burst=%d\n",
+			obs.Mode, obs.Flows, obs.Bursts, obs.PacketsPerBurst)
+		fmt.Printf("  delivered=%d packets/%d bytes offered=%d\n",
+			obs.DeliveredPackets, obs.DeliveredBytes, obs.OfferedBytes)
+		fmt.Printf("  drops=%d buffer_drops=%d\n", obs.Drops, obs.BufferDrops)
+		fmt.Printf("  sojourn: avg=%s p50=%s p99=%s peak=%s\n",
+			obs.AvgSojourn, obs.P50Sojourn, obs.P99Sojourn, obs.PeakSojourn)
+		fmt.Printf("  cobalt: target=%s interval=%s base_delay=%s\n",
+			obs.Target, obs.Interval, obs.BaseDelay)
+		fmt.Printf("  virtual=%s wall=%s\n", obs.VirtualSpan, obs.Wall)
 		return
 	}
 

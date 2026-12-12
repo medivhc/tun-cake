@@ -96,8 +96,11 @@ sudo ./tun-cake -run -metrics-listen 127.0.0.1:9090
 | `tun_cake_tin_queued_packets` | gauge | `tin` | 每 tin 排队包数 |
 | `tun_cake_tin_avg_delay_seconds` | gauge | `tin` | 每 tin 平均驻留（来自 RTT 直方图） |
 | `tun_cake_tin_peak_delay_seconds` | gauge | `tin` | 每 tin 峰值驻留（自启动累计） |
+| `tun_cake_tin_base_delay_seconds` | gauge | `tin` | 每 tin 平滑 RTT 代理（EWMA sojourn，`-rtt-auto` 的输入） |
 | `tun_cake_tin_target_seconds` | gauge | `tin` | 每 tin Cobalt target |
 | `tun_cake_tin_interval_seconds` | gauge | `tin` | 每 tin Cobalt 控制间隔 |
+| `tun_cake_ack_dropped_bytes_total` | counter | — | ACK filter 直接省掉的上行字节数 |
+| `tun_cake_tin_ack_dropped_bytes_total` | gauge | `tin` | 每 tin 被 ACK filter 省掉的字节数（名字带 `_total`，类型是 gauge） |
 | `tun_cake_tin_classify_packets_total` | counter | `tin`,`result` | 每 tin 命中/未命中 |
 | `tun_cake_tin_active_flows` | gauge | `tin`,`state` | `sparse\|bulk\|decaying` |
 | `tun_cake_rtt_seconds` | histogram | — | 全局 RTT 代理直方图（入队→出队驻留） |

@@ -177,6 +177,59 @@ func TestACKFilterAB(t *testing.T) {
 	if got, want := filtered.Queued, base.Queued-int(filtered.AckDrops); got != want {
 		t.Fatalf("queued after filter = %d, want %d", got, want)
 	}
+	if filtered.AckDropBytes != filtered.AckDrops*40 {
+		t.Fatalf("filter ack bytes = %d, want %d", filtered.AckDropBytes, filtered.AckDrops*40)
+	}
+	if base.AckDropBytes != 0 {
+		t.Fatalf("none mode ack bytes = %d", base.AckDropBytes)
+	}
+}
+
+// TestRTTAdaptiveAB pins the deterministic static-vs-adaptive tradeoff: the
+// smoothed-RTT controller must cut tail sojourn materially while keeping
+// delivered bytes within a few percent of the static CoDel baseline.
+func TestRTTAdaptiveAB(t *testing.T) {
+	const (
+		flows   = 2
+		burst   = 8
+		bursts  = 400
+		size    = 1500
+		rate    = 8_000_000
+		period  = 20 * time.Millisecond
+		horizon = 10 * time.Second
+	)
+	static, err := RunRTTAdaptiveScenario(false, flows, burst, bursts, size, rate, period, horizon)
+	if err != nil {
+		t.Fatal(err)
+	}
+	adaptive, err := RunRTTAdaptiveScenario(true, flows, burst, bursts, size, rate, period, horizon)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if static.Target != 5*time.Millisecond || static.Interval != 100*time.Millisecond {
+		t.Fatalf("static target/interval = %v/%v", static.Target, static.Interval)
+	}
+	if adaptive.Target >= static.Target || adaptive.Interval >= static.Interval {
+		t.Fatalf("adaptive did not tighten: target=%v interval=%v", adaptive.Target, adaptive.Interval)
+	}
+	if adaptive.Target < static.Target/4 {
+		t.Fatalf("adaptive target %v below the base/4 floor", adaptive.Target)
+	}
+	if adaptive.Interval < 2*adaptive.Target {
+		t.Fatalf("adaptive interval %v below 2*target", adaptive.Interval)
+	}
+	if adaptive.P99Sojourn*4 >= static.P99Sojourn*3 {
+		t.Fatalf("adaptive p99 %v, want <= 75%% of static %v", adaptive.P99Sojourn, static.P99Sojourn)
+	}
+	if adaptive.PeakSojourn >= static.PeakSojourn {
+		t.Fatalf("adaptive peak %v, want < static %v", adaptive.PeakSojourn, static.PeakSojourn)
+	}
+	if adaptive.DeliveredBytes*100 < static.DeliveredBytes*97 {
+		t.Fatalf("adaptive delivered %d bytes, want >= 97%% of static %d", adaptive.DeliveredBytes, static.DeliveredBytes)
+	}
+	if adaptive.BufferDrops != 0 || static.BufferDrops != 0 {
+		t.Fatalf("buffer drops: static=%d adaptive=%d", static.BufferDrops, adaptive.BufferDrops)
+	}
 }
 
 // TestDRRModeNames keeps the benchmark case names and the canonical enum

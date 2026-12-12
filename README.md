@@ -76,6 +76,11 @@ curl -s 127.0.0.1:9090/healthz
 `/metrics` exports global/per-tin counters, queue depth, drop ratios and RTT
 sojourn histograms; the per-tin `avg`/`peak` delay fields are fed by that
 histogram (they are engine-internal sojourn, not end-to-end TCP RTT).
+`-rtt-auto` additionally feeds a per-tin EWMA of that sojourn back into the
+Cobalt target/interval: when the smoothed RTT proxy exceeds the static target,
+the controller tightens both within `[target/4, target]` and restores them when
+the delay drops. It is off by default so the kernel-parity static behaviour is
+unchanged; `tun_cake_tin_base_delay_seconds` exposes the estimate.
 `/healthz` returns 503 until the first engine snapshot; `/status` returns the
 same JSON as `tun-cake status -json`. Details and a scrape example are in
 [docs/manual/observability.md](docs/manual/observability.md); configuration
@@ -94,7 +99,8 @@ namespaces. The release acceptance set is `shape`, `rtt`, `ecn` and `buffer`:
 - `shape` — UDP overload: delivered rate matches `-rate` (±20%), the queue
   builds and drains, and ingress never overflows;
 - `rtt` — diffserv4 per-tin target/interval derivation: a lower-rate tin gets a
-  larger target/interval, and changing `-interval`/`-rtt` moves the whole set;
+  larger target/interval, and changing `-interval`/`-rtt` moves the whole set
+  (with `-rtt-auto`, the smoothed RTT proxy tightens the pair under overload);
 - `ecn` — ECT(0) overload with ECN on: CoDel CE-marks packets (`ecn_marks > 0`)
   instead of tail-dropping them;
 - `buffer` — P11 `-limit` enforcement with AQM off: the queue hits buffer drops

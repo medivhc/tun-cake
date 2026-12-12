@@ -32,6 +32,7 @@
 | `TinMode` | `-tin` | `besteffort` | 枚举 | 见 §3.2 |
 | `Interval` | `-interval` / `-rtt` | `100ms` | duration | CAKE RTT/控制律窗口；必须 >0；每 tin 的 target/interval 由它推导 |
 | `Target` | `-target` | `5ms` | duration | 必须 >0 且 ≤ Interval |
+| `RTTAuto` | `-rtt-auto` | `false` | bool | 用平滑 RTT 代理驱动每 tin target/interval；默认关闭以保持内核静态语义 |
 | `ECN` | `-ecn` | `true` | bool | ECN 标记；W-12 已接入 Cobalt |
 | `Wash` | `-wash` | `false` | bool | 清零包内 DSCP、保留 ECN |
 | `FwMark` | — | `0` | uint32 | 模拟 skb mark；0=按 DSCP |
@@ -92,6 +93,8 @@
 | `MTUTime` | `MTU * PerByteNS >> Shift` | AQM target 自动调优 |
 | `Target`（每 tin） | `max(1.5*MTUTime, cfgTarget)` | 由该 tin 速率与 `-target` 推导 |
 | `Interval`（每 tin） | `max(cfgInterval + Target - cfgTarget, 2*Target)` | `cfgInterval` 即 `-interval`/`-rtt`；低速 tin 自动放大 |
+| `BaseDelay`（每 tin） | `EWMA(sojourn, alpha=1/8)` | 首包初始化；空闲 0 样本跳过；`status` 的 `base_delay_ns` 与 `tun_cake_tin_base_delay_seconds` |
+| `Target`/`Interval`（`-rtt-auto`） | `target=max(baseTarget²/BaseDelay, baseTarget/4)`；`interval=max(baseInterval*target/baseTarget, 2*target)` | 只在 `BaseDelay > baseTarget` 时收紧；`BaseDelay ≤ baseTarget` 时回到静态值 |
 
 ## 5. 校验规则（`Config.Validate`）
 
@@ -130,10 +133,12 @@ Timestamp、ECE/CWR 与未知 TCP option 按内核 `cake_ack_filter()` 规则保
 | `filter` | 队列中至少有两个可丢候选时，每次入队最多丢 1 个（最靠头部的） | 默认推荐；上行 ACK 冗余明显 | 极低；不会丢唯一 ACK |
 | `aggressive` | `filter` 之外，允许丢一个与触发包相邻、ECE/CWR 一致的候选 | ACK 压缩收益更高、RTT 对称的链路 | 略高；仍保留 ECN 状态变化 |
 
-被丢包计入 `ack_drops`（全局、tin、flow），并扣回 `TinBacklog`/`qlen`/
-`bufferUsed`；触发包始终保留。tracekit 会发出 `ack.filter` 事件，便于按连接
-核对丢弃。默认 `none`，生产启用前建议先在 `filter` 模式观察
-`tun_cake_drop_reasons_total{reason="ack"}` 与业务重传率。
+被丢包计入 `ack_drops` 和 `ack_drop_bytes`（全局、tin、flow），并扣回
+`TinBacklog`/`qlen`/`bufferUsed`；触发包始终保留。`ack_drop_bytes` 是过滤
+直接省掉的上行字节数，与丢弃包长严格对账。tracekit 会发出 `ack.filter`
+事件，便于按连接核对丢弃。默认 `none`，生产启用前建议先在 `filter` 模式
+观察 `tun_cake_drop_reasons_total{reason="ack"}`、
+`tun_cake_ack_dropped_bytes_total` 与业务重传率。
 
 ## 7. 与设计文档的差异（待协调者确认）
 

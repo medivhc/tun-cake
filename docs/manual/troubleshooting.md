@@ -192,6 +192,7 @@ journalctl -u tun-cake -o cat | jq -r 'select(.msg=="trace session started") | .
 | `tun_cake_packets_total` | counter | 已交付包数 | `rate()` 看 pps；不涨先查路由/TUN |
 | `tun_cake_bytes_total` | counter | 已交付线上字节 | `rate()` 看吞吐 |
 | `tun_cake_drops_total` | counter | AQM/队列丢弃总数（不含 ingress） | 看 `rate()`，按 `drop_reasons_total` 归因 |
+| `tun_cake_ack_dropped_bytes_total` | counter | ACK filter 省掉的上行字节 | 与 `drop_reasons_total{reason="ack"}` 包数×ACK 长度对账 |
 | `tun_cake_ecn_marks_total` | counter | CE 标记数 | 高而丢包低通常是健康信号 |
 | `tun_cake_drop_ratio` | gauge | 累计丢包率（含 ingress） | >5% 警告，>20% 严重（见告警规则） |
 | `tun_cake_aqm_drop_ratio` | gauge | 累计 AQM 丢包率（不含 ingress） | 与 `drop_ratio` 差值 = ingress 占比 |
@@ -211,8 +212,10 @@ journalctl -u tun-cake -o cat | jq -r 'select(.msg=="trace session started") | .
 | `tun_cake_tin_queued_packets` | gauge | 每 tin 排队包数 | 与 backlog 对照看包大小 |
 | `tun_cake_tin_avg_delay_seconds` | gauge | 每 tin 平均 sojourn | 累计平均；新样本会继续拉平 |
 | `tun_cake_tin_peak_delay_seconds` | gauge | 每 tin 峰值 sojourn | 自启动累计，重启归零 |
+| `tun_cake_tin_base_delay_seconds` | gauge | 每 tin 平滑 RTT 代理（EWMA sojourn） | `-rtt-auto` 的输入；明显低于峰值属正常 |
 | `tun_cake_tin_target_seconds` | gauge | Cobalt target | 与实测驻留对比判断 bufferbloat |
 | `tun_cake_tin_interval_seconds` | gauge | Cobalt 控制间隔 | 与 `-interval`/`-rtt` 对照 |
+| `tun_cake_tin_ack_dropped_bytes_total` | gauge | 每 tin 被 ACK filter 省掉的字节 | 名字带 `_total` 但是 gauge，重启归零 |
 | `tun_cake_tin_classify_packets_total` | counter | 每 tin `hit/miss` | 定位分类问题 |
 | `tun_cake_tin_active_flows` | gauge | 每 tin `sparse/bulk/decaying` | 看调度状态分布 |
 | `tun_cake_rtt_seconds` | histogram | 全局 sojourn 直方图 | `histogram_quantile()` 看 p50/p90/p99 |

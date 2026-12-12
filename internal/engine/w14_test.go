@@ -149,15 +149,18 @@ func TestW14ACKFilterAccountingAndTrace(t *testing.T) {
 	if snap.Global.AckDrops != 1 || snap.Global.Drops != 1 {
 		t.Fatalf("global ack/drops = %d/%d, want 1/1", snap.Global.AckDrops, snap.Global.Drops)
 	}
-	if snap.Tins[0].AckDrops != 1 {
-		t.Fatalf("tin ack drops = %d", snap.Tins[0].AckDrops)
+	if snap.Global.AckDropBytes != 40 {
+		t.Fatalf("global ack bytes = %d, want 40", snap.Global.AckDropBytes)
+	}
+	if snap.Tins[0].AckDrops != 1 || snap.Tins[0].AckDropBytes != 40 {
+		t.Fatalf("tin ack drops/bytes = %d/%d, want 1/40", snap.Tins[0].AckDrops, snap.Tins[0].AckDropBytes)
 	}
 	found := false
 	for _, f := range snap.Flows {
 		if f.Hash == hash {
 			found = true
-			if f.AckDropped != 1 {
-				t.Fatalf("flow ack drops = %d", f.AckDropped)
+			if f.AckDropped != 1 || f.AckDropBytes != 40 {
+				t.Fatalf("flow ack drops/bytes = %d/%d, want 1/40", f.AckDropped, f.AckDropBytes)
 			}
 		}
 	}

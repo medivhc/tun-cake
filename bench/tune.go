@@ -25,6 +25,7 @@ type ACKFilterObservation struct {
 	DeliveredDataPackets uint64        `json:"delivered_data_packets"`
 	DeliveredACKs        uint64        `json:"delivered_acks"`
 	AckDrops             uint64        `json:"ack_drops"`
+	AckDropBytes         uint64        `json:"ack_drop_bytes"`
 	Drops                uint64        `json:"drops"`
 	VirtualSpan          time.Duration `json:"virtual_span_ns"`
 	Wall                 time.Duration `json:"wall_ns"`
@@ -117,6 +118,7 @@ func RunACKFilterScenario(mode config.ACKFilterMode, ackCount, dataCount, payloa
 	obs.DataSojournP99 = tunePercentile(sojourns, 0.99)
 	snap := eng.SnapshotAt(now)
 	obs.AckDrops = snap.Global.AckDrops
+	obs.AckDropBytes = snap.Global.AckDropBytes
 	obs.Drops = snap.Global.Drops
 	return obs, nil
 }

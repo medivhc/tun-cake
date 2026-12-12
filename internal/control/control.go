@@ -25,6 +25,7 @@ type ConfigView struct {
 	TinMode         string `json:"tin_mode"`
 	IntervalNS      int64  `json:"interval_ns"`
 	TargetNS        int64  `json:"target_ns"`
+	RTTAuto         bool   `json:"rtt_auto"`
 	ECN             bool   `json:"ecn"`
 	Wash            bool   `json:"wash"`
 	Limit           int    `json:"limit"`
@@ -184,6 +185,7 @@ func configView(cfg config.Config) ConfigView {
 		TinMode:         cfg.TinMode.String(),
 		IntervalNS:      cfg.Interval.Nanoseconds(),
 		TargetNS:        cfg.Target.Nanoseconds(),
+		RTTAuto:         cfg.RTTAuto,
 		ECN:             cfg.ECN,
 		Wash:            cfg.Wash,
 		Limit:           cfg.Limit,

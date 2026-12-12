@@ -110,6 +110,8 @@ func writeMetrics(w io.Writer, st *Status, version string) {
 	promValue(w, "tun_cake_bytes_total", g.Bytes)
 	metricHeader(w, "tun_cake_drops_total", "counter", "Packets dropped by the AQM or queue limits.")
 	promValue(w, "tun_cake_drops_total", g.Drops)
+	metricHeader(w, "tun_cake_ack_dropped_bytes_total", "counter", "Wire bytes removed by the ACK filter.")
+	promValue(w, "tun_cake_ack_dropped_bytes_total", g.AckDropBytes)
 	metricHeader(w, "tun_cake_ecn_marks_total", "counter", "Packets marked CE instead of dropped.")
 	promValue(w, "tun_cake_ecn_marks_total", g.ECNMarks)
 	metricHeader(w, "tun_cake_drop_ratio", "gauge", "Cumulative drop ratio including ingress drops: (drops+ingress)/(packets+drops+ingress).")
@@ -168,6 +170,8 @@ func writeMetrics(w io.Writer, st *Status, version string) {
 		{"tun_cake_tin_interval_seconds", "Cobalt control interval per tin in seconds.", func(t TinSnapshot) float64 { return float64(t.Interval) / float64(time.Second) }},
 		{"tun_cake_tin_avg_delay_seconds", "Average sojourn per tin in seconds.", func(t TinSnapshot) float64 { return float64(t.AvgDelay) / float64(time.Second) }},
 		{"tun_cake_tin_peak_delay_seconds", "Peak sojourn per tin in seconds.", func(t TinSnapshot) float64 { return float64(t.PeakDelay) / float64(time.Second) }},
+		{"tun_cake_tin_base_delay_seconds", "Smoothed RTT proxy (EWMA sojourn) per tin in seconds.", func(t TinSnapshot) float64 { return float64(t.BaseDelay) / float64(time.Second) }},
+		{"tun_cake_tin_ack_dropped_bytes_total", "Wire bytes removed by the ACK filter per tin.", func(t TinSnapshot) float64 { return float64(t.AckDropBytes) }},
 	} {
 		metricHeader(w, x.name, "gauge", x.help)
 		for i, t := range st.Tins {
