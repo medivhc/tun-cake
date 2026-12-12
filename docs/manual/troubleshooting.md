@@ -207,6 +207,12 @@ journalctl -u tun-cake -o cat | jq -r 'select(.msg=="trace session started") | .
 | `tun_cake_aqm_drop_ratio` | gauge | 累计 AQM 丢包率（不含 ingress） | 与 `drop_ratio` 差值 = ingress 占比 |
 | `tun_cake_queue_depth_packets` | gauge | 当前排队包数 | 持续升高 = 上游超速/排空慢 |
 | `tun_cake_queue_depth_bytes` | gauge | 当前排队字节 | 结合 `-limit` 与内存预算 |
+| `tun_cake_tun_rx_packets_total` | counter | 从 TUN 读到的帧数 | 与 `packets_total` 对比，判断入口是否在丢包前就停了 |
+| `tun_cake_tun_rx_bytes_total` | counter | 从 TUN 读到的三层字节 | `rate()` 与链路/策略带宽对照 |
+| `tun_cake_tun_tx_packets_total` | counter | 写入 TUN 的帧数 | 与 `packets_total` 对照，定位出口写入问题 |
+| `tun_cake_tun_tx_bytes_total` | counter | 写入 TUN 的三层字节 | 与接收侧/上游速率对照 |
+| `tun_cake_tun_rx_errors_total` | counter | TUN 读失败次数 | 持续增长 = 设备关闭/缓冲/驱动异常 |
+| `tun_cake_tun_tx_errors_total` | counter | TUN 写失败次数 | Wintun 环满或设备异常；结合 `runner.error` 日志 |
 | `tun_cake_drop_reasons_total` | counter | `blue/overlimit/ack/buffer/ingress` 明细 | 逐项 `rate()` 定位丢弃机制 |
 | `tun_cake_classify_packets_total` | counter | 分类 `hit/miss` | miss 高 = 新流/五元组变化 |
 | `tun_cake_classify_hit_ratio` | gauge | 命中率 0..1 | 短连接场景天然低，不宜单独分页 |

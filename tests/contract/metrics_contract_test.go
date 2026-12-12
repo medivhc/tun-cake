@@ -244,6 +244,11 @@ func publishSample(t *testing.T) (*control.Publisher, *promText) {
 		QueueDepthPackets: 3,
 		QueueDepthBytes:   640,
 		RTT:               hist.Snapshot(),
+		TUN: stats.TunFrameSnapshot{
+			RxPackets: 7, RxBytes: 7000,
+			TxPackets: 3, TxBytes: 3000,
+			RxErrors: 1, TxErrors: 2,
+		},
 	}
 	p := control.NewPublisher(config.Default(), "/tmp/x.sock", "9.9.9", 7)
 	p.PublishAt(snap, time.Now())
@@ -270,6 +275,12 @@ func TestMetricsExpositionContract(t *testing.T) {
 		"tun_cake_aqm_drop_ratio":              "gauge",
 		"tun_cake_queue_depth_packets":         "gauge",
 		"tun_cake_queue_depth_bytes":           "gauge",
+		"tun_cake_tun_rx_packets_total":        "counter",
+		"tun_cake_tun_rx_bytes_total":          "counter",
+		"tun_cake_tun_tx_packets_total":        "counter",
+		"tun_cake_tun_tx_bytes_total":          "counter",
+		"tun_cake_tun_rx_errors_total":         "counter",
+		"tun_cake_tun_tx_errors_total":         "counter",
 		"tun_cake_drop_reasons_total":          "counter",
 		"tun_cake_classify_packets_total":      "counter",
 		"tun_cake_classify_hit_ratio":          "gauge",
@@ -352,6 +363,21 @@ func TestMetricsExpositionContract(t *testing.T) {
 	}
 	for _, state := range []string{"sparse", "bulk", "decaying"} {
 		p.mustSeries(t, "tun_cake_tin_active_flows", map[string]string{"tin": "0", "state": state})
+	}
+
+	// W-10 TUN frame counters must echo the published snapshot, including the
+	// error directions, so operators can see device-level loss.
+	for name, want := range map[string]float64{
+		"tun_cake_tun_rx_packets_total": 7,
+		"tun_cake_tun_rx_bytes_total":   7000,
+		"tun_cake_tun_tx_packets_total": 3,
+		"tun_cake_tun_tx_bytes_total":   3000,
+		"tun_cake_tun_rx_errors_total":  1,
+		"tun_cake_tun_tx_errors_total":  2,
+	} {
+		if got := p.mustSeries(t, name, nil); got != want {
+			t.Errorf("%s = %v, want %v", name, got, want)
+		}
 	}
 
 	// No duplicate series: duplicated label sets break Prometheus ingestion.
@@ -500,6 +526,14 @@ func TestStatusJSONContract(t *testing.T) {
 		Tins []struct {
 			QueuedPackets int `json:"queued_packets"`
 		} `json:"tins"`
+		TUN struct {
+			RxPackets uint64 `json:"rx_packets"`
+			RxBytes   uint64 `json:"rx_bytes"`
+			TxPackets uint64 `json:"tx_packets"`
+			TxBytes   uint64 `json:"tx_bytes"`
+			RxErrors  uint64 `json:"rx_errors"`
+			TxErrors  uint64 `json:"tx_errors"`
+		} `json:"tun_frames"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil {
 		t.Fatalf("decode /status: %v", err)
@@ -512,5 +546,10 @@ func TestStatusJSONContract(t *testing.T) {
 	}
 	if len(st.RTT.Bounds) == 0 || len(st.Tins) != 1 || st.Tins[0].QueuedPackets != 3 {
 		t.Errorf("rtt bounds/tins = %d/%v", len(st.RTT.Bounds), st.Tins)
+	}
+	if st.TUN.RxPackets != 7 || st.TUN.RxBytes != 7000 ||
+		st.TUN.TxPackets != 3 || st.TUN.TxBytes != 3000 ||
+		st.TUN.RxErrors != 1 || st.TUN.TxErrors != 2 {
+		t.Errorf("/status tun_frames = %+v", st.TUN)
 	}
 }

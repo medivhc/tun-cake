@@ -10,6 +10,13 @@ Post-1.2.0 documentation and contract hardening.
 
 ### Added
 
+- **W-10 TUN frame statistics**: the Linux, fd (Android) and Wintun backends
+  now keep lock-free rx/tx packet, byte and error counters (`tunio.FrameStats`,
+  `StatsDevice`); `engine.Runner` attaches them to every published snapshot as
+  `tun_frames`, and `/status` plus `/metrics`
+  (`tun_cake_tun_{rx,tx}_{packets,bytes,errors}_total`) expose them without
+  entering the data path. Counters are cumulative per device and reset when a
+  session rebuild creates a new device.
 - **P24 ops docs**: audited `docs/manual/quickstart.md` and
   `docs/manual/deployment.md` against the real `scripts/e2e-tun.sh` flow
   (root-only preflight, `acceptance` alias, `E2E_*` defaults and measured

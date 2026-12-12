@@ -51,6 +51,7 @@ type Status struct {
 	QueueDepthPackets int                     `json:"queue_depth_packets"`
 	QueueDepthBytes   int                     `json:"queue_depth_bytes"`
 	RTT               stats.HistogramSnapshot `json:"rtt_histogram"`
+	TUN               stats.TunFrameSnapshot  `json:"tun_frames"`
 	FlowCount         int                     `json:"flow_count"`
 	ActiveFlows       int                     `json:"active_flows"`
 	ClassifyHitRate   float64                 `json:"classify_hit_rate"`
@@ -159,6 +160,7 @@ func (p *Publisher) PublishAt(s stats.Snapshot, now time.Time) {
 		QueueDepthPackets: s.QueueDepthPackets,
 		QueueDepthBytes:   s.QueueDepthBytes,
 		RTT:               s.RTT,
+		TUN:               s.TUN,
 		FlowCount:         len(s.Flows),
 		ActiveFlows:       active,
 		ClassifyHitRate:   hitRate(s.Global),

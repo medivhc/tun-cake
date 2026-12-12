@@ -36,11 +36,13 @@ type wireguardDevice struct {
 
 	readBuf  []byte
 	writeBuf []byte
+	frames   frameCounters
 }
 
 var (
 	_ Device      = (*wireguardDevice)(nil)
 	_ EventDevice = (*wireguardDevice)(nil)
+	_ StatsDevice = (*wireguardDevice)(nil)
 )
 
 const tunPacketInfoLen = 4
@@ -64,12 +66,15 @@ func (d *wireguardDevice) Read(p []byte) (int, error) {
 	buf := d.readBuf[:need]
 	n, err := d.dev.Read(buf, tunPacketInfoLen)
 	if err != nil {
+		d.frames.recordRxError()
 		return 0, err
 	}
 	if n < 0 || n > len(p) {
+		d.frames.recordRxError()
 		return 0, io.ErrShortBuffer
 	}
 	copy(p[:n], buf[tunPacketInfoLen:tunPacketInfoLen+n])
+	d.frames.recordRx(n)
 	return n, nil
 }
 
@@ -83,14 +88,20 @@ func (d *wireguardDevice) Write(p []byte) (int, error) {
 	copy(buf[tunPacketInfoLen:], p)
 	n, err := d.dev.Write(buf, tunPacketInfoLen)
 	if err != nil {
+		d.frames.recordTxError()
 		return 0, err
 	}
 	// NativeTun.Write counts the 4-byte header as well.
 	if n != need {
+		d.frames.recordTxError()
 		return 0, io.ErrShortWrite
 	}
+	d.frames.recordTx(len(p))
 	return len(p), nil
 }
+
+// FrameStats implements StatsDevice.
+func (d *wireguardDevice) FrameStats() FrameStats { return d.frames.snapshot() }
 
 // MTU implements Device.
 func (d *wireguardDevice) MTU() (int, error) { return d.dev.MTU() }
