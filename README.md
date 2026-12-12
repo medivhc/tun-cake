@@ -87,7 +87,7 @@ semantics, alert thresholds and the latency/drop/backlog decision trees, see
 ## Real TUN smoke test
 
 `scripts/e2e-tun.sh` exercises the real data plane inside throw-away network
-namespaces. The release acceptance set is `shape`, `rtt` and `ecn`:
+namespaces. The release acceptance set is `shape`, `rtt`, `ecn` and `buffer`:
 
 - `shape` — UDP overload: delivered rate matches `-rate` (±20%), the queue
   builds and drains, and ingress never overflows;
@@ -95,12 +95,14 @@ namespaces. The release acceptance set is `shape`, `rtt` and `ecn`:
   larger target/interval, and changing `-interval`/`-rtt` moves the whole set;
 - `ecn` — ECT(0) overload with ECN on: CoDel CE-marks packets (`ecn_marks > 0`)
   instead of tail-dropping them;
-- `ackfilter` — optional fourth scenario: crafted pure TCP ACKs are dropped as
+- `buffer` — P11 `-limit` enforcement with AQM off: the queue hits buffer drops
+  instead of growing without bound, stays near the packet limit, and drains;
+- `ackfilter` — optional fifth scenario: crafted pure TCP ACKs are dropped as
   superseded (`ack_drops > 0`) and fewer ACKs are delivered.
 
 ```bash
 go build -o bin/tun-cake ./cmd/tun-cake
-sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance  # shape rtt ecn
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance  # shape rtt ecn buffer
 sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh ecn         # one scenario
 sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh ackfilter   # optional
 ```
@@ -138,23 +140,48 @@ Pass/fail thresholds, leak triage and the release checklist are in
 [docs/SOAK.md](docs/SOAK.md). `KEEP=1` keeps the summary, JSONL samples and
 daemon log.
 
+## One-click release gate
+
+`scripts/runbook-drill.sh` runs the operational paths from
+[docs/RUNBOOK.md](docs/RUNBOOK.md) in a throw-away namespace and writes a
+markdown report: bad config rejection, `status`/`flows`, HTTP observability,
+overload counters, stale-socket recovery, SIGTERM shutdown and restart with a
+saved config.
+
+`scripts/release-checklist.sh` automates the mechanical release checks: git
+state, version/CHANGELOG/docs consistency, shell syntax, `gofmt`, build, vet,
+test, tarball contents/checksums/manifest, and optionally real-TUN acceptance,
+the RUNBOOK drill and the quick soak. Both scripts are also shipped in the
+release tarball.
+
+```bash
+scripts/release-checklist.sh                 # static + packaging checks
+sudo scripts/release-checklist.sh --full     # acceptance + drill + tarball
+sudo scripts/release-checklist.sh --all      # adds the quick soak
+sudo scripts/runbook-drill.sh                # just the RUNBOOK drill
+```
+
+Reports are written to `dist/release-checklist-report.md` and
+`dist/runbook-drill-report.md`.
+
 ## Release
 
-The current release is **1.1.0**; see [CHANGELOG.md](CHANGELOG.md) for the
+The current release is **1.2.0**; see [CHANGELOG.md](CHANGELOG.md) for the
 feature list and known limitations, and
 [docs/RELEASE.md](docs/RELEASE.md) for the packaging and clean-room
 verification record. Build reproducible static tarballs with:
 
 ```bash
 scripts/release.sh
-# dist/tun-cake-1.1.0-linux-amd64.tar.gz
-# dist/tun-cake-1.1.0-linux-arm64.tar.gz
+# dist/tun-cake-1.2.0-linux-amd64.tar.gz
+# dist/tun-cake-1.2.0-linux-arm64.tar.gz
 # dist/SHA256SUMS, dist/release-manifest.txt
 ```
 
 Each tarball contains `bin/tun-cake`, `bin/tunbench`, `README.md`,
 `CHANGELOG.md`, the full `docs/` tree, example configs, and
-`scripts/{e2e-tun,bench-tun}.sh`. The version is injected at build time
+`scripts/{e2e-tun,bench-tun,soak-tun,runbook-drill,release-checklist}.sh`.
+The version is injected at build time
 (`-ldflags "-X main.version=..."`) and reported by `tun-cake -version` and the
 control-plane `/status`. Set `VERSION`, `TARGETS` or `OUT` to override the
 defaults. Release artifacts are not committed; the manifest records the commit,
@@ -164,8 +191,8 @@ Run the packaged acceptance and benchmark scripts without a Go toolchain:
 
 ```bash
 cd dist && sha256sum -c SHA256SUMS
-tar -xzf tun-cake-1.1.0-linux-amd64.tar.gz
-cd tun-cake-1.1.0-linux-amd64
+tar -xzf tun-cake-1.2.0-linux-amd64.tar.gz
+cd tun-cake-1.2.0-linux-amd64
 sudo install -m 0755 bin/tun-cake /usr/local/bin/tun-cake
 sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance
 sudo TUNCAKE_BIN=$PWD/bin/tun-cake TUNBENCH_BIN=$PWD/bin/tunbench \

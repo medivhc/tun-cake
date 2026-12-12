@@ -9,7 +9,7 @@
 # Packets written back to the TUN are dropped by the isolated namespace (no
 # forwarding), so only the daemon's own counters are observed.
 #
-# Scenarios (default: shape rtt ecn):
+# Scenarios (default: shape rtt ecn buffer):
 #   shape      throughput: UDP overload; delivered rate matches the shaper
 #              (+/-20%), the queue builds and drains, nothing is dropped before
 #              the shaper.
@@ -19,16 +19,19 @@
 #              the whole per-tin set.
 #   ecn        AQM: ECT(0) UDP overload with ECN enabled; CoDel must CE-mark
 #              packets instead of dropping them (ecn_marks > 0, queue drained).
+#   buffer     P11 limit enforcement: AQM disabled with a small -limit, so the
+#              queue must hit buffer drops instead of growing without bound,
+#              then drain when traffic stops.
 #   ackfilter  crafted pure TCP ACKs: the ACK filter must drop superseded ACKs
 #              (ack_drops > 0) and deliver fewer ACKs than were sent.
 #
-# The shape/rtt/ecn trio is the release acceptance set; `acceptance` is an
-# alias for it.
+# The shape/rtt/ecn/buffer set is the release acceptance set; `acceptance` is
+# an alias for it.
 #
 # Requirements: Linux, root (CAP_NET_ADMIN + raw sockets), iproute2, Python 3,
 # /dev/net/tun.
 # Usage:
-#   sudo scripts/e2e-tun.sh                 # acceptance: shape rtt ecn
+#   sudo scripts/e2e-tun.sh                 # acceptance: shape rtt ecn buffer
 #   sudo scripts/e2e-tun.sh acceptance      # same as above
 #   sudo scripts/e2e-tun.sh ecn             # run selected scenarios
 #   sudo E2E_SCENARIOS="shape ackfilter" scripts/e2e-tun.sh
@@ -68,16 +71,16 @@ trap cleanup EXIT INT TERM
 if [ "$#" -gt 0 ]; then
   SCENARIOS="$*"
 else
-  SCENARIOS="${E2E_SCENARIOS:-shape rtt ecn}"
+  SCENARIOS="${E2E_SCENARIOS:-shape rtt ecn buffer}"
 fi
 # `acceptance` is the documented one-click release gate.
 if [ "$SCENARIOS" = "acceptance" ]; then
-  SCENARIOS="shape rtt ecn"
+  SCENARIOS="shape rtt ecn buffer"
 fi
 for s in $SCENARIOS; do
   case "$s" in
-    shape|rtt|ecn|ackfilter) ;;
-    *) die "unknown scenario: $s (want shape|rtt|ecn|ackfilter|acceptance)" ;;
+    shape|rtt|ecn|buffer|ackfilter) ;;
+    *) die "unknown scenario: $s (want shape|rtt|ecn|buffer|ackfilter|acceptance)" ;;
   esac
 done
 
@@ -590,6 +593,165 @@ PY
   log "PASS [ecn]: ECT(0) overload was CE-marked instead of tail-dropped"
 }
 
+run_buffer() {
+  local rate_bits=${E2E_BUFFER_RATE_BITS:-8000000}
+  local packet_bytes=${E2E_BUFFER_PACKET_BYTES:-1200}
+  local inject_count=${E2E_BUFFER_INJECT_COUNT:-2000}
+  local inject_pps=${E2E_BUFFER_INJECT_PPS:-12000}
+  local limit=${E2E_BUFFER_LIMIT:-100}
+
+  case "$rate_bits$packet_bytes$inject_count$inject_pps$limit" in
+    *[!0-9]*|"") die "E2E_BUFFER_* values must be positive integers" ;;
+  esac
+  [ "$rate_bits" -gt 0 ] && [ "$packet_bytes" -ge 64 ] && \
+    [ "$inject_count" -gt 0 ] && [ "$inject_pps" -gt 0 ] && [ "$limit" -gt 0 ] || \
+    die "invalid E2E_BUFFER_* values"
+
+  setup_ns buffer
+  log "[buffer] netns=$NS tun=$TUN rate=${rate_bits}bit/s inject=${inject_count}x${packet_bytes}B @ ${inject_pps}pps limit=${limit}"
+  # AQM off (huge target/interval) so any drop must come from the P11
+  # buffer/queue limit, not from CoDel.
+  start_daemon "$rate_bits" -limit "$limit" -interval 1h -target 1h -ecn=false || {
+    cat "$LOG" >&2 || true
+    die "[buffer] daemon did not publish a status snapshot"
+  }
+
+  ip netns exec "$NS" python3 - "$SOCK" "$packet_bytes" "$inject_count" "$inject_pps" "$limit" <<'PY'
+import json
+import socket
+import sys
+import threading
+import time
+
+sock_path, packet_bytes, inject_count, inject_pps, limit = sys.argv[1:]
+packet_bytes = int(packet_bytes)
+inject_count = int(inject_count)
+inject_pps = int(inject_pps)
+limit = int(limit)
+
+
+def status():
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(3.0)
+    s.connect(sock_path)
+    s.sendall(b'{"op":"status"}\n')
+    chunks = []
+    while True:
+        b = s.recv(65536)
+        if not b:
+            break
+        chunks.append(b)
+    s.close()
+    obj = json.loads(b''.join(chunks).decode())
+    if not obj.get("ok"):
+        raise RuntimeError("status failed: %s" % obj.get("error"))
+    return obj["status"]
+
+
+def sample():
+    st = status()
+    g = st["global"]
+    return {
+        "t": time.monotonic(),
+        "bytes": int(g["bytes"]),
+        "packets": int(g["packets"]),
+        "drops": int(g["drops"]),
+        "buffer": int(g["buffer_drops"]),
+        "ingress": int(g["ingress_drops"]),
+        "active": int(st["active_queues"]),
+        "backlog": sum(int(t["backlog_bytes"]) for t in st.get("tins", [])),
+    }
+
+
+base = sample()
+state = {"sent": 0, "error": None}
+
+
+def sender():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4 * 1024 * 1024)
+    s.bind(("10.99.0.1", 0))
+    s.setblocking(False)
+    payload = b"b" * (packet_bytes - 28)
+    period = 1.0 / inject_pps
+    schedule = time.monotonic()
+    try:
+        for _ in range(inject_count):
+            while True:
+                try:
+                    s.sendto(payload, ("10.99.0.2", 9999))
+                    state["sent"] += 1
+                    break
+                except BlockingIOError:
+                    time.sleep(0.0002)
+            schedule += period
+            now = time.monotonic()
+            if now < schedule:
+                time.sleep(schedule - now)
+            elif now - schedule > 0.05:
+                schedule = now
+    except Exception as exc:  # noqa: BLE001
+        state["error"] = str(exc)
+    finally:
+        s.close()
+
+
+th = threading.Thread(target=sender)
+th.start()
+
+samples = []
+while th.is_alive():
+    samples.append(sample())
+    time.sleep(0.1)
+th.join(timeout=5.0)
+if state["error"]:
+    raise SystemExit("sender failed: %s" % state["error"])
+if state["sent"] < inject_count * 0.98:
+    raise SystemExit("sender only injected %d/%d packets" % (state["sent"], inject_count))
+
+# Let the queue drain and take the final counters after it is empty.
+deadline = time.monotonic() + 15.0
+final = sample()
+while time.monotonic() < deadline:
+    final = sample()
+    if final["active"] == 0:
+        break
+    time.sleep(0.15)
+
+peak_backlog = max([s["backlog"] for s in samples] + [final["backlog"]])
+buffer_drops = final["buffer"] - base["buffer"]
+drops = final["drops"] - base["drops"]
+ingress = final["ingress"] - base["ingress"]
+delivered = final["packets"] - base["packets"]
+
+if buffer_drops <= 0:
+    raise SystemExit("expected buffer-limit drops, got 0 (peak backlog %d B)" % peak_backlog)
+if final["active"] != 0:
+    raise SystemExit("queue did not drain: active_queues=%d backlog=%d"
+                     % (final["active"], final["backlog"]))
+if ingress > 0:
+    raise SystemExit("ingress overflow: %d packets" % ingress)
+# A few packets may be dropped elsewhere (for example while a flow is being
+# created), but with AQM disabled almost all drops must be buffer drops.
+if drops < buffer_drops or drops - buffer_drops > max(10, drops // 100):
+    raise SystemExit("unexpected non-buffer drops: total=%d buffer=%d"
+                     % (drops, buffer_drops))
+# The packet limit is `limit`, so the queue must stay near it. Allow two
+# packets of sampling slack; anything much larger means the limit is not
+# enforced.
+if peak_backlog > limit * packet_bytes * 2:
+    raise SystemExit("peak backlog %d B exceeds 2x the %d-packet limit"
+                     % (peak_backlog, limit))
+
+print("e2e-tun: [buffer] injected=%d delivered=%d buffer_drops=%d drops=%d "
+      "peak_backlog=%d B limit=%d packets"
+      % (state["sent"], delivered, buffer_drops, drops, peak_backlog, limit))
+PY
+
+  stop_daemon
+  log "PASS [buffer]: -limit enforced buffer drops and the queue drained"
+}
+
 run_ackfilter() {
   local rate_bits=${E2E_ACK_RATE_BITS:-32000}
   local ack_count=${E2E_ACK_COUNT:-400}
@@ -714,6 +876,7 @@ for scenario in $SCENARIOS; do
     shape)     run_shape ;;
     rtt)       run_rtt ;;
     ecn)       run_ecn ;;
+    buffer)    run_buffer ;;
     ackfilter) run_ackfilter ;;
   esac
 done

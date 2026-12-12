@@ -204,7 +204,14 @@ soak 默认 `-trace-dir ""`（只保留内存 ring）。生产排障若打开 ND
 ## 7. 发布检查清单
 
 正式发布（打 tag/出 tarball）前逐项勾选；quick 是每次合入门槛，full 24h 是
-版本门槛。
+版本门槛。机械项可直接跑 `scripts/release-checklist.sh` 并归档
+`dist/release-checklist-report.md`：
+
+```bash
+scripts/release-checklist.sh              # git/版本/gofmt/build/vet/test/tarball
+sudo scripts/release-checklist.sh --full  # + 真实 TUN 验收 + RUNBOOK 演练
+sudo scripts/release-checklist.sh --all   # + quick soak
+```
 
 - [ ] 分支基于最新 `main`，工作区干净；不改动 `main` 本身。
 - [ ] `gofmt -l .` 无输出；`go build ./...`、`go vet ./...` 通过。

@@ -4,9 +4,13 @@ All notable changes to tun-cake are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] - P13 observability
+## [1.2.0] - 2026-12-12
 
-Queue/loss/latency metrics, dashboard and alert samples.
+Release-engineering release. It folds P11 GA hardening (24-hour soak, limit
+enforcement, leak fixes), P12's concurrent benchmark matrix and P13's
+queue/loss/latency observability into one cut, and adds the W-16 one-click
+release gate: a `buffer` acceptance scenario, a scripted RUNBOOK drill and an
+automated pre-release checklist.
 
 ### Added
 
@@ -25,13 +29,18 @@ Queue/loss/latency metrics, dashboard and alert samples.
   classifier hit ratio.
 - `internal/stats/histogram.go`: allocation-free fixed-bucket histogram with
   cumulative snapshots and per-tin merge helpers.
-
-## [Unreleased] - P11 GA hardening
-
-Long-run stability, leak fixes and the release gate for GA.
-
-### Added
-
+- **One-click RUNBOOK drill** in `scripts/runbook-drill.sh`: config rejection,
+  status/flows, `/healthz` + `/metrics` + `/status`, overload observability,
+  stale-socket recovery, SIGTERM shutdown and restart-with-saved-config, with
+  a markdown report (`dist/runbook-drill-report.md`).
+- **Automated release checklist** in `scripts/release-checklist.sh`: git state,
+  version/CHANGELOG/docs consistency, shell syntax, `gofmt`, build, vet, test,
+  tarball contents/checksums/manifest, and optional real-TUN acceptance,
+  RUNBOOK drill and quick soak. It writes
+  `dist/release-checklist-report.md`.
+- `scripts/e2e-tun.sh buffer`: P11 limit enforcement under a small `-limit`
+  with AQM disabled; the queue must produce buffer drops, stay near the packet
+  limit and drain. `acceptance` now runs `shape rtt ecn buffer`.
 - **24-hour soak automation** in `scripts/soak-tun.sh`: real TUN inside a
   throw-away network namespace, phased load (warmup / steady / overload /
   burst / buffer / idle / reconnect), `quick` (~2 min) and `full` (24 h)
@@ -49,6 +58,13 @@ Long-run stability, leak fixes and the release gate for GA.
 
 ### Changed
 
+- Version is now **1.2.0**; `main.go`, `CHANGELOG.md`, `README.md`,
+  `docs/RELEASE.md`, `docs/RUNBOOK.md`, `docs/manual/*` and the release
+  examples share one version.
+- The release acceptance set is now `shape rtt ecn buffer`; `ackfilter`
+  remains an optional fifth scenario.
+- Release tarballs now ship `soak-tun.sh`, `runbook-drill.sh` and
+  `release-checklist.sh` in addition to the acceptance and benchmark scripts.
 - `NewRunner` sizes the read-buffer pool from the configured MTU instead of
   always reserving 64 KiB per buffer; unknown MTU keeps the protocol maximum.
 - Metrics HTTP server uses the hardened constructor and per-connection

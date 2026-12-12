@@ -1,6 +1,6 @@
 # tun-cake 运维手册（RUNBOOK）
 
-> 适用版本：`1.1.0`（含 W-15 数据面调优 / P8 契约测试 / P9 engine-CLI 拆分 / P10 验收 / P11 GA 长稳硬化；W-12 Cobalt / W-13 连接表 / W-14 RTT+ACK filter / P3 运维产品化 / P5 真实 TUN 基准）
+> 适用版本：`1.2.0`（含 W-15 数据面调优 / P8 契约测试 / P9 engine-CLI 拆分 / P10 验收 / P11 GA 长稳硬化 / P12 并发压测 / P13 可观测性 / W-16 一键发布门禁；W-12 Cobalt / W-13 连接表 / W-14 RTT+ACK filter / P3 运维产品化 / P5 真实 TUN 基准）
 > 面向：部署、值班、故障排查、容量与告警配置
 > 配套文档：[cli.md](manual/cli.md) · [configuration.md](manual/configuration.md) ·
 > [observability.md](manual/observability.md) · [parameters.md](manual/parameters.md) ·
@@ -1218,6 +1218,24 @@ idle/reconnect 分阶段注入流量，采样 `/proc/<pid>` 和控制面 `status
 `KEEP=1` 保留 `soak-summary.txt`、`soak-samples.jsonl` 和 `daemon.log`。
 判据、阈值、泄漏定位和完整发布检查清单见 [SOAK.md](SOAK.md)。
 
+发布前也可以直接跑一键门禁（会生成 markdown 报告）：
+
+```bash
+# 静态检查 + tarball 校验（不需要 root）
+scripts/release-checklist.sh
+
+# 加上真实 TUN 验收 + RUNBOOK 演练（需要 root）
+sudo scripts/release-checklist.sh --full
+
+# 再加 quick soak
+sudo scripts/release-checklist.sh --all
+```
+
+报告分别写到 `dist/release-checklist-report.md` 和
+`dist/runbook-drill-report.md`。只想演练运维路径时运行
+`sudo scripts/runbook-drill.sh`；它覆盖配置拒绝、status/flows、HTTP 观测、
+过载计数、陈旧 socket 恢复、SIGTERM 退出和带配置重启。
+
 值班关注点：`tun_cake_up`/`snapshot age` 是否新鲜、`flow_count` 是否在
 `-conn-timeout` 后归零、`backlog` 是否在 idle 后排空、`buffer_drops` 是否
 按限长出现。若 SIGTERM 后 15s 内未退出，用 `kill -QUIT <pid>` 抓栈并保留
@@ -1227,7 +1245,7 @@ idle/reconnect 分阶段注入流量，采样 `/proc/<pid>` 和控制面 `status
 
 ## 7. 已知限制与升级注意
 
-以下限制来自当前 `1.1.0` + P11 的实现，不是配置错误。升级后请重新核对
+以下限制来自当前 `1.2.0` + P11 的实现，不是配置错误。升级后请重新核对
 指标语义和本文阈值。
 
 | 限制 | 影响 | 运维建议 |

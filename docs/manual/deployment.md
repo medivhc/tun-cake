@@ -175,14 +175,15 @@ curl -s 127.0.0.1:9090/metrics | grep tun_cake_packets_total
 ### 7.1 真实 TUN 冒烟 / 发布验收脚本
 
 `scripts/e2e-tun.sh` 在**独立网络命名空间**内创建 TUN、启动守护进程并注入
-真实报文。发布验收默认依次运行 `shape`、`rtt`、`ecn`，每个场景使用自己的
-netns；`acceptance` 是这三者的别名：
+真实报文。发布验收默认依次运行 `shape`、`rtt`、`ecn`、`buffer`，每个场景
+使用自己的 netns；`acceptance` 是这四者的别名：
 
 | 场景 | 注入 | 断言 |
 |---|---|---|
 | `shape` | UDP，约 2 倍配置速率 | 交付速率与 `-rate` 偏差 ±20%；队列建立并排空；无入口溢出、无异常丢包 |
 | `rtt` | diffserv4，8 Mbit，分别用 100ms/40ms interval | 低速率 tin 的 target/interval 大于全速 tin；`-interval`/`-rtt` 改变时 per-tin 值同步变化 |
 | `ecn` | ECT(0) UDP 过载 | `ecn_marks > 0`（CE 标记而非尾丢）；无入口溢出；队列排空 |
+| `buffer` | AQM 关闭（`-interval/-target 1h`）+ `-limit 100`，UDP 过载 | `buffer_drops > 0`；peak backlog 不超过约 2× 包数限长；队列排空；无入口溢出 |
 | `ackfilter`（可选） | 同一 5 元组、递增累计 ACK 的构造纯 ACK | `ack_drops > 0`，且交付 ACK 数少于发送数 |
 
 使用：
@@ -190,8 +191,8 @@ netns；`acceptance` 是这三者的别名：
 ```sh
 # 先构建一次，避免 sudo 环境下找不到 Go 工具链
 go build -o bin/tun-cake ./cmd/tun-cake
-sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance  # shape rtt ecn
-sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh ecn         # 只跑 ECN
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance  # shape rtt ecn buffer
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh buffer      # 只跑 limit 断言
 sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh ackfilter   # 可选场景
 sudo E2E_SCENARIOS="shape ackfilter" \
   TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh
@@ -202,7 +203,7 @@ sudo E2E_SCENARIOS="shape ackfilter" \
 
 | 环境变量 | 默认 | 说明 |
 |---|---|---|
-| `E2E_SCENARIOS` | `shape rtt ecn` | 未给出位置参数时运行的场景 |
+| `E2E_SCENARIOS` | `shape rtt ecn buffer` | 未给出位置参数时运行的场景 |
 | `E2E_RATE_BITS` | `8000000` | `shape` 整形速率，bit/s |
 | `E2E_PACKET_BYTES` | `1200` | `shape` 每个 IP 包字节数 |
 | `E2E_INJECT_COUNT` | `2500` | `shape` 注入包数 |
@@ -214,6 +215,11 @@ sudo E2E_SCENARIOS="shape ackfilter" \
 | `E2E_ECN_RATE_BITS` | `8000000` | `ecn` 整形速率 |
 | `E2E_ECN_INJECT_COUNT` | `2000` | `ecn` 注入包数 |
 | `E2E_ECN_INJECT_PPS` | `12000` | `ecn` 注入速率 |
+| `E2E_BUFFER_RATE_BITS` | `8000000` | `buffer` 整形速率 |
+| `E2E_BUFFER_PACKET_BYTES` | `1200` | `buffer` 每个 IP 包字节数 |
+| `E2E_BUFFER_INJECT_COUNT` | `2000` | `buffer` 注入包数 |
+| `E2E_BUFFER_INJECT_PPS` | `12000` | `buffer` 注入速率 |
+| `E2E_BUFFER_LIMIT` | `100` | `buffer` 的 `-limit`（包数） |
 | `E2E_ACK_RATE_BITS` | `32000` | `ackfilter` 整形速率 |
 | `E2E_ACK_COUNT` | `400` | `ackfilter` 构造的纯 ACK 数 |
 
@@ -228,8 +234,24 @@ e2e-tun: [rtt] interval=40ms: tin0 target=5.0ms interval=40.0ms; tin1 target=36.
 e2e-tun: PASS [rtt]: per-tin target/interval derive from rate and follow -interval/-rtt
 e2e-tun: [ecn] injected=2000 delivered=2000 ecn_marks=124 drops=0
 e2e-tun: PASS [ecn]: ECT(0) overload was CE-marked instead of tail-dropped
-e2e-tun: PASS [acceptance]: all scenarios (shape rtt ecn) succeeded
+e2e-tun: [buffer] injected=2000 delivered=239 buffer_drops=1758 drops=1761 peak_backlog=120000 B limit=100 packets
+e2e-tun: PASS [buffer]: -limit enforced buffer drops and the queue drained
+e2e-tun: PASS [acceptance]: all scenarios (shape rtt ecn buffer) succeeded
 ```
+
+发布前一键门禁（build/vet/test + 版本一致性 + tarball + 真实 TUN 验收 +
+RUNBOOK 演练）：
+
+```sh
+scripts/release-checklist.sh                 # 静态 + 打包
+sudo scripts/release-checklist.sh --full     # 加 acceptance + drill
+sudo scripts/release-checklist.sh --all      # 再加 quick soak
+```
+
+报告写入 `dist/release-checklist-report.md` 与
+`dist/runbook-drill-report.md`。`scripts/runbook-drill.sh` 单独运行时覆盖配置
+拒绝、status/flows、HTTP 观测、过载计数、陈旧 socket 恢复、SIGTERM 退出和
+带配置重启。
 
 > 这是墙钟测试，用于验证真实 TUN 读写 + Runner 接线 + 整形/AQM/ACK filter，
 > 不是容量基准。吞吐/时延/分配回归仍以

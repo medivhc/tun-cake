@@ -1,7 +1,7 @@
 # 快速上手（Quickstart）
 
 > 目标：5 分钟内完成「构建 → 校验配置 → 真实 TUN 冒烟 → 观察指标」。
-> 适用版本：`1.1.0`。生产部署前请继续读
+> 适用版本：`1.2.0`。生产部署前请继续读
 > [deployment.md](deployment.md) 与 [../RUNBOOK.md](../RUNBOOK.md) 的已知限制。
 
 ## 0. 前提
@@ -33,11 +33,11 @@ go build -trimpath -o bin/tun-cake ./cmd/tun-cake
 ```bash
 cd dist
 sha256sum -c SHA256SUMS
-tar -xzf tun-cake-1.1.0-linux-amd64.tar.gz
-cd tun-cake-1.1.0-linux-amd64
+tar -xzf tun-cake-1.2.0-linux-amd64.tar.gz
+cd tun-cake-1.2.0-linux-amd64
 sudo install -m 0755 bin/tun-cake /usr/local/bin/tun-cake
 sudo install -m 0755 bin/tunbench /usr/local/bin/tunbench   # 仅基准脚本需要
-tun-cake -version          # 1.1.0
+tun-cake -version          # 1.2.0
 ```
 
 `bin/tun-cake` 与 `bin/tunbench` 都是静态链接；不需要 Go 工具链即可运行
@@ -94,12 +94,14 @@ JSON
 ## 3. 一条命令跑真实 TUN 验收（推荐先做）
 
 `scripts/e2e-tun.sh` 会在**独立 netns** 里创建 TUN、启动守护进程，默认运行
-发布验收三场景：
+发布验收四场景：
 
 - `shape`：UDP 过载，断言交付速率与 `-rate` 偏差 ±20%、队列建立/排空、入口不溢出；
 - `rtt`：diffserv4 下低速率 tin 必须得到更大的 target/interval，且 `-interval`
   改变时整套 per-tin 参数跟着变；
-- `ecn`：ECT(0) 过载时必须 CE 标记而非尾丢。
+- `ecn`：ECT(0) 过载时必须 CE 标记而非尾丢；
+- `buffer`：AQM 关闭 + 小 `-limit` 时必须产生 buffer drops，队列不超过约
+  2× 包数限长，并在流量停止后排空。
 
 ```bash
 sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance
@@ -108,7 +110,7 @@ sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance
 成功时最后一行类似：
 
 ```text
-e2e-tun: PASS [acceptance]: all scenarios (shape rtt ecn) succeeded
+e2e-tun: PASS [acceptance]: all scenarios (shape rtt ecn buffer) succeeded
 ```
 
 `scripts/e2e-tun.sh ackfilter` 仍可单独验证 ACK 过滤。脚本不会改宿主机路由，

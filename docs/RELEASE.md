@@ -1,25 +1,25 @@
 # Release and verification
 
-> Current release: **1.1.0** (`main`, P10 acceptance; P11 GA hardening in
-> `p11-ga-hardening`).
+> Current release: **1.2.0** (P11 GA hardening, P12 concurrent benchmarks,
+> P13 observability and the W-16 release gate).
 > Feature list and known limitations: [../CHANGELOG.md](../CHANGELOG.md).
 > 24-hour soak plan, leak triage and the release checklist:
 > [SOAK.md](SOAK.md).
 
 This page documents how tun-cake is versioned and packaged, records the
-clean-room verification performed for 1.0.0, and the P10 acceptance run for
-1.1.0.
+clean-room verification performed for 1.0.0, the P10 acceptance run for 1.1.0,
+and the automated 1.2.0 release gate.
 
 ## 1. Versioning
 
 - Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-  1.0.0 was the first production-oriented release; 1.1.0 merges W-15, P8 and
-  P9 and adds the one-click acceptance gate.
+  1.0.0 was the first production-oriented release; 1.1.0 merged W-15, P8 and
+  P9; 1.2.0 adds P11–P13 and the W-16 one-click release gate.
 - The version lives in `cmd/tun-cake/main.go` (`var version`) and can be
   overridden at build time:
 
   ```bash
-  go build -trimpath -ldflags "-X main.version=1.1.1" ./cmd/tun-cake
+  go build -trimpath -ldflags "-X main.version=1.2.1" ./cmd/tun-cake
   ```
 
 - `tun-cake -version` and the control-plane `status` report the injected value.
@@ -32,7 +32,7 @@ clean-room verification performed for 1.0.0, and the P10 acceptance run for
 
 ```bash
 scripts/release.sh                          # linux/amd64 + linux/arm64
-VERSION=1.1.1 scripts/release.sh            # explicit version
+VERSION=1.2.1 scripts/release.sh            # explicit version
 TARGETS="linux/amd64" scripts/release.sh    # one target
 OUT=/tmp/release scripts/release.sh         # alternate output directory
 ```
@@ -54,8 +54,11 @@ bin/tunbench             one-way latency generator used by bench-tun.sh
 README.md, CHANGELOG.md
 docs/                    full docs tree (manual, RUNBOOK, benchmarks, DESIGN)
 configs/                 example JSON config
-scripts/e2e-tun.sh       real-TUN smoke test
+scripts/e2e-tun.sh       real-TUN acceptance (shape/rtt/ecn/buffer)
 scripts/bench-tun.sh     real-TUN throughput/latency/drop/RSS benchmark
+scripts/soak-tun.sh      quick/full long-run stability soak
+scripts/runbook-drill.sh one-click RUNBOOK drill with markdown report
+scripts/release-checklist.sh automated pre-release checklist
 ```
 
 Verification:
@@ -165,7 +168,7 @@ It produced the full throughput/latency/RSS summary. That 1-repeat run is a
 packaging smoke test; the baselines are in
 [benchmarks.md §12–§14](benchmarks.md#12-真实-tun-端到端吞吐--p99--队列丢弃--内存p5--p7).
 
-### 3.6 P11 GA hardening (1.1.x)
+### 3.6 P11 GA hardening (1.1.x → 1.2.0)
 
 P11 adds the long-run gate and the fixes it found. The automated 24-hour soak
 lives in `scripts/soak-tun.sh` (profiles `quick` and `full`); the methodology,
@@ -185,6 +188,44 @@ enforced, the Runner reserved 64 KiB per read buffer (≈40× RSS on a 1500-byte
 link), DRR could spin under many bulk flows behind one host (delaying
 SIGTERM shutdown), and the metrics HTTP server had no read/write/idle
 timeouts. Each fix has a regression test; see `docs/SOAK.md` §6.
+
+### 3.7 W-16 one-click release gate (1.2.0)
+
+Two scripts turn the manual checklist into executable gates:
+
+```bash
+scripts/release-checklist.sh                 # git/version/gofmt/build/vet/test/tarball
+sudo scripts/release-checklist.sh --full     # + real-TUN acceptance + RUNBOOK drill
+sudo scripts/release-checklist.sh --all      # + quick soak
+sudo scripts/runbook-drill.sh                # just the RUNBOOK drill
+```
+
+`scripts/release-checklist.sh` checks the worktree (strict mode rejects a dirty
+tree), version/CHANGELOG/docs consistency, `bash -n` on every script,
+`gofmt -l`, `go build`, `go vet`, `go test -count=1`, and a real
+`scripts/release.sh` build with `sha256sum -c`, manifest verification, required
+tarball members and packaged `bin/tun-cake -version`. It writes
+`dist/release-checklist-report.md`.
+
+`scripts/runbook-drill.sh` exercises the operational paths in
+[RUNBOOK.md](RUNBOOK.md) inside a throw-away network namespace: bad config
+rejection, `status`/`flows`, `/healthz` + `/metrics` + `/status`, overload
+counters, stale-socket recovery after `SIGKILL`, SIGTERM shutdown and restart
+with a saved config. It writes `dist/runbook-drill-report.md`.
+
+The 1.2.0 clean-tree run (`5f09349`) passed the full checklist: worktree clean,
+21 test packages, `gofmt`/build/vet clean, `linux/amd64` and `linux/arm64`
+tarballs verified by `sha256sum -c` and manifest, real-TUN
+`shape rtt ecn buffer` acceptance, and the 7-step RUNBOOK drill. The packaged
+amd64 tarball was also unpacked and its acceptance re-run without a Go
+toolchain (`shape` 1,000,401 B/s, +0.0%).
+
+Both scripts are shipped in the release tarball. On a host with the packaged
+binaries but no Go toolchain, `runbook-drill.sh` and the real-TUN acceptance /
+benchmark scripts still run; the full `release-checklist.sh` gate (build, vet,
+test, tarball build) needs Go. `acceptance` now includes the `buffer` scenario
+(`shape rtt ecn buffer`) to cover P11 limit enforcement in addition to shaping,
+RTT-adaptive parameters and ECN.
 
 ## 4. Problems found during clean-room testing (and fixes)
 
@@ -207,10 +248,13 @@ timeouts. Each fix has a regression test; see `docs/SOAK.md` §6.
    `commit=<sha>+dirty` when built from a dirty tree; always build releases
    from a clean checkout (the clean-room run shows a clean SHA).
 6. **The acceptance script grew informal scenarios.** P10 made
-   `shape`/`rtt`/`ecn` the explicit `acceptance` set and documented the
-   per-scenario env vars in `docs/manual/deployment.md`.
+   `shape`/`rtt`/`ecn` the explicit `acceptance` set; W-16 added `buffer`
+   (P11 limit enforcement) and documented the per-scenario env vars in
+   `docs/manual/deployment.md`.
+7. **The RUNBOOK drill and release checklist were manual.** W-16 scripts them
+   (`runbook-drill.sh`, `release-checklist.sh`) and ships both in the tarball.
 
-## 5. Known limitations in 1.1.0
+## 5. Known limitations in 1.2.0
 
 See `CHANGELOG.md` and [benchmarks.md §13.5](benchmarks.md#135-结论与残留).
 The important ones for operators:
@@ -227,6 +271,7 @@ The important ones for operators:
 - tracekit NDJSON segments rotate at 8 MiB but are not deleted automatically.
   Keep `-trace-dir ""` for soak/benchmarks, or add external retention before
   enabling tracing on a high-pps production link.
-- W-15 is merged in 1.1.0: the steady-state packet path is allocation-free and
-  the §13 numbers supersede the pre-W-15 §12 memory figures. The unshaped
-  userspace ceiling and RSS still depend on CPU, packet size and direction.
+- W-15 has been merged since 1.1.0: the steady-state packet path is
+  allocation-free and the §13 numbers supersede the pre-W-15 §12 memory
+  figures. The unshaped userspace ceiling and RSS still depend on CPU, packet
+  size and direction.

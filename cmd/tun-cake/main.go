@@ -34,7 +34,7 @@ import (
 
 // version is reported by `status` and `-version`. It is a var so release
 // builds can override it with -ldflags "-X main.version=...".
-var version = "1.1.0"
+var version = "1.2.0"
 
 func main() {
 	if len(os.Args) > 1 {
