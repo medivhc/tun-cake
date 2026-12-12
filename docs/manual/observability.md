@@ -1,7 +1,8 @@
 # 日志与指标（运维）
 
 本文说明**进程日志**和**只读指标端点**。连接级查询（`status` / `flows`）见
-[cli.md](cli.md)。
+[cli.md](cli.md)；启动失败、丢包/时延异常和日志 jq 配方见
+[troubleshooting.md](troubleshooting.md)。
 
 ## 1. 日志
 
@@ -29,6 +30,7 @@ sudo ./tun-cake -run -log-format json -log-level info
 |---|---|---|---|
 | `config loaded` | info | `path` | 已加载配置文件 |
 | `attached` | info | `tun`, `mtu`, `rate_bits` | TUN 已打开 |
+| `trace session started` | info | `trace_id`, `dir` | trace 会话开始；`trace_id` 可关联 NDJSON |
 | `control socket ready` | info | `path` | Unix 控制面就绪 |
 | `metrics listener ready` | info | `addr` | HTTP 指标端点就绪（`addr` 为实际监听地址） |
 | `runner error` | error | `stage`, `err` | TUN 读/写或出队失败 |
@@ -166,18 +168,35 @@ rate(tun_cake_rtt_seconds_sum[5m]) / rate(tun_cake_rtt_seconds_count[5m])
 | `/metrics` | 聚合计数 | 长期监控、告警 |
 | `status`/`flows` | 聚合 + 连接级快照 | 人工查询、脚本 |
 
-tracekit 事件词汇（W-14 增加连接级三类）：
+tracekit 事件词汇（与 `internal/trace/kit.go` 一致；`flow`/`tin` 为引擎
+事件公共字段，`sojourn`/`uptime`/`age` 以**纳秒整数**写在 `kv`）：
 
 | event | 级别 | 关键字段 | 含义 |
 |---|---|---|---|
-| `queue.enqueue`/`queue.dequeue` | info | `flow`,`tin`,`len`,`sojourn` | 包进出队列 |
-| `queue.drop` | warn | `reason` | Cobalt/BLUE/AQM 丢弃 |
-| `queue.mark` | info | `sojourn` | ECN CE 标记 |
-| `queue.empty` | info | `flow` | 队列排空 |
-| `tin.select` | debug | `tin`,`deficit` | DRR++ 选 tin |
-| `flow.new` | info | `src`,`dst`,`sport`,`dport`,`state` | 连接进入 flow 表 |
-| `flow.close` | info | 同上 + `packets`,`bytes`,`age` | 连接队列排空 |
-| `ack.filter` | info | `len`,`src`,`dst`,`state` | 冗余 ACK 被过滤 |
+| `session.start` | info | `trace_id`,`tun`,`mtu`,`rate`,`ecn` | daemon 启动、trace 会话建立 |
+| `session.stop` | info | `trace_id`,`uptime` | 退出前 |
+| `session.error` | error | `err` | runner 非取消错误 |
+| `engine.error` | error | `err` | 引擎构造失败 |
+| `control.error` | error | `err` | 控制面 listen/serve 失败 |
+| `metrics.error` | error | `err` | metrics listen 失败 |
+| `runner.error` | error | `stage`,`err` | TUN 读写/出队失败（`source.read`/`sink.write`/`engine.dequeue`） |
+| `queue.enqueue` | info | `flow`,`tin`,`len`,`deficit` | 包进入队列 |
+| `queue.dequeue` | info | `flow`,`tin`,`len`,`sojourn`,`deficit` | 包出队交付 |
+| `queue.drop` | warn | `flow`,`tin`,`len`,`reason`,`sojourn` | Cobalt/BLUE/overlimit/buffer 丢弃 |
+| `queue.mark` | info | `flow`,`tin`,`len`,`sojourn` | ECN CE 标记 |
+| `queue.empty` | info | `flow`（当前实现不填 `tin`，恒为 0） | flow 队列排空 |
+| `tin.select` | debug | `flow`,`tin`,`deficit` | DRR++ 选 tin |
+| `flow.new` | info | `flow`,`tin`,`proto`,`src`,`dst`,`sport`,`dport`,`packets`,`bytes`,`age`,`state` | 新连接进入 flow 表（`state=sparse`） |
+| `flow.close` | info | 同上 | 活跃连接队列排空转 idle（`state=idle`） |
+| `ack.filter` | info | `flow`,`tin`,`len`,`sojourn`,`proto`,`src`,`dst`,`sport`,`dport`,`packets`,`bytes`,`age`,`state` | 冗余 ACK 被过滤（`state=ack_filter`） |
+
+`sport`/`dport` 只在 `proto=tcp|udp` 时输出。完整字段、`reason` 取值和 jq
+排查示例见
+[troubleshooting.md §7](troubleshooting.md#7-trace-接入点核对)。
 
 `ack.filter` 与全局指标 `tun_cake_drop_reasons_total{reason="ack"}` 同源；需要
 按连接核对时可先看指标是否增长，再用 tracekit 按 `flow` 查单条轨迹。
+
+> `third_party/tracekit` 是**仅库**的固定副本（便于离线构建），不含
+> `cmd/tracekit`。查询 CLI 需从
+> [tracekit 仓库](https://github.com/medivhc/tracekit) 构建或使用发布版。

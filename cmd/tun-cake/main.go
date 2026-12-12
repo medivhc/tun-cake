@@ -220,7 +220,7 @@ func runDaemon() {
 		fatalf("tracekit: %v", err)
 	}
 	session := tr.StartSpan(tk.Span{}, "tun-cake.session")
-	tr.EmitSpan(session, tk.LevelInfo, "session.start",
+	tr.EmitSpan(session, tk.LevelInfo, trace.EventSessionStart,
 		tk.Uint("trace_id", session.TraceID),
 		tk.Str("tun", name),
 		tk.Int("mtu", int64(cfg.MTU)),
@@ -231,14 +231,14 @@ func runDaemon() {
 
 	eng, err := engine.New(cfg, clock.SystemClock{}, trace.NewKitObserver(tr, session))
 	if err != nil {
-		abortSession(tr, session, "engine.error", "engine", err)
+		abortSession(tr, session, trace.EventEngineError, "engine", err)
 	}
 	runner := engine.NewRunner(eng,
 		&engine.TUNSource{Device: dev},
 		&engine.TUNSink{Device: dev},
 		clock.SystemClock{})
 	runner.OnError = func(stage string, err error) {
-		tr.EmitSpan(session, tk.LevelError, "runner.error",
+		tr.EmitSpan(session, tk.LevelError, trace.EventRunnerError,
 			tk.Str("stage", stage), tk.Str("err", err.Error()))
 		log.Error("runner error", "stage", stage, "err", err)
 	}
@@ -256,11 +256,11 @@ func runDaemon() {
 	if *f.socketPath != "" {
 		srv, err = control.Listen(pub, *f.socketPath)
 		if err != nil {
-			abortSession(tr, session, "control.error", "control", err)
+			abortSession(tr, session, trace.EventControlError, "control", err)
 		}
 		go func() {
 			if serveErr := srv.Serve(ctx); serveErr != nil {
-				tr.EmitSpan(session, tk.LevelError, "control.error", tk.Str("err", serveErr.Error()))
+				tr.EmitSpan(session, tk.LevelError, trace.EventControlError, tk.Str("err", serveErr.Error()))
 				log.Error("control server", "err", serveErr)
 			}
 		}()
@@ -269,7 +269,7 @@ func runDaemon() {
 	if *f.metricsListen != "" {
 		ln, listenErr := net.Listen("tcp", *f.metricsListen)
 		if listenErr != nil {
-			abortSession(tr, session, "metrics.error", "metrics listen "+*f.metricsListen, listenErr)
+			abortSession(tr, session, trace.EventMetricsError, "metrics listen "+*f.metricsListen, listenErr)
 		}
 		httpSrv = control.NewHTTPServer(pub, version)
 		go func() {
@@ -302,9 +302,9 @@ func runDaemon() {
 		_ = httpSrv.Close()
 	}
 	if runErr != nil && !errors.Is(runErr, context.Canceled) && !errors.Is(runErr, context.DeadlineExceeded) {
-		tr.EmitSpan(session, tk.LevelError, "session.error", tk.Str("err", runErr.Error()))
+		tr.EmitSpan(session, tk.LevelError, trace.EventSessionError, tk.Str("err", runErr.Error()))
 	}
-	tr.EmitSpan(session, tk.LevelInfo, "session.stop",
+	tr.EmitSpan(session, tk.LevelInfo, trace.EventSessionStop,
 		tk.Uint("trace_id", session.TraceID),
 		tk.Dur("uptime", time.Since(started)),
 	)

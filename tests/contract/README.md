@@ -15,7 +15,8 @@ go test ./tests/contract -count=1 -v
 | `aqm_contract_test.go` | `Params.Configure` 目标/间隔自动调节、`ControlLaw`/`InvSqrt` 数值、首个超 target 包仍交付、bulk-flow 门限、拥塞丢弃、ECN 标记、BLUE 随机丢弃与队列空/满状态机、枚举 ABI |
 | `conntrack_contract_test.go` | 新流 miss / 旧流 hit、flow 身份与计数器、`FirstSeen`/`LastSeen`/age/idle、`ConnTimeout` 边界与 0 值、多连接隔离、`Reconfigure` 保留连接表 |
 | `cli_contract_test.go` | 真实构建 `cmd/tun-cake` / `bench/cmd/tun-cake-bench`，验证 dry-run 输出、退出码、错误措辞、bench JSON 字段与 `-repeat` 数组 |
-| `metrics_contract_test.go` | `/metrics` 文本暴露面：必需指标族与其 TYPE/HELP、枚举标签、队列深度/丢包率公式、RTT 直方图累计桶与 `_sum`/`_count`、无快照时 `up=0`、`/status` JSON 新字段 |
+| `metrics_contract_test.go` | `/metrics` 文本暴露面：必需指标族与其 TYPE/HELP、枚举标签、队列深度/丢包率公式、RTT 直方图累计桶与 `_sum`/`_count`、无快照时 `up=0`、`/status` JSON 新字段；并校验 `observability.md` 列出全部指标族 |
+| `trace_docs_contract_test.go` | trace 事件词汇与文档一致：`internal/trace` 的 16 个事件名必须出现在 `README.md`、`observability.md`、`troubleshooting.md` |
 
 CLI 测试在 `TestMain` 中构建两个二进制；`-h`/未知 flag 的退出码与 Go
 `flag` 包的默认语义一致（`0` / `2`），配置错误统一为 `1`。
