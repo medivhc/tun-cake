@@ -98,6 +98,52 @@ class MainActivity : Activity() {
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
         }
+
+        // scripts/e2e-android.sh drives the same buttons through exported
+        // activity intents so the acceptance run does not depend on tapping
+        // screen coordinates. A normal launcher intent has a different action
+        // and is ignored here.
+        handleIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    /**
+     * Smoke hooks used by scripts/e2e-android.sh. They map 1:1 to the UI
+     * buttons and keep the device test reproducible without uiautomator taps.
+     */
+    private fun handleIntent(intent: Intent?) {
+        when (intent?.action) {
+            ACTION_SMOKE_START -> {
+                Log.i(TAG, "smoke start requested")
+                appendLog("smoke: start requested")
+                requestVpn()
+            }
+            ACTION_SMOKE_REBUILD -> {
+                Log.i(TAG, "smoke rebuild requested")
+                appendLog("smoke: rebuild requested")
+                sendAction(TunCakeVpnService.ACTION_REBUILD)
+            }
+            ACTION_SMOKE_TRAFFIC -> {
+                Log.i(TAG, "smoke traffic requested")
+                appendLog("smoke: traffic requested")
+                generateTraffic()
+            }
+            ACTION_SMOKE_STOP -> {
+                Log.i(TAG, "smoke stop requested")
+                appendLog("smoke: stop requested")
+                sendAction(TunCakeVpnService.ACTION_STOP)
+            }
+            ACTION_SMOKE_STATUS -> {
+                val raw = Tuncake.statusJSON()
+                Log.i(TAG, "smoke status $raw")
+                appendLog("smoke: status logged")
+            }
+        }
     }
 
     private fun buttonRow(): LinearLayout {
@@ -147,15 +193,23 @@ class MainActivity : Activity() {
 
     private fun generateTraffic() {
         if (!Tuncake.running()) {
+            Log.i(TAG, "traffic probe skipped running=false")
             appendLog("start the VPN before generating traffic")
             return
         }
         if (!trafficRunning.compareAndSet(false, true)) {
+            Log.i(TAG, "traffic probe skipped already=running")
             appendLog("traffic generator already running")
             return
         }
         Thread {
             val started = System.nanoTime()
+            val before = snapshotCounters()
+            Log.i(
+                TAG,
+                "traffic probe start sent=$PACKET_COUNT target=$DEMO_TARGET:$DEMO_PORT " +
+                    "before_packets=${before.first} before_bytes=${before.second}",
+            )
             try {
                 DatagramSocket().use { socket ->
                     val target = InetAddress.getByName(DEMO_TARGET)
@@ -169,17 +223,49 @@ class MainActivity : Activity() {
                 }
                 val elapsedMs = (System.nanoTime() - started) / 1_000_000
                 val pps = if (elapsedMs > 0) PACKET_COUNT * 1000L / elapsedMs else 0
+
+                // The engine publishes a snapshot every stats_interval (1s in
+                // the demo config). Poll until the global packet counter moves
+                // so the script can assert real forwarding, not just "sent".
+                var after = before
+                val deadline = System.currentTimeMillis() + TRAFFIC_WAIT_MS
+                while (System.currentTimeMillis() < deadline) {
+                    val cur = snapshotCounters()
+                    if (cur.first > before.first) {
+                        after = cur
+                        break
+                    }
+                    Thread.sleep(200)
+                }
+                val forwarded = after.first > before.first
+                Log.i(
+                    TAG,
+                    "traffic probe complete sent=$PACKET_COUNT before_packets=${before.first} " +
+                        "packets=${after.first} bytes=${after.second} forwarded=$forwarded",
+                )
                 appendLog(
                     "sent $PACKET_COUNT UDP datagrams to $DEMO_TARGET:$DEMO_PORT " +
-                        "(${elapsedMs} ms, ~$pps pps; use Perfetto for a pinned-core baseline)",
+                        "(${elapsedMs} ms, ~$pps pps; forwarded=$forwarded, " +
+                        "packets=${after.first})",
                 )
             } catch (e: Exception) {
-                Log.e(TAG, "traffic generator failed", e)
+                Log.e(TAG, "traffic probe failed", e)
                 appendLog("traffic error: ${e.message}")
             } finally {
                 trafficRunning.set(false)
             }
         }.start()
+    }
+
+    /** Returns (global packets, global bytes) from the live engine snapshot. */
+    private fun snapshotCounters(): Pair<Long, Long> {
+        return try {
+            val root = org.json.JSONObject(Tuncake.statusJSON())
+            val global = root.optJSONObject("snapshot")?.optJSONObject("global")
+            Pair(global?.optLong("packets") ?: 0L, global?.optLong("bytes") ?: 0L)
+        } catch (_: Exception) {
+            Pair(0L, 0L)
+        }
     }
 
     private fun buildStatus(): String {
@@ -211,10 +297,18 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        // Public actions consumed by scripts/e2e-android.sh (exported activity).
+        const val ACTION_SMOKE_START = "com.medivhc.tuncake.demo.SMOKE_START"
+        const val ACTION_SMOKE_REBUILD = "com.medivhc.tuncake.demo.SMOKE_REBUILD"
+        const val ACTION_SMOKE_TRAFFIC = "com.medivhc.tuncake.demo.SMOKE_TRAFFIC"
+        const val ACTION_SMOKE_STOP = "com.medivhc.tuncake.demo.SMOKE_STOP"
+        const val ACTION_SMOKE_STATUS = "com.medivhc.tuncake.demo.SMOKE_STATUS"
+
         private const val TAG = "TunCakeDemo"
         private const val REQUEST_VPN = 31
         private const val DEMO_TARGET = "10.8.0.1"
         private const val DEMO_PORT = 9
         private const val PACKET_COUNT = 2000
+        private const val TRAFFIC_WAIT_MS = 8000L
     }
 }

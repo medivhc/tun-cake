@@ -75,16 +75,24 @@ scripts/e2e-android.sh
 ```
 
 脚本依次执行：`build-android-aar.sh`、Gradle 构建 debug APK、`adb install`、
-启动 `MainActivity`，然后等待操作者授权并点 Start。关键日志：
+启动 `MainActivity`，然后通过导出 smoke action 发送 Start/Traffic/Rebuild/
+Stop（首次安装只保留 VPN 授权弹窗为人工步骤）。关键日志：
 
 ```text
 TunCakeVpnService: started engine around fd=...
+TunCakeVpnService: tunnel ready ... running=true mtu=1500
+TunCakeDemo:       traffic probe complete ... forwarded=true packets=...
+TunCakeDemo:       smoke status {"running":true,...}
 TunCakeVpnService: rebuilt engine around fd=...
+TunCakeVpnService: stopped engine running=false
 ```
 
-`started` 出现即证明 fd 已交给 Go、engine 已启动；脚本随后发送
-`ACTION_REBUILD` 并等待 `rebuilt`，验证 fd 代际切换。跳过构建可传
-`--apk <path>` 或 `--skip-build`；不做重建可传 `--no-rebuild`。
+`started` + `tunnel ready` 证明 fd 已交给 Go、supervisor 已接管；`traffic
+probe complete ... forwarded=true` 证明 `snapshot.global.packets` 在探针期间
+增长（真实转发路径）；`rebuilt` 验证 fd 代际切换，`stopped` 验证干净退出。
+跳过构建可传 `--apk <path>` 或 `--skip-build`；不做转发/重建/停止可分别传
+`--no-traffic` / `--no-rebuild` / `--no-stop`。完整说明见
+[`android-e2e.md`](android-e2e.md)。
 
 ### 3.2 手工复核
 

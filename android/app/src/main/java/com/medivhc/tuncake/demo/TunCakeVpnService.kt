@@ -78,6 +78,13 @@ class TunCakeVpnService : VpnService() {
                 Tuncake.start(newPfd.fd.toLong(), CONFIG_JSON)
                 Log.i(TAG, "started engine around fd=${newPfd.fd}")
             }
+            // Stable token for scripts/e2e-android.sh: Start/Rebuild returned
+            // and the Go facade reports an attached supervisor.
+            Log.i(
+                TAG,
+                "tunnel ready fd=${newPfd.fd} rebuild=$rebuild " +
+                    "running=${Tuncake.running()} mtu=$MTU",
+            )
             // The Go side dup()s the descriptor, so it is safe to close the old
             // ParcelFileDescriptor only after the new generation is attached.
             old?.close()
@@ -98,6 +105,7 @@ class TunCakeVpnService : VpnService() {
         }
         pfd?.close()
         pfd = null
+        Log.i(TAG, "stopped engine running=${Tuncake.running()}")
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

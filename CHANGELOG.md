@@ -6,7 +6,24 @@ All notable changes to tun-cake are documented here. The format follows
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- **P27 Android E2E acceptance (issue #11)**: `scripts/e2e-android.sh` now
+  drives the exported demo smoke actions through the full critical path —
+  service start, `tunnel ready`, automatic traffic generation with a
+  `traffic probe complete ... forwarded=true` assertion on the engine packet
+  counter, `statusJSON` readability, fd rebuild and clean stop. Only the first
+  VPN consent dialog remains manual. Stable logcat tokens are pinned by
+  `tests/contract/platform_contract_test.go`.
+- **Host-side Android critical-path test**: `TestServiceCriticalPath` covers the
+  same start → fd tunnel → frame round-trip → `statusJSON` counter → stop path
+  on Linux with a socketpair standing in for the VpnService fd, so CI exercises
+  the equivalent Go data path without a device.
+- **Android E2E acceptance docs**: `docs/acceptance/android-e2e.md` records the
+  per-phase pass criteria, evidence template, reproducible host commands and
+  the current blocker (the P27 runner has no Android SDK/NDK or adb device), and
+  `android/README.md` / `docs/PLATFORMS.md` link to it. Real-device execution
+  is still pending and is not reported as a device PASS.
 
 ## [1.3.0] - 2026-12-13
 

@@ -1,47 +1,67 @@
 #!/usr/bin/env bash
-# Optional real-device Android smoke test for tun-cake (W-31 / P25).
+# Real-device Android acceptance for tun-cake (issue #11 / P27).
 #
-# Builds the gomobile AAR and demo APK, installs the APK on a connected adb
-# device, launches the demo and waits for the Go engine start/rebuild log lines.
-# The VPN consent dialog is intentionally a human step: Android ties the grant
-# to the app and device, so this script waits for the operator to tap Start.
+# Drives the demo through the exported activity "smoke" hooks so the run does
+# not depend on tapping screen coordinates:
 #
-# This script is outside CI: CI has no Android device. `go test ./...` covers
-# the fd/session/mobile paths on the host with a socketpair, and
-# `GOOS=android GOARCH=arm64 go test -exec=true ./...` compiles all tests.
+#   service start -> tunnel attached -> traffic forwarded -> fd rebuild -> stop
+#
+# The VPN consent dialog is still a human step on first install: Android ties
+# the grant to the app and device. Everything after the grant is scripted.
+#
+# This script is outside CI because CI has no Android device. The same critical
+# path is covered on the host by
+# `go test ./mobile/tuncake -run CriticalPath -v` and
+# `go test ./tests/integration -run AndroidFD -v`. `GOOS=android GOARCH=arm64
+# go test -exec=true ./...` compiles all Android tests in CI.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PKG="com.medivhc.tuncake.demo"
 ACTIVITY="${PKG}/.MainActivity"
-SERVICE="${PKG}/.TunCakeVpnService"
 APK="${ROOT}/android/app/build/outputs/apk/debug/app-debug.apk"
 ADB="${ADB:-adb}"
 SERIAL="${ANDROID_SERIAL:-}"
 TIMEOUT=180
+TRAFFIC_TIMEOUT=60
 SKIP_BUILD=0
+DO_TRAFFIC=1
 DO_REBUILD=1
+DO_STOP=1
+AUTO_GRANT=0
 
 usage() {
     cat <<'EOF'
 Usage: scripts/e2e-android.sh [options]
 
 Options:
-  --serial <serial>   adb device serial (default: $ANDROID_SERIAL or the only device)
-  --apk <path>        install an already-built debug APK (implies no build)
-  --timeout <sec>     wait for the engine start log (default: 180)
-  --skip-build        do not run build-android-aar.sh / gradlew
-  --no-rebuild        do not exercise the Rebuild fd action
-  -h, --help          show this help
+  --serial <serial>     adb device serial (default: $ANDROID_SERIAL or the only device)
+  --apk <path>          install an already-built debug APK (implies no build)
+  --timeout <sec>       wait for start/tunnel/rebuild/stop logs (default: 180)
+  --traffic-timeout <s> wait for the traffic-forwarded log (default: 60)
+  --skip-build          do not run build-android-aar.sh / gradlew
+  --no-traffic          stop after the tunnel is established (no forwarding check)
+  --no-rebuild          do not exercise the fd rebuild generation
+  --no-stop             leave the VPN running at the end
+  --auto-grant          best-effort `appops set PKG ACTIVATE_VPN allow` before
+                        starting; may not work on every ROM
+  -h, --help            show this help
 
 Environment:
   ANDROID_HOME or ANDROID_SDK_ROOT   required unless --skip-build/--apk is used
   ANDROID_SERIAL                     optional default device serial
   ADB                                adb binary (default: adb)
 
-The operator must grant the VPN permission and tap Start in the demo activity.
-On success the script prints PASS plus the model, Android version and the log
-lines that prove the Go engine started and survived a descriptor rebuild.
+Critical-path evidence (logcat tags TunCakeVpnService / TunCakeDemo):
+  started engine around fd=...        Start() returned
+  tunnel ready ... running=true       supervisor attached to the VpnService fd
+  traffic probe complete ... forwarded=true
+                                      engine delivered packets (global counter moved)
+  rebuilt engine around fd=...        rebuild generation attached
+  stopped engine running=false        clean shutdown
+
+On success the script prints PASS plus the model, Android version and the exact
+log lines. On failure it prints the last relevant logcat lines.
 EOF
 }
 
@@ -68,12 +88,29 @@ while (($#)); do
             TIMEOUT="$2"
             shift 2
             ;;
+        --traffic-timeout)
+            [[ $# -ge 2 ]] || fail "--traffic-timeout needs a value"
+            TRAFFIC_TIMEOUT="$2"
+            shift 2
+            ;;
         --skip-build)
             SKIP_BUILD=1
             shift
             ;;
+        --no-traffic)
+            DO_TRAFFIC=0
+            shift
+            ;;
         --no-rebuild)
             DO_REBUILD=0
+            shift
+            ;;
+        --no-stop)
+            DO_STOP=0
+            shift
+            ;;
+        --auto-grant)
+            AUTO_GRANT=1
             shift
             ;;
         -h|--help)
@@ -87,6 +124,8 @@ while (($#)); do
 done
 
 [[ "$TIMEOUT" =~ ^[0-9]+$ ]] && ((TIMEOUT > 0)) || fail "--timeout must be a positive integer"
+[[ "$TRAFFIC_TIMEOUT" =~ ^[0-9]+$ ]] && ((TRAFFIC_TIMEOUT > 0)) || \
+    fail "--traffic-timeout must be a positive integer"
 
 if [[ $SKIP_BUILD -eq 0 ]]; then
     : "${ANDROID_HOME:=${ANDROID_SDK_ROOT:-}}"
@@ -103,62 +142,142 @@ ADB_ARGS=()
 if [[ -n "$SERIAL" ]]; then
     ADB_ARGS=(-s "$SERIAL")
 fi
-"$ADB" "${ADB_ARGS[@]}" get-state >/dev/null 2>&1 || \
+
+adb_cmd() {
+    "$ADB" "${ADB_ARGS[@]}" "$@"
+}
+
+logcat_dump() {
+    adb_cmd logcat -d -v brief -s TunCakeVpnService:I TunCakeDemo:I '*:S' 2>/dev/null || true
+}
+
+# wait_log <fixed-string> <timeout-seconds> -> prints the matching line
+wait_log() {
+    local pattern="$1" timeout="$2" deadline=$((SECONDS + $2)) out=""
+    while ((SECONDS < deadline)); do
+        out="$(logcat_dump | grep -m1 -F "$pattern" || true)"
+        if [[ -n "$out" ]]; then
+            printf '%s\n' "$out"
+            return 0
+        fi
+        sleep 1
+    done
+    return 1
+}
+
+dump_logcat_on_fail() {
+    echo "--- last TunCakeVpnService / TunCakeDemo logcat ---" >&2
+    logcat_dump | tail -n 60 >&2 || true
+}
+
+# start_activity <action> launches the exported demo activity with a smoke
+# action; MainActivity.onCreate/onNewIntent forwards it to the button handler.
+start_activity() {
+    adb_cmd shell am start -W -n "$ACTIVITY" -a "$1" >/dev/null
+}
+
+adb_cmd get-state >/dev/null 2>&1 || \
     fail "no adb device (set --serial or ANDROID_SERIAL; check 'adb devices')"
 
-model="$("$ADB" "${ADB_ARGS[@]}" shell getprop ro.product.model | tr -d '\r')"
-release="$("$ADB" "${ADB_ARGS[@]}" shell getprop ro.build.version.release | tr -d '\r')"
-sdk="$("$ADB" "${ADB_ARGS[@]}" shell getprop ro.build.version.sdk | tr -d '\r')"
+model="$(adb_cmd shell getprop ro.product.model | tr -d '\r')"
+release="$(adb_cmd shell getprop ro.build.version.release | tr -d '\r')"
+sdk="$(adb_cmd shell getprop ro.build.version.sdk | tr -d '\r')"
 echo "==> device: ${model:-unknown} Android ${release:-?} (SDK ${sdk:-?})"
 
 echo "==> installing $APK"
-"$ADB" "${ADB_ARGS[@]}" install -r "$APK" >/dev/null
+adb_cmd install -r "$APK" >/dev/null
 
-"$ADB" "${ADB_ARGS[@]}" logcat -c 2>/dev/null || true
-"$ADB" "${ADB_ARGS[@]}" shell am force-stop "$PKG" >/dev/null 2>&1 || true
-"$ADB" "${ADB_ARGS[@]}" shell am start -W -n "$ACTIVITY" >/dev/null
+adb_cmd logcat -c 2>/dev/null || true
+adb_cmd shell am force-stop "$PKG" >/dev/null 2>&1 || true
+
+if [[ $AUTO_GRANT -eq 1 ]]; then
+    echo "==> best-effort VPN appop grant"
+    adb_cmd shell appops set "$PKG" ACTIVATE_VPN allow >/dev/null 2>&1 || true
+fi
 
 cat <<'EOF'
-==> waiting for VPN start
-    1. On the device, tap Start.
-    2. Grant the VPN permission dialog if it appears.
-    The script watches logcat for "started engine around fd=".
+==> starting the demo
+    First install: grant the Android VPN permission dialog when it appears.
+    The script then waits for the tunnel and drives Traffic / Rebuild / Stop.
 EOF
 
-start_deadline=$((SECONDS + TIMEOUT))
-started=""
-while ((SECONDS < start_deadline)); do
-    started="$("$ADB" "${ADB_ARGS[@]}" logcat -d -v brief \
-        -s TunCakeVpnService:I '*:S' 2>/dev/null | grep -m1 'started engine around fd=' || true)"
-    [[ -n "$started" ]] && break
-    sleep 1
-done
-if [[ -z "$started" ]]; then
-    echo "--- last TunCakeVpnService logcat ---" >&2
-    "$ADB" "${ADB_ARGS[@]}" logcat -d -v brief -s TunCakeVpnService:I '*:S' 2>/dev/null | tail -n 40 >&2 || true
-    fail "engine did not start within ${TIMEOUT}s; grant VPN permission and tap Start"
-fi
+adb_cmd shell am start -W -n "$ACTIVITY" >/dev/null
+start_activity "${PKG}.SMOKE_START"
+
+started="$(wait_log 'started engine around fd=' "$TIMEOUT")" || {
+    dump_logcat_on_fail
+    fail "engine did not start within ${TIMEOUT}s; grant the VPN permission and rerun"
+}
 echo "PASS start: $started"
 
+tunnel="$(wait_log 'tunnel ready' "$TIMEOUT")" || {
+    dump_logcat_on_fail
+    fail "tunnel was not attached within ${TIMEOUT}s"
+}
+echo "PASS tunnel: $tunnel"
+
+traffic_packets=0
+if [[ $DO_TRAFFIC -eq 1 ]]; then
+    echo "==> generating traffic into 10.8.0.0/24"
+    start_activity "${PKG}.SMOKE_TRAFFIC"
+    traffic="$(wait_log 'traffic probe complete' "$TRAFFIC_TIMEOUT")" || {
+        dump_logcat_on_fail
+        fail "traffic probe did not finish within ${TRAFFIC_TIMEOUT}s"
+    }
+    grep -q 'forwarded=true' <<<"$traffic" || {
+        dump_logcat_on_fail
+        fail "traffic was sent but the engine global packet counter did not move: $traffic"
+    }
+    traffic_packets="$(sed -n 's/.* packets=\([0-9][0-9]*\).*/\1/p' <<<"$traffic")"
+    [[ -n "$traffic_packets" && "$traffic_packets" -gt 0 ]] || {
+        dump_logcat_on_fail
+        fail "traffic probe reported no forwarded packets: $traffic"
+    }
+    echo "PASS traffic: $traffic"
+
+    start_activity "${PKG}.SMOKE_STATUS"
+    status="$(wait_log 'smoke status ' "$TIMEOUT")" || {
+        dump_logcat_on_fail
+        fail "statusJSON was not logged within ${TIMEOUT}s"
+    }
+    grep -q '"running":true' <<<"$status" || {
+        dump_logcat_on_fail
+        fail "statusJSON does not report running=true: $status"
+    }
+    echo "PASS statusJSON: running=true"
+fi
+
 if [[ $DO_REBUILD -eq 1 ]]; then
-    echo "==> exercising Rebuild fd"
-    "$ADB" "${ADB_ARGS[@]}" shell am start-foreground-service \
-        -n "$SERVICE" -a "${PKG}.REBUILD" >/dev/null 2>&1 || true
-    rebuild_deadline=$((SECONDS + 30))
-    rebuilt=""
-    while ((SECONDS < rebuild_deadline)); do
-        rebuilt="$("$ADB" "${ADB_ARGS[@]}" logcat -d -v brief \
-            -s TunCakeVpnService:I '*:S' 2>/dev/null | grep -m1 'rebuilt engine around fd=' || true)"
-        [[ -n "$rebuilt" ]] && break
-        sleep 1
-    done
-    [[ -n "$rebuilt" ]] || fail "no rebuild log after ACTION_REBUILD (check logcat)"
+    echo "==> exercising fd rebuild"
+    start_activity "${PKG}.SMOKE_REBUILD"
+    rebuilt="$(wait_log 'rebuilt engine around fd=' "$TIMEOUT")" || {
+        dump_logcat_on_fail
+        fail "no rebuild log within ${TIMEOUT}s"
+    }
     echo "PASS rebuild: $rebuilt"
+    wait_log 'rebuild=true' "$TIMEOUT" >/dev/null || {
+        dump_logcat_on_fail
+        fail "rebuilt generation did not attach a new tunnel"
+    }
+fi
+
+if [[ $DO_STOP -eq 1 ]]; then
+    echo "==> stopping the VPN"
+    start_activity "${PKG}.SMOKE_STOP"
+    stopped="$(wait_log 'stopped engine running=false' "$TIMEOUT")" || {
+        dump_logcat_on_fail
+        fail "VPN did not stop cleanly within ${TIMEOUT}s"
+    }
+    echo "PASS stop: $stopped"
+else
+    echo "==> leaving the VPN running (--no-stop)"
 fi
 
 cat <<EOF
-==> manual finish
-    - Tap Traffic; expect snapshot.global.packets/bytes to grow in statusJSON.
-    - Tap Stop; expect running=false and the foreground notification to disappear.
-    - Record model=${model:-?} android=${release:-?} sdk=${sdk:-?} and the logs above.
+e2e-android: PASS model=${model:-unknown} android=${release:-?} sdk=${sdk:-?} \
+traffic_packets=${traffic_packets}
+    start:   $started
+    tunnel:  $tunnel
+    rebuild: ${rebuilt:-skipped}
+    stop:    ${stopped:-skipped}
 EOF
