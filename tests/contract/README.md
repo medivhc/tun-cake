@@ -17,6 +17,11 @@ go test ./tests/contract -count=1 -v
 | `cli_contract_test.go` | 真实构建 `cmd/tun-cake` / `bench/cmd/tun-cake-bench`，验证 dry-run 输出、退出码、错误措辞、bench JSON 字段与 `-repeat` 数组 |
 | `metrics_contract_test.go` | `/metrics` 文本暴露面：必需指标族与其 TYPE/HELP、枚举标签、队列深度/丢包率公式、RTT 直方图累计桶与 `_sum`/`_count`、无快照时 `up=0`、`/status` JSON 新字段；并校验 `observability.md` 列出全部指标族 |
 | `trace_docs_contract_test.go` | trace 事件词汇与文档一致：`internal/trace` 的 16 个事件名必须出现在 `README.md`、`observability.md`、`troubleshooting.md` |
+| `platform_contract_test.go` | 平台矩阵与验收资产一致：README/PLATFORMS 行、windows/android CI job、`tunio`/`mobile` build tag、`e2e-windows.ps1`/`e2e-android.sh`/平台验收 runbook 存在且含关键断言 |
+| `tun_fd_contract_test.go` | Android fd 公共契约（linux/android）：`OpenFD` 参数校验、零 MTU 回退、裸 IP 帧边界、短缓冲不消费、dup 所有权、Close 幂等并解除阻塞 |
+| `tun_windows_contract_test.go` | Wintun 公共契约（windows）：适配器名长度在加载驱动前被拒绝 |
+| `tun_android_contract_test.go` | Android 公共契约（android 编译）：`Open` 返回 `ErrUnsupported` 并提示 `VpnService.establish() + OpenFD` |
+| `session_contract_test.go` | `Supervisor` 注入契约：Source/Sink 工厂收到当前代际 device、重建保留配置并重新创建工厂、取消关闭当前 device |
 
 CLI 测试在 `TestMain` 中构建两个二进制；`-h`/未知 flag 的退出码与 Go
 `flag` 包的默认语义一致（`0` / `2`），配置错误统一为 `1`。

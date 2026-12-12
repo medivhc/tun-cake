@@ -29,7 +29,9 @@ and the process that creates the TUN interface.
 See [docs/PLATFORMS.md](docs/PLATFORMS.md) for the support matrix, framing,
 MTU, lifecycle/rebuild, cross-compile CI, Windows installation and the
 fwdstack composition interface. [android/README.md](android/README.md) covers
-the minimal demo app.
+the minimal demo app; real Windows/Android acceptance steps and the evidence
+template live in
+[docs/acceptance/platform-acceptance.md](docs/acceptance/platform-acceptance.md).
 
 
 ## Status and connection tracking

@@ -16,6 +16,7 @@
 | 平台扩展 | W-30 Windows/amd64 Wintun 数据面、QPC 单调时钟、windows/amd64 CI 与 `docs/PLATFORMS.md` | 完成 |
 | 平台扩展 | W-31 Android/arm64 `VpnService` fd 路径、`session` 重建、gomobile AAR 与 android/ CI | 完成 |
 | P23 跨平台验收 | README/PLATFORMS 平台矩阵与构建路径复核、Wintun/Android fd 冒烟测试 | 完成 |
+| P25 契约与平台验收准备 | 平台矩阵/CI/build tag/OpenFD/Wintun/session 注入契约测试、Android 真机脚本与 Windows/Android Evidence runbook | 完成 |
 
 release：`1.2.0`（W-16）已打包并验证 `linux/amd64`、`linux/arm64`。
 

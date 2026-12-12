@@ -1,6 +1,6 @@
 # 平台支持（PLATFORMS）
 
-> 更新：2026-12-12 · P23 跨平台验收（W-30 Windows / W-31 Android）
+> 更新：2026-12-13 · P25 契约补强与 Windows/Android 验收准备
 
 ## 1. 支持矩阵
 
@@ -148,6 +148,11 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 `build-android-aar.sh` 固定了 `golang.org/x/mobile` 版本，并通过临时模块
 把 gomobile 的 JNI 依赖与仓库 `go.mod` 隔离；不需要把 `x/mobile` 加进
 tun-cake 的依赖图。
+
+真机验收使用 `scripts/e2e-android.sh`：它构建 AAR/APK、安装到 adb 设备、
+启动 demo，并等待 `started engine around fd=` / `rebuilt engine around fd=`
+日志。VPN 授权与 Start 点击保留为人工步骤，完整判据和证据模板见
+[`docs/acceptance/platform-acceptance.md`](acceptance/platform-acceptance.md)。
 
 ## 6. 性能基线与省电评估
 
@@ -359,3 +364,19 @@ packet-info/vnet 头。真实适配器验证走下面的 `scripts/e2e-windows.ps
 - 控制面使用 Unix domain socket；需要 Windows 10 1803+ 的 AF_UNIX 支持。
   不需要查询接口时可用 `-socket ""` 关闭控制面；`-metrics-listen` 的 HTTP
   指标不受影响。
+
+## 10. 平台验收准备（P25）
+
+CI 只覆盖 Linux 主机测试、windows/amd64 和 android/arm64 的构建/测试编译；
+真实 Wintun 驱动和 Android VpnService 必须在目标环境验收。P25 把入口和证据
+格式固定为：
+
+| 平台 | 一键入口 | 人工步骤 | 证据 |
+|---|---|---|---|
+| Windows | `scripts/e2e-windows.ps1` | 管理员 PowerShell、`wintun.dll`、网段 | daemon 日志、`tun_cake_packets_total`、适配器清理 |
+| Android | `scripts/e2e-android.sh` | 授权 VPN、点 Start/Traffic/Rebuild/Stop | logcat、`statusJSON`、状态面板截图 |
+
+完整前置条件、判定标准和 Evidence 模板见
+[`docs/acceptance/platform-acceptance.md`](acceptance/platform-acceptance.md)。
+契约测试 `tests/contract/platform_contract_test.go` 会检查平台矩阵、CI 文件、
+build tag 和这些验收资产是否仍然存在，防止文档与构建路径再次漂移。

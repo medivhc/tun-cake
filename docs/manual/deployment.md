@@ -52,6 +52,12 @@
 | Go | 1.23.1+（仅构建时） | 与 `go.mod`、`wireguard/tun` 一致 |
 | 底层链路 | `noqueue` 或仅 `fq_codel` | **禁止**再套一层整形 qdisc，否则时序被二次污染 |
 
+Android 不使用本文的 daemon/systemd/`ip` 部署路径：应用通过
+`VpnService.establish()` 取得 fd，再交给 `mobile/tuncake` 的
+`tuncake.Start`。构建、生命周期和真机验收见
+[PLATFORMS §5](../PLATFORMS.md#5-交叉编译测试与-ci) 和
+[android/README.md](../../android/README.md)。
+
 检查 TUN 是否可用：
 
 ```sh
