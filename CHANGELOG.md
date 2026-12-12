@@ -52,6 +52,10 @@ Post-1.2.0 documentation and contract hardening.
   latency/delivery tradeoff. Measured numbers are in `docs/benchmarks.md` §18.
 - `internal/aqm/rtt.go`: `RTTEstimator` and `AdaptiveTarget` unit tests.
 
+- `docs/ops.md` (P21): a day-to-day operations handbook with a five-minute
+  triage table, key metric/drop-reason caveats, PromQL and alert starting
+  points, plus upgrade and rollback procedures.
+
 ### Fixed
 
 - README no longer claims the per-tin sojourn fields are always `0`; they are
