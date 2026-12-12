@@ -2,8 +2,10 @@ package drr_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/medivhc/tun-cake/internal/classify"
+	"github.com/medivhc/tun-cake/internal/config"
 	"github.com/medivhc/tun-cake/internal/drr"
 	"github.com/medivhc/tun-cake/internal/flowset"
 	"github.com/medivhc/tun-cake/internal/pkt"
@@ -54,5 +56,53 @@ func TestQuantumForPlaceholder(t *testing.T) {
 	}
 	if q := drr.QuantumFor(tin, nil, 0, func() uint16 { return 0 }); q < 1513 || q > 1514 {
 		t.Fatalf("dithered quantum = %d", q)
+	}
+}
+
+// TestSelectFlowBoundedUnderHostOverload is the regression test for the P11
+// soak finding: with many bulk flows behind one source/destination host, the
+// per-host quantum divisor can shrink the effective quantum to zero. The DRR
+// retry loop then rotated the whole list without ever finding a flow with a
+// positive deficit, so a single Dequeue could pin a core (and delay shutdown)
+// indefinitely. SelectFlow must always make forward progress in bounded work.
+func TestSelectFlowBoundedUnderHostOverload(t *testing.T) {
+	const flowCount = 512
+	tab := flowset.New(1, []flowset.TinConfig{{
+		FlowQuantum: 300,
+		FlowMode:    config.FlowTriple,
+	}}, nil)
+	tin := tab.Tin(0)
+	// Pretend every host bucket already holds the maximum number of bulk
+	// flows; QuantumFor then yields 0 for a 300-byte flow quantum.
+	for i := range tin.Hosts {
+		tin.Hosts[i].SrcBulkCount = flowset.Queues
+		tin.Hosts[i].DstBulkCount = flowset.Queues
+	}
+	for i := 0; i < flowCount; i++ {
+		f, _ := tab.LookupOrCreate(0, classify.Result{Tin: 0, FlowHash: uint32(i + 1)})
+		tin.Enqueue(f, pktBuf(64), 0)
+		f.Set = flowset.SetBulk
+	}
+	if q := drr.QuantumFor(tin, &tin.Flows[0], config.FlowTriple, nil); q != 0 {
+		t.Fatalf("test setup: quantum = %d, want 0", q)
+	}
+
+	var s drr.Selector
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 0; i < 2000; i++ {
+			f, ok := s.SelectFlow(tin, true)
+			if !ok {
+				t.Errorf("SelectFlow %d: no flow", i)
+				return
+			}
+			s.Charge(tin, f, 1514)
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("SelectFlow made no progress under host overload")
 	}
 }

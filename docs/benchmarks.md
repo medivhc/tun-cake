@@ -439,6 +439,8 @@ OS 的 GC heap。
 - **已知限制（必须与数字一起读）**：
   1. `limit` 目前**只计算不执行**，过载时 backlog 可增长到数百 MB；p99 随测试
      时长增长，不是稳态 AQM 时延。这是 §9 已知限制在真实 TUN 上的直接体现。
+     （P11 起 `limit`/bufferLimit 已执行，本节的 backlog 数字是修复前的
+     P10 基线，用于对比，不代表当前行为。）
   2. 仍为单 Engine goroutine、单方向；不限速 2.0 Gbit/s 是本次宿主的用户态
      上限，换 CPU/包长会变。
   3. `avg_delay`/`peak_delay` 指标尚未接线，本节时延全部来自 `tunbench` 的

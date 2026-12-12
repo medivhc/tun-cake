@@ -1,10 +1,10 @@
 # tun-cake 运维手册（RUNBOOK）
 
-> 适用版本：`1.1.0`（含 W-15 数据面调优 / P8 契约测试 / P9 engine-CLI 拆分 / P10 验收；W-12 Cobalt / W-13 连接表 / W-14 RTT+ACK filter / P3 运维产品化 / P5 真实 TUN 基准）
+> 适用版本：`1.1.0`（含 W-15 数据面调优 / P8 契约测试 / P9 engine-CLI 拆分 / P10 验收 / P11 GA 长稳硬化；W-12 Cobalt / W-13 连接表 / W-14 RTT+ACK filter / P3 运维产品化 / P5 真实 TUN 基准）
 > 面向：部署、值班、故障排查、容量与告警配置
 > 配套文档：[cli.md](manual/cli.md) · [configuration.md](manual/configuration.md) ·
 > [observability.md](manual/observability.md) · [parameters.md](manual/parameters.md) ·
-> [benchmarks.md](benchmarks.md) · [DESIGN.md](DESIGN.md)
+> [benchmarks.md](benchmarks.md) · [SOAK.md](SOAK.md) · [DESIGN.md](DESIGN.md)
 >
 > 当前仍是 MVP：单个 Engine goroutine、单方向、Linux TUN。本文会明确标出
 > **哪些指标/保护已经接线、哪些还是保留字段**，避免把“恒为 0”误判成健康。
@@ -21,7 +21,7 @@
 | 完全没流量 | `tun_cake_packets_total`、`ip -s link` | TUN 没挂上、路由没指向、读写端未接线 | 查 `ip addr`/`ip route`、TUN 计数、`-log-level debug` |
 | 时延高 | `backlog_bytes`、`tx` 速率、`snapshot_age` | 队列积压 / 整形速率不匹配 / 主机 CPU 饱和 | 按 §5.2 走决策树；先判断是引擎内排队还是引擎外 |
 | 丢包 | `drop_reasons_total`、`drops_total`、`ingress` | AQM 主动丢弃、入口队列溢出、配置速率过低 | 按 §5.3 归因；`ingress` 丢包优先处理 |
-| 队列持续堆积 | 每 tin backlog、`flows -sort backlog` | 入口 > 整形速率；单流/哈希集中；`limit` 未执行 | 按 §5.4 走决策树；先限流/调 rate，再考虑 flow 模式 |
+| 队列持续堆积 | 每 tin backlog、`flows -sort backlog` | 入口 > 整形速率；单流/哈希集中；`buffer` 丢弃提示已达 `limit`/bufferLimit | 按 §5.4 走决策树；先限流/调 rate，再考虑 flow 模式 |
 | 指标陈旧但进程还在 | `tun_cake_snapshot_age_seconds` | Engine 循环卡住、CPU 饥饿、trace 写盘阻塞 | 抓 goroutine/CPU；临时降日志与 trace；准备重启回滚 |
 
 > 值班原则：**先判断“引擎内”还是“引擎外”**。`tun-cake` 只能看到自己
@@ -157,7 +157,7 @@ scrape_configs:
 | `blue` | Dequeue 时 Cobalt/BLUE 判定丢弃 | ✅ | ✅ | 主动 AQM 丢弃；过载时出现是预期行为 |
 | `overlimit` | 队列为空、但全局整形器尚未到期时又收到包 | ❌ | ❌ | 只是“整形门未开”的事件计数；包仍入队。突发/速率偏低时会出现 |
 | `ack` | ACK filter 丢弃 | ✅ | ✅ | **W-14 已接线**；`ack_filter=none`（默认）时不产生 |
-| `buffer` | 超过 buffer/queue 字节上限 | ✅（设计） | ✅（设计） | **当前未接线，恒为 0**；`limit` 只计算未执行 |
+| `buffer` | 超过 `limit` 包数或 bufferLimit 字节上限 | ✅ | ✅ | **P11 起已接线**：从最长队列丢包；持续过载时会增长 |
 | `ingress` | Runner 入口 channel 满，读协程丢新包 | ✅ | ❌ | **最重要的隐性丢包**；不计入 `drops_total` |
 
 补充：
@@ -522,7 +522,7 @@ JSON 不支持注释；把所有键列在这里，按需删减。默认值见 §
 | `atm_mode` | string | `none` | `none\|atm\|ptm` | ATM/PTM 开销补偿模型 | — |
 | `ack_filter` | string | `none` | `none\|filter\|aggressive` | 已生效（W-14）；默认关闭，启用前先观察 `ack` 丢弃与重传 | `-ack-filter` |
 | `memory_limit` | uint | `0` | 字节；`0` 名义上自动 | **保留字段，当前未参与任何内存限制** | — |
-| `limit` | int | `10240` | `>0` | 包数上限；**只参与 bufferLimit 计算，未执行溢出丢弃** | `-limit` |
+| `limit` | int | `10240` | `>0` | 全局包数上限；与 bufferLimit 一起执行，超限从最长队列丢包 | `-limit` |
 | `batch_size` | int | `64` | `>0` | Runner 每次 Dequeue 批上限 | — |
 | `ingress_queue` | int | `1024` | `>0` | 入口 channel 容量；满则丢新包并计 `ingress` | — |
 | `seed` | uint | `0` | uint64 | `0`=哈希随机、BLUE PRNG 回退为 `1`；实验建议固定 | `-seed` |
@@ -756,7 +756,7 @@ sudo systemctl restart tun-cake
 
 | 能力 | 状态 | 运维含义 |
 |---|---|---|
-| `limit` / `bufferLimit` | 计算但不执行 | 不能依赖它阻止队列无限增长；监控 backlog 与 RSS |
+| `limit` / `bufferLimit` | 已执行（P11） | backlog 超限时从最长队列丢包；按内存/RTT 预算设置 |
 | `memory_limit` | 保留字段 | 配置不会改变内存上限 |
 | `ack_filter` | 已接线（W-14） | 默认 `none`；启用后按 ACK filter 规则丢弃并计入 `ack` |
 | `avg_delay` / `peak_delay` | 未写入 | 指标恒 0；用 backlog/rate 估算 |
@@ -873,7 +873,7 @@ curl -fsS 127.0.0.1:9090/metrics | grep -E \
 │  │  └─ 持续增长 → 检查 rate 是否偏低/入口是否突发
 │  └─ ack / buffer
 │     ├─ ack：W-14 已接线；默认 ack_filter=none 所以通常为 0
-│     └─ buffer：当前未接线，恒为 0（limit 只计算不执行）
+│     └─ buffer：P11 起接线，backlog 超 limit/bufferLimit 时增长（真丢包）
 ├─ drops_total 与 reason 之和不一致
 │  ├─ 分类失败/畸形包/tin 越界/找不到 flow
 │  ├─ 查 -log-level debug 与 tracekit queue.drop/runner.error
@@ -915,8 +915,9 @@ curl -fsS 127.0.0.1:9090/metrics | grep tun_cake_drop_reasons_total
   更像“到达节拍与整形节拍不一致”的计数器。
 - `ack` 在 `-ack-filter none`（默认）时恒 0；启用 `filter`/`aggressive` 后会计入
   `drops_total`，同时有独立的 `ack_drops`。上线前先在灰度观察重传率。
-- `buffer` 当前恒 0；`limit`/`bufferLimit` 只计算不执行，不能据此判断
-  “没有队列溢出”。监控 backlog 与 RSS。
+- `buffer` 从 P11 起真实生效：backlog 超过 `limit` 包数或 `bufferLimit` 字节
+  上限时从最长队列丢包。它增长说明限长在工作，先核对 backlog 是否符合
+  预期，再考虑调 rate/target 或上游限流。
 
 ### 5.4 队列堆积
 
@@ -937,10 +938,10 @@ backlog 高
 │  ├─ rate_bits 单位是 bit/s，不是 B/s；100mbit 要写 100000000
 │  ├─ rate_bits=0 不限速，backlog 由下游决定
 │  ├─ target/interval 过大 → 队列允许更长
-│  ├─ limit/bufferLimit 当前不执行 → 不能靠它兜底
+│  ├─ limit/bufferLimit 已执行 → 超限从最长队列丢包（buffer_drops 增长）
 │  └─ ingress_queue 只影响入口丢包，不影响整形队列
 └─ 资源
-   ├─ RSS 是否随 backlog 增长？→ 当前 limit 不执行，注意内存
+   ├─ RSS 是否随 backlog 增长？→ backlog 有上界，仍涨则查入口缓冲/泄漏
    ├─ snapshot_age 是否变大？→ Engine 卡住
    └─ CPU 是否饱和？→ 单 goroutine 瓶颈
 ```
@@ -967,8 +968,9 @@ ps -o pid,rss,pcpu,cmd -p "$(pgrep -f 'tun-cake -run' | head -1)"
   查询里的 `hash`/`FLOW` 列可以确认多个五元组是否共享队列。
 - 全 tin 积压通常是**入口大于整形速率**。先确认 `rate_bits` 与真实链路，
   再考虑提高 rate（不能超过链路）或在上游限流。
-- 当前 `limit`/`bufferLimit` **只计算不执行**；队列可能超过预期。监控
-  backlog 与 RSS，不要依赖 `limit` 保护内存。
+- 从 P11 起 `limit`/`bufferLimit` **会被执行**：超出上限时从最长队列丢包，
+  `buffer_drops` 会增长。看到 `buffer` 增长说明队列已达预算上界，应结合
+  业务 RTT 与内存规划调整 `limit`/`-interval`，而不是把它当异常。
 - diffserv4 的 tin 有各自速率；某个 tin 积压可能不是全局过载，而是该 tin
   的权重/速率或 DSCP 映射问题。
 
@@ -1182,31 +1184,61 @@ curl -fsS 127.0.0.1:9090/healthz
 ### 6.4 日志与 trace 保留
 
 - 进程日志：交给 journald/日志平台；生产用 `-log-format json`。
-- tracekit NDJSON：按天/会话分文件；高 pps 下体积大，建议只在排障窗口开启，
-  或配置轮转/保留策略。
+- tracekit NDJSON：按天/会话分文件；默认每 8 MiB 分段，但**不会自动删除旧
+  段**。高 pps 下体积大，建议只在排障窗口开启，并配置外部轮转/保留策略。
+- soak、基准和 CI 一律使用 `-trace-dir ""`（只保留内存 ring），避免把磁盘
+  写满误判成内存问题。
 - 指标：Prometheus 保留至少覆盖一个业务周期；告警规则与 dashboard 随版本
   管理。
 - 变更记录：配置版本、二进制版本、rate/target/tin/flow 变更、观察结果、
   回滚点。
 
+### 6.5 长稳（soak）与发布前验证
+
+P11 起，正式发布必须通过 24 小时真实 TUN soak；每次合入至少跑 quick：
+
+```bash
+# 约 2 分钟：每次合入
+sudo scripts/soak-tun.sh
+
+# 24 小时：正式发布门槛（可先用 SOAK_DURATION=3600 缩短验证流程）
+sudo SOAK_PROFILE=full scripts/soak-tun.sh
+
+# 复用发布 tarball 内二进制
+sudo TUNCAKE_BIN=/usr/local/bin/tun-cake scripts/soak-tun.sh
+```
+
+脚本在一次性 netns 内启动 daemon，按 warmup/steady/overload/burst/buffer/
+idle/reconnect 分阶段注入流量，采样 `/proc/<pid>` 和控制面 `status`。失败时
+`KEEP=1` 保留 `soak-summary.txt`、`soak-samples.jsonl` 和 `daemon.log`。
+判据、阈值、泄漏定位和完整发布检查清单见 [SOAK.md](SOAK.md)。
+
+值班关注点：`tun_cake_up`/`snapshot age` 是否新鲜、`flow_count` 是否在
+`-conn-timeout` 后归零、`backlog` 是否在 idle 后排空、`buffer_drops` 是否
+按限长出现。若 SIGTERM 后 15s 内未退出，用 `kill -QUIT <pid>` 抓栈并保留
+现场。
+
 ---
 
 ## 7. 已知限制与升级注意
 
-以下限制来自当前 `1.1.0` 的实现，不是配置错误。升级后请重新核对
+以下限制来自当前 `1.1.0` + P11 的实现，不是配置错误。升级后请重新核对
 指标语义和本文阈值。
 
 | 限制 | 影响 | 运维建议 |
 |---|---|---|
 | `tun_cake_tin_avg_delay_seconds` / `peak` 恒 0 | 不能直接看引擎内 sojourn | 用 `backlog × 8 / rate_bits` 估算；基准见 `docs/benchmarks.md` |
-| `buffer` 丢弃计数未接线 | `buffer` 恒 0 | `limit` 只计算不执行；关注 backlog/RSS |
+| `buffer` 丢弃与限长联动 | `buffer` 只在 backlog 超过 `bufferLimit` 或 `limit` 时增长 | 看到 `buffer` 增长说明限长生效；先核对 backlog 是否符合预期 |
 | `ack` 过滤默认关闭 | 默认 `ack_filter=none`，`ack` 恒 0 | 需要时显式启用并观察重传 |
-| `limit` 只计算不执行 | 队列可能超过预期，内存无硬保护 | 监控 backlog 与 RSS；必要时上游限流 |
+| `limit` 与 rate×interval 共同决定队列上限 | 超出后从最长队列丢包，可能影响吞吐/时延 | 按业务 RTT 和内存预算设置 `limit`/`-interval`；监控 `buffer_drops` |
 | `memory_limit` 保留字段 | 配置不改变内存上限 | 不要依赖 |
 | `tun_cake_tin_*_total` 以 gauge 暴露 | 类型元数据不严谨 | 仍可按单调递增用 `rate`/`increase`，但不要自动推断 |
 | `classify_hit_ratio` 是 0..1，`status` 是 0..100 | 两处尺度不同 | dashboard/告警统一用一个来源 |
 | `ingress` 不计入 `drops_total` | 只看 `drops_total` 会漏掉入口丢包 | 总丢包率同时算两者 |
 | `overlimit` 不是丢包 | 容易被误读为丢包 | 看语义：整形门未开事件 |
+| DRR 极端 host 负载下份额近似 | 单 host 大量 bulk 流时选择循环有扫描上限，服务轮转但 per-host 份额不精确 | 监控 CPU、`snapshot_age` 与 p99 |
+| tracekit 不自动清理旧段 | 长时间开启 NDJSON 会占满磁盘 | soak/基准用 `-trace-dir ""`；生产加外部轮转 |
+| HTTP `/metrics` 60s 空闲超时 | keep-alive 连接会被回收 | 抓取客户端自动重连即可 |
 | 不支持热更新 | 改配置必须重启 | 维护窗口/滚动重启 |
 | Engine 单 goroutine | 单核瓶颈；高 pps 可能入口丢包 | 监控 CPU/`ingress`；必要时分方向/分实例 |
 | 真实 TUN 容量基准有限 | 文档 pps 不是生产容量 | 先用 `scripts/e2e-tun.sh` 验证路径，再按站点 netns/真实链路压测 |
@@ -1214,9 +1246,15 @@ curl -fsS 127.0.0.1:9090/healthz
 
 ### 升级检查清单
 
-- [ ] 读新版本 `docs/RUNBOOK.md` 与 `docs/manual/observability.md` 的指标差异。
+- [ ] 读新版本 `docs/RUNBOOK.md`、`docs/manual/observability.md` 和
+      `docs/SOAK.md` 的指标/阈值差异。
 - [ ] 确认 `tun_cake_build_info{version=...}` 与预期一致。
-- [ ] 重新核对 `avg/peak delay`、`ack/buffer`、`limit` 是否已接线。
+- [ ] 重新核对 `avg/peak delay`、`ack`、`buffer`、`limit` 语义：P11 起
+      `limit`/bufferLimit 会实际丢包，`buffer_drops` 不再是恒 0。
+- [ ] 按新预算复核 `limit`、`-interval` 与入口队列，确认 backlog 上界符合
+      内存规划。
+- [ ] 跑一次 `sudo scripts/soak-tun.sh` quick，确认站点环境无 FD/连接/队列
+      异常。
 - [ ] 用 `docs/benchmarks.md` 的方法复跑基线，更新站点阈值。
 - [ ] 在维护窗口验证回滚路径与配置兼容性。
 - [ ] 更新 dashboard/告警规则中的指标类型、尺度和标签。
@@ -1241,4 +1279,4 @@ curl -fsS 127.0.0.1:9090/healthz
 > 记住三个最容易误判的点：
 > **`ingress` 不在 `drops_total` 里**、
 > **`avg/peak delay` 当前恒 0**、
-> **`limit` 当前不执行**。
+> **`limit`/bufferLimit 从 P11 起会实际丢包（`buffer`）**。

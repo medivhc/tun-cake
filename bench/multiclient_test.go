@@ -82,7 +82,10 @@ func TestMultiClientOffersEqualPacketsPerClient(t *testing.T) {
 
 func TestMultiClientShapedFairness(t *testing.T) {
 	p := testMultiClientProfile()
-	p.Packets = 20000
+	// The engine now enforces the byte buffer limit derived from rate×interval
+	// (50 Mbit × 100 ms ⇒ 4 MiB lower bound). Keep the offered load below it so
+	// this test measures DRR fairness rather than overflow drops.
+	p.Packets = 12000
 	cfg := config.Default()
 	cfg.RateBits = 50_000_000
 	cfg.Limit = 100000

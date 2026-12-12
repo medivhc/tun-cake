@@ -11,6 +11,21 @@ import (
 	"github.com/medivhc/tun-cake/internal/stats"
 )
 
+// NewHTTPServer wraps NewHTTPHandler with explicit timeouts. Without them a
+// peer that accepts the TCP connection but never reads (or never sends the
+// request) parks one handler goroutine and one file descriptor forever, which
+// is a slow connection leak on a long-running daemon.
+func NewHTTPServer(pub *Publisher, version string) *http.Server {
+	return &http.Server{
+		Handler:           NewHTTPHandler(pub, version),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 << 10,
+	}
+}
+
 // NewHTTPHandler exposes the latest published snapshot for scraping and
 // liveness checks:
 //

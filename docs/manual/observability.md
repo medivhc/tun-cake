@@ -93,8 +93,8 @@ sudo ./tun-cake -run -metrics-listen 127.0.0.1:9090
 
 计数语义与 `status`/`flows` 完全一致：`drops` 是各类丢弃的聚合，
 `drop_reasons_total` 是可归因明细；二者不重复相加。`ack` 只有在
-`-ack-filter filter|aggressive` 时才可能非 0；`buffer` 当前因 `limit`
-只计算不执行而恒为 0。
+`-ack-filter filter|aggressive` 时才可能非 0；`buffer` 从 P11 起在
+backlog 超过 `limit`/bufferLimit 时增长（从最长队列丢弃）。
 
 ### 2.3 Prometheus 抓取示例
 

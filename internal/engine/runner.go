@@ -42,12 +42,24 @@ func NewRunner(e *Engine, src PacketSource, sink PacketSink, clk clock.Clock) *R
 	if clk == nil {
 		clk = clock.SystemClock{}
 	}
+	// Size the read buffers to the device MTU instead of always reserving the
+	// maximum IPv4 datagram size. The ingress queue can hold thousands of
+	// packets; at 64 KiB each that is hundreds of MiB of resident memory for a
+	// 1500-byte link, which is exactly the growth a long soak exposes. When the
+	// MTU is not known yet (0) keep the protocol maximum.
+	maxPacket := 65535
+	if e != nil && e.cfg.MTU > 0 {
+		maxPacket = e.cfg.MTU
+	}
+	if maxPacket < 64 {
+		maxPacket = 64
+	}
 	return &Runner{
 		Engine:       e,
 		Source:       src,
 		Sink:         sink,
 		Clock:        clk,
-		Pool:         pkt.NewPool(65535),
+		Pool:         pkt.NewPool(maxPacket),
 		IngressQueue: e.cfg.IngressQueue,
 		BatchSize:    e.cfg.BatchSize,
 	}
@@ -140,6 +152,14 @@ func (r *Runner) Run(ctx context.Context) error {
 		now := r.Clock.Now()
 		publishSnapshot(now)
 		for i := 0; i < r.BatchSize; i++ {
+			// Check cancellation per packet, not per batch: a batch under
+			// sustained overload can take long enough to delay shutdown.
+			select {
+			case <-ctx.Done():
+				wg.Wait()
+				return ctx.Err()
+			default:
+			}
 			b, err := r.Engine.Dequeue(now)
 			if err != nil {
 				r.reportError("engine.dequeue", err)
