@@ -90,25 +90,9 @@ func applyFileField(c *Config, key string, raw json.RawMessage) error {
 	case "rate_bits":
 		return unmarshal(raw, &c.RateBits)
 	case "flow_mode":
-		var s string
-		if err := unmarshal(raw, &s); err != nil {
-			return err
-		}
-		m, err := ParseFlowMode(s)
-		if err != nil {
-			return err
-		}
-		c.FlowMode = m
+		return unmarshalEnum(raw, &c.FlowMode, ParseFlowMode)
 	case "tin_mode":
-		var s string
-		if err := unmarshal(raw, &s); err != nil {
-			return err
-		}
-		m, err := ParseTinMode(s)
-		if err != nil {
-			return err
-		}
-		c.TinMode = m
+		return unmarshalEnum(raw, &c.TinMode, ParseTinMode)
 	case "interval":
 		return unmarshalDuration(raw, &c.Interval)
 	case "rtt":
@@ -129,25 +113,9 @@ func applyFileField(c *Config, key string, raw json.RawMessage) error {
 	case "mpu":
 		return unmarshal(raw, &c.MPU)
 	case "atm_mode":
-		var s string
-		if err := unmarshal(raw, &s); err != nil {
-			return err
-		}
-		m, err := ParseATMMode(s)
-		if err != nil {
-			return err
-		}
-		c.ATMMode = m
+		return unmarshalEnum(raw, &c.ATMMode, ParseATMMode)
 	case "ack_filter":
-		var s string
-		if err := unmarshal(raw, &s); err != nil {
-			return err
-		}
-		m, err := ParseACKFilterMode(s)
-		if err != nil {
-			return err
-		}
-		c.ACKFilter = m
+		return unmarshalEnum(raw, &c.ACKFilter, ParseACKFilterMode)
 	case "memory_limit":
 		return unmarshal(raw, &c.MemoryLimit)
 	case "limit":
@@ -165,13 +133,28 @@ func applyFileField(c *Config, key string, raw json.RawMessage) error {
 	default:
 		return fmt.Errorf("unknown key (see configs/tun-cake.example.json)")
 	}
-	return nil
 }
 
 func unmarshal(raw json.RawMessage, dst any) error {
 	if err := json.Unmarshal(raw, dst); err != nil {
 		return fmt.Errorf("bad value: %w", err)
 	}
+	return nil
+}
+
+// unmarshalEnum decodes a JSON string and feeds it through the same parser the
+// CLI flags use. Keeping one path for file and flag values means aliases and
+// error messages cannot drift apart.
+func unmarshalEnum[T any](raw json.RawMessage, dst *T, parse func(string) (T, error)) error {
+	var s string
+	if err := unmarshal(raw, &s); err != nil {
+		return err
+	}
+	v, err := parse(s)
+	if err != nil {
+		return err
+	}
+	*dst = v
 	return nil
 }
 

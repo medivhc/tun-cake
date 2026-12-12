@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -175,6 +176,14 @@ func TestHelpCommand(t *testing.T) {
 	}
 
 	out.Reset()
+	if code := helpCommandTo([]string{"version"}, &out, &errOut); code != 0 {
+		t.Fatalf("help version exit=%d", code)
+	}
+	if !strings.Contains(out.String(), "Usage: tun-cake version") || !strings.Contains(out.String(), version) {
+		t.Fatalf("version help:\n%s", out.String())
+	}
+
+	out.Reset()
 	errOut.Reset()
 	if code := helpCommandTo([]string{"nope"}, &out, &errOut); code != 2 {
 		t.Fatalf("unknown help command exit=%d", code)
@@ -202,5 +211,18 @@ func TestVersionFlag(t *testing.T) {
 		if p == "" || strings.Trim(p, "0123456789") != "" {
 			t.Fatalf("version %q has a non-numeric component %q", version, p)
 		}
+	}
+}
+
+// TestVersionHasChangelogEntry keeps the binary version, CHANGELOG and release
+// script (which extracts `var version`) from drifting apart.
+func TestVersionHasChangelogEntry(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "CHANGELOG.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "## [" + version + "]"
+	if !strings.Contains(string(data), want) {
+		t.Fatalf("CHANGELOG.md has no %q section", want)
 	}
 }

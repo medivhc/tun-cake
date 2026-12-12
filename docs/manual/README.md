@@ -1,6 +1,7 @@
 # tun-cake 用户手册
 
-> 状态：与 `main` 同步更新；W-15 端到端门禁仍未完成。
+> 状态：与 `main` 1.1.0 同步；W-15 端到端门禁已合入，发布验收用
+> `scripts/e2e-tun.sh acceptance`（shape/rtt/ecn）。
 > 设计依据：`docs/DESIGN.md`；部署前请先确认目标版本对应的实现状态。
 
 本手册面向**部署与运维**，不重复算法推导。内容分为以下几部分：
@@ -14,7 +15,7 @@
 | [observability.md](observability.md) | 结构化日志、`/metrics`、`/healthz`、Prometheus 抓取 | 运维、监控 |
 | [parameters.md](parameters.md) | CLI 参数与 `config.Config` 字段总表、单位与默认值 | 开发、调参 |
 
-发布打包、版本注入与 1.0.0 干净目录验收记录见
+发布打包、版本注入与 1.1.0 干净目录验收记录见
 [../RELEASE.md](../RELEASE.md)。
 
 ## 当前实现状态（重要）
@@ -30,15 +31,16 @@
 | 真实 TUN 冒烟 | 已有 | `scripts/e2e-tun.sh`（netns + UDP 灌流 + shaper 断言） |
 | DRR++ / 精确整形（W-13） | **已合入 main** | sparse/bulk 提升、host-load quantum、shaper 边界 |
 | RTT 自适应 / ACK filter（W-14） | **已合入 main** | per-tin target/interval、dual-src host 计数、ACK filter（默认关闭） |
-| 端到端门禁 G1（W-15） | 分支已实现、未合入 | `w15-bench-tuning`（0-alloc、ACK filter/DRR A/B、3 个 E2E 场景）；1.0.0 基线不含 |
+| 端到端门禁 G1（W-15） | **已合入 main** | 0-alloc、ACK filter/DRR A/B、per-tin RTT 参数；1.1.0 起 `scripts/e2e-tun.sh acceptance` 默认跑 shape/rtt/ecn |
 
-在端到端门禁 G1（W-15）合入 main 前，`-run` 仍只适合开发联调，**不要用于生产转发**。
+`-run` 仍不是完整转发网关（单 Engine goroutine、写回同一个 TUN）；上线前请读
+[deployment.md](deployment.md) 与 [../RUNBOOK.md](../RUNBOOK.md) 的已知限制。
 
 ## 快速索引
 
 - 第一次使用、想尽快跑起来：见 [quickstart.md](quickstart.md)。
 - 想看内置帮助：`tun-cake help`（或 `-h`）；查询子命令用
-  `tun-cake help status|flows`。
+  `tun-cake help status|flows|version`。
 - 只想看有哪些命令行开关：见 [cli.md](cli.md) 的“参数速查”。
 - 准备在主机上挂 TUN：见 [deployment.md](deployment.md) 的“部署检查清单”。
 - 需要确认某个参数的单位（bit/s 还是 B/s）：见 [parameters.md](parameters.md) 的“单位约定”。

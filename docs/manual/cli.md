@@ -7,7 +7,7 @@
 tun-cake [daemon flags]
 tun-cake status [flags]
 tun-cake flows  [flags]      # 别名：connections、conntrack
-tun-cake help [status|flows]
+tun-cake help [status|flows|version]
 tun-cake version
 ```
 
@@ -15,8 +15,8 @@ tun-cake version
 - 不加 `-run` 时**只打印配置**，不打开设备，适合校验参数。
 - 加 `-run` 才进入 TUN 数据面；同时默认监听控制 socket，供查询子命令使用。
 - `tun-cake help`（或 `-h`）列出子命令与守护进程 flag；
-  `tun-cake help status|flows` 查看查询 flag。`tun-cake version` 与
-  `tun-cake -version` 等价。
+  `tun-cake help status|flows|version` 查看查询 flag / 版本说明。
+  `tun-cake version` 与 `tun-cake -version` 等价。
 - 守护进程**不接受位置参数**；除 `status`/`flows`/`help`/`version` 外，
   `tun-cake <word>` 会报错并返回 2。
 
@@ -123,7 +123,7 @@ goroutine，也不会阻塞收发包**。
 `0600`，父目录权限决定谁能访问。
 
 查询子命令的 flag 可以用 `tun-cake status -h` / `tun-cake flows -h`，或
-`tun-cake help status` / `tun-cake help flows` 查看。
+`tun-cake help status` / `tun-cake help flows` / `tun-cake help version` 查看。
 
 ### 3.1 `status`
 
@@ -138,7 +138,7 @@ tun-cake status -socket /run/tun-cake.sock
 
 ```
 tun-cake status
-  version       1.0.0
+  version       1.1.0
   pid           4242
   uptime        1m30s
   socket        ./out/tun-cake.sock

@@ -9,18 +9,27 @@
 # Packets written back to the TUN are dropped by the isolated namespace (no
 # forwarding), so only the daemon's own counters are observed.
 #
-# Scenarios (default: all three):
-#   shape      UDP overload: delivered rate matches the shaper (+/-20%), the
-#              queue builds and drains, nothing is dropped before the shaper.
-#   ecn        ECT(0) UDP overload with ECN enabled: CoDel must CE-mark packets
-#              instead of dropping them (ecn_marks > 0, no queue left behind).
+# Scenarios (default: shape rtt ecn):
+#   shape      throughput: UDP overload; delivered rate matches the shaper
+#              (+/-20%), the queue builds and drains, nothing is dropped before
+#              the shaper.
+#   rtt        RTT-adaptive params: in diffserv4 every tin derives target and
+#              interval from its own rate; a lower-rate tin must get a larger
+#              target/interval, and changing -interval (alias -rtt) must move
+#              the whole per-tin set.
+#   ecn        AQM: ECT(0) UDP overload with ECN enabled; CoDel must CE-mark
+#              packets instead of dropping them (ecn_marks > 0, queue drained).
 #   ackfilter  crafted pure TCP ACKs: the ACK filter must drop superseded ACKs
 #              (ack_drops > 0) and deliver fewer ACKs than were sent.
+#
+# The shape/rtt/ecn trio is the release acceptance set; `acceptance` is an
+# alias for it.
 #
 # Requirements: Linux, root (CAP_NET_ADMIN + raw sockets), iproute2, Python 3,
 # /dev/net/tun.
 # Usage:
-#   sudo scripts/e2e-tun.sh                 # run all scenarios
+#   sudo scripts/e2e-tun.sh                 # acceptance: shape rtt ecn
+#   sudo scripts/e2e-tun.sh acceptance      # same as above
 #   sudo scripts/e2e-tun.sh ecn             # run selected scenarios
 #   sudo E2E_SCENARIOS="shape ackfilter" scripts/e2e-tun.sh
 #   sudo TUNCAKE_BIN=/usr/local/bin/tun-cake scripts/e2e-tun.sh
@@ -59,12 +68,16 @@ trap cleanup EXIT INT TERM
 if [ "$#" -gt 0 ]; then
   SCENARIOS="$*"
 else
-  SCENARIOS="${E2E_SCENARIOS:-shape ecn ackfilter}"
+  SCENARIOS="${E2E_SCENARIOS:-shape rtt ecn}"
+fi
+# `acceptance` is the documented one-click release gate.
+if [ "$SCENARIOS" = "acceptance" ]; then
+  SCENARIOS="shape rtt ecn"
 fi
 for s in $SCENARIOS; do
   case "$s" in
-    shape|ecn|ackfilter) ;;
-    *) die "unknown scenario: $s (want shape|ecn|ackfilter)" ;;
+    shape|rtt|ecn|ackfilter) ;;
+    *) die "unknown scenario: $s (want shape|rtt|ecn|ackfilter|acceptance)" ;;
   esac
 done
 
@@ -130,18 +143,24 @@ start_daemon() {
   return 1
 }
 
-# stop_daemon tears down the daemon and its namespace.
-stop_daemon() {
+# stop_process stops the daemon but keeps the namespace, so one scenario can
+# exercise several configurations without paying for a new netns each time.
+stop_process() {
   if [ -n "$DPID" ]; then
     kill "$DPID" 2>/dev/null || true
     wait "$DPID" 2>/dev/null || true
     DPID=""
   fi
+  rm -f "$SOCK"
+}
+
+# stop_daemon tears down the daemon and its namespace.
+stop_daemon() {
+  stop_process
   if [ -n "$NS" ]; then
     ip netns del "$NS" 2>/dev/null || true
     NS=""
   fi
-  rm -f "$SOCK"
 }
 
 run_shape() {
@@ -331,6 +350,117 @@ PY
 
   stop_daemon
   log "PASS [shape]: shaper honoured the configured rate and the queue drained"
+}
+
+run_rtt() {
+  local rate_bits=${E2E_RTT_RATE_BITS:-8000000}
+  local target_ms=${E2E_RTT_TARGET_MS:-5}
+  local interval_ms=${E2E_RTT_INTERVAL_MS:-100}
+  local short_ms=${E2E_RTT_SHORT_INTERVAL_MS:-40}
+
+  case "$rate_bits$target_ms$interval_ms$short_ms" in
+    *[!0-9]*|"") die "E2E_RTT_* values must be positive integers" ;;
+  esac
+  [ "$rate_bits" -gt 0 ] && [ "$target_ms" -gt 0 ] && \
+    [ "$interval_ms" -gt 0 ] && [ "$short_ms" -gt 0 ] || \
+    die "invalid E2E_RTT_* values"
+  [ "$short_ms" -lt "$interval_ms" ] || die "E2E_RTT_SHORT_INTERVAL_MS must be < E2E_RTT_INTERVAL_MS"
+
+  # -rtt must be a true alias for -interval. This runs without -run, so it
+  # only parses and prints the effective config.
+  local alias_out
+  alias_out=$("$BIN" -rtt 20ms 2>&1) || die "[rtt] -rtt alias failed to parse"
+  case "$alias_out" in
+    *"interval=20ms"*) ;;
+    *) die "[rtt] -rtt 20ms did not set interval: ${alias_out%%$'\n'*}" ;;
+  esac
+
+  # check_rtt <want_interval_ns> <label> asserts the per-tin derivation against
+  # the kernel's cake_configure_rates()/cake_set_rate() rules.
+  check_rtt() {
+    local want_interval_ns=$1 label=$2
+    if ! "$BIN" status -socket "$SOCK" -json >"$WORK/rtt-status.json"; then
+      die "[rtt] status query failed"
+    fi
+    python3 - "$want_interval_ns" "$rate_bits" "$label" "$WORK/rtt-status.json" <<'PY'
+import json
+import sys
+
+want_interval_ns = int(sys.argv[1])
+rate_bits = int(sys.argv[2])
+label = sys.argv[3]
+with open(sys.argv[4], encoding="utf-8") as fh:
+    st = json.load(fh)
+cfg = st["config"]
+tins = st["tins"]
+if len(tins) != 4:
+    raise SystemExit("diffserv4 exposed %d tins, want 4" % len(tins))
+
+cfg_target = int(cfg["target_ns"])
+for i, tin in enumerate(tins):
+    target = int(tin["target_ns"])
+    interval = int(tin["interval_ns"])
+    if target <= 0 or interval <= 0:
+        raise SystemExit("tin %d has target=%d interval=%d" % (i, target, interval))
+    if target > interval:
+        raise SystemExit("tin %d target %d > interval %d" % (i, target, interval))
+    if target < cfg_target:
+        raise SystemExit("tin %d target %d < configured target %d"
+                         % (i, target, cfg_target))
+
+t0, t1 = tins[0], tins[1]
+# cake_set_rate: target = max(1.5 * mtu_time, cfg_target); interval =
+# cfg_interval + target - cfg_target when that is larger than target.
+tin1_rate = rate_bits / 8.0 / 16.0
+tin1_target = max(1.5 * (1500.0 / tin1_rate) * 1e9, cfg_target)
+tin1_interval = want_interval_ns + tin1_target - cfg_target
+
+if abs(int(t0["interval_ns"]) - want_interval_ns) > 2_000_000:
+    raise SystemExit("tin0 interval %d != configured %d"
+                     % (int(t0["interval_ns"]), want_interval_ns))
+if int(t1["target_ns"]) <= int(t0["target_ns"]):
+    raise SystemExit("tin1 target %d is not above tin0 target %d"
+                     % (int(t1["target_ns"]), int(t0["target_ns"])))
+if int(t1["interval_ns"]) <= int(t0["interval_ns"]):
+    raise SystemExit("tin1 interval %d is not above tin0 interval %d"
+                     % (int(t1["interval_ns"]), int(t0["interval_ns"])))
+if abs(int(t1["target_ns"]) - tin1_target) > 3_000_000:
+    raise SystemExit("tin1 target %d, want ~%d" % (int(t1["target_ns"]), tin1_target))
+if abs(int(t1["interval_ns"]) - tin1_interval) > 3_000_000:
+    raise SystemExit("tin1 interval %d, want ~%d"
+                     % (int(t1["interval_ns"]), tin1_interval))
+
+print("e2e-tun: [rtt] %s: cfg interval=%.1fms target=%.1fms"
+      % (label, want_interval_ns / 1e6, cfg_target / 1e6))
+print("e2e-tun: [rtt] %s: tin0 target=%.1fms interval=%.1fms; "
+      "tin1 target=%.1fms interval=%.1fms"
+      % (label,
+         int(t0["target_ns"]) / 1e6, int(t0["interval_ns"]) / 1e6,
+         int(t1["target_ns"]) / 1e6, int(t1["interval_ns"]) / 1e6))
+PY
+  }
+
+  setup_ns rtt
+  log "[rtt] netns=$NS tun=$TUN rate=${rate_bits}bit/s tin=diffserv4 interval=${interval_ms}ms target=${target_ms}ms"
+
+  start_daemon "$rate_bits" -tin diffserv4 -interval "${interval_ms}ms" \
+    -target "${target_ms}ms" -ecn=false || {
+    cat "$LOG" >&2 || true
+    die "[rtt] daemon did not publish a status snapshot"
+  }
+  check_rtt $((interval_ms * 1000000)) "interval=${interval_ms}ms"
+  stop_process
+
+  # A second, shorter interval must move every tin while the rate-derived
+  # target stays the same. This is the RTT-adaptive contract.
+  start_daemon "$rate_bits" -tin diffserv4 -interval "${short_ms}ms" \
+    -target "${target_ms}ms" -ecn=false || {
+    cat "$LOG" >&2 || true
+    die "[rtt] daemon did not restart with a shorter interval"
+  }
+  check_rtt $((short_ms * 1000000)) "interval=${short_ms}ms"
+  stop_daemon
+  log "PASS [rtt]: per-tin target/interval derive from rate and follow -interval/-rtt"
 }
 
 run_ecn() {
@@ -582,9 +712,10 @@ PY
 for scenario in $SCENARIOS; do
   case "$scenario" in
     shape)     run_shape ;;
+    rtt)       run_rtt ;;
     ecn)       run_ecn ;;
     ackfilter) run_ackfilter ;;
   esac
 done
 
-log "PASS: all scenarios ($SCENARIOS) succeeded"
+log "PASS [acceptance]: all scenarios ($SCENARIOS) succeeded"

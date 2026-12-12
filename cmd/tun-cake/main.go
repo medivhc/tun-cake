@@ -19,7 +19,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
@@ -35,7 +34,7 @@ import (
 
 // version is reported by `status` and `-version`. It is a var so release
 // builds can override it with -ldflags "-X main.version=...".
-var version = "1.0.0"
+var version = "1.1.0"
 
 func main() {
 	if len(os.Args) > 1 {
@@ -62,8 +61,8 @@ Usage:
   tun-cake [flags]            print the effective config (add -run to start)
   tun-cake status [flags]     query the latest snapshot from a running daemon
   tun-cake flows  [flags]     query the connection table (aliases: connections, conntrack)
-  tun-cake help [command]     show this help, or flags for status/flows
-  tun-cake version            print the version
+  tun-cake help [command]     show this help, or details for status/flows/version
+  tun-cake version            print the version (alias: -version)
 
 Examples:
   tun-cake -rate 100000000 -flow triple -tin besteffort
@@ -85,42 +84,6 @@ func printDaemonUsage(fs *flag.FlagSet, out io.Writer) {
 	defer fs.SetOutput(prev)
 	fmt.Fprint(out, daemonUsage)
 	fs.PrintDefaults()
-}
-
-func helpCommand(args []string) int {
-	return helpCommandTo(args, os.Stdout, os.Stderr)
-}
-
-func helpCommandTo(args []string, out, errOut io.Writer) int {
-	if len(args) == 0 {
-		cfg := config.Default()
-		fs, _ := newDaemonFlagSet(&cfg, "")
-		printDaemonUsage(fs, out)
-		return 0
-	}
-	cmd := strings.ToLower(strings.TrimSpace(args[0]))
-	if len(args) > 1 {
-		fmt.Fprintf(errOut, "tun-cake help: unexpected argument %q\n", args[1])
-		return 2
-	}
-	switch cmd {
-	case "help", "-h", "--help":
-		cfg := config.Default()
-		fs, _ := newDaemonFlagSet(&cfg, "")
-		printDaemonUsage(fs, out)
-	case "status":
-		fs, _, _, _ := newStatusFlagSet()
-		fs.SetOutput(out)
-		fs.Usage()
-	case "flows", "connections", "conntrack":
-		fs, _ := newFlowsFlagSet()
-		fs.SetOutput(out)
-		fs.Usage()
-	default:
-		fmt.Fprintf(errOut, "tun-cake help: unknown command %q (want status|flows)\n", cmd)
-		return 2
-	}
-	return 0
 }
 
 // daemonFlags keeps the parsed pointers together so runDaemon stays readable.
@@ -268,10 +231,7 @@ func runDaemon() {
 
 	eng, err := engine.New(cfg, clock.SystemClock{}, trace.NewKitObserver(tr, session))
 	if err != nil {
-		tr.EmitSpan(session, tk.LevelError, "engine.error", tk.Str("err", err.Error()))
-		tr.End(session)
-		_ = tr.Close()
-		fatalf("engine: %v", err)
+		abortSession(tr, session, "engine.error", "engine", err)
 	}
 	runner := engine.NewRunner(eng,
 		&engine.TUNSource{Device: dev},
@@ -296,10 +256,7 @@ func runDaemon() {
 	if *f.socketPath != "" {
 		srv, err = control.Listen(pub, *f.socketPath)
 		if err != nil {
-			tr.EmitSpan(session, tk.LevelError, "control.error", tk.Str("err", err.Error()))
-			tr.End(session)
-			_ = tr.Close()
-			fatalf("control: %v", err)
+			abortSession(tr, session, "control.error", "control", err)
 		}
 		go func() {
 			if serveErr := srv.Serve(ctx); serveErr != nil {
@@ -312,10 +269,7 @@ func runDaemon() {
 	if *f.metricsListen != "" {
 		ln, listenErr := net.Listen("tcp", *f.metricsListen)
 		if listenErr != nil {
-			tr.EmitSpan(session, tk.LevelError, "metrics.error", tk.Str("err", listenErr.Error()))
-			tr.End(session)
-			_ = tr.Close()
-			fatalf("metrics listen %s: %v", *f.metricsListen, listenErr)
+			abortSession(tr, session, "metrics.error", "metrics listen "+*f.metricsListen, listenErr)
 		}
 		httpSrv = &http.Server{
 			Handler:           control.NewHTTPHandler(pub, version),
@@ -368,158 +322,13 @@ func runDaemon() {
 	}
 }
 
-func statusCommand(args []string) int { return statusCommandTo(args, os.Stdout) }
-
-// newStatusFlagSet is shared by statusCommandTo and `help status` so the
-// documented flags and the built-in help cannot drift apart.
-func newStatusFlagSet() (*flag.FlagSet, *string, *string, *bool) {
-	fs := flag.NewFlagSet("status", flag.ContinueOnError)
-	fs.Usage = func() {
-		fmt.Fprintln(fs.Output(), "Usage: tun-cake status [flags]")
-		fs.PrintDefaults()
-	}
-	socket := fs.String("socket", control.DefaultSocketPath, "control socket path")
-	format := fs.String("format", control.FormatTable, "output format: table|json")
-	asJSON := fs.Bool("json", false, "shorthand for -format=json")
-	return fs, socket, format, asJSON
-}
-
-func statusCommandTo(args []string, out io.Writer) int {
-	fs, socket, format, asJSON := newStatusFlagSet()
-	fs.SetOutput(os.Stderr)
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		return 2
-	}
-	if fs.NArg() != 0 {
-		fmt.Fprintf(os.Stderr, "tun-cake status: unexpected argument %q\n", fs.Arg(0))
-		return 2
-	}
-	if *asJSON {
-		*format = control.FormatJSON
-	}
-	fmtName, err := control.NormalizeFormat(*format)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "tun-cake status: %v\n", err)
-		return 2
-	}
-	st, err := control.NewClient(*socket).Status()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "tun-cake status: %v\n", err)
-		return 1
-	}
-	if err := control.WriteStatus(out, st, fmtName); err != nil {
-		fmt.Fprintf(os.Stderr, "tun-cake status: %v\n", err)
-		return 1
-	}
-	return 0
-}
-
-func flowsCommand(args []string) int { return flowsCommandTo(args, os.Stdout) }
-
-type flowsFlags struct {
-	socket     *string
-	format     *string
-	asJSON     *bool
-	tin        *int
-	hash       *int64
-	state      *string
-	activeOnly *bool
-	minQLen    *int
-	sortKey    *string
-	limit      *int
-}
-
-// newFlowsFlagSet is shared by flowsCommandTo and `help flows`.
-func newFlowsFlagSet() (*flag.FlagSet, *flowsFlags) {
-	fs := flag.NewFlagSet("flows", flag.ContinueOnError)
-	fs.Usage = func() {
-		fmt.Fprintln(fs.Output(), "Usage: tun-cake flows [flags]")
-		fs.PrintDefaults()
-	}
-	f := &flowsFlags{
-		socket:     fs.String("socket", control.DefaultSocketPath, "control socket path"),
-		format:     fs.String("format", control.FormatTable, "output format: table|json"),
-		asJSON:     fs.Bool("json", false, "shorthand for -format=json"),
-		tin:        fs.Int("tin", control.AllTins, "only this tin (-1 = all)"),
-		hash:       fs.Int64("hash", -1, "only this flow hash (-1 = all)"),
-		state:      fs.String("state", "", "only this flow state: "+strings.Join(control.FlowStates(), "|")),
-		activeOnly: fs.Bool("active", false, "only flows with queued packets"),
-		minQLen:    fs.Int("min-qlen", 0, "only flows with at least this many queued packets (>= 0)"),
-		sortKey:    fs.String("sort", control.SortQLen, "sort: "+strings.Join(control.SortKeys(), "|")),
-		limit:      fs.Int("limit", 0, "maximum rows (0 = all)"),
-	}
-	return fs, f
-}
-
-func flowsCommandTo(args []string, out io.Writer) int {
-	fs, f := newFlowsFlagSet()
-	fs.SetOutput(os.Stderr)
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		return 2
-	}
-	if fs.NArg() != 0 {
-		fmt.Fprintf(os.Stderr, "tun-cake flows: unexpected argument %q\n", fs.Arg(0))
-		return 2
-	}
-	if *f.asJSON {
-		*f.format = control.FormatJSON
-	}
-	fmtName, err := control.NormalizeFormat(*f.format)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "tun-cake flows: %v\n", err)
-		return 2
-	}
-	if *f.hash < -1 || *f.hash > 0xffffffff {
-		fmt.Fprintf(os.Stderr, "tun-cake flows: -hash must be -1 or a uint32\n")
-		return 2
-	}
-	if *f.tin < control.AllTins {
-		fmt.Fprintf(os.Stderr, "tun-cake flows: -tin must be >= %d\n", control.AllTins)
-		return 2
-	}
-	if *f.limit < 0 {
-		fmt.Fprintf(os.Stderr, "tun-cake flows: -limit must be >= 0\n")
-		return 2
-	}
-	if *f.minQLen < 0 {
-		fmt.Fprintf(os.Stderr, "tun-cake flows: -min-qlen must be >= 0\n")
-		return 2
-	}
-	if *f.state != "" && !control.ValidFlowState(*f.state) {
-		fmt.Fprintf(os.Stderr, "tun-cake flows: -state must be one of %s\n", strings.Join(control.FlowStates(), "|"))
-		return 2
-	}
-	key := strings.ToLower(strings.TrimSpace(*f.sortKey))
-	if !control.ValidSortKey(key) {
-		fmt.Fprintf(os.Stderr, "tun-cake flows: -sort must be one of %s\n", strings.Join(control.SortKeys(), "|"))
-		return 2
-	}
-	filter := control.FlowFilter{
-		Tin:        *f.tin,
-		State:      *f.state,
-		ActiveOnly: *f.activeOnly,
-		MinQLen:    *f.minQLen,
-	}
-	if *f.hash >= 0 {
-		h := uint32(*f.hash)
-		filter.Hash = &h
-	}
-	res, err := control.NewClient(*f.socket).Flows(filter, key, *f.limit)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "tun-cake flows: %v\n", err)
-		return 1
-	}
-	if err := control.WriteFlows(out, res, fmtName); err != nil {
-		fmt.Fprintf(os.Stderr, "tun-cake flows: %v\n", err)
-		return 1
-	}
-	return 0
+// abortSession flushes the trace session before a fatal startup error. It does
+// not return; fatalf exits the process.
+func abortSession(tr *tk.Tracer, session tk.Span, kind, prefix string, err error) {
+	tr.EmitSpan(session, tk.LevelError, kind, tk.Str("err", err.Error()))
+	tr.End(session)
+	_ = tr.Close()
+	fatalf("%s: %v", prefix, err)
 }
 
 // initTrace configures the process-wide tracekit tracer. An empty dir keeps
