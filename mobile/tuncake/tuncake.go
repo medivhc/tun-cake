@@ -36,6 +36,10 @@ var (
 	svc  = &service{}
 )
 
+// errDisconnected is reported through LastError while the demo simulates a
+// lost VpnService fd. Rebuild with the re-established descriptor clears it.
+var errDisconnected = errors.New("tuncake: disconnected, waiting for Rebuild")
+
 type service struct {
 	mu       sync.Mutex
 	fd       atomic.Int64
@@ -45,6 +49,10 @@ type service struct {
 	cancel   context.CancelFunc
 	done     chan struct{}
 	running  bool
+
+	// disconnected stops Open from reusing a stale descriptor after
+	// Disconnect. Rebuild installs the new fd and clears it.
+	disconnected atomic.Bool
 
 	snapshot    stats.Snapshot
 	hasSnapshot bool
@@ -79,10 +87,14 @@ func Start(fd int, configJSON string) error {
 	// A failed config parse must not tear down an already running generation.
 	svc.stop()
 	svc.fd.Store(int64(fd))
+	svc.disconnected.Store(false)
 	sup, err := session.New(session.Options{
 		Config: cfg,
 		Clock:  clock.SystemClock{},
 		Open: func() (tunio.Device, error) {
+			if svc.disconnected.Load() {
+				return nil, errDisconnected
+			}
 			fd := int(svc.fd.Load())
 			return tunio.OpenFD(fd, tunio.Config{Name: cfg.TunName, MTU: cfg.MTU})
 		},
@@ -147,10 +159,33 @@ func Rebuild(fd int) error {
 		return errors.New("tuncake: not running")
 	}
 	svc.fd.Store(int64(fd))
+	svc.disconnected.Store(false)
 	sup := svc.sup
 	svc.mu.Unlock()
 
 	sup.Rebuild()
+	return nil
+}
+
+// Disconnect models VpnService losing its interface while the supervisor stays
+// alive: the current device is closed, the stored fd is invalidated and Open
+// fails until Rebuild receives the re-established descriptor. LastError reports
+// the outage and Running stays true; Rebuild clears the error and resumes the
+// packet path. It is a no-op when the facade is stopped and is intended for the
+// Android demo smoke path and reconnect tests.
+func Disconnect() error {
+	svc.mu.Lock()
+	sup := svc.sup
+	running := svc.running
+	if running && sup != nil {
+		svc.fd.Store(-1)
+		svc.disconnected.Store(true)
+	}
+	svc.mu.Unlock()
+	if !running || sup == nil {
+		return nil
+	}
+	sup.Disconnect()
 	return nil
 }
 
@@ -182,8 +217,10 @@ func StatusJSON() string {
 	svc.mu.Lock()
 	st := status{
 		Running: svc.running,
-		FD:      int(svc.fd.Load()),
 		LastErr: svc.lastErr,
+	}
+	if fd := int(svc.fd.Load()); fd >= 0 {
+		st.FD = fd
 	}
 	if svc.cfgValid {
 		st.Tun = svc.cfg.TunName
@@ -211,6 +248,7 @@ func (s *service) stop() error {
 	s.done = nil
 	s.sup = nil
 	s.running = false
+	s.disconnected.Store(false)
 	s.mu.Unlock()
 
 	if cancel != nil {

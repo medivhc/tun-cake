@@ -43,13 +43,15 @@ class TunCakeVpnService : VpnService() {
         when (intent?.action) {
             ACTION_STOP -> shutdown()
             ACTION_REBUILD -> establish(rebuild = true)
+            ACTION_DISCONNECT -> disconnect()
+            ACTION_RECONNECT -> establish(rebuild = Tuncake.running(), reconnect = true)
             ACTION_START, null -> establish(rebuild = Tuncake.running())
             else -> establish(rebuild = Tuncake.running())
         }
         return START_STICKY
     }
 
-    private fun establish(rebuild: Boolean) {
+    private fun establish(rebuild: Boolean, reconnect: Boolean = false) {
         val builder = VpnBuilderFactory.create(this)
             .setSession("tun-cake")
             .setMtu(MTU)
@@ -73,16 +75,18 @@ class TunCakeVpnService : VpnService() {
         try {
             if (rebuild) {
                 Tuncake.rebuild(newPfd.fd.toLong())
-                Log.i(TAG, "rebuilt engine around fd=${newPfd.fd}")
+                val prefix = if (reconnect) "reconnected engine around fd=" else "rebuilt engine around fd="
+                Log.i(TAG, "$prefix${newPfd.fd}")
             } else {
                 Tuncake.start(newPfd.fd.toLong(), CONFIG_JSON)
-                Log.i(TAG, "started engine around fd=${newPfd.fd}")
+                val prefix = if (reconnect) "reconnected engine around fd=" else "started engine around fd="
+                Log.i(TAG, "$prefix${newPfd.fd}")
             }
             // Stable token for scripts/e2e-android.sh: Start/Rebuild returned
             // and the Go facade reports an attached supervisor.
             Log.i(
                 TAG,
-                "tunnel ready fd=${newPfd.fd} rebuild=$rebuild " +
+                "tunnel ready fd=${newPfd.fd} rebuild=$rebuild reconnect=$reconnect " +
                     "running=${Tuncake.running()} mtu=$MTU",
             )
             // The Go side dup()s the descriptor, so it is safe to close the old
@@ -95,6 +99,25 @@ class TunCakeVpnService : VpnService() {
             newPfd.close()
             pfd = old
         }
+    }
+
+    /**
+     * Simulate a lost VpnService interface without stopping the foreground
+     * service: Go keeps the supervisor alive, reports the outage through
+     * lastError and waits for Reconnect to hand it a new fd.
+     */
+    private fun disconnect() {
+        try {
+            Tuncake.disconnect()
+        } catch (e: Exception) {
+            Log.e(TAG, "tun-cake disconnect failed", e)
+        }
+        pfd?.close()
+        pfd = null
+        Log.i(
+            TAG,
+            "disconnected engine running=${Tuncake.running()} last_error=${Tuncake.lastError()}",
+        )
     }
 
     private fun shutdown() {
@@ -145,6 +168,8 @@ class TunCakeVpnService : VpnService() {
         const val ACTION_START = "com.medivhc.tuncake.demo.START"
         const val ACTION_REBUILD = "com.medivhc.tuncake.demo.REBUILD"
         const val ACTION_STOP = "com.medivhc.tuncake.demo.STOP"
+        const val ACTION_DISCONNECT = "com.medivhc.tuncake.demo.DISCONNECT"
+        const val ACTION_RECONNECT = "com.medivhc.tuncake.demo.RECONNECT"
 
         private const val TAG = "TunCakeVpnService"
         private const val CHANNEL_ID = "tuncake-vpn"

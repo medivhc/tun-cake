@@ -172,6 +172,20 @@ func (s *Supervisor) Rebuild() {
 	}
 }
 
+// Disconnect closes the current device to model a lost interface (for Android,
+// VpnService revoking the VPN or the fd becoming unusable). Unlike Rebuild, it
+// does not bump the generation: Run keeps retrying Open, and the caller must
+// provide a working device through Rebuild to recover. Calling it when no
+// device is attached is a no-op.
+func (s *Supervisor) Disconnect() {
+	s.mu.Lock()
+	dev := s.current
+	s.mu.Unlock()
+	if dev != nil {
+		_ = dev.Close()
+	}
+}
+
 // Run opens devices and runs engine generations until ctx is cancelled. A
 // device error or Rebuild request does not stop the supervisor; it reopens with
 // the same configuration after a short backoff. Invalid configuration is
@@ -246,7 +260,16 @@ func (s *Supervisor) Run(ctx context.Context) error {
 		}
 
 		runner := engine.NewRunner(eng, s.source(dev), s.sink(dev), s.clk)
-		runner.OnError = s.report
+		// Ignore source/sink errors from a generation that has already been
+		// replaced: closing the old device during Rebuild interrupts its Read,
+		// and that deliberate error must not overwrite the new generation's
+		// healthy state (Android reconnect would otherwise show a stale error).
+		runGen := gen
+		runner.OnError = func(stage string, err error) {
+			if s.generation.Load() == runGen {
+				s.report(stage, err)
+			}
+		}
 		runner.OnSnapshot = s.onSnapshot
 
 		runErr := runner.Run(ctx)

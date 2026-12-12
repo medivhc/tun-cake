@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27）
+# 用户视角验收（P16 / P27 / P29）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -62,15 +62,16 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
+| 2026-12-13 | P29 / `p29-android-e2e` | [android-e2e.md](android-e2e.md) | 主机连接/断流/重连 PASS；真机执行被环境阻塞（无 Android SDK/NDK/adb） |
 | 2026-12-13 | P29 / `p29-windows-e2e` | [p29-windows-e2e.md](p29-windows-e2e.md) | 主机关键路径 + windows/amd64 交叉编译 PASS；真实 Wintun 冒烟待目标环境 |
 | 2026-12-13 | P27 / `p27-android-e2e` | [android-e2e.md](android-e2e.md) | 主机关键路径 PASS；真机执行被环境阻塞（无 Android SDK/NDK/adb） |
 | 2026-12-12 | 1.2.0 / `p16-product-deepening` | [2026-12-12-p16.md](2026-12-12-p16.md) | 3/3 PASS |
 | 2026-12-12 | W-30/W-31 / `p23-cross-accept` | [2026-12-12-p23.md](2026-12-12-p23.md) | 主机 + 交叉编译 PASS；真实驱动/真机待目标环境 |
 
-## Android E2E 与 critical_path 覆盖（P27）
+## Android E2E 与 critical_path 覆盖（P27 / P29）
 
 Android 的关键路径是 **service start → tunnel attach → traffic forwarding →
-status snapshot → fd rebuild → clean stop**，真机入口为
+status snapshot → stream loss → reconnect → fd rebuild → clean stop**，真机入口为
 [`scripts/e2e-android.sh`](../../scripts/e2e-android.sh)，完整判据、日志证据
 和 Evidence 模板见 [android-e2e.md](android-e2e.md)。
 
@@ -78,19 +79,21 @@ status snapshot → fd rebuild → clean stop**，真机入口为
 路径；它证明 facade/session/engine/fd 后端没有回归，但不能替代
 `VpnService.establish()`、系统 VPN 授权和真机内核 TUN 行为：
 
-| 关键路径阶段 | 主机侧覆盖（CI 可执行） | 真机脚本断言（P27） | 真机独有部分 |
+| 关键路径阶段 | 主机侧覆盖（CI 可执行） | 真机脚本断言（P27 / P29） | 真机独有部分 |
 |---|---|---|---|
 | service start | `TestServiceCriticalPath`：`Start` → `Running`/`StatusJSON.running` | `started engine around fd=...` | 系统 VPN 授权、前台服务生命周期 |
 | tunnel attach | `OpenFD` + socketpair；`testgen` 帧回环 | `tunnel ready ... running=true mtu=1500` | `VpnService.establish()` 返回的真实 fd |
 | traffic forwarding | `TestServiceCriticalPath` 精确回环；`TestAndroidFDEngineSmoke` 覆盖 `OpenFD→engine→OpenFD`；`snapshot.global.packets` 增长 | `traffic probe complete ... forwarded=true packets=N` | 真实 TUN/驱动、路由与 Doze |
 | status snapshot | `TestServiceCriticalPath` 读取同一份 `StatusJSON` | `smoke status {"running":true,...}` | 状态面板/UI 线程 |
+| stream loss | `TestReconnectAfterStreamLoss`：`Disconnect()` 后 supervisor 存活、`LastError` 可见、失效 fd 不再暴露 | `disconnected engine running=true`；再次 Traffic `forwarded=false` | 系统撤销 VPN、Doze/省电、真实 fd 失效 |
+| reconnect | 同一测试 `Rebuild(newFd)` 后恢复回环；`TestDisconnectReconnectLifecycle` 覆盖 Stop→Start | `reconnected engine around fd=...` + `reconnect=true` + `forwarded=true` | `VpnService.establish()` 时机与系统重连策略 |
 | fd rebuild | `TestEngineForwardsAcrossRebuild`：新 fd 回环、旧代际关闭、`LastError` 清空 | `rebuilt engine around fd=...` + `rebuild=true` | Android 替换 fd 的时机 |
 | clean stop | `TestServiceCriticalPath`：`Stop`、`Running()==false`、`LastError()==""` | `stopped engine running=false` | 通知/前台服务清理 |
 
 CI 额外执行 `GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build ./...` 与
 `go test -exec=true ./...`，保证 Android 测试可编译；这仍不是执行结果。
-当前 P27 执行环境没有 Android SDK/NDK 和 adb 设备，因此结果记为**主机
-关键路径 PASS、真机 BLOCKED**，不写成设备 PASS。解除阻塞后按
+当前 P29 执行环境没有 Android SDK/NDK 和 adb 设备，因此结果记为**主机
+连接/断流/重连 PASS、真机 BLOCKED**，不写成设备 PASS。解除阻塞后按
 [android-e2e.md §6](android-e2e.md#6-evidence-模板) 回填证据。
 
 ## 平台验收（W-30 / W-31 / P27 / P29）

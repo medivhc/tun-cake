@@ -4,14 +4,15 @@
 # Drives the demo through the exported activity "smoke" hooks so the run does
 # not depend on tapping screen coordinates:
 #
-#   service start -> tunnel attached -> traffic forwarded -> fd rebuild -> stop
+#   service start -> tunnel attached -> traffic forwarded -> stream loss
+#   -> reconnect -> traffic forwarded again -> fd rebuild -> stop
 #
 # The VPN consent dialog is still a human step on first install: Android ties
 # the grant to the app and device. Everything after the grant is scripted.
 #
 # This script is outside CI because CI has no Android device. The same critical
 # path is covered on the host by
-# `go test ./mobile/tuncake -run CriticalPath -v` and
+# `go test ./mobile/tuncake -run 'CriticalPath|Reconnect' -v` and
 # `go test ./tests/integration -run AndroidFD -v`. `GOOS=android GOARCH=arm64
 # go test -exec=true ./...` compiles all Android tests in CI.
 set -euo pipefail
@@ -26,6 +27,7 @@ TIMEOUT=180
 TRAFFIC_TIMEOUT=60
 SKIP_BUILD=0
 DO_TRAFFIC=1
+DO_RECONNECT=1
 DO_REBUILD=1
 DO_STOP=1
 AUTO_GRANT=0
@@ -41,6 +43,7 @@ Options:
   --traffic-timeout <s> wait for the traffic-forwarded log (default: 60)
   --skip-build          do not run build-android-aar.sh / gradlew
   --no-traffic          stop after the tunnel is established (no forwarding check)
+  --no-reconnect        skip the stream-loss / reconnect phase
   --no-rebuild          do not exercise the fd rebuild generation
   --no-stop             leave the VPN running at the end
   --auto-grant          best-effort `appops set PKG ACTIVATE_VPN allow` before
@@ -57,6 +60,11 @@ Critical-path evidence (logcat tags TunCakeVpnService / TunCakeDemo):
   tunnel ready ... running=true       supervisor attached to the VpnService fd
   traffic probe complete ... forwarded=true
                                       engine delivered packets (global counter moved)
+  disconnected engine running=true   stream loss: supervisor alive, fd unusable
+  traffic probe complete ... forwarded=false
+                                      no packets traverse the lost interface
+  reconnected engine around fd=...   new VpnService fd attached
+  tunnel ready ... reconnect=true     reconnected generation is running
   rebuilt engine around fd=...        rebuild generation attached
   stopped engine running=false        clean shutdown
 
@@ -99,6 +107,10 @@ while (($#)); do
             ;;
         --no-traffic)
             DO_TRAFFIC=0
+            shift
+            ;;
+        --no-reconnect)
+            DO_RECONNECT=0
             shift
             ;;
         --no-rebuild)
@@ -217,6 +229,9 @@ tunnel="$(wait_log 'tunnel ready' "$TIMEOUT")" || {
 echo "PASS tunnel: $tunnel"
 
 traffic_packets=0
+disconnected=""
+reconnected=""
+reconnect_traffic_packets=0
 if [[ $DO_TRAFFIC -eq 1 ]]; then
     echo "==> generating traffic into 10.8.0.0/24"
     start_activity "${PKG}.SMOKE_TRAFFIC"
@@ -247,6 +262,76 @@ if [[ $DO_TRAFFIC -eq 1 ]]; then
     echo "PASS statusJSON: running=true"
 fi
 
+if [[ $DO_RECONNECT -eq 1 ]]; then
+    echo "==> simulating stream loss"
+    adb_cmd logcat -c 2>/dev/null || true
+    start_activity "${PKG}.SMOKE_DISCONNECT"
+    disconnected="$(wait_log 'disconnected engine running=true' "$TIMEOUT")" || {
+        dump_logcat_on_fail
+        fail "disconnect did not keep the supervisor running within ${TIMEOUT}s"
+    }
+    echo "PASS disconnect: $disconnected"
+
+    start_activity "${PKG}.SMOKE_STATUS"
+    offline="$(wait_log 'smoke status ' "$TIMEOUT")" || {
+        dump_logcat_on_fail
+        fail "statusJSON after disconnect was not logged within ${TIMEOUT}s"
+    }
+    grep -q '"running":true' <<<"$offline" || {
+        dump_logcat_on_fail
+        fail "supervisor is not running after stream loss: $offline"
+    }
+    echo "PASS disconnected statusJSON: running=true"
+
+    if [[ $DO_TRAFFIC -eq 1 ]]; then
+        echo "==> traffic must not traverse the lost interface"
+        adb_cmd logcat -c 2>/dev/null || true
+        start_activity "${PKG}.SMOKE_TRAFFIC"
+        lost_traffic="$(wait_log 'traffic probe complete' "$TRAFFIC_TIMEOUT")" || {
+            dump_logcat_on_fail
+            fail "stream-loss traffic probe did not finish within ${TRAFFIC_TIMEOUT}s"
+        }
+        grep -q 'forwarded=false' <<<"$lost_traffic" || {
+            dump_logcat_on_fail
+            fail "traffic still forwarded after stream loss: $lost_traffic"
+        }
+        echo "PASS stream loss: $lost_traffic"
+    fi
+
+    echo "==> reconnecting the VpnService fd"
+    adb_cmd logcat -c 2>/dev/null || true
+    start_activity "${PKG}.SMOKE_RECONNECT"
+    reconnected="$(wait_log 'reconnected engine around fd=' "$TIMEOUT")" || {
+        dump_logcat_on_fail
+        fail "no reconnect log within ${TIMEOUT}s"
+    }
+    echo "PASS reconnect: $reconnected"
+    wait_log 'reconnect=true' "$TIMEOUT" >/dev/null || {
+        dump_logcat_on_fail
+        fail "reconnected generation did not attach the new tunnel"
+    }
+
+    if [[ $DO_TRAFFIC -eq 1 ]]; then
+        echo "==> traffic after reconnect"
+        adb_cmd logcat -c 2>/dev/null || true
+        start_activity "${PKG}.SMOKE_TRAFFIC"
+        resumed="$(wait_log 'traffic probe complete' "$TRAFFIC_TIMEOUT")" || {
+            dump_logcat_on_fail
+            fail "post-reconnect traffic probe did not finish within ${TRAFFIC_TIMEOUT}s"
+        }
+        grep -q 'forwarded=true' <<<"$resumed" || {
+            dump_logcat_on_fail
+            fail "traffic did not resume after reconnect: $resumed"
+        }
+        reconnect_traffic_packets="$(sed -n 's/.* packets=\([0-9][0-9]*\).*/\1/p' <<<"$resumed")"
+        [[ -n "$reconnect_traffic_packets" && "$reconnect_traffic_packets" -gt 0 ]] || {
+            dump_logcat_on_fail
+            fail "post-reconnect probe reported no forwarded packets: $resumed"
+        }
+        echo "PASS reconnect traffic: $resumed"
+    fi
+fi
+
 if [[ $DO_REBUILD -eq 1 ]]; then
     echo "==> exercising fd rebuild"
     start_activity "${PKG}.SMOKE_REBUILD"
@@ -275,9 +360,11 @@ fi
 
 cat <<EOF
 e2e-android: PASS model=${model:-unknown} android=${release:-?} sdk=${sdk:-?} \
-traffic_packets=${traffic_packets}
-    start:   $started
-    tunnel:  $tunnel
-    rebuild: ${rebuilt:-skipped}
-    stop:    ${stopped:-skipped}
+traffic_packets=${traffic_packets} reconnect_traffic_packets=${reconnect_traffic_packets}
+    start:      $started
+    tunnel:     $tunnel
+    disconnect: ${disconnected:-skipped}
+    reconnect:  ${reconnected:-skipped}
+    rebuild:    ${rebuilt:-skipped}
+    stop:       ${stopped:-skipped}
 EOF

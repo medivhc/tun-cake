@@ -8,6 +8,16 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P29 Android connection / stream-loss / reconnect E2E (issue #11)**:
+  `Tuncake.disconnect()` models a lost `VpnService` fd while keeping the
+  supervisor alive; `Rebuild(newFd)` recovers the data path and clears the
+  outage error. `scripts/e2e-android.sh` now drives
+  Start → Traffic → Disconnect → Traffic (`forwarded=false`) → Reconnect → Traffic
+  (`forwarded=true`) → Rebuild → Stop, with `--no-reconnect` to skip the new
+  phase. Host coverage: `mobile/tuncake.TestReconnectAfterStreamLoss` and
+  `TestDisconnectReconnectLifecycle` use socketpairs instead of a device.
+  Stale source/sink errors from a replaced device generation are suppressed so
+  a reconnect does not surface a permanent `last_error`.
 - **P28 vendored tracekit sync (issue #13)**: `third_party/tracekit` is now the
   upstream v0.2.0 library source instead of the stale v0.1.0 copy, with a
   `VERSION` pin and a matching `version.go`.

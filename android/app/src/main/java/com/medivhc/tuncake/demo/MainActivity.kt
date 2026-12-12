@@ -70,6 +70,7 @@ class MainActivity : Activity() {
         root.addView(hint)
         // Keep the controls above the (large) JSON panel so they stay reachable.
         root.addView(buttonRow())
+        root.addView(lifecycleRow())
 
         logView = TextView(this).apply {
             textSize = 11f
@@ -138,6 +139,16 @@ class MainActivity : Activity() {
                 appendLog("smoke: stop requested")
                 sendAction(TunCakeVpnService.ACTION_STOP)
             }
+            ACTION_SMOKE_DISCONNECT -> {
+                Log.i(TAG, "smoke disconnect requested")
+                appendLog("smoke: disconnect requested")
+                sendAction(TunCakeVpnService.ACTION_DISCONNECT)
+            }
+            ACTION_SMOKE_RECONNECT -> {
+                Log.i(TAG, "smoke reconnect requested")
+                appendLog("smoke: reconnect requested")
+                sendAction(TunCakeVpnService.ACTION_RECONNECT)
+            }
             ACTION_SMOKE_STATUS -> {
                 val raw = Tuncake.statusJSON()
                 Log.i(TAG, "smoke status $raw")
@@ -154,6 +165,15 @@ class MainActivity : Activity() {
             addView(actionButton("Rebuild fd") { sendAction(TunCakeVpnService.ACTION_REBUILD) })
             addView(actionButton("Traffic") { generateTraffic() })
             addView(actionButton("Stop") { sendAction(TunCakeVpnService.ACTION_STOP) })
+        }
+    }
+
+    private fun lifecycleRow(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.START
+            addView(actionButton("Disconnect") { sendAction(TunCakeVpnService.ACTION_DISCONNECT) })
+            addView(actionButton("Reconnect") { sendAction(TunCakeVpnService.ACTION_RECONNECT) })
         }
     }
 
@@ -302,6 +322,8 @@ class MainActivity : Activity() {
         const val ACTION_SMOKE_REBUILD = "com.medivhc.tuncake.demo.SMOKE_REBUILD"
         const val ACTION_SMOKE_TRAFFIC = "com.medivhc.tuncake.demo.SMOKE_TRAFFIC"
         const val ACTION_SMOKE_STOP = "com.medivhc.tuncake.demo.SMOKE_STOP"
+        const val ACTION_SMOKE_DISCONNECT = "com.medivhc.tuncake.demo.SMOKE_DISCONNECT"
+        const val ACTION_SMOKE_RECONNECT = "com.medivhc.tuncake.demo.SMOKE_RECONNECT"
         const val ACTION_SMOKE_STATUS = "com.medivhc.tuncake.demo.SMOKE_STATUS"
 
         private const val TAG = "TunCakeDemo"

@@ -39,8 +39,8 @@ the minimal demo app; real Windows/Android acceptance steps and the evidence
 template live in
 [docs/acceptance/platform-acceptance.md](docs/acceptance/platform-acceptance.md).
 The Android critical path (service start → tunnel → traffic forwarding →
-rebuild → stop), host-side equivalent test and current device-environment
-blocker are in
+stream loss → reconnect → rebuild → stop), host-side equivalent tests and the
+current device-environment blocker are in
 [docs/acceptance/android-e2e.md](docs/acceptance/android-e2e.md).
 
 
