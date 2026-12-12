@@ -25,6 +25,7 @@ git clone https://github.com/medivhc/tun-cake.git
 cd tun-cake
 go build -trimpath -o bin/tun-cake ./cmd/tun-cake
 ./bin/tun-cake -version
+./bin/tun-cake help        # 子命令概览与全部 flag
 ```
 
 ## 2. 先校验配置（不碰设备）

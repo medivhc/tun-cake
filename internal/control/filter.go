@@ -53,6 +53,24 @@ func SelectFlows(flows []stats.FlowSnapshot, filter FlowFilter, sortKey string, 
 	return FlowResult{Total: total, Shown: len(rows), Flows: rows}, nil
 }
 
+// FlowStates returns the scheduler states accepted by flows -state, in
+// display order.
+func FlowStates() []string {
+	return []string{"idle", "sparse", "sparse_wait", "bulk", "decaying"}
+}
+
+// ValidFlowState reports whether state is a known scheduler state. The match
+// is case-insensitive, mirroring SelectFlows.
+func ValidFlowState(state string) bool {
+	state = strings.TrimSpace(state)
+	for _, s := range FlowStates() {
+		if strings.EqualFold(state, s) {
+			return true
+		}
+	}
+	return false
+}
+
 // SortKeys returns the accepted sort keys in display order.
 func SortKeys() []string {
 	return []string{SortTin, SortQLen, SortBacklog, SortDrops, SortBytes, SortIdle, SortHash}
