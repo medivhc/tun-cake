@@ -62,6 +62,7 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
+| 2026-12-13 | P29 / `p29-windows-e2e` | [p29-windows-e2e.md](p29-windows-e2e.md) | 主机关键路径 + windows/amd64 交叉编译 PASS；真实 Wintun 冒烟待目标环境 |
 | 2026-12-13 | P27 / `p27-android-e2e` | [android-e2e.md](android-e2e.md) | 主机关键路径 PASS；真机执行被环境阻塞（无 Android SDK/NDK/adb） |
 | 2026-12-12 | 1.2.0 / `p16-product-deepening` | [2026-12-12-p16.md](2026-12-12-p16.md) | 3/3 PASS |
 | 2026-12-12 | W-30/W-31 / `p23-cross-accept` | [2026-12-12-p23.md](2026-12-12-p23.md) | 主机 + 交叉编译 PASS；真实驱动/真机待目标环境 |
@@ -92,12 +93,14 @@ CI 额外执行 `GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build ./...` 与
 关键路径 PASS、真机 BLOCKED**，不写成设备 PASS。解除阻塞后按
 [android-e2e.md §6](android-e2e.md#6-evidence-模板) 回填证据。
 
-## 平台验收（W-30 / W-31 / P27）
+## 平台验收（W-30 / W-31 / P27 / P29）
 
 Windows/wintun 与 Android VpnService 的真实设备验收入口、判定标准和
 Evidence 模板见 [platform-acceptance.md](platform-acceptance.md)。只有
 `scripts/e2e-windows.ps1` / `scripts/e2e-android.sh` 在目标环境通过后，才应
-把对应平台记为真机 PASS；Android 的 critical_path 主机覆盖见上一节。
+把对应平台记为真机 PASS；Android 的 critical_path 主机覆盖见上一节，
+Windows 的 critical_path、离线用例和指标脚本修复见
+[p29-windows-e2e.md](p29-windows-e2e.md)。
 
 ## 限制
 

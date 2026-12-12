@@ -1,6 +1,7 @@
 package tunio
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"os"
@@ -226,5 +227,71 @@ func TestWintunMetaAndEvents(t *testing.T) {
 	}
 	if _, ok := <-d.Events(); ok {
 		t.Fatal("event channel was not closed")
+	}
+}
+
+// TestWintunBurstLoopPreservesPackets is the offline E2E path: a burst of
+// IPv4/IPv6 packets crosses receive ring -> Device.Read -> Device.Write ->
+// send ring without framing changes, and the cumulative frame counters match
+// the burst exactly.
+func TestWintunBurstLoopPreservesPackets(t *testing.T) {
+	const count = 64
+	packets := make([][]byte, count)
+	for i := range packets {
+		if i%2 == 0 {
+			packets[i] = []byte{0x45, 0x00, 0x00, 0x14, byte(i), 0x01, 0x00, 0x00,
+				0x40, 0x11, 10, 99, 0, 1, 10, 99, 0, 2, 0x04, 0xd2}
+		} else {
+			packets[i] = []byte{0x60, 0, 0, 0, 0, 0, 0, 0, 0x3b, 0x40,
+				0xfd, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+				0xfd, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, byte(i)}
+		}
+	}
+
+	session := newFakeWintunSession(packets...)
+	dev := newWintunDevice(session, "wintun-burst", 1500)
+	defer dev.Close()
+
+	buf := make([]byte, 1500)
+	var rxBytes, txBytes uint64
+	for i, want := range packets {
+		n, err := dev.Read(buf)
+		if err != nil {
+			t.Fatalf("packet %d Read: %v", i, err)
+		}
+		if n != len(want) || !bytes.Equal(buf[:n], want) {
+			t.Fatalf("packet %d Read = %x, want %x", i, buf[:n], want)
+		}
+		n, err = dev.Write(buf[:n])
+		if err != nil {
+			t.Fatalf("packet %d Write: %v", i, err)
+		}
+		if n != len(want) {
+			t.Fatalf("packet %d Write = %d, want %d", i, n, len(want))
+		}
+		rxBytes += uint64(len(want))
+		txBytes += uint64(len(want))
+	}
+
+	session.mu.Lock()
+	sent := append([][]byte(nil), session.sent...)
+	session.mu.Unlock()
+	if len(sent) != count {
+		t.Fatalf("send ring has %d packets, want %d", len(sent), count)
+	}
+	for i := range packets {
+		if !bytes.Equal(sent[i], packets[i]) {
+			t.Fatalf("send packet %d = %x, want %x", i, sent[i], packets[i])
+		}
+	}
+
+	want := FrameStats{
+		RxPackets: count,
+		RxBytes:   rxBytes,
+		TxPackets: count,
+		TxBytes:   txBytes,
+	}
+	if got := dev.FrameStats(); got != want {
+		t.Fatalf("FrameStats = %+v, want %+v", got, want)
 	}
 }

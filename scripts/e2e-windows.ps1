@@ -120,16 +120,25 @@ try {
     Start-Sleep -Seconds 2
 
     $metrics = (Invoke-WebRequest -UseBasicParsing -Uri $metricsUrl).Content
-    $match = [regex]::Match($metrics, "(?m)^tun_cake_packets_total\s+(\d+)\s*$")
+    # Prometheus numbers are formatted with %g semantics: once the counter
+    # reaches 1e6 the daemon writes "1e+06", so match any numeric token and
+    # parse it as a float instead of assuming plain digits.
+    $match = [regex]::Match($metrics, "(?m)^tun_cake_packets_total\s+(\S+)\s*$")
     if (-not $match.Success) {
         throw "tun_cake_packets_total missing from /metrics (see $stderr)"
     }
-    $delivered = [int64]$match.Groups[1].Value
+    [double]$delivered = 0
+    if (-not [double]::TryParse($match.Groups[1].Value,
+            [System.Globalization.NumberStyles]::Float,
+            [System.Globalization.CultureInfo]::InvariantCulture,
+            [ref]$delivered)) {
+        throw "tun_cake_packets_total has an unparsable value '$($match.Groups[1].Value)' (see $stderr)"
+    }
     if ($delivered -lt $PacketCount) {
-        throw "only $delivered/$PacketCount packets reached the engine (see $stderr)"
+        throw "only $([int64]$delivered)/$PacketCount packets reached the engine (see $stderr)"
     }
 
-    Write-Host "e2e-windows: PASS adapter=$TunName packets=$delivered/$PacketCount mtu=$Mtu"
+    Write-Host "e2e-windows: PASS adapter=$TunName packets=$([int64]$delivered)/$PacketCount mtu=$Mtu"
 } catch {
     if ($process -and $process.HasExited) {
         Write-Host "e2e-windows: daemon exited with code $($process.ExitCode)"
