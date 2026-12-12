@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"runtime/debug"
 	"runtime/pprof"
 	"strconv"
 	"strings"
@@ -20,9 +21,10 @@ import (
 
 func main() {
 	var (
-		mode     = flag.String("mode", "engine", "workload: engine|noop|empty|ackfilter|multiclient|soak")
+		mode     = flag.String("mode", "engine", "workload: engine|noop|empty|ackfilter|connsweep|multiclient|soak")
 		packets  = flag.Int("n", 100000, "number of synthetic packets")
 		flows    = flag.Int("flows", 100, "number of flows (1..65535)")
+		connsRaw = flag.String("conns", "1,8,64,256", "comma-separated connection counts (connsweep mode)")
 		sizesRaw = flag.String("sizes", "64,512,1500", "comma-separated packet sizes")
 		size     = flag.Int("size", 512, "single packet size for -mode=noop")
 		pattern  = flag.String("pattern", "cbr", "arrival pattern: cbr|poisson")
@@ -128,6 +130,57 @@ func main() {
 		fmt.Printf("  drops: ack=%d total=%d\n", obs.AckDrops, obs.Drops)
 		fmt.Printf("  virtual=%s wall=%s data_sojourn_p99=%s\n",
 			obs.VirtualSpan, obs.Wall, obs.DataSojournP99)
+		return
+	}
+
+	if *mode == "connsweep" {
+		levels, err := bench.ParseConnections(*connsRaw)
+		if err != nil {
+			fail("%v", err)
+		}
+		var results []bench.ConcurrencyResult
+		for i := 0; i < *repeat; i++ {
+			for _, conns := range levels {
+				profile := bench.Profile{
+					Name:       fmt.Sprintf("connections-%d", conns),
+					Packets:    *packets,
+					Flows:      conns,
+					Sizes:      sizes,
+					Pattern:    pat,
+					Interval:   *interval,
+					Seed:       *seed,
+					Burst:      *burst,
+					BurstGap:   *burstGap,
+					MixedProto: true,
+					DSCPs:      dscps,
+					ECT:        cfg.ECN,
+				}
+				if *burst > 0 && *burstGap <= 0 {
+					profile.BurstGap = *interval
+				}
+				res, err := bench.RunConcurrency(profile, cfg)
+				if err != nil {
+					fail("%v", err)
+				}
+				results = append(results, res)
+				// Each point builds a fresh pool; collect before the next
+				// connection count so a long sweep does not retain all of
+				// them (the pool's 64 KiB buffers dominate RSS). FreeOSMemory
+				// also returns them to the OS, keeping sequential points from
+				// paying GC cost during the next measurement.
+				debug.FreeOSMemory()
+			}
+		}
+		if *asJSON {
+			encode(resultOrSlice(results))
+			return
+		}
+		for i, res := range results {
+			if len(results) > 1 {
+				fmt.Printf("run=%d\n", i+1)
+			}
+			printConcurrency(res)
+		}
 		return
 	}
 
@@ -340,6 +393,12 @@ func printResult(r bench.Result) {
 				t.ActiveSparse, t.ActiveBulk, t.Target, t.Interval)
 		}
 	}
+}
+
+func printConcurrency(r bench.ConcurrencyResult) {
+	printResult(r.Result)
+	fmt.Printf("  connections=%d fairness_min_max=%.4f service_ratio=%.4f..%.4f\n",
+		r.Connections, r.Fairness, r.MinService, r.MaxService)
 }
 
 func parseClients(s string) ([]bench.ClientSpec, error) {
