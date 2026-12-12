@@ -8,6 +8,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"runtime"
+	"runtime/pprof"
 	"strconv"
 	"strings"
 	"time"
@@ -18,7 +20,7 @@ import (
 
 func main() {
 	var (
-		mode     = flag.String("mode", "engine", "workload: engine|noop|empty|ackfilter")
+		mode     = flag.String("mode", "engine", "workload: engine|noop|empty|ackfilter|multiclient|soak")
 		packets  = flag.Int("n", 100000, "number of synthetic packets")
 		flows    = flag.Int("flows", 100, "number of flows (1..65535)")
 		sizesRaw = flag.String("sizes", "64,512,1500", "comma-separated packet sizes")
@@ -47,6 +49,15 @@ func main() {
 		ackData    = flag.Int("ack-data", 20, "data packets (ackfilter mode)")
 		ackPayload = flag.Int("ack-payload", 260, "TCP payload bytes per data packet (ackfilter mode)")
 		ackHorizon = flag.Duration("ack-horizon", 2*time.Second, "virtual deadline (ackfilter mode)")
+
+		clientsRaw = flag.String("clients", "1,4,2", "comma-separated connection count per concurrent client (multiclient mode)")
+		soakFor    = flag.Duration("duration", 0, "wall-clock soak duration, e.g. 5m (soak mode)")
+		soakBatch  = flag.Int("soak-batch", 4096, "packets generated per soak chunk")
+		maxPackets = flag.Uint64("max-packets", 0, "optional soak packet cap (0 = duration only)")
+		sampleEach = flag.Uint64("soak-sample", 4096, "keep 1 in N sojourn samples during soak")
+
+		cpuProfile = flag.String("cpuprofile", "", "write a CPU profile to this file")
+		memProfile = flag.String("memprofile", "", "write a heap profile to this file")
 	)
 	flag.Parse()
 
@@ -87,6 +98,12 @@ func main() {
 		fail("%v", err)
 	}
 
+	stopCPU := startCPUProfile(*cpuProfile)
+	defer func() {
+		stopCPU()
+		writeHeapProfile(*memProfile)
+	}()
+
 	if *mode == "ackfilter" {
 		afm, err := config.ParseACKFilterMode(*ackMode)
 		if err != nil {
@@ -111,6 +128,85 @@ func main() {
 		fmt.Printf("  drops: ack=%d total=%d\n", obs.AckDrops, obs.Drops)
 		fmt.Printf("  virtual=%s wall=%s data_sojourn_p99=%s\n",
 			obs.VirtualSpan, obs.Wall, obs.DataSojournP99)
+		return
+	}
+
+	if *mode == "multiclient" {
+		conns, err := parseClients(*clientsRaw)
+		if err != nil {
+			fail("%v", err)
+		}
+		profile := bench.MultiClientProfile{
+			Name:     "multiclient",
+			Clients:  conns,
+			Packets:  *packets,
+			Sizes:    sizes,
+			Pattern:  pat,
+			Interval: *interval,
+			Burst:    *burst,
+			BurstGap: *burstGap,
+			Seed:     *seed,
+			ECT:      cfg.ECN,
+		}
+		var results []bench.MultiClientResult
+		for i := 0; i < *repeat; i++ {
+			res, err := bench.RunMultiClient(profile, cfg)
+			if err != nil {
+				fail("%v", err)
+			}
+			results = append(results, res)
+		}
+		if *asJSON {
+			encode(resultOrSlice(results))
+			return
+		}
+		for i, res := range results {
+			if len(results) > 1 {
+				fmt.Printf("run=%d\n", i+1)
+			}
+			printMultiClient(res)
+		}
+		return
+	}
+
+	if *mode == "soak" {
+		if *soakFor <= 0 {
+			fail("-mode=soak needs -duration (e.g. -duration 5m)")
+		}
+		profile := bench.Profile{
+			Name:     "soak",
+			Flows:    *flows,
+			Sizes:    sizes,
+			Pattern:  pat,
+			Interval: *interval,
+			Seed:     *seed,
+			Burst:    *burst,
+			BurstGap: *burstGap,
+			ECT:      cfg.ECN,
+		}
+		var results []bench.SoakResult
+		for i := 0; i < *repeat; i++ {
+			res, err := bench.RunSoak(profile, cfg, bench.SoakOptions{
+				Duration:    *soakFor,
+				Batch:       *soakBatch,
+				MaxPackets:  *maxPackets,
+				SampleEvery: *sampleEach,
+			})
+			if err != nil {
+				fail("%v", err)
+			}
+			results = append(results, res)
+		}
+		if *asJSON {
+			encode(resultOrSlice(results))
+			return
+		}
+		for i, res := range results {
+			if len(results) > 1 {
+				fmt.Printf("run=%d\n", i+1)
+			}
+			printSoak(res)
+		}
 		return
 	}
 
@@ -243,6 +339,102 @@ func printResult(r bench.Result) {
 				i, t.SentPackets, t.SentBytes, t.Dropped, t.ECNMarked,
 				t.ActiveSparse, t.ActiveBulk, t.Target, t.Interval)
 		}
+	}
+}
+
+func parseClients(s string) ([]bench.ClientSpec, error) {
+	if strings.TrimSpace(s) == "" {
+		return nil, fmt.Errorf("bench: -clients is empty")
+	}
+	parts := strings.Split(s, ",")
+	out := make([]bench.ClientSpec, 0, len(parts))
+	for i, p := range parts {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		n, err := strconv.Atoi(p)
+		if err != nil || n <= 0 {
+			return nil, fmt.Errorf("bench: bad client fan-out %q (want >0)", p)
+		}
+		out = append(out, bench.ClientSpec{Name: fmt.Sprintf("client-%d", i+1), Conns: n})
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("bench: no clients parsed from %q", s)
+	}
+	return out, nil
+}
+
+func resultOrSlice[T any](v []T) any {
+	if len(v) == 1 {
+		return v[0]
+	}
+	return v
+}
+
+func encode(v any) {
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(v); err != nil {
+		fail("%v", err)
+	}
+}
+
+func printMultiClient(r bench.MultiClientResult) {
+	printResult(r.Result)
+	fmt.Printf("  fairness_min_max=%.4f\n", r.Fairness)
+	for _, c := range r.Clients {
+		fmt.Printf("  client=%s conns=%d offered=%d/%dB delivered=%d/%dB\n",
+			c.Name, c.Conns, c.OfferedPackets, c.OfferedBytes,
+			c.DeliveredPackets, c.DeliveredBytes)
+	}
+}
+
+func printSoak(r bench.SoakResult) {
+	printResult(r.Result)
+	m := r.Memory
+	fmt.Printf("  soak: duration=%s processed=%d\n", r.Duration, r.Processed)
+	fmt.Printf("  memory: heap_start=%dB heap_end=%dB total_alloc_delta=%dB mallocs_delta=%d frees_delta=%d\n",
+		m.HeapAllocStart, m.HeapAllocEnd, m.TotalAllocDelta, m.MallocsDelta, m.FreesDelta)
+	fmt.Printf("  memory: rss_start=%dB rss_end=%dB rss_hwm=%dB gc=%d pause_total=%s\n",
+		m.RSSStart, m.RSSEnd, m.RSSHighWater, m.NumGC, m.PauseTotal)
+}
+
+func startCPUProfile(path string) func() {
+	if path == "" {
+		return func() {}
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		fail("cpuprofile: %v", err)
+	}
+	if err := pprof.StartCPUProfile(f); err != nil {
+		f.Close()
+		fail("cpuprofile: %v", err)
+	}
+	return func() {
+		pprof.StopCPUProfile()
+		if err := f.Close(); err != nil {
+			fmt.Fprintf(os.Stderr, "tun-cake-bench: cpuprofile close: %v\n", err)
+		}
+	}
+}
+
+func writeHeapProfile(path string) {
+	if path == "" {
+		return
+	}
+	runtime.GC()
+	f, err := os.Create(path)
+	if err != nil {
+		fail("memprofile: %v", err)
+	}
+	if err := pprof.WriteHeapProfile(f); err != nil {
+		f.Close()
+		fail("memprofile: %v", err)
+	}
+	if err := f.Close(); err != nil {
+		fmt.Fprintf(os.Stderr, "tun-cake-bench: memprofile close: %v\n", err)
 	}
 }
 
