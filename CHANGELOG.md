@@ -8,6 +8,14 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P28 vendored tracekit sync (issue #13)**: `third_party/tracekit` is now the
+  upstream v0.2.0 library source instead of the stale v0.1.0 copy, with a
+  `VERSION` pin and a matching `version.go`.
+  `tests/contract/tracekit_vendored_version_test.go`
+  asserts `tracekit.Version == VERSION`, keeps the local `replace` directive and
+  checks the README names the same tag; `scripts/check-vendored-tracekit.sh`
+  (`make vendor-check`) compares every vendored `.go` file byte-for-byte with
+  the pinned upstream tag when a tracekit checkout is available.
 - **P27 Android E2E acceptance (issue #11)**: `scripts/e2e-android.sh` now
   drives the exported demo smoke actions through the full critical path —
   service start, `tunnel ready`, automatic traffic generation with a

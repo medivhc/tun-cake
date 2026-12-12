@@ -16,7 +16,7 @@
 SHELL := /bin/bash
 GO ?= $(shell command -v go 2>/dev/null || echo /usr/local/go/bin/go)
 
-.PHONY: all help dist release-check test fmt-check clean
+.PHONY: all help dist release-check test fmt-check vendor-check clean
 
 all: help
 
@@ -24,6 +24,7 @@ help:
 	@printf 'tun-cake targets:\n'
 	@printf '  make dist            build linux/macOS/windows/android artifacts\n'
 	@printf '  make release-check   run scripts/release-checklist.sh\n'
+	@printf '  make vendor-check    compare third_party/tracekit with its pinned tag\n'
 	@printf '  make test            go test -count=1 ./...\n'
 	@printf '  make fmt-check       fail if gofmt would change a file\n'
 	@printf '  make clean           remove dist/ and out/\n'
@@ -33,6 +34,9 @@ dist:
 
 release-check:
 	GO="$(GO)" ./scripts/release-checklist.sh
+
+vendor-check:
+	./scripts/check-vendored-tracekit.sh
 
 test:
 	GO="$(GO)" go test -count=1 ./...
