@@ -15,6 +15,10 @@ go run ./bench/cmd/tun-cake-bench -mode engine -n 500000 -flows 100 -sizes 64,51
 go run ./bench/cmd/tun-cake-bench -mode engine -n 500000 -flows 100 \
   -sizes 64,512,1500 -rate 100000000
 
+# 并发梯度：1/8/64/256 连接，按连接记账并输出公平性
+go run ./bench/cmd/tun-cake-bench -mode connsweep -conns 1,8,64,256 \
+  -n 200000 -sizes 64,512,1500 -rate 100000000 -json
+
 # 饱和排队：关闭 AQM，只看队列时延/抖动
 go run ./bench/cmd/tun-cake-bench -mode engine -n 100000 -flows 100 \
   -sizes 64,512,1500 -interval 0 -rate 100000000 -target 1h -aqm-interval 1h
@@ -39,7 +43,7 @@ sudo BENCH_REPEATS=3 BENCH_DURATION=6 BENCH_LAT_DURATION=10 \
 `drops`/`ingress_drops`。每个场景还会读 `/proc/<pid>/status` 记录 daemon 的
 空闲/峰值/结束 RSS，并打印二进制字节数。数字与限制见 benchmarks §12。
 
-常用开关：`-n`、`-flows`、`-sizes`、`-pattern cbr|poisson`、`-interval`、
+常用开关：`-n`、`-flows`、`-conns`、`-sizes`、`-pattern cbr|poisson`、`-interval`、
 `-burst`、`-burst-gap`、`-rate`（bit/s）、`-target`、`-aqm-interval`、`-flow`、
 `-tin`、`-json`、`-repeat`。
 

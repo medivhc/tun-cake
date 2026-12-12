@@ -83,6 +83,55 @@ func BenchmarkEngineEnqueueDequeue(b *testing.B) {
 	}
 }
 
+// BenchmarkEngineFlowScale keeps one Engine alive and cycles packets across a
+// connection gradient. It isolates per-packet flow-table/DRR cost from the
+// traffic generator and from the wall-clock sweep in -mode=connsweep.
+func BenchmarkEngineFlowScale(b *testing.B) {
+	for _, flows := range []int{1, 8, 64, 256} {
+		for _, size := range []int{64, 512, 1500} {
+			name := fmt.Sprintf("conns=%d/size=%d", flows, size)
+			b.Run(name, func(b *testing.B) {
+				cfg := config.Default()
+				cfg.Seed = 1
+				cfg.MTU = 1500
+				clk := clock.NewVirtualClock(0)
+				eng, err := engine.New(cfg, clk, trace.Noop{})
+				if err != nil {
+					b.Fatal(err)
+				}
+				p := Profile{Flows: flows, MixedProto: true, ECT: true}
+				pkts := make([][]byte, flows)
+				for i := range pkts {
+					pkts[i] = BuildIPv4(p.FlowFor(i%flows), size, i)
+				}
+				pool := pkt.NewPool(65535)
+				b.SetBytes(int64(size))
+				b.ReportAllocs()
+				b.ResetTimer()
+				for i := 0; i < b.N; i++ {
+					clk.Advance(time.Microsecond)
+					now := clk.Now()
+					buf := pool.Get()
+					buf.SetData(pkts[i%flows])
+					res, err := eng.Enqueue(buf, now)
+					if err != nil || !res.Queued {
+						b.Fatalf("enqueue: %+v %v", res, err)
+					}
+					out, err := eng.Dequeue(now)
+					if err != nil {
+						b.Fatal(err)
+					}
+					if out == nil {
+						b.Fatalf("dequeue returned nil at op %d", i)
+					}
+					pool.Put(out)
+				}
+				b.ReportMetric(float64(b.N)/b.Elapsed().Seconds(), "pps")
+			})
+		}
+	}
+}
+
 // BenchmarkParseClassify isolates header parsing + flow/host hashing.
 func BenchmarkParseClassify(b *testing.B) {
 	p := Profile{Flows: 1, MixedProto: true, ECT: true}
