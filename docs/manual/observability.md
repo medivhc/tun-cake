@@ -290,6 +290,6 @@ tracekit 事件词汇（与 `internal/trace/kit.go` 一致；`flow`/`tin` 为引
 按连接核对时可先看指标是否增长，再用 tracekit 按 `flow` 查单条轨迹。
 
 > `third_party/tracekit` 是**仅库**的固定副本（便于离线构建），固定为
-> tracekit **v0.2.0**（见 `third_party/tracekit/VERSION`），不含
+> tracekit **v0.3.0**（见 `third_party/tracekit/VERSION`），不含
 > `cmd/tracekit`。查询 CLI 需从
 > [tracekit 仓库](https://github.com/medivhc/tracekit) 构建或使用发布版。

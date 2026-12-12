@@ -1119,7 +1119,7 @@ sudo ./tun-cake -run -config /etc/tun-cake/config.json -trace-level debug
 
 - `/tmp/tracekit` 需从 [tracekit 仓库](https://github.com/medivhc/tracekit)
   构建（或使用发布版）；`third_party/tracekit` 是仅库副本（固定 tracekit
-  v0.2.0，见 `third_party/tracekit/VERSION`），不含
+  v0.3.0，见 `third_party/tracekit/VERSION`），不含
   `cmd/tracekit`。本仓库的完整事件/字段表见
   [manual/troubleshooting.md §7](manual/troubleshooting.md#7-trace-接入点核对)。
 - tracekit 使用预分配 ring + 后台写线程；ring 满会丢事件并计数，不阻塞
