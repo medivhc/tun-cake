@@ -1,12 +1,13 @@
 # 平台支持（PLATFORMS）
 
-> 更新：2026-12-13 · P25 契约补强与 Windows/Android 验收准备
+> 更新：2026-12-13 · W-32 发布工程（macOS 打包 + `make dist`）
 
 ## 1. 支持矩阵
 
 | 平台 | 架构 | 状态 | TUN 后端 |
 |---|---|---|---|
-| Linux | amd64 / arm64 | GA（1.2.0） | `wireguard/tun` + `/dev/net/tun` |
+| Linux | amd64 / arm64 | GA（1.3.0） | `wireguard/tun` + `/dev/net/tun` |
+| macOS | amd64 / arm64 | W-32 仅打包 | `tunio.Open` 返回 `ErrUnsupported` |
 | Android | arm64 | W-31 预览（P23 验收） | `VpnService.establish()` fd + `tunio.OpenFD` |
 | Android | armv7 / x86 | 未验证 | 同上，需自行交叉编译 |
 | Windows | amd64 | W-30 预览（P23 验收） | Wintun（`wintun.dll` 会话） |
@@ -16,6 +17,12 @@ Android 只支持 **fd 路径**：应用不能打开 `/dev/net/tun`，必须由
 `VpnService` 创建接口并把 `ParcelFileDescriptor` 交给 Go。Linux 的
 `tunio.Open(name, mtu)` 在 Android 上会返回
 `tunio: unsupported: Android uses VpnService.establish() + OpenFD`。
+
+macOS 目前**只提供发布产物**：`make dist` 交叉编译 `darwin/amd64` 与
+`darwin/arm64` 包，`bin/tun-cake -version` 可在 macOS 启动，但
+`tunio.Open` 仍返回 `ErrUnsupported`（尚无 utun 后端），因此不能承载流量。
+打包路径用于验证发布脚本和 CLI/tunbench 的跨平台构建；数据面支持需要后续
+utun 迭代。
 
 ## 2. 数据路径
 

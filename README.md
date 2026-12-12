@@ -11,7 +11,8 @@ and the process that creates the TUN interface.
 
 | Platform | Arch | Status | TUN backend | Build / entry point |
 |---|---|---|---|---|
-| Linux | amd64 / arm64 | GA (1.2.0) | `wireguard/tun` + `/dev/net/tun` | `go build ./cmd/tun-cake` |
+| Linux | amd64 / arm64 | GA (1.3.0) | `wireguard/tun` + `/dev/net/tun` | `go build ./cmd/tun-cake` |
+| macOS | amd64 / arm64 | W-32 package only | `tunio.Open` returns `ErrUnsupported` | `make dist` (cross-compiled) |
 | Windows | amd64 | W-30 preview | Wintun session via `wintun.dll` | `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o bin/tun-cake.exe ./cmd/tun-cake` |
 | Android | arm64 | W-31 preview | `VpnService.establish()` fd + `tunio.OpenFD` | `scripts/build-android-aar.sh` then `(cd android && ./gradlew :app:assembleDebug)` |
 | Android | armv7 / x86 | unverified | same fd path | cross-compile only |
@@ -25,6 +26,11 @@ and the process that creates the TUN interface.
   `VpnService.establish()` through `tunio.OpenFD`; the fd path has no
   packet-info header and no vnet header. `internal/session` rebuilds the
   engine when Android replaces the fd.
+- **macOS (W-32 package)**: `make dist` cross-compiles `darwin/amd64` and
+  `darwin/arm64` archives so the CLI and tunbench can be built and started on
+  macOS. There is still no macOS TUN backend (`tunio.Open` returns
+  `ErrUnsupported`), so the daemon cannot pass traffic until a utun backend
+  lands.
 
 See [docs/PLATFORMS.md](docs/PLATFORMS.md) for the support matrix, framing,
 MTU, lifecycle/rebuild, cross-compile CI, Windows installation and the
@@ -284,33 +290,44 @@ Reports are written to `dist/release-checklist-report.md` and
 
 ## Release
 
-The current release is **1.2.0**; see [CHANGELOG.md](CHANGELOG.md) for the
+The current release is **1.3.0**; see [CHANGELOG.md](CHANGELOG.md) for the
 feature list and known limitations, and
 [docs/RELEASE.md](docs/RELEASE.md) for the packaging and clean-room
-verification record. Build reproducible static tarballs with:
+verification record. Build reproducible Linux, macOS, Windows and Android
+artifacts with one command:
 
 ```bash
-scripts/release.sh
-# dist/tun-cake-1.2.0-linux-amd64.tar.gz
-# dist/tun-cake-1.2.0-linux-arm64.tar.gz
+make dist
+# dist/tun-cake-1.3.0-linux-amd64.tar.gz
+# dist/tun-cake-1.3.0-linux-arm64.tar.gz
+# dist/tun-cake-1.3.0-darwin-amd64.tar.gz
+# dist/tun-cake-1.3.0-darwin-arm64.tar.gz
+# dist/tun-cake-1.3.0-windows-amd64.zip
+# dist/tun-cake-1.3.0-android-arm64.aar   (when ANDROID_HOME is set)
 # dist/SHA256SUMS, dist/release-manifest.txt
 ```
 
-Each tarball contains `bin/tun-cake`, `bin/tunbench`, `README.md`,
-`CHANGELOG.md`, the full `docs/` tree, example configs, and
+`make dist` wraps `scripts/release.sh`; `make release-check` runs the
+pre-release gate and `make clean` removes `dist/` and `out/`. Linux/macOS
+tarballs and Windows zips contain `bin/tun-cake[.exe]`, `bin/tunbench[.exe]`,
+`README.md`, `CHANGELOG.md`, the full `docs/` tree, example configs, and
 `scripts/{e2e-tun,bench-tun,soak-tun,runbook-drill,release-checklist,user-acceptance}.sh`.
-The version is injected at build time
-(`-ldflags "-X main.version=..."`) and reported by `tun-cake -version` and the
-control-plane `/status`. Set `VERSION`, `TARGETS` or `OUT` to override the
-defaults. Release artifacts are not committed; the manifest records the commit,
-Go version and SHA-256 of every tarball.
+The Android artifact is the gomobile AAR consumed by the example app. The
+packager starts the host-compatible daemon (`-version`) and validates every
+cross build with `go version -m` before writing the checksums. The version is
+injected at build time (`-ldflags "-X main.version=..."`) and reported by
+`tun-cake -version` and the control-plane `/status`. Set `VERSION`, `TARGETS`,
+`ANDROID=auto|1|0` or `OUT` to override the defaults. Release artifacts are
+not committed; the manifest records the commit, Go version and SHA-256 of
+every artifact. CI (`.github/workflows/release.yml`) uploads the same set on
+`v*` tags and manual dispatch.
 
 Run the packaged acceptance and benchmark scripts without a Go toolchain:
 
 ```bash
 cd dist && sha256sum -c SHA256SUMS
-tar -xzf tun-cake-1.2.0-linux-amd64.tar.gz
-cd tun-cake-1.2.0-linux-amd64
+tar -xzf tun-cake-1.3.0-linux-amd64.tar.gz
+cd tun-cake-1.3.0-linux-amd64
 sudo install -m 0755 bin/tun-cake /usr/local/bin/tun-cake
 sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance
 sudo TUNCAKE_BIN=$PWD/bin/tun-cake TUNBENCH_BIN=$PWD/bin/tunbench \
