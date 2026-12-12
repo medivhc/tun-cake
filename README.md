@@ -132,7 +132,7 @@ sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/user-acceptance.sh call bloat
 ```
 
 Method, thresholds and measured results live in
-[docs/acceptance/](docs/acceptance/README.md). Latency is the in-engine
+[docs/acceptance/README.md](docs/acceptance/README.md). Latency is the in-engine
 enqueue→dequeue sojourn (the RTT proxy), not end-to-end TCP RTT.
 
 For throughput, one-way p99 latency and queue-drop measurements on the same

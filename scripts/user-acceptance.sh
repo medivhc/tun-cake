@@ -598,7 +598,7 @@ def run_bloat():
     if drops <= 0:
         raise SystemExit("expected CoDel drops on a saturated uplink, got 0")
     drop_pct = 100.0 * drops / injected_packets
-    if drop_pct > 100.0:
+    if drop_pct > 25.0:
         raise SystemExit("CoDel dropped %.1f%% of injected packets (>25%%)" % drop_pct)
     # Every admitted packet must be delivered: the only loss is the AQM drop
     # counter. This is the "no unexplained loss" half of the acceptance.
