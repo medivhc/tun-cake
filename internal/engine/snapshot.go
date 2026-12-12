@@ -63,6 +63,9 @@ func (e *Engine) SnapshotAt(now clock.Timestamp) stats.Snapshot {
 	}
 	s.RTT = stats.MergeHistogramSnapshots(hists)
 	s.Flows = e.flowSnapshots(now)
+	// flowSnapshots may retire idle rows and increment the connection
+	// counters, so refresh the lifecycle view after it runs.
+	s.Connections = e.stats.Global.ConnectionSnapshot()
 	active := 0
 	for i := range s.Flows {
 		if s.Flows[i].Active {
@@ -95,12 +98,25 @@ func (e *Engine) flowSnapshots(now clock.Timestamp) []stats.FlowSnapshot {
 				idle = 0
 			}
 			if !active && (retention <= 0 || idle > retention) {
+				e.closeIdleConnection(f)
 				continue
 			}
 			out = append(out, flowSnapshot(uint8(ti), f, now, idle, active))
 		}
 	}
 	return out
+}
+
+// closeIdleConnection records a clean close exactly once per connection
+// generation. SnapshotAt is the observation point: the row has already been
+// idle longer than ConnTimeout, so it no longer appears in the connection
+// table returned to operators.
+func (e *Engine) closeIdleConnection(f *flowset.Flow) {
+	if f == nil || f.Packets == 0 || f.ConnClosed {
+		return
+	}
+	f.ConnClosed = true
+	e.stats.Global.ConnectionClosed()
 }
 
 func flowSnapshot(tin uint8, f *flowset.Flow, now, idle clock.Timestamp, active bool) stats.FlowSnapshot {

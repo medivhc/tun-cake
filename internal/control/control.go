@@ -38,23 +38,24 @@ type ConfigView struct {
 // much larger than a summary. The full snapshot stays behind the publisher for
 // the flows query.
 type Status struct {
-	Version           string                  `json:"version"`
-	PID               int                     `json:"pid"`
-	StartedAt         time.Time               `json:"started_at"`
-	UptimeNS          int64                   `json:"uptime_ns"`
-	Socket            string                  `json:"socket,omitempty"`
-	SnapshotAt        time.Time               `json:"snapshot_at"`
-	Config            ConfigView              `json:"config"`
-	Global            stats.CounterSnapshot   `json:"global"`
-	Tins              []stats.TinSnapshot     `json:"tins"`
-	ActiveQueues      int                     `json:"active_queues"`
-	QueueDepthPackets int                     `json:"queue_depth_packets"`
-	QueueDepthBytes   int                     `json:"queue_depth_bytes"`
-	RTT               stats.HistogramSnapshot `json:"rtt_histogram"`
-	TUN               stats.TunFrameSnapshot  `json:"tun_frames"`
-	FlowCount         int                     `json:"flow_count"`
-	ActiveFlows       int                     `json:"active_flows"`
-	ClassifyHitRate   float64                 `json:"classify_hit_rate"`
+	Version           string                   `json:"version"`
+	PID               int                      `json:"pid"`
+	StartedAt         time.Time                `json:"started_at"`
+	UptimeNS          int64                    `json:"uptime_ns"`
+	Socket            string                   `json:"socket,omitempty"`
+	SnapshotAt        time.Time                `json:"snapshot_at"`
+	Config            ConfigView               `json:"config"`
+	Global            stats.CounterSnapshot    `json:"global"`
+	Connections       stats.ConnectionSnapshot `json:"connections"`
+	Tins              []stats.TinSnapshot      `json:"tins"`
+	ActiveQueues      int                      `json:"active_queues"`
+	QueueDepthPackets int                      `json:"queue_depth_packets"`
+	QueueDepthBytes   int                      `json:"queue_depth_bytes"`
+	RTT               stats.HistogramSnapshot  `json:"rtt_histogram"`
+	TUN               stats.TunFrameSnapshot   `json:"tun_frames"`
+	FlowCount         int                      `json:"flow_count"`
+	ActiveFlows       int                      `json:"active_flows"`
+	ClassifyHitRate   float64                  `json:"classify_hit_rate"`
 	flows             []stats.FlowSnapshot
 }
 
@@ -155,6 +156,7 @@ func (p *Publisher) PublishAt(s stats.Snapshot, now time.Time) {
 		SnapshotAt:        now,
 		Config:            configView(p.cfg),
 		Global:            s.Global,
+		Connections:       s.Connections,
 		Tins:              s.Tins,
 		ActiveQueues:      s.ActiveQueues,
 		QueueDepthPackets: s.QueueDepthPackets,

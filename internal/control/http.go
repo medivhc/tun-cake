@@ -168,6 +168,18 @@ func writeMetrics(w io.Writer, st *Status, version string) {
 	fmt.Fprintf(w, "tun_cake_flows{state=%s} %s\n", promQuote("active"), promFloat(float64(st.ActiveFlows)))
 	fmt.Fprintf(w, "tun_cake_flows{state=%s} %s\n", promQuote("idle"), promFloat(float64(idle)))
 
+	metricHeader(w, "tun_cake_connections_total", "counter", "Connection-table lifecycle events: new rows, clean closes, abnormal replacements.")
+	for _, x := range []struct {
+		event string
+		value uint64
+	}{
+		{"new", st.Connections.New},
+		{"closed", st.Connections.Closed},
+		{"abnormal", st.Connections.Abnormal},
+	} {
+		fmt.Fprintf(w, "tun_cake_connections_total{event=%s} %s\n", promQuote(x.event), promFloat(float64(x.value)))
+	}
+
 	for _, x := range []struct {
 		name  string
 		help  string

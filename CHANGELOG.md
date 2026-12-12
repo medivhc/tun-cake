@@ -10,6 +10,14 @@ Post-1.2.0 documentation and contract hardening.
 
 ### Added
 
+- **P26 connection-level observability**: `stats.Snapshot` and `/status` now
+  expose a `connections` object (`new`/`closed`/`abnormal`) backed by
+  `tun_cake_connections_total{event=...}`. A new event is a new row or a new
+  generation after `-conn-timeout` expiry; closed is a clean idle timeout or
+  idle row reuse; abnormal is a row displaced while packets were still queued
+  (set-associative way collision). Runtime JSONL `conntrack` rows carry the
+  same three counters, and the metric/status names are pinned by contract
+  tests.
 - **W-10 TUN frame statistics**: the Linux, fd (Android) and Wintun backends
   now keep lock-free rx/tx packet, byte and error counters (`tunio.FrameStats`,
   `StatsDevice`); `engine.Runner` attaches them to every published snapshot as

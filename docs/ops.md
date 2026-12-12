@@ -72,7 +72,7 @@ backlog 低
 ```bash
 curl -fsS 127.0.0.1:9090/healthz
 curl -fsS 127.0.0.1:9090/metrics | grep -E 'tun_cake_(up|snapshot_age_seconds|packets_total|drops_total)'
-tun-cake status -json -socket /run/tun-cake.sock | jq '{uptime_ns, snapshot_at, queue_depth_bytes, flow_count}'
+tun-cake status -json -socket /run/tun-cake.sock | jq '{uptime_ns, snapshot_at, queue_depth_bytes, flow_count, connections}'
 ```
 
 只允许 `GET`/`HEAD`；`-metrics-listen` 没有认证/TLS，生产只绑 `127.0.0.1` 或

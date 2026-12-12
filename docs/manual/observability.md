@@ -95,6 +95,7 @@ sudo ./tun-cake -run -metrics-listen 127.0.0.1:9090
 | `tun_cake_classify_hit_ratio` | gauge | — | 命中率 0..1 |
 | `tun_cake_active_queues` | gauge | — | 非空队列数 |
 | `tun_cake_flows` | gauge | `state` | `active\|idle` 连接数 |
+| `tun_cake_connections_total` | counter | `event` | 连接生命周期：`new\|closed\|abnormal` |
 | `tun_cake_tin_sent_packets_total` | gauge | `tin` | 每 tin 交付包数（名字带 `_total`，类型是 gauge） |
 | `tun_cake_tin_sent_bytes_total` | gauge | `tin` | 每 tin 交付字节（名字带 `_total`，类型是 gauge） |
 | `tun_cake_tin_dropped_packets_total` | gauge | `tin` | 每 tin 丢弃（名字带 `_total`，类型是 gauge） |
@@ -118,6 +119,21 @@ sudo ./tun-cake -run -metrics-listen 127.0.0.1:9090
 `drop_reasons_total` 是可归因明细；二者不重复相加。`ack` 只有在
 `-ack-filter filter|aggressive` 时才可能非 0；`buffer` 从 P11 起在
 backlog 超过 `limit`/bufferLimit 时增长（从最长队列丢弃）。
+
+`tun_cake_connections_total` 把连接表生命周期拆成三个事件，JSON 快照的
+`connections` 对象使用同名 `new`/`closed`/`abnormal` 字段：
+
+- `new`：新建 flow 表行，或超时关闭后同一五元组再次出现（开始新一代）；
+- `closed`：连接空闲超过 `-conn-timeout` 后从连接表退休，或行被复用时队列
+  已为空（正常关闭）；
+- `abnormal`：行在仍有排队包时被 set-associative way collision 复用/合并，
+  连接跟踪身份意外丢失。它不是 TCP RST 计数：TUN 层不解析 TCP 状态。
+
+`connections.new` 按连接代际计数；`flows[]` 的行统计仍是该表项的累计值，
+超时后同一五元组返回不会清零。两者口径不同：前者看生命周期事件速率，
+后者看当前/最近表项的累计流量。
+
+这些计数与其它引擎累计量一样，在 session 重建生成新 engine 时归零。
 
 > **RTT 代理说明**：`tun_cake_rtt_seconds` 测量的是包在引擎队列内的
 > 入队到出队驻留时间（sojourn），**不是端到端 TCP RTT**。它适合发现
@@ -205,7 +221,7 @@ sudo ./tun-cake -run \
 | `queue` | 对象 | 当前队列深度、活跃队列、各 tin backlog 汇总 |
 | `latency` | 对象 | 引擎内平均/峰值/EWMA 驻留和 RTT 代理直方图 |
 | `drops` | 对象 | 按机制拆分的累计丢弃、`cumulative_ratio`、`aqm_ratio` |
-| `conntrack` | 对象 | 连接表行数、active/idle、sparse/bulk/decaying、最老年龄/最大空闲 |
+| `conntrack` | 对象 | 连接表行数、`new`/`closed`/`abnormal` 生命周期计数、active/idle、sparse/bulk/decaying、最老年龄/最大空闲 |
 | `drr` | 对象 | 本区间每 tin 交付字节及占比、flow/tin quantum、tin deficit |
 | `tins` | 数组 | 每 tin 的累计计数与本区间增量；`tin` 从 0 开始 |
 

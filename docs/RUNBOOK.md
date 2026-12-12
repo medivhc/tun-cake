@@ -153,6 +153,7 @@ scrape_configs:
 | `tun_cake_classify_hit_ratio` | gauge | — | 命中率 **0..1** | 注意 `status` 的 `classify_hit_rate` 是 0..100 |
 | `tun_cake_active_queues` | gauge | — | 有排队包的 flow 数 | 与 `active_flows` 同源 |
 | `tun_cake_flows` | gauge | `state=active\|idle` | 连接表行数 | `idle` 受 `conn_timeout` 影响；`0` 表示不保留 |
+| `tun_cake_connections_total` | counter | `event=new\|closed\|abnormal` | 连接生命周期 | `new`=新行/新代际；`closed`=空闲超时或空闲行复用；`abnormal`=有排队包的行被碰撞复用 |
 
 ### 2.4 丢弃归因
 
@@ -288,6 +289,9 @@ tun_cake_snapshot_age_seconds
 | `tun_cake_active_queues` | `active_queues` |
 | `tun_cake_flows{state="active"}` | `active_flows` |
 | `tun_cake_flows{state="idle"}` | `flow_count - active_flows` |
+| `tun_cake_connections_total{event="new"}` | `connections.new` |
+| `tun_cake_connections_total{event="closed"}` | `connections.closed` |
+| `tun_cake_connections_total{event="abnormal"}` | `connections.abnormal` |
 | `tun_cake_tin_backlog_bytes` | `tins[i].backlog_bytes` |
 | `tun_cake_tin_sent_packets_total` | `tins[i].sent_packets` |
 | `tun_cake_tin_dropped_packets_total` | `tins[i].dropped` |

@@ -21,6 +21,19 @@ type Counters struct {
 	ingressDrops atomic.Uint64
 	classifyHits atomic.Uint64
 	classifyMiss atomic.Uint64
+
+	connNew      atomic.Uint64
+	connClosed   atomic.Uint64
+	connAbnormal atomic.Uint64
+}
+
+// ConnectionSnapshot is the connection-table lifecycle view. The JSON field
+// names match the event label values of tun_cake_connections_total, so the
+// status API and the metrics exposition cannot drift apart.
+type ConnectionSnapshot struct {
+	New      uint64 `json:"new"`
+	Closed   uint64 `json:"closed"`
+	Abnormal uint64 `json:"abnormal"`
 }
 
 // CounterSnapshot is a plain-value copy of Counters. It deliberately avoids
@@ -83,6 +96,28 @@ func (c *Counters) ClassifyHit() { c.classifyHits.Add(1) }
 
 // ClassifyMiss records a packet that allocated a new flow-table entry.
 func (c *Counters) ClassifyMiss() { c.classifyMiss.Add(1) }
+
+// ConnectionNew records a new connection-table generation: a new row, a row
+// reused after its predecessor closed, or returning traffic after an idle
+// timeout on the same row.
+func (c *Counters) ConnectionNew() { c.connNew.Add(1) }
+
+// ConnectionClosed records a connection generation that ended cleanly: it
+// aged out of the table or its row was reused while no packets were queued.
+func (c *Counters) ConnectionClosed() { c.connClosed.Add(1) }
+
+// ConnectionAbnormal records a connection generation whose row was displaced
+// while packets were still queued (set-associative way collision).
+func (c *Counters) ConnectionAbnormal() { c.connAbnormal.Add(1) }
+
+// ConnectionSnapshot returns the connection lifecycle counters.
+func (c *Counters) ConnectionSnapshot() ConnectionSnapshot {
+	return ConnectionSnapshot{
+		New:      c.connNew.Load(),
+		Closed:   c.connClosed.Load(),
+		Abnormal: c.connAbnormal.Load(),
+	}
+}
 
 // Snapshot returns a consistent-enough copy of all counters.
 func (c *Counters) Snapshot() CounterSnapshot {
@@ -177,14 +212,15 @@ type TunFrameSnapshot struct {
 
 // Snapshot is the full engine view.
 type Snapshot struct {
-	Global            CounterSnapshot   `json:"global"`
-	Tins              []TinSnapshot     `json:"tins"`
-	Flows             []FlowSnapshot    `json:"flows,omitempty"`
-	ActiveQueues      int               `json:"active_queues"`
-	QueueDepthPackets int               `json:"queue_depth_packets"`
-	QueueDepthBytes   int               `json:"queue_depth_bytes"`
-	RTT               HistogramSnapshot `json:"rtt_histogram"`
-	TUN               TunFrameSnapshot  `json:"tun_frames"`
+	Global            CounterSnapshot    `json:"global"`
+	Connections       ConnectionSnapshot `json:"connections"`
+	Tins              []TinSnapshot      `json:"tins"`
+	Flows             []FlowSnapshot     `json:"flows,omitempty"`
+	ActiveQueues      int                `json:"active_queues"`
+	QueueDepthPackets int                `json:"queue_depth_packets"`
+	QueueDepthBytes   int                `json:"queue_depth_bytes"`
+	RTT               HistogramSnapshot  `json:"rtt_histogram"`
+	TUN               TunFrameSnapshot   `json:"tun_frames"`
 }
 
 // Collector owns the global counters plus a mutable tin snapshot slice.
@@ -209,6 +245,7 @@ func (c *Collector) Snapshot() Snapshot {
 	copy(tins, c.tins)
 	return Snapshot{
 		Global:       c.Global.Snapshot(),
+		Connections:  c.Global.ConnectionSnapshot(),
 		Tins:         tins,
 		ActiveQueues: int(c.active.Load()),
 	}
