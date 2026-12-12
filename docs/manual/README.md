@@ -1,8 +1,10 @@
 # tun-cake 用户手册
 
-> 状态：与 `main` 1.3.0 同步；W-15 端到端门禁已合入，发布验收用
+> 状态：与 `main` 同步（最新发布 1.3.0；P27 Android E2E 文档尚未发版）；W-15 端到端门禁已合入，发布验收用
 > `scripts/e2e-tun.sh acceptance`（shape/rtt/ecn/buffer），完整门禁用
 > `scripts/release-checklist.sh --full`；出包用 `make dist`。
+> Linux 为 GA；Windows/wintun 与 Android VpnService 为 preview，真机验收
+> 入口和证据格式见 [docs/acceptance](../acceptance/README.md)。
 > 设计依据：`docs/DESIGN.md`；部署前请先确认目标版本对应的实现状态。
 
 本手册面向**部署与运维**，不重复算法推导。内容分为以下几部分：
@@ -39,6 +41,8 @@
 | RTT 自适应 / ACK filter（W-14） | **已合入 main** | per-tin target/interval、dual-src host 计数、ACK filter（默认关闭） |
 | 端到端门禁 G1（W-15） | **已合入 main** | 0-alloc、ACK filter/DRR A/B、per-tin RTT 参数；1.2.0 起 `scripts/e2e-tun.sh acceptance` 默认跑 shape/rtt/ecn/buffer |
 | 发布门禁（W-16） | **已合入 main** | `scripts/release-checklist.sh --full`：build/vet/test、版本一致性、tarball、真实 TUN 验收与 RUNBOOK 演练 |
+| Windows/wintun（W-30） | **preview** | 需要在管理员进程 + 同架构 `wintun.dll` 下运行；入口 `scripts/e2e-windows.ps1`，见 [platform-acceptance.md](../acceptance/platform-acceptance.md#2-windows--wintun-验收) |
+| Android VpnService（W-31/P27） | **preview** | `VpnService.establish()` fd + `tunio.OpenFD`；主机 critical_path 已 PASS，真机受 SDK/NDK/adb 环境阻塞，见 [android-e2e.md](../acceptance/android-e2e.md) |
 
 `-run` 仍不是完整转发网关（单 Engine goroutine、写回同一个 TUN）；上线前请读
 [deployment.md](deployment.md) 与 [../RUNBOOK.md](../RUNBOOK.md) 的已知限制。
@@ -59,6 +63,9 @@
 - 性能基线（吞吐/时延/抖动）与基准脚手架：见 [../benchmarks.md](../benchmarks.md)。
 - 指标语义、告警阈值、JSON 样例与故障排查决策树：见 [../RUNBOOK.md](../RUNBOOK.md)。
 - 集成/契约测试覆盖：见 `tests/integration/README.md`、`tests/contract/README.md`。
+- Windows/Android 平台验收、critical_path 与证据模板：见
+  [../acceptance/platform-acceptance.md](../acceptance/platform-acceptance.md)、
+  [../acceptance/android-e2e.md](../acceptance/android-e2e.md)。
 
 ## 待补全（TODO）
 
