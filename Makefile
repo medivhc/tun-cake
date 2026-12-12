@@ -24,7 +24,7 @@ help:
 	@printf 'tun-cake targets:\n'
 	@printf '  make dist            build linux/macOS/windows/android artifacts\n'
 	@printf '  make release-check   run scripts/release-checklist.sh\n'
-	@printf '  make vendor-check    compare third_party/tracekit with its pinned tag\n'
+	@printf '  make vendor-check    compare third_party/tracekit with its pinned upstream ref\n'
 	@printf '  make test            go test -count=1 ./...\n'
 	@printf '  make fmt-check       fail if gofmt would change a file\n'
 	@printf '  make windows-smoke   cross-build + verify the Windows release zip\n'

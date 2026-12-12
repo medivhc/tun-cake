@@ -18,6 +18,16 @@ All notable changes to tun-cake are documented here. The format follows
   `TestDisconnectReconnectLifecycle` use socketpairs instead of a device.
   Stale source/sink errors from a replaced device generation are suppressed so
   a reconnect does not surface a permanent `last_error`.
+- **P31 tracekit v0.3.0 sync (issue #13)**: `third_party/tracekit` is now the
+  upstream v0.3.0 library source (from tracekit `main`), replacing v0.2.0. The
+  vendored package includes the pluggable `Backend`/`Sink` API and
+  `internal/tkwire`; existing emit/query calls stay source-compatible and the
+  NDJSON event schema remains `v:1`. `VERSION`, `version.go`, the vendored
+  README and the operator docs (README, RUNBOOK, manual/observability) all say
+  v0.3.0. `UPSTREAM` records the synced commit because the `v0.3.0` tag was not
+  published yet; `scripts/check-vendored-tracekit.sh` verifies against the tag
+  when present and otherwise against that commit, recursively including
+  `internal/tkwire`.
 - **P28 vendored tracekit sync (issue #13)**: `third_party/tracekit` is now the
   upstream v0.2.0 library source instead of the stale v0.1.0 copy, with a
   `VERSION` pin and a matching `version.go`.

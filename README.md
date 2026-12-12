@@ -383,7 +383,7 @@ The full per-event field list (including `sojourn`/`age` in nanoseconds and the
 `flow`/`tin` labels) is tabulated in
 [docs/manual/troubleshooting.md §7](docs/manual/troubleshooting.md#7-trace-接入点核对).
 Query the stream with the tracekit CLI. The copy vendored in `third_party/`
-is **library-only** and pinned to tracekit **v0.2.0** (see
+is **library-only** and pinned to tracekit **v0.3.0** (see
 `third_party/tracekit/VERSION`), so build the CLI from a
 [tracekit](https://github.com/medivhc/tracekit) checkout (or install a released
 binary) rather than from this repository:
