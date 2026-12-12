@@ -3,6 +3,15 @@ Userspace CAKE qdisc (fq_codel+DRR shaper) implemented at the TUN layer
 
 > 第一次使用？先看 [docs/manual/quickstart.md](docs/manual/quickstart.md)。
 
+## Platforms
+
+Linux amd64/arm64 is the GA data plane. W-31 adds an **Android arm64 preview**
+that attaches to the fd from `VpnService.establish()` through
+`tunio.OpenFD`; the fd path has no packet-info header and no vnet header. See
+[docs/PLATFORMS.md](docs/PLATFORMS.md) for framing, MTU, lifecycle/rebuild,
+cross-compile CI and the fwdstack composition interface, and
+[android/README.md](android/README.md) for the minimal demo app.
+
 ## Status and connection tracking
 
 With `-run`, the daemon publishes an immutable engine snapshot over a Unix
