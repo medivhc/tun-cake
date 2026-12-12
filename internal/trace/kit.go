@@ -36,12 +36,18 @@ type KitObserver struct {
 	Span   tk.Span
 }
 
-var _ Observer = (*KitObserver)(nil)
+var (
+	_ Observer     = (*KitObserver)(nil)
+	_ ConnObserver = (*KitObserver)(nil)
+)
 
 // NewKitObserver returns an observer that attaches events to span.
 func NewKitObserver(tracer *tk.Tracer, span tk.Span) *KitObserver {
 	return &KitObserver{Tracer: tracer, Span: span}
 }
+
+// WantsConn implements ConnObserver. A nil tracer has nothing to emit.
+func (k *KitObserver) WantsConn() bool { return k != nil && k.Tracer != nil }
 
 // TraceID returns the trace id shared by all events from this observer.
 func (k *KitObserver) TraceID() uint64 {

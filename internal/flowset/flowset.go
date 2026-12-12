@@ -7,7 +7,6 @@
 package flowset
 
 import (
-	"container/list"
 	"net/netip"
 
 	"github.com/medivhc/tun-cake/internal/aqm"
@@ -68,8 +67,61 @@ type Flow struct {
 
 	Cvars aqm.Vars
 
-	Index int           // index into Tin.Flows/Backlogs
-	Chain *list.Element // element in new/old/decaying list, nil if inactive
+	Index int // index into Tin.Flows/Backlogs
+
+	// Intrusive new/old/decaying list links. The links live in Flow so queue
+	// rotation does not allocate a container/list node per move (W-15).
+	next, prev *Flow
+	list       *FlowList
+}
+
+// FlowList is an intrusive doubly linked list of flows. A flow can belong to at
+// most one list at a time; Remove is a no-op when the flow is in another list.
+type FlowList struct {
+	head, tail *Flow
+	n          int
+}
+
+// Len returns the number of flows in the list.
+func (l *FlowList) Len() int { return l.n }
+
+// Front returns the head flow, or nil.
+func (l *FlowList) Front() *Flow { return l.head }
+
+// PushBack appends f. It must not already be linked.
+func (l *FlowList) PushBack(f *Flow) {
+	if l == nil || f == nil || f.list != nil {
+		return
+	}
+	f.prev = l.tail
+	f.next = nil
+	if l.tail != nil {
+		l.tail.next = f
+	} else {
+		l.head = f
+	}
+	l.tail = f
+	f.list = l
+	l.n++
+}
+
+// Remove unlinks f if it belongs to this list.
+func (l *FlowList) Remove(f *Flow) {
+	if l == nil || f == nil || f.list != l {
+		return
+	}
+	if f.prev != nil {
+		f.prev.next = f.next
+	} else {
+		l.head = f.next
+	}
+	if f.next != nil {
+		f.next.prev = f.prev
+	} else {
+		l.tail = f.prev
+	}
+	f.next, f.prev, f.list = nil, nil, nil
+	l.n--
 }
 
 // Host tracks the two host-hash tags and bulk-flow counts.
@@ -99,9 +151,9 @@ type Tin struct {
 	// before its first enqueue activates it.
 	used [Queues]bool
 
-	NewFlows      list.List
-	OldFlows      list.List
-	DecayingFlows list.List
+	NewFlows      FlowList
+	OldFlows      FlowList
+	DecayingFlows FlowList
 
 	SparseCount       int
 	BulkCount         int
@@ -245,6 +297,7 @@ func (t *Table) LookupOrCreate(tinIdx uint8, r classify.Result) (f *Flow, create
 		f.HasPorts = false
 		f.Deficit = 0
 		f.Cvars = aqm.Vars{}
+		f.Detach()
 	}
 	f.Index = slot
 	f.Hash = hash
@@ -366,7 +419,7 @@ func (tin *Tin) ActivateOnEnqueue(f *Flow) {
 	switch f.Set {
 	case SetNone:
 		f.Set = SetSparse
-		f.Chain = tin.NewFlows.PushBack(f)
+		tin.NewFlows.PushBack(f)
 		tin.SparseCount++
 	case SetSparseWait:
 		// The flow emptied while still in the bulk rotation; on return it is
@@ -457,12 +510,7 @@ func (tin *Tin) OnFlowEmpty(f *Flow, cvarsIdle bool) {
 	if tin == nil || f == nil || f.QLen != 0 {
 		return
 	}
-	if f.Chain != nil {
-		tin.NewFlows.Remove(f.Chain)
-		tin.OldFlows.Remove(f.Chain)
-		tin.DecayingFlows.Remove(f.Chain)
-		f.Chain = nil
-	}
+	f.Detach()
 	switch f.Set {
 	case SetSparse, SetSparseWait:
 		if tin.SparseCount > 0 {
@@ -483,6 +531,13 @@ func (tin *Tin) OnFlowEmpty(f *Flow, cvarsIdle bool) {
 	tin.Backlogs[f.Index] = 0
 	// Tags[f.Index] is intentionally retained: CAKE reserves the way for a
 	// returning flow, and the next LookupOrCreate fast-hits it.
+}
+
+// Detach unlinks f from whichever rotation list it belongs to, if any.
+func (f *Flow) Detach() {
+	if f != nil && f.list != nil {
+		f.list.Remove(f)
+	}
 }
 
 // Head returns the FIFO head, or nil. It satisfies ackfilter.Queue.

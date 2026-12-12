@@ -89,7 +89,7 @@ func TestParseNonFirstFragmentIsPortless(t *testing.T) {
 	if err := b.Parse(); err != nil {
 		t.Fatal(err)
 	}
-	if b.Info.HasPorts || b.Info.TCP != nil {
+	if b.Info.HasPorts || b.Info.HasTCP {
 		t.Fatalf("fragment parsed as transport: %+v", b.Info)
 	}
 }

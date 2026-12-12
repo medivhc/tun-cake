@@ -34,5 +34,10 @@ func DefaultProfile() Profile { return testgen.DefaultProfile() }
 // BuildIPv4 builds a minimal but valid IPv4 TCP/UDP packet.
 func BuildIPv4(f FlowSpec, size, seq int) []byte { return testgen.BuildIPv4(f, size, seq) }
 
+// BuildTCP builds an IPv4 TCP segment with explicit sequence, ack and flags.
+func BuildTCP(f FlowSpec, size int, seq, ack uint32, flags uint8) []byte {
+	return testgen.BuildTCP(f, size, seq, ack, flags)
+}
+
 // TotalBytes sums the wire length of a packet slice.
 func TotalBytes(pkts []Packet) uint64 { return testgen.TotalBytes(pkts) }

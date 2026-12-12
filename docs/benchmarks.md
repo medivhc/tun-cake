@@ -3,7 +3,8 @@
 > 更新：2026-12-12 · §1–§10 基线为 `p2-integration-tests`（`110e975`），
 > §11 为 P3 合入前后对比（`110e975` → main `769a646`），
 > §12 为 P5 建立、P7 在 `main` `d5e1c7d` 上复测的**真实 TUN**
-> 吞吐 / 时延 / 内存基线。
+> 吞吐 / 时延 / 内存基线；§13 为 W-15 调优迭代（`9f392aa` →
+> `w15-bench-tuning`）。
 > 目的：给 W-15 的 G1 门禁提供**可复现的软件基线**，并把吞吐、时延、抖动一起纳入回归。
 >
 > §1–§11 测**内存数据面**：合成 IPv4 包 → `engine.Enqueue/Dequeue`，不打开 TUN、
@@ -70,22 +71,26 @@ CPU 处理速度；真正的限速体现在 `virtual_pps` 和 `virtual span`。
 | noop 64 B | 12.43 | **80.5 Mpps** | 5.15 GB/s | 0 |
 | noop 512 B | 13.81 | **72.4 Mpps** | 37.1 GB/s | 0 |
 | noop 1500 B | 16.52 | **60.5 Mpps** | 90.8 GB/s | 0 |
-| engine 1 流 / 64 B | 310.8 | **3.20 Mpps** | 205 MB/s | 5 |
-| engine 1 流 / 1500 B | 365.2 | **2.74 Mpps** | 4.11 GB/s | 5 |
-| engine 100 流 / 64 B | 313.0 | **3.20 Mpps** | 205 MB/s | 4 |
-| engine 100 流 / 1500 B | 375.1 | **2.67 Mpps** | 4.02 GB/s | 5 |
-| 解析 + 分类（1500 B） | 176.1 | **5.68 Mpps** | 8.52 GB/s | 4 |
+| engine 1 流 / 64 B | 265.0 | **3.77 Mpps** | 242 MB/s | 0 |
+| engine 1 流 / 1500 B | 279.9 | **3.57 Mpps** | 5.36 GB/s | 0 |
+| engine 100 流 / 64 B | 271.8 | **3.68 Mpps** | 236 MB/s | 0 |
+| engine 100 流 / 1500 B | 293.4 | **3.41 Mpps** | 5.11 GB/s | 0 |
+| 解析 + 分类（1500 B） | 186.3 | **5.37 Mpps** | 8.05 GB/s | 0 |
+| ACK filter `none`（32×40 B） | 8.17 µs / 32 包 | **3.92 Mpps** | — | 0 |
+| ACK filter `filter`（32×40 B） | 9.00 µs / 32 包 | **3.56 Mpps** | — | 0 |
+| ACK filter `aggressive`（32×40 B） | 8.51 µs / 32 包 | **3.76 Mpps** | — | 0 |
 | 合成流量生成 | 239.4 µs / 1000 包 | **4.18 M 包/s** | — | 1001 |
 
 结论：
 
-- 不限速内存路径约 **2.7–3.2 Mpps**，相对 G1 的 10k pps 有约 270–320 倍余量；
+- 不限速内存路径约 **3.4–3.8 Mpps**，相对 G1 的 10k pps 有约 340–380 倍余量；
   仍未计入真实 TUN `read/write`、goroutine/channel 与 timer 抖动。
-- 空跑基线 0 allocs，而 engine 路径 **4–5 allocs/op**，距设计 §14.8 的
-  “0 allocs/op（预热后）”仍有差距。已知来源是 `pkt.Parse` 的 `TCPInfo` 和
-  `classify` 的哈希编码；作为 W-15 前的优化项保留。
-- 100 流与 1 流成本接近（313 vs 311 ns @64 B），说明当前哈希/流表查找没有
+- W-15 把 engine 路径从 **4–5 allocs/op 降到 0 allocs/op**，同时单包成本
+  下降约 15–30%（见 §12.1）。§14.8 的 0-alloc 门禁现已满足。
+- 100 流与 1 流成本接近（272 vs 265 ns @64 B），说明当前哈希/流表查找没有
   随流数线性恶化；但仍是 100 流规模，不能外推到 64k 流。
+- `filter`/`aggressive` 相对 `none` 只增加约 4–10% 的纯 ACK 入队成本，
+  换来更短的 ACK 队列；`aggressive` 因为更早停止比较而略快于 `filter`。
 
 ## 5. 端到端吞吐（CLI，虚拟时钟）
 
@@ -154,8 +159,10 @@ CPU 处理速度；真正的限速体现在 `virtual_pps` 和 `virtual span`。
 - **回归**：`tests/integration` 断言多流公平、字节公平、整形聚合速率、
   逐流 FIFO、ECN 标记/丢弃和 diffserv tin 归属；`tests/contract` 固定
   CLI/配置/Engine API 契约。两者都用虚拟时钟，CI 稳定。
-- **分配**：4–5 allocs/op 已作为已知偏差记录；建议在 W-15 前处理
-  `TCPInfo` 池化与 hash 编码栈分配，或明确调整 0-alloc 门禁。
+- **分配**：W-15 已消除 `TCPInfo` 与 hash 编码的堆分配，engine 路径
+  稳定在 **0 allocs/op**（§12.1）；`go test -benchmem` 可直接作为门禁。
+- **ACK filter / DRR**：`BenchmarkACKFilterModes` 与 `BenchmarkDRRModes`
+  给出可复现的入队成本与 tin/flow 布局对比（§12.2、§12.3）。
 
 ## 8. 复现
 
@@ -191,18 +198,19 @@ AQM 丢弃/标记，单独观察队列时延。
 - 无真实 TUN I/O、无 `Runner` goroutine/channel、无 OS timer；真实 pps 会更低。
 - 时延为引擎内 sojourn，不含网卡排队、qdisc 之外的内核路径。
 - 墙钟数字受共享宿主影响很大；本文用中位数并标注噪声。
-- 仍未达到 0 allocs/op；分配抖动会放大 p99。
+- W-15 之后 engine 路径已无堆分配；`bench` 之外的 `Runner` 仍有 channel
+  与 timer，真实 pps 仍显著低于内存路径。
 
 ## 10. 后续 TODO
 
-- [x] W-15：netns + 真实 TUN 冒烟（`scripts/e2e-tun.sh`，断言整形速率/排队/排空）
+- [x] W-15：netns + 真实 TUN 冒烟，覆盖 `shape`/`ecn`/`ackfilter` 三个场景
+- [x] W-15：多 tin（diffserv4）权重与 ACK filter 开启后的成本（§13.2、§13.3）
+- [x] W-15：消除 4–5 allocs/op（`TCPInfo`、hash 编码，§13.1）
 - [x] P5：真实 TUN 吞吐 / 单向 p99 / 队列丢弃率（`scripts/bench-tun.sh`，见 §12）
 - [x] P7：在发布候选 `d5e1c7d` 上复测，并补齐 daemon RSS / 二进制体积（§12.4）
 - [ ] 强制 `limit`（packet 上限）后再复测过载 p99、backlog 与 RSS（当前持续增长）
 - [ ] `benchstat` 基线与 CI 阈值（`ns/op`、`virtual_pps`、allocs/op）
 - [ ] 64k 流规模下的哈希冲突与流表内存
-- [ ] 多 tin（diffserv4）权重与 ACK filter 开启后的成本
-- [ ] 消除 4–5 allocs/op（`TCPInfo`、hash 编码）
 
 ## 11. P3 前后对比（`110e975` → main `769a646`）
 
@@ -464,3 +472,110 @@ sudo TUNCAKE_BIN=/usr/local/bin/tun-cake scripts/bench-tun.sh
 `results.jsonl` 是逐次运行的机器可读结果（含 `base_rss_kb` / `end_rss_kb` /
 `peak_rss_kb`）。脚本还会打印 daemon 二进制字节数；§12.4 的 RSS 直接取自
 脚本新增的 `/proc/<pid>/status` 采样，无需额外工具。
+## 13. W-15 调优前后对比（`9f392aa` → `w15-bench-tuning`）
+
+W-15 只做数据面调优，不改契约：消除每包堆分配、把 ACK filter 与 DRR
+tin/flow 布局做成可复现 A/B，并把真实 TUN 冒烟扩展到三个场景。所有 Go
+benchmark 仍为同机 `-cpu=1 -benchtime=1s -count=5` 的**中位数**。
+
+### 13.1 每包分配与成本（Go benchmark）
+
+`before` 在 W-14 合并点 `9f392aa` 上测得；`after` 为本分支。
+
+| 基准 | before ns/op | after ns/op | Δ | B/op before → after | allocs/op before → after |
+|---|---:|---:|---:|---:|---:|
+| engine 1 流 / 64 B | 381.6 | **265.0** | **-30.6%** | 354 → **0** | 6 → **0** |
+| engine 1 流 / 1500 B | 458.0 | **279.9** | **-38.9%** | 399 → **0** | 6 → **0** |
+| engine 100 流 / 64 B | 410.1 | **271.8** | **-33.7%** | 349 → **0** | 5 → **0** |
+| engine 100 流 / 1500 B | ~450 | **293.4** | ~-35% | 394 → **0** | 6 → **0** |
+| 解析 + 分类（1500 B） | 4 allocs | **186.3 / 0 allocs** | — | 192 → **0** | 4 → **0** |
+
+改动点（均有单测覆盖）：
+
+1. `internal/classify/hash.go`：`encodeFlow`/`encodeHost` 返回定长数组 + 长度，
+   调用方用 `b[:n]` 传给 `maphash`，消除每次分类的 3 次切片逃逸。
+2. `internal/pkt/buffer.go`：`Info.TCP` 由 `*TCPInfo` 改为值字段 + `HasTCP`，
+   `Parse` 不再为每个 TCP 包分配 `TCPInfo`。
+3. `internal/flowset`：new/old/decaying 链表改为**侵入式** `FlowList`，
+   `container/list` 每节点一次分配被移除；`Flow.Detach` 统一摘链。
+4. `internal/engine`：`trace.ConnObserver` 让 `trace.Noop` 跳过 `ConnInfo`
+   构造；ACK filter 与 AQM 丢弃的 buffer 通过 `Buffer.Recycle()` 归还包池。
+
+`Buffer.Recycle` 还修掉一个真实缺陷：W-14 的 ACK filter 丢弃路径没有把
+buffer 还池，ACK 密集时每包泄漏一个 64 KiB 缓冲（benchmark 中表现为
+~2 MB/op）。修复后 `BenchmarkACKFilterModes` 也是 0 allocs/op。
+
+### 13.2 ACK filter A/B（确定性虚拟时钟）
+
+`go run ./bench/cmd/tun-cake-bench -mode ackfilter -ack-filter <mode>`
+（100 个 40 B 纯 ACK + 20 个 300 B 数据包，8 Mbit 形，2 s 虚拟截止）。
+交付列是**截止时已发出的数据**；ACK filter 用更少的 ACK 换更多数据。
+
+| 模式 | 入队 32 ACK 成本 | 截止交付数据 | 交付 ACK | `ack_drops` | 入队后队列 |
+|---|---:|---:|---:|---:|---:|
+| `none` | 8.17 µs | 7 包 / 2100 B | 53 | 0 | 120 |
+| `filter` | 9.00 µs | **14 包 / 4200 B** | 2 | 98 | 22 |
+| `aggressive` | 8.51 µs | **14 包 / 4200 B** | 1 | 99 | 21 |
+
+- 同一截止时间内 `filter` 把数据交付翻倍（2100 → 4200 B），代价是纯 ACK
+  入队成本 +10%；`aggressive` 因为更早停止回溯比较，成本只 +4%。
+- `filter` 保留累计 ACK 最大的那个，所以交付的 2 个 ACK 仍能让发送端前进；
+  `ack_drops` 与队列缩短量（120 → 22/21）严格对应。
+- `TestACKFilterAB` 固定了这三个关系，防止未来改动只优化成本而破坏语义。
+
+### 13.3 DRR tin / flow 布局（Go benchmark）
+
+`BenchmarkDRRModes` 用相同 512 B、100 流、混合 DSCP（0/8/16/46）负载，
+只切换 tin 与 flow 模式；所有配置均为 **0 allocs/op**。
+
+| tin / flow | ns/op（中位） | pps |
+|---|---:|---:|
+| besteffort / triple | 283.5 | 3.53 M |
+| diffserv3 / triple | 291.8 | 3.43 M |
+| diffserv4 / triple | 278.3 | 3.59 M |
+| diffserv8 / triple | 283.0 | 3.53 M |
+| diffserv4 / dual-src | 275.3 | 3.63 M |
+| diffserv4 / dual-dst | 278.3 | 3.59 M |
+| diffserv4 / hosts | 276.6 | 3.62 M |
+
+- tin/flow 布局之间的差异都在 run-to-run 噪声（±3–5%）内，说明多 tin 与
+  dual-src/dual-dst/hosts 没有引入可观测的每包成本。
+- CLI 侧用 `-dscps 0,8,16,46` 验证 DSCP 真的分散到 4 个 tin：每个 tin
+  5000 包、无丢弃；W-14 的 RTT 推导继续生效（100 ms interval 下各 tin
+  target 分别为 5 / 28.8 / 5 / 7.2 ms）。
+- 该结果取代 §10 的“多 tin 权重与 ACK filter 成本”TODO。
+
+### 13.4 真实 TUN 冒烟（三场景）
+
+`scripts/e2e-tun.sh` 现在默认依次运行 `shape`、`ecn`、`ackfilter`，每个
+场景使用独立 netns，可用位置参数或 `E2E_SCENARIOS` 选择。本次在共享
+开发机上的实测：
+
+| 场景 | 注入 | 结果 | 断言 |
+|---|---|---|---|
+| `shape` | 2500×1200 B @ 1667 pps，8 Mbit | 交付 2500 包 / 3,000,000 B；实测 **1,002,292 B/s**（配置 1,000,000 B/s，**+0.2%**）；峰值 backlog 1,484,400 B | 速率 ±20%、队列排空、0 丢弃、0 ingress 溢出 |
+| `ecn` | 2000×1000 B ECT(0) @ 12k pps，8 Mbit | 交付 2000；`ecn_marks=124`，`drops=0` | `ecn_marks>0`、无 ingress 溢出、队列排空 |
+| `ackfilter` | 400 个构造纯 ACK（同一 5 元组、递增累计 ACK） | 交付 3，`ack_drops=397` | `ack_drops>0` 且交付 ACK 数 < 发送数 |
+
+ACK 场景通过 netns 内的 raw socket 直接构造 IPv4+TCP ACK 写入 TUN，因此
+验证的是真实解析/分类/ACK filter 路径，而不是 bench 包里的合成 buffer。
+
+复现：
+
+```sh
+sudo scripts/e2e-tun.sh                 # 三个场景
+sudo scripts/e2e-tun.sh ecn             # 只跑 ECN
+sudo E2E_SCENARIOS="shape ackfilter" scripts/e2e-tun.sh
+```
+
+### 13.5 结论与残留
+
+- **0 allocs/op 门禁达成**：engine 与 parse/classify 均 0 B/op、0 allocs/op，
+  单包路径同时快 30–39%。
+- ACK filter 的收益与成本都被量化：固定截止时间多交付一倍数据，纯 ACK
+  入队成本 +4–10%。
+- diffserv tin 与 dual-src/dual-dst/hosts 没有可观测每包成本；混合 DSCP
+  确实分散到各 tin。
+- 真实 TUN 三场景全绿，整形误差 +0.2%，ECN 与 ACK filter 行为符合预期。
+- 残留：真实 `Runner` 的 channel/timer 成本仍未计入本文；64k 流规模与
+  `benchstat` CI 阈值仍是后续 TODO。
