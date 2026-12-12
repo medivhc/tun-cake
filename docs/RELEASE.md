@@ -1,25 +1,31 @@
 # Release and verification
 
-> Current release: **1.2.0** (P11 GA hardening, P12 concurrent benchmarks,
-> P13 observability and the W-16 release gate).
+> Current release: **1.3.0** (W-32 publish engineering: unified versioning,
+> `make dist`, Linux/macOS/Windows/Android artifacts and CI uploads).
 > Feature list and known limitations: [../CHANGELOG.md](../CHANGELOG.md).
 > 24-hour soak plan, leak triage and the release checklist:
 > [SOAK.md](SOAK.md).
 
 This page documents how tun-cake is versioned and packaged, records the
 clean-room verification performed for 1.0.0, the P10 acceptance run for 1.1.0,
-and the automated 1.2.0 release gate.
+and the automated 1.2.0 release gate, and describes the 1.3.0 release-
+engineering cut that adds macOS/Windows/Android artifacts, `make dist` and CI
+uploads.
 
 ## 1. Versioning
 
 - Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   1.0.0 was the first production-oriented release; 1.1.0 merged W-15, P8 and
-  P9; 1.2.0 adds P11–P13 and the W-16 one-click release gate.
-- The version lives in `cmd/tun-cake/main.go` (`var version`) and can be
-  overridden at build time:
+  P9; 1.2.0 added P11–P13 and the W-16 one-click release gate; 1.3.0 unifies
+  the version string across the daemon, Android facade, example app and docs,
+  and packages Linux, macOS, Windows and Android artifacts from one script.
+- The version lives in `cmd/tun-cake/main.go` (`var version`), with matching
+  values in `mobile/tuncake` (`Version`) and
+  `android/app/build.gradle.kts` (`versionName`). It can be overridden at build
+  time:
 
   ```bash
-  go build -trimpath -ldflags "-X main.version=1.2.1" ./cmd/tun-cake
+  go build -trimpath -ldflags "-X main.version=1.3.1" ./cmd/tun-cake
   ```
 
 - `tun-cake -version` and the control-plane `status` report the injected value.
@@ -28,29 +34,39 @@ and the automated 1.2.0 release gate.
 
 ## 2. Release artifacts
 
-`scripts/release.sh` builds static, reproducible tarballs:
+`make dist` is the one-command entry point; it wraps `scripts/release.sh`,
+which builds static, reproducible Linux, macOS, Windows and Android artifacts:
 
 ```bash
-scripts/release.sh                          # linux/amd64 + linux/arm64
-VERSION=1.2.1 scripts/release.sh            # explicit version
-TARGETS="linux/amd64" scripts/release.sh    # one target
-OUT=/tmp/release scripts/release.sh         # alternate output directory
+make dist                                    # linux + darwin + windows + android (auto)
+make dist VERSION=1.3.1                      # explicit version
+make dist TARGETS="linux/amd64"              # one binary target
+make dist ANDROID=1                          # require the AAR (fail if no SDK)
+make dist ANDROID=0                          # skip the AAR
+make dist OUT=/tmp/release                   # alternate output directory
 ```
+
+`scripts/release.sh` accepts the same `VERSION`/`TARGETS`/`ANDROID`/`OUT`
+environment variables when a Makefile is not available.
 
 Output in `dist/` (not committed):
 
 ```text
 tun-cake-<version>-linux-amd64.tar.gz
 tun-cake-<version>-linux-arm64.tar.gz
+tun-cake-<version>-darwin-amd64.tar.gz
+tun-cake-<version>-darwin-arm64.tar.gz
+tun-cake-<version>-windows-amd64.zip
+tun-cake-<version>-android-arm64.aar        # when ANDROID_HOME is available
 SHA256SUMS
 release-manifest.txt
 ```
 
-Each tarball contains:
+Linux/macOS tarballs and Windows zips contain:
 
 ```text
-bin/tun-cake             static daemon (-trimpath, CGO_ENABLED=0, stripped)
-bin/tunbench             one-way latency generator used by bench-tun.sh
+bin/tun-cake[.exe]       static daemon (-trimpath, CGO_ENABLED=0, stripped)
+bin/tunbench[.exe]       one-way latency generator used by bench-tun.sh
 README.md, CHANGELOG.md
 docs/                    full docs tree (manual, RUNBOOK, benchmarks, DESIGN)
 configs/                 example JSON config
@@ -62,6 +78,21 @@ scripts/release-checklist.sh automated pre-release checklist
 scripts/user-acceptance.sh user-story acceptance (call/fair/bloat) with report
 ```
 
+The packager starts the host-compatible daemon (`bin/tun-cake -version`) and
+checks that `-version` matches the release version. Cross builds (darwin,
+other Linux arches, Windows) are inspected with `go version -m`, so a broken
+binary fails the release instead of being silently archived. macOS packages
+contain a working CLI/tunbench, but `tunio.Open` still returns
+`ErrUnsupported` until a utun backend lands; see
+[PLATFORMS.md](PLATFORMS.md).
+
+The Android artifact is the gomobile AAR built by
+`scripts/build-android-aar.sh`; it is packaged directly as
+`tun-cake-<version>-android-arm64.aar`, and the packager checks that it
+contains `classes.jar`. `ANDROID=auto` (the default) skips it with a warning
+when no Android SDK is configured, while `ANDROID=1` makes a missing SDK a
+release error (this is what CI uses).
+
 Verification:
 
 ```bash
@@ -71,8 +102,13 @@ cat release-manifest.txt
 ```
 
 `release-manifest.txt` records the version, source commit, Go version, build
-time, host and the size/SHA-256 of every tarball, so an artifact can be traced
-back to an exact commit without keeping the tarballs in git.
+time, host and the size/SHA-256 of every artifact, so an artifact can be
+traced back to an exact commit without keeping binaries in git.
+
+`.github/workflows/release.yml` runs the same packager on `v*` tags and manual
+dispatch, builds the AAR with the runner's Android SDK/NDK, and uploads all
+artifacts plus `SHA256SUMS`/`release-manifest.txt` via
+`actions/upload-artifact`.
 
 ## 3. Clean-room verification (1.0.0, 2026-12-12)
 
@@ -228,6 +264,29 @@ test, tarball build) needs Go. `acceptance` now includes the `buffer` scenario
 (`shape rtt ecn buffer`) to cover P11 limit enforcement in addition to shaping,
 RTT-adaptive parameters and ECN.
 
+### 3.8 W-32 publish engineering (1.3.0)
+
+1.3.0 is the first cut produced by one command for every packaged platform:
+
+- The daemon version (`cmd/tun-cake/main.go`), the Android facade
+  (`mobile/tuncake.Version`) and the example app
+  (`android/app/build.gradle.kts`) all report **1.3.0**; the checklist rejects
+  drift.
+- `make dist` (wrapping `scripts/release.sh`) emits `linux/amd64`,
+  `linux/arm64`, `darwin/amd64`, `darwin/arm64` and `windows/amd64` archives
+  plus an Android `arm64` AAR, and writes one
+  `SHA256SUMS`/`release-manifest.txt` over the whole set.
+- The packager starts the host-compatible daemon and compares `-version`;
+  cross-built binaries are validated with `go version -m`, and the AAR is
+  checked for `classes.jar`.
+- `.github/workflows/release.yml` builds and uploads the same artifacts on
+  `v*` tags or manual dispatch, so the release can be downloaded without a
+  local Go/Android toolchain.
+- macOS packages are build/start verification only: there is no utun backend
+  yet, so `tunio.Open` keeps returning `ErrUnsupported` on darwin.
+- Historical benchmark and acceptance numbers stay tied to the 1.2.0 package;
+  they are not re-measured by the 1.3.0 version bump.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to
@@ -258,8 +317,14 @@ RTT-adaptive parameters and ECN.
    (`user-acceptance.sh`: `call`/`fair`/`bloat`) with a generated markdown
    report, documented in `docs/acceptance/`, and ships the script in the
    tarball.
+9. **The darwin cross build failed to link.** `wireguard/tun` pulls the 2021
+   `golang.org/x/net/ipv6`, whose `syscall.recvmsg` linkname no longer resolves
+   on current Go/macOS. The wireguard adapter and its unit tests are now built
+   only for `linux || windows`, so darwin packages contain the CLI and tunbench
+   and keep the explicit `ErrUnsupported` TUN path. CI cross-compiles
+   `darwin/arm64`; `make dist` checks both darwin archives.
 
-## 5. Known limitations in 1.2.0
+## 5. Known limitations in 1.3.0
 
 See `CHANGELOG.md` and [benchmarks.md §13.5](benchmarks.md#135-结论与残留).
 The important ones for operators:
@@ -276,6 +341,8 @@ The important ones for operators:
 - tracekit NDJSON segments rotate at 8 MiB but are not deleted automatically.
   Keep `-trace-dir ""` for soak/benchmarks, or add external retention before
   enabling tracing on a high-pps production link.
+- macOS packages are build/start verification only: `tun-cake -version` works,
+  but `tunio.Open` returns `ErrUnsupported` until a utun backend lands.
 - W-15 has been merged since 1.1.0: the steady-state packet path is
   allocation-free and the §13 numbers supersede the pre-W-15 §12 memory
   figures. The unshaped userspace ceiling and RSS still depend on CPU, packet

@@ -11,8 +11,8 @@ android {
         applicationId = "com.medivhc.tuncake.demo"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0-w31"
+        versionCode = 3
+        versionName = "1.3.0"
     }
 
     buildTypes {
