@@ -139,6 +139,70 @@ func TestTUNSourceErrorContract(t *testing.T) {
 	}
 }
 
+// TestTUNReadFrameBoundaryContract pins the accepted frame-size extremes: a
+// zero-length read is a successful empty frame, a short frame only advances Len,
+// and a full-buffer read is not truncated.
+func TestTUNReadFrameBoundaryContract(t *testing.T) {
+	frame := []byte{0x45, 0x00, 0x00, 0x14, 0xde, 0xad}
+	cases := []struct {
+		name    string
+		n       int
+		wantLen int
+	}{
+		{"zero-length", 0, 0},
+		{"short-frame", len(frame), len(frame)},
+		{"full-buffer", 64, 64},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			d := &fakeTUNDevice{readFn: func(p []byte) (int, error) {
+				copy(p, frame)
+				return tc.n, nil
+			}}
+			b := &pkt.Buffer{
+				Data:        make([]byte, 64),
+				Len:         7,
+				AdjustedLen: 9,
+				Info:        pkt.Info{Parsed: true, IPVersion: 6},
+			}
+			if err := (&engine.TUNSource{Device: d}).ReadPacket(b); err != nil {
+				t.Fatalf("ReadPacket: %v", err)
+			}
+			if b.Len != tc.wantLen {
+				t.Fatalf("Len = %d, want %d", b.Len, tc.wantLen)
+			}
+			if b.AdjustedLen != 0 || b.Info.Parsed || b.Info.IPVersion != 0 {
+				t.Fatalf("derived state not reset: adjusted=%d info=%+v", b.AdjustedLen, b.Info)
+			}
+			prefix := min(tc.n, len(frame))
+			if string(b.Bytes()[:prefix]) != string(frame[:prefix]) {
+				t.Fatalf("frame = %x, want prefix %x", b.Bytes(), frame)
+			}
+		})
+	}
+}
+
+// TestTUNReadErrorAtomicityContract pins that a failed read never publishes a
+// partial frame: Len and parsed state are left untouched when the device
+// returns bytes together with an error.
+func TestTUNReadErrorAtomicityContract(t *testing.T) {
+	sentinel := errors.New("read interrupted")
+	d := &fakeTUNDevice{readFn: func(p []byte) (int, error) {
+		copy(p, []byte{1, 2, 3})
+		return 3, sentinel
+	}}
+	b := &pkt.Buffer{Data: make([]byte, 64), Len: 7, Info: pkt.Info{Parsed: true, IPVersion: 4}}
+	if err := (&engine.TUNSource{Device: d}).ReadPacket(b); !errors.Is(err, sentinel) {
+		t.Fatalf("ReadPacket error = %v, want %v", err, sentinel)
+	}
+	if b.Len != 7 {
+		t.Fatalf("Len after failed read = %d, want 7", b.Len)
+	}
+	if !b.Info.Parsed || b.Info.IPVersion != 4 {
+		t.Fatalf("Info after failed read = %+v, want previous state", b.Info)
+	}
+}
+
 // TestTUNSinkGuardContract pins the rejected write inputs.
 func TestTUNSinkGuardContract(t *testing.T) {
 	var nilSink *engine.TUNSink
@@ -192,6 +256,31 @@ func TestTUNSinkErrorContract(t *testing.T) {
 	})
 }
 
+// TestTUNWriteFrameBoundaryContract pins the zero-length frame and a device
+// that over-reports the bytes it consumed.
+func TestTUNWriteFrameBoundaryContract(t *testing.T) {
+	t.Run("empty-frame", func(t *testing.T) {
+		var written []byte
+		d := &fakeTUNDevice{writeFn: func(p []byte) (int, error) {
+			written = append([]byte(nil), p...)
+			return len(p), nil
+		}}
+		if err := (&engine.TUNSink{Device: d}).WritePacket(&pkt.Buffer{Data: []byte{1, 2}, Len: 0}); err != nil {
+			t.Fatalf("WritePacket(empty) = %v", err)
+		}
+		if len(written) != 0 {
+			t.Fatalf("device received %v, want no bytes", written)
+		}
+	})
+	t.Run("overlong-device-count", func(t *testing.T) {
+		d := &fakeTUNDevice{writeFn: func(p []byte) (int, error) { return len(p) + 1, nil }}
+		err := (&engine.TUNSink{Device: d}).WritePacket(&pkt.Buffer{Data: []byte{1, 2}, Len: 2})
+		if !errors.Is(err, io.ErrShortWrite) {
+			t.Fatalf("WritePacket error = %v, want io.ErrShortWrite", err)
+		}
+	})
+}
+
 // TestTUNOpenConfigContract pins the validation that happens before touching
 // the kernel interface, so it is safe on a machine without CAP_NET_ADMIN.
 func TestTUNOpenConfigContract(t *testing.T) {
@@ -204,8 +293,10 @@ func TestTUNOpenConfigContract(t *testing.T) {
 	if _, err := tunio.Open(tunio.Config{MultiQueue: true}); !errors.Is(err, tunio.ErrUnsupported) {
 		t.Fatalf("Open(multi-queue) error = %v, want ErrUnsupported", err)
 	}
-	if _, err := tunio.Open(tunio.Config{MTU: 60}); !errors.Is(err, tunio.ErrInvalidMTU) {
-		t.Fatalf("Open(MTU 60) error = %v, want ErrInvalidMTU", err)
+	for _, mtu := range []int{1, 60, 67} {
+		if _, err := tunio.Open(tunio.Config{MTU: mtu}); !errors.Is(err, tunio.ErrInvalidMTU) {
+			t.Fatalf("Open(MTU %d) error = %v, want ErrInvalidMTU", mtu, err)
+		}
 	}
 }
 

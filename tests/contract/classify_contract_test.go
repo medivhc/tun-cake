@@ -1,6 +1,7 @@
 package contract_test
 
 import (
+	"encoding/binary"
 	"errors"
 	"net/netip"
 	"slices"
@@ -41,6 +42,42 @@ func flowSpec(dscp uint8, ect bool) testgen.FlowSpec {
 		DSCP:  dscp,
 		ECT:   ect,
 	}
+}
+
+// ipv4ProtoFrame is testgen.BuildIPv4 with an arbitrary protocol byte.
+// BuildIPv4 only emits TCP/UDP, so contract tests use this to pin the
+// portless/ICMP/unknown-protocol paths.
+func ipv4ProtoFrame(spec testgen.FlowSpec, proto uint8, size int) []byte {
+	p := testgen.BuildIPv4(spec, size, 1)
+	p[9] = proto
+	return p
+}
+
+// ipv6Frame builds a minimal IPv6 frame with the given traffic class and L4
+// length. Ports are filled for TCP/UDP when four bytes are available; TCP gets
+// a valid 20-byte data offset.
+func ipv6Frame(spec testgen.FlowSpec, dscp, ecn uint8, l4Len int) []byte {
+	if l4Len < 0 {
+		l4Len = 0
+	}
+	p := make([]byte, 40+l4Len)
+	tc := dscp<<2 | ecn
+	p[0] = 0x60 | tc>>4
+	p[1] = tc << 4
+	binary.BigEndian.PutUint16(p[4:6], uint16(l4Len))
+	p[6] = spec.Proto
+	p[7] = 64
+	src, dst := spec.Src.As16(), spec.Dst.As16()
+	copy(p[8:24], src[:])
+	copy(p[24:40], dst[:])
+	if (spec.Proto == 6 || spec.Proto == 17) && l4Len >= 4 {
+		binary.BigEndian.PutUint16(p[40:42], spec.SPort)
+		binary.BigEndian.PutUint16(p[42:44], spec.DPort)
+	}
+	if spec.Proto == 6 && l4Len >= 20 {
+		p[40+12] = 0x50
+	}
+	return p
 }
 
 // TestClassifyMalformedContract pins that malformed frames become ErrMalformed
@@ -372,5 +409,259 @@ func TestClassifyWantsTCPContract(t *testing.T) {
 		if !classify.New(cfg).WantsTCP() {
 			t.Fatalf("%v did not request TCP metadata", mode)
 		}
+	}
+}
+
+// TestClassifyIPv6Contract pins the IPv6 path: traffic-class DSCP/ECN, ports,
+// five-tuple hashing, DSCP-independent flow identity and wash semantics.
+func TestClassifyIPv6Contract(t *testing.T) {
+	spec := testgen.FlowSpec{
+		Src:   netip.MustParseAddr("2001:db8::1"),
+		Dst:   netip.MustParseAddr("2001:db8::2"),
+		SPort: 5353,
+		DPort: 53,
+		Proto: 17,
+	}
+	cfg := classifyConfig(config.FlowTriple, config.TinDiffserv4)
+	c := classify.NewWithHasher(cfg, classify.NewHasher(cfg.Seed))
+
+	classify6 := func(frame []byte) (classify.Result, *pkt.Buffer) {
+		t.Helper()
+		b := &pkt.Buffer{}
+		b.SetData(frame)
+		res, err := c.Classify(b)
+		if err != nil {
+			t.Fatalf("Classify: %v", err)
+		}
+		return res, b
+	}
+
+	res, b := classify6(ipv6Frame(spec, 46, 2, 8))
+	if b.Info.IPVersion != 6 || b.Info.Proto != 17 {
+		t.Fatalf("Info = %+v, want IPv6 UDP", b.Info)
+	}
+	if b.Info.DSCP != 46 || b.Info.ECN != 2 {
+		t.Fatalf("DSCP/ECN = %d/%d, want 46/2", b.Info.DSCP, b.Info.ECN)
+	}
+	if !b.Info.HasPorts || b.Info.SPort != 5353 || b.Info.DPort != 53 {
+		t.Fatalf("ports = %+v, want 5353->53", b.Info)
+	}
+	if res.Tin != 3 {
+		t.Fatalf("DSCP 46 tin = %d, want 3", res.Tin)
+	}
+	if res.FlowHash == 0 || res.SrcHostTag == res.DstHostTag {
+		t.Fatalf("suspicious IPv6 hashes: %+v", res)
+	}
+
+	again, _ := classify6(ipv6Frame(spec, 46, 2, 8))
+	if again.FlowHash != res.FlowHash {
+		t.Fatalf("IPv6 flow hash not reproducible: %#x vs %#x", again.FlowHash, res.FlowHash)
+	}
+
+	otherPort := spec
+	otherPort.DPort = 443
+	portRes, _ := classify6(ipv6Frame(otherPort, 46, 2, 8))
+	if portRes.FlowHash == res.FlowHash {
+		t.Fatal("IPv6 destination port is not part of the flow hash")
+	}
+
+	noDSCP, _ := classify6(ipv6Frame(spec, 0, 0, 8))
+	if noDSCP.FlowHash != res.FlowHash {
+		t.Fatalf("IPv6 DSCP/ECN changed FlowHash: %#x vs %#x", noDSCP.FlowHash, res.FlowHash)
+	}
+	if noDSCP.Tin == res.Tin {
+		t.Fatalf("IPv6 DSCP 0 and 46 both mapped to tin %d", res.Tin)
+	}
+
+	washCfg := classifyConfig(config.FlowTriple, config.TinDiffserv4)
+	washCfg.Wash = true
+	washRes, washBuf := func() (classify.Result, *pkt.Buffer) {
+		wb := &pkt.Buffer{}
+		wb.SetData(ipv6Frame(spec, 46, 2, 8))
+		wres, err := classify.NewWithHasher(washCfg, classify.NewHasher(washCfg.Seed)).Classify(wb)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return wres, wb
+	}()
+	if !washRes.Wash || washBuf.Info.DSCP != 0 || washBuf.Info.ECN != 2 {
+		t.Fatalf("IPv6 wash = %+v info=%+v, want DSCP 0 ECN 2", washRes, washBuf.Info)
+	}
+	tc := (washBuf.Data[0]&0x0f)<<4 | washBuf.Data[1]>>4
+	if tc != 2 {
+		t.Fatalf("IPv6 traffic class after wash = %#x, want ECN 2", tc)
+	}
+	if washRes.FlowHash != res.FlowHash {
+		t.Fatalf("IPv6 wash changed FlowHash: %#x vs %#x", washRes.FlowHash, res.FlowHash)
+	}
+}
+
+// TestClassifyIPv4HeaderBoundaryContract pins header-length, total-length,
+// TCP-data-offset, fragment and portless boundaries through the classifier
+// interface, so parser changes cannot silently alter classification.
+func TestClassifyIPv4HeaderBoundaryContract(t *testing.T) {
+	spec := flowSpec(0, false)
+	base := func(size int) []byte { return testgen.BuildIPv4(spec, size, 1) }
+	v6spec := testgen.FlowSpec{
+		Src:   netip.MustParseAddr("2001:db8::1"),
+		Dst:   netip.MustParseAddr("2001:db8::2"),
+		SPort: 5353,
+		DPort: 53,
+		Proto: 17,
+	}
+
+	options := make([]byte, 68)
+	options[0] = 0x46 // IPv4, IHL 6
+	binary.BigEndian.PutUint16(options[2:4], uint16(len(options)))
+	options[8] = 64
+	options[9] = 6
+	copy(options[12:16], []byte{10, 0, 0, 1})
+	copy(options[16:20], []byte{10, 0, 0, 2})
+	binary.BigEndian.PutUint16(options[24:26], 1111)
+	binary.BigEndian.PutUint16(options[26:28], 80)
+	options[36] = 0x50 // TCP data offset at L4Off+12
+
+	totalZero := base(64)
+	binary.BigEndian.PutUint16(totalZero[2:4], 0)
+
+	totalShort := base(64)
+	binary.BigEndian.PutUint16(totalShort[2:4], 19)
+
+	totalOverrun := base(64)
+	binary.BigEndian.PutUint16(totalOverrun[2:4], uint16(len(totalOverrun)+1))
+
+	tcpShortOffset := base(40)
+	tcpShortOffset[32] = 0x40 // data offset 4 words, below the 5-word minimum
+
+	tcpOverOffset := base(40)
+	tcpOverOffset[32] = 0x60 // data offset 6 words, beyond the 20-byte L4 area
+
+	nonFirstFragment := base(64)
+	nonFirstFragment[6], nonFirstFragment[7] = 0x00, 0x01 // offset 1, MF clear
+
+	firstFragment := base(64)
+	firstFragment[6], firstFragment[7] = 0x20, 0x00 // offset 0, MF set
+
+	udpTruncated := ipv4ProtoFrame(spec, 17, 28)
+	binary.BigEndian.PutUint16(udpTruncated[2:4], 22)
+	udpTruncated = udpTruncated[:22] // L4Len 2: no complete port pair
+
+	shortIPv6 := ipv6Frame(v6spec, 0, 0, 8)[:39]
+	overrunIPv6 := ipv6Frame(v6spec, 0, 0, 8)
+	binary.BigEndian.PutUint16(overrunIPv6[4:6], 100)
+
+	cases := []struct {
+		name        string
+		frame       []byte
+		wantErr     bool
+		wantVersion uint8
+		wantPorts   bool
+		wantTCP     bool
+		wantSPort   uint16
+		wantDPort   uint16
+	}{
+		{"ipv4-options", options, false, 4, true, true, 1111, 80},
+		{"ipv4-total-zero-uses-buffer", totalZero, false, 4, true, true, 1111, 80},
+		{"ipv4-total-below-header", totalShort, true, 0, false, false, 0, 0},
+		{"ipv4-total-overruns-buffer", totalOverrun, true, 0, false, false, 0, 0},
+		{"tcp-data-offset-too-small", tcpShortOffset, true, 0, false, false, 0, 0},
+		{"tcp-data-offset-too-large", tcpOverOffset, true, 0, false, false, 0, 0},
+		{"ipv4-non-first-fragment", nonFirstFragment, false, 4, false, false, 0, 0},
+		{"ipv4-first-fragment", firstFragment, false, 4, true, true, 1111, 80},
+		{"ipv4-icmp-portless", ipv4ProtoFrame(spec, 1, 64), false, 4, false, false, 0, 0},
+		{"ipv4-udp-truncated-ports", udpTruncated, false, 4, false, false, 0, 0},
+		{"ipv6-header-truncated", shortIPv6, true, 0, false, false, 0, 0},
+		{"ipv6-payload-overruns-buffer", overrunIPv6, true, 0, false, false, 0, 0},
+	}
+	cfg := classifyConfig(config.FlowTriple, config.TinBestEffort)
+	c := classify.NewWithHasher(cfg, classify.NewHasher(cfg.Seed))
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			b := &pkt.Buffer{}
+			b.SetData(tc.frame)
+			_, err := c.Classify(b)
+			if tc.wantErr {
+				if !errors.Is(err, pkt.ErrMalformed) {
+					t.Fatalf("Classify error = %v, want pkt.ErrMalformed", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Classify: %v", err)
+			}
+			if b.Info.IPVersion != tc.wantVersion {
+				t.Fatalf("IPVersion = %d, want %d", b.Info.IPVersion, tc.wantVersion)
+			}
+			if b.Info.HasPorts != tc.wantPorts {
+				t.Fatalf("HasPorts = %t, want %t", b.Info.HasPorts, tc.wantPorts)
+			}
+			if b.Info.HasTCP != tc.wantTCP {
+				t.Fatalf("HasTCP = %t, want %t", b.Info.HasTCP, tc.wantTCP)
+			}
+			if b.Info.SPort != tc.wantSPort || b.Info.DPort != tc.wantDPort {
+				t.Fatalf("ports = %d->%d, want %d->%d",
+					b.Info.SPort, b.Info.DPort, tc.wantSPort, tc.wantDPort)
+			}
+		})
+	}
+}
+
+// TestClassifyNilHasherContract pins that NewWithHasher(nil) behaves exactly
+// like New, so callers may pass an optional hasher.
+func TestClassifyNilHasherContract(t *testing.T) {
+	cfg := classifyConfig(config.FlowDualSrc, config.TinDiffserv4)
+	frame := testgen.BuildIPv4(flowSpec(18, false), 64, 1)
+	run := func(c classify.Classifier) classify.Result {
+		t.Helper()
+		b := &pkt.Buffer{}
+		b.SetData(frame)
+		res, err := c.Classify(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	got := run(classify.NewWithHasher(cfg, nil))
+	want := run(classify.New(cfg))
+	if got != want {
+		t.Fatalf("nil hasher result = %+v, want %+v", got, want)
+	}
+}
+
+// TestClassifyTinPrecedenceContract pins the full tin selection order across
+// layouts: besteffort ignores overrides, fwmark beats priority, an out-of-range
+// fwmark falls through to priority, and a zero priority minor falls to DSCP.
+func TestClassifyTinPrecedenceContract(t *testing.T) {
+	cases := []struct {
+		name     string
+		mode     config.TinMode
+		fwmark   uint32
+		priority uint32
+		dscp     uint8
+		want     uint8
+	}{
+		{"besteffort-ignores-overrides", config.TinBestEffort, 3, 2, 46, 0},
+		{"priority-before-dscp", config.TinDiffserv4, 0, 2, 46, 0},
+		{"out-of-range-fwmark-falls-to-priority", config.TinDiffserv4, 5, 2, 46, 0},
+		{"in-range-fwmark-wins", config.TinDiffserv4, 4, 2, 46, 3},
+		{"priority-minor-selects-tin", config.TinDiffserv4, 0, 0x00010002, 46, 0},
+		{"priority-minor-zero-falls-to-dscp", config.TinDiffserv4, 0, 0x00050000, 46, 3},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := classifyConfig(config.FlowTriple, tc.mode)
+			b := &pkt.Buffer{}
+			b.SetData(testgen.BuildIPv4(flowSpec(tc.dscp, false), 64, 1))
+			b.Meta.FwMark = tc.fwmark
+			b.Meta.Priority = tc.priority
+			res, err := classify.NewWithHasher(cfg, classify.NewHasher(cfg.Seed)).Classify(b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.Tin != tc.want {
+				t.Fatalf("fwmark %d priority %#x DSCP %d -> tin %d, want %d",
+					tc.fwmark, tc.priority, tc.dscp, res.Tin, tc.want)
+			}
+		})
 	}
 }

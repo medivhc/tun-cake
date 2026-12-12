@@ -10,10 +10,10 @@ go test ./tests/contract -count=1 -v
 |---|---|
 | `config_contract_test.go` | `config.Default()` 默认值、`Validate` 接受/拒绝边界、枚举 CLI 拼写、`RateBits→RateBytes`、`Config.String()` 关键 token |
 | `engine_contract_test.go` | 空引擎惰性、nil/畸形包拒绝、FIFO 与计数、`Drain`、整形 `NextDeadline`、`Reconfigure` 先验证后生效、trace 事件顺序 |
-| `tun_contract_test.go` | `TUNSource`/`TUNSink` 的 nil 与空 buffer 拒绝、帧读写与 `Len`/`Info` 重置、`io.ErrShortBuffer`/`ErrShortWrite`、设备错误透传、`Open` 预校验、默认名与事件位 |
-| `classify_contract_test.go` | 畸形包拒绝、besteffort/3/4/8/precedence tin 表与 DSCP 映射、`TinOrder` 防御性拷贝、八种 flow mode 的哈希组合、五元组/方向稳定性、wash、fwmark/priority 优先级、ACK 过滤请求 TCP |
+| `tun_contract_test.go` | `TUNSource`/`TUNSink` 的 nil 与空 buffer 拒绝、帧读写与 `Len`/`Info` 重置、零长帧/短帧/满缓冲读、读错误不发布半帧、`io.ErrShortBuffer`/`ErrShortWrite`、空帧写与设备多报字节、设备错误透传、`Open` 预校验（MTU 1/60/67）、默认名与事件位 |
+| `classify_contract_test.go` | 畸形包拒绝、besteffort/3/4/8/precedence tin 表与 DSCP 映射、IPv4 选项/总长/分片/TCP 偏移/无端口边界、IPv6 DSCP/ECN/端口/wash/哈希、`TinOrder` 防御性拷贝、八种 flow mode 的哈希组合、五元组/方向稳定性、wash、fwmark/priority 优先级表、nil hasher、ACK 过滤请求 TCP |
 | `aqm_contract_test.go` | `Params.Configure` 目标/间隔自动调节、`ControlLaw`/`InvSqrt` 数值、首个超 target 包仍交付、bulk-flow 门限、拥塞丢弃、ECN 标记、BLUE 随机丢弃与队列空/满状态机、枚举 ABI |
-| `conntrack_contract_test.go` | 新流 miss / 旧流 hit、flow 身份与计数器、`FirstSeen`/`LastSeen`/age/idle、`ConnTimeout` 边界与 0 值、多连接隔离、`Reconfigure` 保留连接表 |
+| `conntrack_contract_test.go` | 新流 miss / 旧流 hit、flow 身份与计数器、各 flow mode 的聚合/隔离行数、TCP/UDP/ICMP/ICMPv6/未知协议行、`FirstSeen`/`LastSeen`/age/idle、`ConnTimeout` 边界与 0 值、活跃行不受保留期隐藏、负超时拒绝、多连接隔离、`Reconfigure` 保留连接表 |
 | `cli_contract_test.go` | 真实构建 `cmd/tun-cake` / `bench/cmd/tun-cake-bench`，验证 dry-run 输出、退出码、错误措辞、bench JSON 字段与 `-repeat` 数组 |
 | `metrics_contract_test.go` | `/metrics` 文本暴露面：必需指标族与其 TYPE/HELP、枚举标签、队列深度/丢包率公式、RTT 直方图累计桶与 `_sum`/`_count`、无快照时 `up=0`、`/status` JSON 新字段；并校验 `observability.md` 列出全部指标族 |
 | `trace_docs_contract_test.go` | trace 事件词汇与文档一致：`internal/trace` 的 16 个事件名必须出现在 `README.md`、`observability.md`、`troubleshooting.md` |
