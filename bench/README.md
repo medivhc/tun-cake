@@ -37,6 +37,11 @@ go run ./bench/cmd/tun-cake-bench -mode soak -duration 2m \
 
 # Go benchmark
 go test ./bench -run '^$' -bench . -benchmem -benchtime=2s -count=5 -cpu=1
+
+# 防回退阈值门禁（0 alloc + 宽松 ns/op 预算；约 0.5s）
+go test ./bench -run TestPerfRegressionBudget -v -count=1
+# 慢速/高负载宿主可整体放宽预算
+TUNCAKE_BENCH_BUDGET_SCALE=2 go test ./bench -run TestPerfRegressionBudget -v
 ```
 
 输出同时包含吞吐与 `sojourn` / `jitter` 的 p50/p90/p99/max/mean；完整方法与
