@@ -89,7 +89,9 @@ keys are in
 semantics, alert thresholds and the latency/drop/backlog decision trees, see
 [docs/RUNBOOK.md](docs/RUNBOOK.md); for startup failures, log recipes and
 metric interpretation, see
-[docs/manual/troubleshooting.md](docs/manual/troubleshooting.md).
+[docs/manual/troubleshooting.md](docs/manual/troubleshooting.md). The
+day-to-day triage table, key metric caveats and upgrade/rollback steps are
+collected in [docs/ops.md](docs/ops.md).
 
 ## Real TUN smoke test
 
