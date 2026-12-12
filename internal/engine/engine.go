@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
-	"time"
 
 	"github.com/medivhc/tun-cake/internal/ackfilter"
 	"github.com/medivhc/tun-cake/internal/aqm"
@@ -86,10 +85,7 @@ func New(cfg config.Config, clk clock.Clock, observer trace.Observer) (*Engine, 
 	}
 	rateBytes := cfg.RateBytes()
 	global := shaper.NewRate(rateBytes)
-	mtu := cfg.MTU
-	if mtu <= 0 {
-		mtu = 1500
-	}
+	mtu := effectiveMTU(cfg.MTU)
 	tinCfgs := deriveTinConfigs(cfg, tinCount, global, mtu)
 
 	seed := int64(cfg.Seed)
@@ -172,8 +168,7 @@ func (e *Engine) Enqueue(b *pkt.Buffer, now clock.Timestamp) (EnqueueResult, err
 		tin.ClassifyHits++
 	}
 	tin.Enqueue(f, b, now)
-	e.qlen++
-	e.bufferUsed += b.Len
+	e.accountQueued(b.Len)
 
 	// ACK filter runs after the trigger packet is queued (design §9.2) and
 	// before any overflow/limit decision. The victim's backlog was already
@@ -195,32 +190,6 @@ func (e *Engine) Enqueue(b *pkt.Buffer, now clock.Timestamp) (EnqueueResult, err
 		FlowHash: res.FlowHash, Tin: res.Tin, Deficit: f.Deficit,
 	})
 	return EnqueueResult{Tin: res.Tin, FlowHash: res.FlowHash, Queued: true}, nil
-}
-
-// recordAckDrop applies the accounting for an ACK the filter removed from the
-// flow FIFO. flowset already updated the flow's QLen/Backlog; the tin and
-// engine totals still need the same refund.
-func (e *Engine) recordAckDrop(tin *flowset.Tin, f *flowset.Flow, victim *pkt.Buffer, tinIdx uint8, now clock.Timestamp) {
-	tin.TinBacklog -= victim.Len
-	if tin.TinBacklog < 0 {
-		tin.TinBacklog = 0
-	}
-	tin.Backlogs[f.Index] = f.Backlog
-	e.qlen--
-	e.bufferUsed -= victim.Len
-	if e.bufferUsed < 0 {
-		e.bufferUsed = 0
-	}
-	e.stats.Global.Drop()
-	e.stats.Global.AckDrop()
-	f.AckDropped++
-	tin.AckDrops++
-	e.observer.OnEvent(trace.Event{
-		Kind: trace.EvAckDrop, At: now, Len: victim.Len,
-		FlowHash: f.Hash, Tin: tinIdx, Reason: aqm.ReasonAckFilter,
-		Sojourn: now - victim.EnqueueTS,
-		Conn:    connInfo(f, "ack_filter"),
-	})
 }
 
 // Dequeue returns the next due packet, or (nil, nil) when the shaper is not due
@@ -279,11 +248,7 @@ func (e *Engine) Dequeue(now clock.Timestamp) (*pkt.Buffer, error) {
 		}
 		f.Dropped++
 		tin.Dropped++
-		e.qlen--
-		e.bufferUsed -= b.Len
-		if e.bufferUsed < 0 {
-			e.bufferUsed = 0
-		}
+		e.accountDequeued(b.Len)
 		e.observer.OnEvent(trace.Event{
 			Kind: trace.EvDrop, At: now, Len: b.Len,
 			FlowHash: f.Hash, Tin: uint8(tinIdx), Reason: reason,
@@ -299,11 +264,7 @@ func (e *Engine) Dequeue(now clock.Timestamp) (*pkt.Buffer, error) {
 
 	e.shaper.Advance(tin, b.AdjustedLen, now, false)
 	e.selector.Charge(tin, f, b.AdjustedLen)
-	e.qlen--
-	e.bufferUsed -= b.Len
-	if e.bufferUsed < 0 {
-		e.bufferUsed = 0
-	}
+	e.accountDequeued(b.Len)
 	e.stats.Global.Packet(b.Len)
 	tin.SentPackets++
 	tin.SentBytes += uint64(b.Len)
@@ -347,153 +308,6 @@ func (e *Engine) NextDeadline(now clock.Timestamp) (clock.Timestamp, bool) {
 	return e.shaper.NextDeadline(now, e.qlen)
 }
 
-// Snapshot returns counters plus per-tin and per-flow views. It is safe to call
-// from the engine goroutine; the control plane publishes the result.
-func (e *Engine) Snapshot() stats.Snapshot { return e.SnapshotAt(e.clk.Now()) }
-
-// SnapshotAt is Snapshot with an explicit timestamp, so the Runner can reuse
-// the loop's clock reading (deterministic tests use the virtual clock).
-func (e *Engine) SnapshotAt(now clock.Timestamp) stats.Snapshot {
-	s := e.stats.Snapshot()
-	if len(s.Tins) != len(e.table.Tins) {
-		s.Tins = make([]stats.TinSnapshot, len(e.table.Tins))
-	}
-	for i, t := range e.table.Tins {
-		if t == nil {
-			continue
-		}
-		s.Tins[i].BacklogBytes = t.TinBacklog
-		s.Tins[i].SentPackets = t.SentPackets
-		s.Tins[i].SentBytes = t.SentBytes
-		s.Tins[i].Dropped = t.Dropped
-		s.Tins[i].ECNMarked = t.ECNMarked
-		s.Tins[i].AckDrops = t.AckDrops
-		s.Tins[i].ClassifyHits = t.ClassifyHits
-		s.Tins[i].ClassifyMisses = t.ClassifyMisses
-		s.Tins[i].ActiveSparse = t.SparseCount
-		s.Tins[i].ActiveBulk = t.BulkCount
-		s.Tins[i].ActiveDecaying = t.DecayingCount
-		s.Tins[i].FlowQuantum = t.FlowQuantum
-		s.Tins[i].TinQuantum = t.TinQuantum
-		s.Tins[i].TinDeficit = t.TinDeficit
-		s.Tins[i].Target = time.Duration(t.CParams.Target)
-		s.Tins[i].Interval = time.Duration(t.CParams.Interval)
-	}
-	s.Flows = e.flowSnapshots(now)
-	active := 0
-	for i := range s.Flows {
-		if s.Flows[i].Active {
-			active++
-		}
-	}
-	s.ActiveQueues = active
-	return s
-}
-
-// flowSnapshots walks the set-associative table and returns active flows plus
-// recently idle ones. Idle entries are retained until their slot is reused or
-// ConnTimeout expires, which turns the queue table into a lightweight
-// connection table without a second hot-path map.
-func (e *Engine) flowSnapshots(now clock.Timestamp) []stats.FlowSnapshot {
-	retention := clock.Timestamp(e.cfg.ConnTimeout)
-	out := make([]stats.FlowSnapshot, 0, 64)
-	for ti, tin := range e.table.Tins {
-		if tin == nil {
-			continue
-		}
-		for i := range tin.Flows {
-			f := &tin.Flows[i]
-			if f.Packets == 0 {
-				continue
-			}
-			active := f.QLen > 0 || f.Set != flowset.SetNone
-			idle := now - f.LastSeen
-			if idle < 0 {
-				idle = 0
-			}
-			if !active && (retention <= 0 || idle > retention) {
-				continue
-			}
-			out = append(out, flowSnapshot(uint8(ti), f, now, idle, active))
-		}
-	}
-	return out
-}
-
-func flowSnapshot(tin uint8, f *flowset.Flow, now, idle clock.Timestamp, active bool) stats.FlowSnapshot {
-	s := stats.FlowSnapshot{
-		Tin:        tin,
-		Hash:       f.Hash,
-		Set:        uint8(f.Set),
-		State:      flowSetName(f.Set),
-		Active:     active,
-		QLen:       f.QLen,
-		Backlog:    f.Backlog,
-		Deficit:    f.Deficit,
-		Dropped:    f.Dropped,
-		ECNMarked:  f.ECNMarked,
-		AckDropped: f.AckDropped,
-		Packets:    f.Packets,
-		Bytes:      f.Bytes,
-		FirstSeen:  int64(f.FirstSeen),
-		LastSeen:   int64(f.LastSeen),
-		IdleNS:     int64(idle),
-		Count:      f.Cvars.Count,
-		RecInvSqrt: f.Cvars.RecInvSqrt,
-		Dropping:   f.Cvars.Dropping,
-		DropNext:   int64(f.Cvars.DropNext),
-		PDrop:      f.Cvars.PDrop,
-		IPVersion:  f.IPVersion,
-		Proto:      protoName(f.Proto),
-	}
-	if f.FirstSeen != 0 && now > f.FirstSeen {
-		s.AgeNS = int64(now - f.FirstSeen)
-	}
-	if f.Src.IsValid() {
-		s.Src = f.Src.String()
-	}
-	if f.Dst.IsValid() {
-		s.Dst = f.Dst.String()
-	}
-	if f.HasPorts {
-		s.SPort = f.SPort
-		s.DPort = f.DPort
-	}
-	return s
-}
-
-func flowSetName(s flowset.SetState) string {
-	switch s {
-	case flowset.SetSparse:
-		return "sparse"
-	case flowset.SetSparseWait:
-		return "sparse_wait"
-	case flowset.SetBulk:
-		return "bulk"
-	case flowset.SetDecaying:
-		return "decaying"
-	default:
-		return "idle"
-	}
-}
-
-func protoName(p uint8) string {
-	switch p {
-	case 0:
-		return ""
-	case 1:
-		return "icmp"
-	case 6:
-		return "tcp"
-	case 17:
-		return "udp"
-	case 58:
-		return "icmpv6"
-	default:
-		return fmt.Sprintf("%d", p)
-	}
-}
-
 // Reconfigure applies rate/target/interval changes without dropping packets.
 // W-13 may need to re-clamp shaper timestamps; W-02 rebuilds derived values.
 func (e *Engine) Reconfigure(cfg config.Config) error {
@@ -504,10 +318,7 @@ func (e *Engine) Reconfigure(cfg config.Config) error {
 	rateBytes := cfg.RateBytes()
 	global := shaper.NewRate(rateBytes)
 	e.shaper.Global = global
-	mtu := cfg.MTU
-	if mtu <= 0 {
-		mtu = 1500
-	}
+	mtu := effectiveMTU(cfg.MTU)
 	tinCfgs := deriveTinConfigs(cfg, len(e.table.Tins), global, mtu)
 	for i, t := range e.table.Tins {
 		if t == nil || i >= len(tinCfgs) {
@@ -558,121 +369,4 @@ func (e *Engine) adjustedLen(n int) int {
 func (e *Engine) publishTinSnapshot() {
 	tins := make([]stats.TinSnapshot, len(e.table.Tins))
 	e.stats.SetTins(tins)
-}
-
-// deriveTinConfigs mirrors cake_configure_rates()/cake_set_rate(): every tin
-// gets its own rate, flow quantum and Cobalt parameters. In Diffserv modes the
-// per-tin rate makes target/interval derive from that class's effective RTT
-// (design §6.2), instead of sharing one set of parameters for the whole link.
-func deriveTinConfigs(cfg config.Config, tinCount int, global shaper.Rate, mtu int) []flowset.TinConfig {
-	out := make([]flowset.TinConfig, tinCount)
-	rateBytes := global.BytesPerSec
-	for i := range out {
-		rate := tinRate(cfg.TinMode, i, rateBytes)
-		p := aqm.Params{}
-		p.Configure(rate.BytesPerSec, mtu, clock.Timestamp(cfg.Target), clock.Timestamp(cfg.Interval))
-		p.ECN = cfg.ECN
-		out[i] = flowset.TinConfig{
-			FlowQuantum: flowQuantumFor(rate.BytesPerSec),
-			TinQuantum:  tinQuantum(cfg.TinMode, i),
-			TinRate:     rate,
-			CParams:     p,
-			FlowMode:    cfg.FlowMode,
-		}
-	}
-	return out
-}
-
-// tinRate returns the per-tin rate from cake_configure_rates().
-func tinRate(mode config.TinMode, i int, rateBytes uint64) shaper.Rate {
-	if rateBytes == 0 {
-		return shaper.NewRate(0)
-	}
-	switch mode {
-	case config.TinDiffserv4:
-		return shaper.NewRate(rateBytes >> ([...]uint{0, 4, 1, 2}[i&3]))
-	case config.TinDiffserv3:
-		return shaper.NewRate(rateBytes >> ([...]uint{0, 4, 2}[i%3]))
-	case config.TinDiffserv8, config.TinPrecedence:
-		r := rateBytes
-		for j := 0; j < i; j++ {
-			r = r * 7 / 8
-		}
-		return shaper.NewRate(r)
-	default:
-		return shaper.NewRate(rateBytes)
-	}
-}
-
-// flowQuantumFor mirrors cake_set_rate's flow_quantum clamp.
-func flowQuantumFor(rateBytes uint64) uint16 {
-	if rateBytes == 0 {
-		return flowset.DefaultFlowQuantum
-	}
-	q := rateBytes >> 12
-	if q < 300 {
-		q = 300
-	}
-	if q > flowset.DefaultFlowQuantum {
-		q = flowset.DefaultFlowQuantum
-	}
-	return uint16(q)
-}
-
-// tinQuantum returns the DRR++ tin quantum from cake_config_diffserv*().
-func tinQuantum(mode config.TinMode, i int) uint16 {
-	switch mode {
-	case config.TinDiffserv4:
-		return uint16(1024 >> ([...]uint{0, 4, 1, 2}[i&3]))
-	case config.TinDiffserv3:
-		return uint16(1024 >> ([...]uint{0, 4, 2}[i%3]))
-	case config.TinDiffserv8, config.TinPrecedence:
-		q := uint32(256)
-		for j := 0; j < i; j++ {
-			q = q * 7 / 8
-			if q == 0 {
-				q = 1
-			}
-		}
-		return uint16(q)
-	default:
-		return 65535
-	}
-}
-
-// connInfo snapshots a flow for connection-level trace events.
-func connInfo(f *flowset.Flow, state string) *trace.ConnInfo {
-	if f == nil {
-		return nil
-	}
-	return &trace.ConnInfo{
-		IPVersion: f.IPVersion,
-		Proto:     f.Proto,
-		Src:       f.Src,
-		Dst:       f.Dst,
-		SPort:     f.SPort,
-		DPort:     f.DPort,
-		Packets:   f.Packets,
-		Bytes:     f.Bytes,
-		FirstSeen: f.FirstSeen,
-		LastSeen:  f.LastSeen,
-		State:     state,
-	}
-}
-
-func computeBufferLimit(rateBytes uint64, interval time.Duration, limit, mtu int) int {
-	// Kernel: t = rate_Bps * interval_us; do_div(t, 250000); max(t, 4MiB).
-	intervalUS := uint64(interval / time.Microsecond)
-	t := rateBytes * intervalUS / 250000
-	const fourMiB = 4 << 20
-	if t < fourMiB {
-		t = fourMiB
-	}
-	if maxByLimit := uint64(limit) * uint64(mtu); maxByLimit > 0 && t > maxByLimit {
-		t = maxByLimit
-	}
-	if t > uint64(^uint(0)>>1) {
-		return int(^uint(0) >> 1)
-	}
-	return int(t)
 }

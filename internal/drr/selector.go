@@ -154,21 +154,7 @@ func QuantumFor(t *flowset.Tin, f *flowset.Flow, mode config.FlowMode, rand16 fu
 	if q == 0 {
 		q = flowset.DefaultFlowQuantum
 	}
-	load := 1
-	if f != nil {
-		if (mode == config.FlowDualSrc || mode == config.FlowTriple) &&
-			int(f.SrcHost) < len(t.Hosts) {
-			if n := int(t.Hosts[f.SrcHost].SrcBulkCount); n > load {
-				load = n
-			}
-		}
-		if (mode == config.FlowDualDst || mode == config.FlowTriple) &&
-			int(f.DstHost) < len(t.Hosts) {
-			if n := int(t.Hosts[f.DstHost].DstBulkCount); n > load {
-				load = n
-			}
-		}
-	}
+	load := t.HostLoadFor(f, mode)
 	if load > flowset.Queues {
 		load = flowset.Queues
 	}
