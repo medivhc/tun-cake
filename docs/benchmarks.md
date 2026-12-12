@@ -594,7 +594,7 @@ sudo scripts/e2e-tun.sh ackfilter         # 可选的 ACK filter 场景
 
 | 场景 | 输入 | 结果 | 门禁 |
 |---|---|---|---|
-| `shape` | 2500×1200 B @ 1667 pps，8 Mbit | 交付 2500 包 / 3,000,000 B；**999,228 B/s**（配置 1,000,000 B/s，**-0.1%**）；峰值 backlog 1,472,400 B | 速率 ±20%、队列排空、0 丢弃、0 ingress 溢出 |
+| `shape` | 2500×1200 B @ 1667 pps，8 Mbit | 交付 2501 包 / 3,000,048 B；**1,003,262 B/s**（配置 1,000,000 B/s，**+0.3%**）；峰值 backlog 1,477,200 B | 速率 ±20%、队列排空、0 丢弃、0 ingress 溢出 |
 | `rtt` | diffserv4，8 Mbit，interval 100ms → 40ms | tin0 target 5ms / interval 100ms；tin1（rate/16）target 36ms，interval **131ms → 72ms** | 低速率 tin 的 target/interval 更大；改 interval 后同步收缩 |
 | `ecn` | 2000×1000 B ECT(0) @ 12k pps，8 Mbit | 交付 2000；`ecn_marks=124`，`drops=0` | CE 标记 > 0、无 ingress 溢出、队列排空 |
 | `ackfilter`（可选） | 400 个构造纯 ACK | 交付 3，`ack_drops=397` | 丢弃多余 ACK |

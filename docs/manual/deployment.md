@@ -220,8 +220,8 @@ sudo E2E_SCENARIOS="shape ackfilter" \
 典型输出（本机实测）：
 
 ```
-e2e-tun: [shape] injected=2500 in 1.50s (1667 pps), delivered=2500 packets/3000000 bytes
-e2e-tun: [shape] shaped=999228 B/s (configured 1000000 B/s, -0.1%), peak backlog=1472400 B, drops=0, ingress_drops=0
+e2e-tun: [shape] injected=2500 in 1.50s (1667 pps), delivered=2501 packets/3000048 bytes
+e2e-tun: [shape] shaped=1003262 B/s (configured 1000000 B/s, +0.3%), peak backlog=1477200 B, drops=0, ingress_drops=0
 e2e-tun: PASS [shape]: shaper honoured the configured rate and the queue drained
 e2e-tun: [rtt] interval=100ms: tin0 target=5.0ms interval=100.0ms; tin1 target=36.0ms interval=131.0ms
 e2e-tun: [rtt] interval=40ms: tin0 target=5.0ms interval=40.0ms; tin1 target=36.0ms interval=72.0ms
