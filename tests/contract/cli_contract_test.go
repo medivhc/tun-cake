@@ -91,7 +91,7 @@ func TestDaemonCLIContract(t *testing.T) {
 			t.Fatalf("exit = %d, want 0", code)
 		}
 		usage := stdout + stderr
-		for _, flag := range []string{"-tun", "-mtu", "-rate", "-flow", "-tin", "-ack-filter", "-interval", "-rtt", "-trace-dir", "-run"} {
+		for _, flag := range []string{"-tun", "-mtu", "-rate", "-flow", "-tin", "-ack-filter", "-interval", "-rtt", "-trace-dir", "-export-json", "-export-interval", "-run"} {
 			if !strings.Contains(usage, flag) {
 				t.Errorf("usage missing %q:\n%s", flag, usage)
 			}
@@ -165,6 +165,7 @@ func TestDaemonCLIContract(t *testing.T) {
 		{"unknown flow", []string{"-flow", "100mbit"}, "unknown flow mode"},
 		{"unknown tin", []string{"-tin", "nope"}, "unknown tin mode"},
 		{"unknown ack filter", []string{"-ack-filter", "nope"}, "unknown ack-filter mode"},
+		{"negative export interval", []string{"-export-interval", "-1s"}, "export-interval must be >= 0"},
 	}
 	for _, tc := range failures {
 		t.Run(tc.name, func(t *testing.T) {

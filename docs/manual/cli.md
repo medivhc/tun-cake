@@ -38,6 +38,8 @@ tun-cake version
 | `-config` | string | 空 | JSON 配置文件；优先级：默认值 < 文件 < 显式开关 |
 | `-socket` | string | `./out/tun-cake.sock` | 控制 socket；空字符串禁用查询接口 |
 | `-metrics-listen` | string | 空 | 指标/健康检查 HTTP 监听地址；空=禁用 |
+| `-export-json` | string | 空 | 运行时指标 JSONL 文件路径；空=禁用；按行追加 |
+| `-export-interval` | duration | `0` | JSONL 导出间隔；`0`=使用 `-stats-interval` |
 | `-log-level` | string | `info` | 进程日志级别：`debug\|info\|warn\|error` |
 | `-log-format` | string | `text` | 进程日志格式：`text\|json` |
 | `-stats-interval` | duration | `1s` | 统计/连接表快照发布间隔 |
@@ -112,6 +114,17 @@ time=2026-12-12T10:00:00.001+08:00 level=INFO msg="control socket ready" path=./
 ```sh
 sudo tun-cake -run -tun tun-cake0 -rate 0 -ecn=true
 ```
+
+### 2.4 同时导出运行时 JSONL
+
+```sh
+sudo tun-cake -run -tun tun-cake0 -rate 100000000 \
+  -export-json /var/lib/tun-cake/runtime.jsonl \
+  -export-interval 5s
+```
+
+每 5 秒追加一行，包含队列深度/时延、丢弃归因、DRR 每 tin 分配和连接表规模；
+字段与轮转说明见 [observability.md §3](observability.md#3-运行时-jsonl-导出)。
 
 ## 3. 状态与连接表查询
 

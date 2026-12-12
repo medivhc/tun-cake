@@ -33,6 +33,8 @@ sudo ./tun-cake -run -log-format json -log-level info
 | `trace session started` | info | `trace_id`, `dir` | trace 会话开始；`trace_id` 可关联 NDJSON |
 | `control socket ready` | info | `path` | Unix 控制面就绪 |
 | `metrics listener ready` | info | `addr` | HTTP 指标端点就绪（`addr` 为实际监听地址） |
+| `runtime export ready` | info | `path`, `interval` | 运行时 JSONL 导出已打开 |
+| `runtime export failed` | warn | `path`, `err` | 运行时 JSONL 写盘失败 |
 | `runner error` | error | `stage`, `err` | TUN 读/写或出队失败 |
 | `control server` | error | `err` | 控制面 accept 失败 |
 | `metrics server` | error | `err` | HTTP 退出/监听失败 |
@@ -162,7 +164,71 @@ rate(tun_cake_rtt_seconds_sum[5m]) / rate(tun_cake_rtt_seconds_count[5m])
 完整的指标语义、告警分级、完整 rules 示例和时延/丢包/队列堆积决策树见
 [../RUNBOOK.md](../RUNBOOK.md)。
 
-## 3. 与 tracekit 的分工
+## 3. 运行时 JSONL 导出
+
+需要把队列时延、丢弃、DRR 分配和连接表规模落到文件而不是 Prometheus 时，
+用 `-export-json`。导出器每 `-export-interval`（默认等于 `-stats-interval`）
+向文件追加一行 JSON；文件以追加模式打开，父目录自动创建，权限 `0640`。
+导出由快照发布驱动，实际最小间隔等于 `-stats-interval`；`-export-interval`
+小于它时按快照节奏写出。
+
+```bash
+sudo ./tun-cake -run \
+  -export-json /var/lib/tun-cake/runtime.jsonl \
+  -export-interval 5s \
+  -stats-interval 1s
+```
+
+写盘在独立 goroutine 中完成，Runner 只做非阻塞入队；磁盘长时间卡住时会丢弃
+样本而不是阻塞数据面。文件按行追加，进程重启后继续写；用 `trace_id` 和
+`sequence` 区分不同会话。
+
+### 3.1 字段
+
+| 字段 | 单位/类型 | 含义 |
+|---|---|---|
+| `schema` | string | 固定为 `tun-cake.runtime/v1` |
+| `ts` | RFC3339 | 采样时刻（UTC） |
+| `sequence` | 整数 | 本进程内从 1 开始的行号 |
+| `version` | string | 二进制版本 |
+| `trace_id` | string | 与 tracekit session 根 span 相同的 `0x...` 十六进制串，用于关联事件 |
+| `export_interval_ns` | ns | 配置的导出间隔 |
+| `counter_reset` | bool | 任一累计计数器回退时为 `true`，该行 interval 字段全部归零 |
+| `global` | 对象 | 累计计数器，语义同 `status`/`/metrics` |
+| `delta` | 对象 | 相对上一行的交付/丢弃/ECN/ACK 增量与 `drop_ratio` |
+| `queue` | 对象 | 当前队列深度、活跃队列、各 tin backlog 汇总 |
+| `latency` | 对象 | 引擎内平均/峰值/EWMA 驻留和 RTT 代理直方图 |
+| `drops` | 对象 | 按机制拆分的累计丢弃、`cumulative_ratio`、`aqm_ratio` |
+| `conntrack` | 对象 | 连接表行数、active/idle、sparse/bulk/decaying、最老年龄/最大空闲 |
+| `drr` | 对象 | 本区间每 tin 交付字节及占比、flow/tin quantum、tin deficit |
+| `tins` | 数组 | 每 tin 的累计计数与本区间增量；`tin` 从 0 开始 |
+
+第一行的 `delta`/`tins[].interval_*` 为 0，因为没有上一行可比。`drops.total`
+不含 `ingress`，与 `tun_cake_drops_total` 一致；需要总丢包率时看
+`drops.cumulative_ratio` 或 `delta.drop_ratio`。`overlimit` 是入队事件，
+**不是丢包**。`latency` 是引擎内入队→出队 sojourn，不是端到端 TCP RTT。
+
+### 3.2 查询与轮转
+
+```bash
+# 最近一条的概览
+tail -n 1 /var/lib/tun-cake/runtime.jsonl | jq \
+  '{ts, packets: .global.packets, drops: .drops.total, ingress: .drops.ingress,
+    conn: .conntrack.rows, tins: [.drr.tins[] | {tin, share}]}'
+
+# 本区间 DRR 分配
+tail -n 1 /var/lib/tun-cake/runtime.jsonl | jq '.drr.tins'
+```
+
+文件不会自动轮转；用外部 logrotate（`copytruncate`）或定期移动后让进程继续
+追加。导出器只在 `-run` 时启动；`-export-json` 为空则完全关闭。
+
+每次成功追加会发出 `runtime.export` tracekit 事件（`debug` 级别，受
+`-trace-level` 过滤，包含 `sequence`、`flows`、`queue_depth_bytes`、`drops`）；
+写盘失败时同事件以 `warn` 级别带 `err` 发出。这样可以把一行运行时快照和同一
+`trace_id` 下的 `queue.*`/`flow.*` 事件对齐。
+
+## 4. 与 tracekit 的分工
 
 | 通道 | 粒度 | 用途 |
 |---|---|---|
@@ -183,6 +249,7 @@ tracekit 事件词汇（与 `internal/trace/kit.go` 一致；`flow`/`tin` 为引
 | `control.error` | error | `err` | 控制面 listen/serve 失败 |
 | `metrics.error` | error | `err` | metrics listen 失败 |
 | `runner.error` | error | `stage`,`err` | TUN 读写/出队失败（`source.read`/`sink.write`/`engine.dequeue`） |
+| `runtime.export` | debug/warn/error | `path`,`schema`,`sequence`,`flows`,`queue_depth_bytes`,`drops`,`ingress_drops`；失败时 `err` | 运行时 JSONL 写出一行（debug）、写盘失败（warn）或启动失败（error） |
 | `queue.enqueue` | info | `flow`,`tin`,`len`,`deficit` | 包进入队列 |
 | `queue.dequeue` | info | `flow`,`tin`,`len`,`sojourn`,`deficit` | 包出队交付 |
 | `queue.drop` | warn | `flow`,`tin`,`len`,`reason`,`sojourn` | Cobalt/BLUE/overlimit/buffer 丢弃 |

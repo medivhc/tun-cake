@@ -49,6 +49,10 @@
 | `StatsInterval` | `-stats-interval` | `1s` | duration | 控制面快照发布间隔；0 时 Runner 回退为 1s |
 | `ConnTimeout` | `-conn-timeout` | `30s` | duration | 空闲连接保留时长；0=只显示活动连接 |
 
+> `-metrics-listen`、`-export-json`、`-export-interval`、`-trace-dir` 和
+> `-trace-level` 是进程级观测开关，不属于 `config.Config`，只能通过命令行或
+> 服务单元传入；JSON 配置文件不识别这些键。
+
 ## 3. 枚举取值
 
 ### 3.1 `FlowMode`

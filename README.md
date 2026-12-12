@@ -91,6 +91,19 @@ semantics, alert thresholds and the latency/drop/backlog decision trees, see
 metric interpretation, see
 [docs/manual/troubleshooting.md](docs/manual/troubleshooting.md).
 
+For file-based collection without Prometheus, `-export-json <path>` appends a
+structured JSON object every `-export-interval` (default: `-stats-interval`):
+
+```bash
+sudo ./tun-cake -run -export-json /var/lib/tun-cake/runtime.jsonl -export-interval 5s
+```
+
+Each line carries cumulative counters plus interval deltas, queue depth,
+enqueue-to-dequeue latency, drop reasons, connection-table size and per-tin DRR
+allocation. Writes happen on a separate goroutine so a stalled disk drops
+samples instead of blocking the packet path. The schema and rotation notes are
+in [docs/manual/observability.md §3](docs/manual/observability.md#3-运行时-jsonl-导出).
+
 ## Real TUN smoke test
 
 `scripts/e2e-tun.sh` exercises the real data plane inside throw-away network
@@ -268,6 +281,7 @@ categories:
 | `engine.error` | error | engine construction failed at startup |
 | `control.error` | error | control-plane listen/serve failed |
 | `metrics.error` | error | metrics listener failed |
+| `runtime.export` | debug/warn/error | runtime JSONL record written, the write failed, or startup failed |
 
 The full per-event field list (including `sojourn`/`age` in nanoseconds and the
 `flow`/`tin` labels) is tabulated in

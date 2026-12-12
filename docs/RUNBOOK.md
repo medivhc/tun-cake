@@ -67,6 +67,7 @@
 | `/flows` | `tun-cake flows`（Unix socket） | 连接/队列级 | 找大象流、单流丢包、哈希冲突 |
 | 进程日志 | 默认 stderr | 生命周期/错误 | 启动失败、Runner 错误 |
 | tracekit NDJSON | `-trace-dir ./out` | 每包事件 | 单包轨迹、AQM 状态复现 |
+| 运行时 JSONL | `-export-json <path>` | 固定间隔聚合+增量 | 离线分析、无 Prometheus 环境、与 tracekit 对齐 |
 
 控制面与指标端点彼此独立：`-socket ""` 只关闭 Unix socket，`-metrics-listen`
 仍可工作；两者都为空时不会创建 Publisher。
@@ -102,6 +103,8 @@ curl -fsS 127.0.0.1:9090/metrics | grep -E 'tun_cake_(up|packets_total|drops_tot
 - 控制 socket 目录权限决定谁可查询；socket 本身是 `0600`。
 - 当前**不支持热更新**；改配置需要重启，先校验再滚动。
 - `tracekit` 默认写 `./out`；高 pps 下长期开启会增加磁盘与 CPU 开销，排障后关闭或降级。
+- `-export-json` 由独立 goroutine 追加写；用 logrotate `copytruncate` 或定期移动，字段见
+  [manual/observability.md §3](manual/observability.md#3-运行时-jsonl-导出)。
 
 ---
 

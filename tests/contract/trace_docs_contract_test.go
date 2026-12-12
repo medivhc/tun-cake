@@ -30,6 +30,7 @@ func TestTraceVocabularyDocumented(t *testing.T) {
 		trace.EventControlError,
 		trace.EventMetricsError,
 		trace.EventRunnerError,
+		trace.EventRuntimeExport,
 	}
 	files := []string{
 		filepath.Join("..", "..", "README.md"),

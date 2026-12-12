@@ -26,13 +26,14 @@ const (
 	// Session and fatal-error events are emitted by cmd/tun-cake around the
 	// runner lifecycle. They share the same vocabulary as the packet events so
 	// docs and tests can enumerate one list.
-	EventSessionStart = "session.start"
-	EventSessionStop  = "session.stop"
-	EventSessionError = "session.error"
-	EventEngineError  = "engine.error"
-	EventControlError = "control.error"
-	EventMetricsError = "metrics.error"
-	EventRunnerError  = "runner.error"
+	EventSessionStart  = "session.start"
+	EventSessionStop   = "session.stop"
+	EventSessionError  = "session.error"
+	EventEngineError   = "engine.error"
+	EventControlError  = "control.error"
+	EventMetricsError  = "metrics.error"
+	EventRunnerError   = "runner.error"
+	EventRuntimeExport = "runtime.export"
 )
 
 // KitObserver bridges deterministic engine observations to the fleet-wide
