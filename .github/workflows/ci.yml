@@ -47,8 +47,9 @@ jobs:
       - name: Vet
         run: go vet ./...
       # The runner has no Wintun driver and no elevated adapter. The full test
-      # suite is expected to pass with VirtualClock and the fake Wintun ring;
-      # real-adapter tests are opt-in via TUN_CAKE_E2E.
+      # suite is expected to pass with VirtualClock and the fake Wintun ring.
+      # Real-adapter validation is the opt-in scripts/e2e-windows.ps1, not a
+      # Go test, so the suite never loads wintun.dll implicitly.
       - name: VirtualClock and Wintun packet-boundary tests
         run: go test -count=1 -v ./internal/clock ./internal/tunio
       - name: Full test suite

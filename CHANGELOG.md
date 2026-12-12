@@ -17,6 +17,14 @@ Post-1.2.0 documentation and contract hardening.
   (`tun_cake_tun_{rx,tx}_{packets,bytes,errors}_total`) expose them without
   entering the data path. Counters are cumulative per device and reset when a
   session rebuild creates a new device.
+- **P25 contract and platform acceptance prep**: added
+  `tests/contract/platform_contract_test.go` (README/PLATFORMS matrix, Windows
+  and Android CI jobs, backend build tags, acceptance assets), public
+  `OpenFD` and Wintun/Android boundary contracts, and a
+  `session.Options.Source/Sink` injection contract for the fwdstack path.
+  Added `scripts/e2e-android.sh` and
+  `docs/acceptance/platform-acceptance.md` with Windows/Android evidence
+  templates; the runbook is linked from `docs/PLATFORMS.md`.
 - **P24 ops docs**: audited `docs/manual/quickstart.md` and
   `docs/manual/deployment.md` against the real `scripts/e2e-tun.sh` flow
   (root-only preflight, `acceptance` alias, `E2E_*` defaults and measured

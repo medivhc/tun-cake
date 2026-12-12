@@ -62,6 +62,13 @@ work 目录和 `daemon.log`。
 | 2026-12-12 | 1.2.0 / `p16-product-deepening` | [2026-12-12-p16.md](2026-12-12-p16.md) | 3/3 PASS |
 | 2026-12-12 | W-30/W-31 / `p23-cross-accept` | [2026-12-12-p23.md](2026-12-12-p23.md) | 主机 + 交叉编译 PASS；真实驱动/真机待目标环境 |
 
+## 平台验收（W-30 / W-31）
+
+Windows/wintun 与 Android VpnService 的真实设备验收入口、判定标准和
+Evidence 模板见 [platform-acceptance.md](platform-acceptance.md)。该文档是
+P25 的验收准备清单；只有 `scripts/e2e-windows.ps1` / `scripts/e2e-android.sh`
+在目标环境通过后，才应把对应平台记为真机 PASS。
+
 ## 限制
 
 - 发送端是 Python UDP，接收端故意不存在；验证的是 daemon 的入队、分类、
