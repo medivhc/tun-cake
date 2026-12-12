@@ -55,8 +55,10 @@
 Android 不使用本文的 daemon/systemd/`ip` 部署路径：应用通过
 `VpnService.establish()` 取得 fd，再交给 `mobile/tuncake` 的
 `tuncake.Start`。构建、生命周期和真机验收见
-[PLATFORMS §5](../PLATFORMS.md#5-交叉编译测试与-ci) 和
-[android/README.md](../../android/README.md)。
+[PLATFORMS §5](../PLATFORMS.md#5-交叉编译测试与-ci)、
+[android/README.md](../../android/README.md) 和
+[`docs/acceptance/android-e2e.md`](../acceptance/android-e2e.md)（关键路径、
+Evidence 与当前环境阻塞点）。
 
 检查 TUN 是否可用：
 

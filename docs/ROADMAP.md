@@ -1,6 +1,6 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p26-obs-iter`（W-32 发布工程）
+> 更新：2026-12-13 · 当前迭代 `p27-android-e2e`（Android E2E 验收）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -27,6 +27,18 @@ macOS 包目前仅验证 CLI/tunbench 可启动，TUN 数据面尚未支持。�
 
 P16 在 `p16-product-deepening` 完成用户视角验收；实测数字见
 [docs/acceptance/2026-12-12-p16.md](acceptance/2026-12-12-p16.md)。
+
+## 1.1 当前迭代：P27 Android E2E 验收
+
+对应 issue #11 的真机验收补强。目标是把「VPN service 启动 → 隧道建立 →
+流量转发」变成可复现脚本与证据，而不是只依赖人工点击。
+
+- [x] 主机关键路径 E2E：`TestServiceCriticalPath` 覆盖 start → fd 隧道 →
+  包回环 → `statusJSON` 计数增长 → stop。
+- [x] 真机脚本自动化 traffic/status/rebuild/stop，并固定 logcat 证据 token。
+- [x] 构建/验收文档与 Evidence 模板（`docs/acceptance/android-e2e.md`）。
+- [ ] 真机执行并回填 Evidence；当前 runner 无 Android SDK/NDK 与 adb 设备，
+  结论为“主机路径 PASS，真机待环境”。
 
 ## 2. 当前迭代：P17 RTT 自适应 + ACK 过滤
 

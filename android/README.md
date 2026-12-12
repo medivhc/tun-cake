@@ -51,6 +51,20 @@ Kotlin passes `ParcelFileDescriptor.fd` as a `Long` (gomobile maps Go `int` to
 Java `long`). The Go side `dup(2)`s the descriptor, so Kotlin keeps ownership
 and closes the `ParcelFileDescriptor` itself.
 
+The default AAR target is `android/arm64` (physical devices). For an x86_64
+emulator build with `ANDROID_TARGETS=android/arm64,android/amd64`.
+
+### Build troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| `set ANDROID_HOME or ANDROID_SDK_ROOT` | Install the Android SDK and export `ANDROID_HOME`; `ANDROID_NDK_HOME` is optional when the NDK lives under `$ANDROID_HOME/ndk` |
+| `gomobile: no Android NDK` | Install an NDK side-by-side, or set `ANDROID_NDK_HOME` to its directory |
+| Gradle wrapper download blocked | Use a local Gradle 8.9: `gradle -p android :app:assembleDebug` |
+| `Unresolved reference: Tuncake` | Run `scripts/build-android-aar.sh` first; it writes `android/app/libs/tuncake.aar` (gitignored) |
+| APK installs but crashes on `invalid fd` | Grant VPN permission and ensure no other VPN owns the interface; check `TunCakeVpnService` logcat |
+| `libgojni.so` missing for the emulator ABI | Rebuild with `ANDROID_TARGETS` covering `android/amd64` or `android/arm64` as appropriate |
+
 ## What the buttons do
 
 | Button | Action |
@@ -64,11 +78,56 @@ The status panel polls `statusJSON()` every second. `running`, `mtu`, the global
 packet/byte/drop counters, per-tin counters and flow snapshots come from the same
 engine snapshot as the Linux daemon.
 
-## Real-device acceptance checklist
+## Real-device E2E smoke (issue #11 / P27)
+
+The acceptance critical path is **service start → tunnel attach → traffic
+forwarding → fd rebuild → clean stop**. `scripts/e2e-android.sh` drives the demo
+through exported smoke actions on `MainActivity`, so it does not depend on
+screen coordinates or `uiautomator`:
+
+```bash
+export ANDROID_HOME=$HOME/Android/Sdk
+export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/<version>
+export ANDROID_SERIAL=<adb-serial>   # when more than one device is attached
+
+scripts/e2e-android.sh
+```
+
+The script builds/installs unless `--apk` or `--skip-build` is passed, then
+waits for these logcat tokens (tags `TunCakeVpnService` and `TunCakeDemo`):
+
+```text
+started engine around fd=...                 # Tuncake.start returned
+tunnel ready ... running=true mtu=1500       # supervisor attached the VpnService fd
+traffic probe complete ... forwarded=true     # global packet counter increased
+smoke status {"running":true,...}             # statusJSON is readable
+rebuilt engine around fd=...                 # fd generation replaced
+stopped engine running=false                 # clean shutdown
+```
+
+Only the first VPN consent dialog is manual; Android ties the grant to the app
+and device. Use `--no-traffic`, `--no-rebuild`, `--no-stop` to shorten a run and
+`--auto-grant` for a best-effort `appops set <pkg> ACTIVATE_VPN allow`. Failure
+prints the last relevant logcat.
+
+The same critical path runs on the Linux host without a device:
+
+```bash
+go test ./mobile/tuncake -run CriticalPath -v -count=1
+go test ./tests/integration -run AndroidFD -v -count=1
+```
+
+These prove the Go facade/session/engine/fd path, not real VpnService
+establishment. Full prerequisites, evidence template, current blockers and
+fallback steps are in
+[docs/acceptance/android-e2e.md](../docs/acceptance/android-e2e.md).
+
+## Manual acceptance checklist
 
 1. `adb logcat -c`, install, grant VPN permission, press **Start**.
 2. `adb logcat -s TunCakeVpnService TunCakeDemo` shows `started engine around
-   fd=...`; `statusJSON` shows `"running": true`, `"mtu": 1500`.
+   fd=...` and `tunnel ready ... running=true`; `statusJSON` shows
+   `"running": true`, `"mtu": 1500`.
 3. Press **Traffic**. `snapshot.global.packets` / `bytes` increase; optionally
    vary `rate_bits` in `TunCakeVpnService.CONFIG_JSON` and observe queue/drop
    counters at saturation.
@@ -76,9 +135,10 @@ engine snapshot as the Linux daemon.
    new generation; no `last_error`. This is the lifecycle acceptance.
 5. Press **Stop**. `running` becomes false; the notification disappears.
 
-The current W-31 CI covers android/arm64 Go build and test compilation. The
-real-device screenshot/log step requires a physical device and is recorded in
-the W-31 completion report; see `docs/PLATFORMS.md` for the measurement matrix.
+The current CI covers android/arm64 Go build and test compilation. The
+real-device screenshot/log step requires a physical device; the repository
+runner used for P27 had no Android SDK/NDK or adb device, so the real-device
+result is still pending. See `docs/PLATFORMS.md` for the measurement matrix.
 
 ## Notes
 

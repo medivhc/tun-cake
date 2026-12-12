@@ -4,6 +4,7 @@ import (
 	"go/build"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -213,6 +214,11 @@ func TestPlatformAcceptanceAssetsContract(t *testing.T) {
 		"started engine around fd=",
 		"rebuilt engine around fd=",
 		"statusJSON",
+		"tunnel ready",
+		"traffic probe complete",
+		"forwarded=true",
+		"rebuild=true",
+		"stopped engine running=false",
 	} {
 		if !strings.Contains(androidScript, want) {
 			t.Errorf("scripts/e2e-android.sh is missing %q", want)
@@ -229,6 +235,78 @@ func TestPlatformAcceptanceAssetsContract(t *testing.T) {
 	} {
 		if !strings.Contains(runbook, want) {
 			t.Errorf("docs/acceptance/platform-acceptance.md is missing %q", want)
+		}
+	}
+}
+
+// TestAndroidCriticalPathE2EAssetsContract keeps the P27 critical-path
+// automation, the host-side equivalent test and the acceptance/blocker docs in
+// sync. The real device may be unavailable, but the reproducible assets must
+// not rot.
+func TestAndroidCriticalPathE2EAssetsContract(t *testing.T) {
+	scriptPath := filepath.Join("..", "..", "scripts", "e2e-android.sh")
+	script := readContractText(t, filepath.Join("scripts", "e2e-android.sh"))
+	for _, want := range []string{
+		"SMOKE_START",
+		"SMOKE_TRAFFIC",
+		"SMOKE_STATUS",
+		"SMOKE_REBUILD",
+		"SMOKE_STOP",
+		"tunnel ready",
+		"traffic probe complete",
+		"forwarded=true",
+		"rebuild=true",
+		"stopped engine running=false",
+	} {
+		if !strings.Contains(script, want) {
+			t.Errorf("scripts/e2e-android.sh is missing critical-path token %q", want)
+		}
+	}
+	info, err := os.Stat(scriptPath)
+	if err != nil {
+		t.Fatalf("stat scripts/e2e-android.sh: %v", err)
+	}
+	// Git for Windows does not preserve the POSIX executable bit; the script is
+	// run through bash there, so only assert it on Unix hosts.
+	if runtime.GOOS != "windows" && info.Mode()&0o111 == 0 {
+		t.Error("scripts/e2e-android.sh is not executable")
+	}
+
+	hostTest := readContractText(t, filepath.Join("mobile", "tuncake", "critical_path_test.go"))
+	for _, want := range []string{
+		"TestServiceCriticalPath",
+		"StatusJSON",
+		"traffic",
+		"OpenFD -> engine -> OpenFD",
+	} {
+		if !strings.Contains(hostTest, want) {
+			t.Errorf("mobile/tuncake/critical_path_test.go is missing %q", want)
+		}
+	}
+
+	doc := readContractText(t, filepath.Join("docs", "acceptance", "android-e2e.md"))
+	for _, want := range []string{
+		"scripts/e2e-android.sh",
+		"TestServiceCriticalPath",
+		"service start",
+		"tunnel attach",
+		"traffic forwarding",
+		"ANDROID_HOME",
+		"阻塞",
+	} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("docs/acceptance/android-e2e.md is missing %q", want)
+		}
+	}
+
+	appReadme := readContractText(t, filepath.Join("android", "README.md"))
+	for _, want := range []string{
+		"scripts/e2e-android.sh",
+		"docs/acceptance/android-e2e.md",
+		"traffic probe complete",
+	} {
+		if !strings.Contains(appReadme, want) {
+			t.Errorf("android/README.md is missing %q", want)
 		}
 	}
 }
