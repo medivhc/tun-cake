@@ -1240,6 +1240,17 @@ sudo scripts/release-checklist.sh --all
 `sudo scripts/runbook-drill.sh`；它覆盖配置拒绝、status/flows、HTTP 观测、
 过载计数、陈旧 socket 恢复、SIGTERM 退出和带配置重启。
 
+用户视角验收（P16）单独运行，结果写到
+`dist/user-acceptance-report.md`：
+
+```bash
+sudo TUNCAKE_BIN=/usr/local/bin/tun-cake scripts/user-acceptance.sh
+```
+
+三个场景（`call`/`fair`/`bloat`）覆盖拥塞下的语音时延、多客户端公平性和
+CoDel 时延上界；口径、阈值和实测数字见
+[docs/acceptance/README.md](acceptance/README.md)。
+
 值班关注点：`tun_cake_up`/`snapshot age` 是否新鲜、`flow_count` 是否在
 `-conn-timeout` 后归零、`backlog` 是否在 idle 后排空、`buffer_drops` 是否
 按限长出现。若 SIGTERM 后 15s 内未退出，用 `kill -QUIT <pid>` 抓栈并保留

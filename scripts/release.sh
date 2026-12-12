@@ -58,7 +58,8 @@ cp -r "$ROOT/docs/." "$STAGE/share/docs/"
 cp -r "$ROOT/configs/." "$STAGE/share/configs/"
 cp "$ROOT/scripts/e2e-tun.sh" "$ROOT/scripts/bench-tun.sh" \
   "$ROOT/scripts/soak-tun.sh" "$ROOT/scripts/runbook-drill.sh" \
-  "$ROOT/scripts/release-checklist.sh" "$STAGE/share/scripts/"
+  "$ROOT/scripts/release-checklist.sh" "$ROOT/scripts/user-acceptance.sh" \
+  "$STAGE/share/scripts/"
 
 TARBALLS=()
 for target in $TARGETS; do
