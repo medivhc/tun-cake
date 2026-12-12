@@ -4,6 +4,48 @@ All notable changes to tun-cake are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-12
+
+Release-engineering and end-to-end acceptance release. It merges the W-15
+data-plane tuning, the P8 contract tests and the P9 engine/CLI split, and folds
+the throughput / RTT-adaptive / AQM scenarios into one acceptance script.
+
+### Added
+
+- **One-click acceptance** in `scripts/e2e-tun.sh`:
+  - `shape` measures throughput against the configured shaper.
+  - `rtt` verifies diffserv4 per-tin target/interval derivation and the
+    `-interval` / `-rtt` alias.
+  - `ecn` verifies AQM CE marking under ECT(0) overload.
+  - `acceptance` is an alias for `shape rtt ecn`; `ackfilter` remains an
+    optional fourth scenario.
+- **P8 contract tests** for the TUN, classify, AQM and conntrack boundaries
+  (`tests/contract`).
+- `tun-cake help version` and `version` in the help command list.
+- Release docs now cover installing from a tarball on a host without a Go
+  toolchain.
+
+### Changed
+
+- **W-15 merged into the mainline.** The Runner hot path is allocation-free in
+  the steady state, DRR++ and the ACK filter have measured A/B results, and
+  per-tin Cobalt parameters derived from rate/RTT are exposed in `status`.
+- **P9 refactor.** `internal/engine` is split into accounting / derive /
+  snapshot helpers and the CLI query code lives in `cmd/tun-cake/query.go`.
+- Version is now **1.1.0**; `CHANGELOG.md`, `README.md`, `docs/RELEASE.md`,
+  `docs/RUNBOOK.md`, `docs/manual/*` and the release examples share one
+  version and no longer pin stale commit hashes.
+- `scripts/e2e-tun.sh` defaults to the three-scenario acceptance set and prints
+  a single `PASS [acceptance]` summary.
+
+### Fixed
+
+- Stale `0.13.0` / `main@...` version references in the quickstart, RUNBOOK and
+  release notes.
+- P9 tests adapted to W-15's intrusive flow lists and value-typed TCP info.
+- Tarball documentation now points at the shipped acceptance script and the
+  no-Go smoke/benchmark path.
+
 ## [1.0.0] - 2026-12-12
 
 First production-oriented release. It consolidates the W-10…W-14 data plane,

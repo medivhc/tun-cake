@@ -34,7 +34,7 @@ import (
 
 // version is reported by `status` and `-version`. It is a var so release
 // builds can override it with -ldflags "-X main.version=...".
-var version = "1.0.0"
+var version = "1.1.0"
 
 func main() {
 	if len(os.Args) > 1 {
@@ -61,8 +61,8 @@ Usage:
   tun-cake [flags]            print the effective config (add -run to start)
   tun-cake status [flags]     query the latest snapshot from a running daemon
   tun-cake flows  [flags]     query the connection table (aliases: connections, conntrack)
-  tun-cake help [command]     show this help, or flags for status/flows
-  tun-cake version            print the version
+  tun-cake help [command]     show this help, or details for status/flows/version
+  tun-cake version            print the version (alias: -version)
 
 Examples:
   tun-cake -rate 100000000 -flow triple -tin besteffort

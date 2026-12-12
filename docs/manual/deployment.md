@@ -172,24 +172,27 @@ tun-cake flows -active
 curl -s 127.0.0.1:9090/metrics | grep tun_cake_packets_total
 ```
 
-### 7.1 真实 TUN 冒烟脚本
+### 7.1 真实 TUN 冒烟 / 发布验收脚本
 
 `scripts/e2e-tun.sh` 在**独立网络命名空间**内创建 TUN、启动守护进程并注入
-真实报文。脚本默认依次运行三个场景，每个场景使用自己的 netns：
+真实报文。发布验收默认依次运行 `shape`、`rtt`、`ecn`，每个场景使用自己的
+netns；`acceptance` 是这三者的别名：
 
 | 场景 | 注入 | 断言 |
 |---|---|---|
 | `shape` | UDP，约 2 倍配置速率 | 交付速率与 `-rate` 偏差 ±20%；队列建立并排空；无入口溢出、无异常丢包 |
+| `rtt` | diffserv4，8 Mbit，分别用 100ms/40ms interval | 低速率 tin 的 target/interval 大于全速 tin；`-interval`/`-rtt` 改变时 per-tin 值同步变化 |
 | `ecn` | ECT(0) UDP 过载 | `ecn_marks > 0`（CE 标记而非尾丢）；无入口溢出；队列排空 |
-| `ackfilter` | 同一 5 元组、递增累计 ACK 的构造纯 ACK | `ack_drops > 0`，且交付 ACK 数少于发送数 |
+| `ackfilter`（可选） | 同一 5 元组、递增累计 ACK 的构造纯 ACK | `ack_drops > 0`，且交付 ACK 数少于发送数 |
 
 使用：
 
 ```sh
 # 先构建一次，避免 sudo 环境下找不到 Go 工具链
 go build -o bin/tun-cake ./cmd/tun-cake
-sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh            # 三个场景
-sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh ecn        # 只跑 ECN
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance  # shape rtt ecn
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh ecn         # 只跑 ECN
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh ackfilter   # 可选场景
 sudo E2E_SCENARIOS="shape ackfilter" \
   TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh
 ```
@@ -199,11 +202,15 @@ sudo E2E_SCENARIOS="shape ackfilter" \
 
 | 环境变量 | 默认 | 说明 |
 |---|---|---|
-| `E2E_SCENARIOS` | `shape ecn ackfilter` | 未给出位置参数时运行的场景 |
+| `E2E_SCENARIOS` | `shape rtt ecn` | 未给出位置参数时运行的场景 |
 | `E2E_RATE_BITS` | `8000000` | `shape` 整形速率，bit/s |
 | `E2E_PACKET_BYTES` | `1200` | `shape` 每个 IP 包字节数 |
 | `E2E_INJECT_COUNT` | `2500` | `shape` 注入包数 |
 | `E2E_INJECT_PPS` | `1667` | `shape` 注入速率；必须高于整形速率 |
+| `E2E_RTT_RATE_BITS` | `8000000` | `rtt` 整形速率，bit/s |
+| `E2E_RTT_TARGET_MS` | `5` | `rtt` 配置的 target，毫秒 |
+| `E2E_RTT_INTERVAL_MS` | `100` | `rtt` 第一轮 interval，毫秒 |
+| `E2E_RTT_SHORT_INTERVAL_MS` | `40` | `rtt` 第二轮 interval，毫秒 |
 | `E2E_ECN_RATE_BITS` | `8000000` | `ecn` 整形速率 |
 | `E2E_ECN_INJECT_COUNT` | `2000` | `ecn` 注入包数 |
 | `E2E_ECN_INJECT_PPS` | `12000` | `ecn` 注入速率 |
@@ -214,13 +221,14 @@ sudo E2E_SCENARIOS="shape ackfilter" \
 
 ```
 e2e-tun: [shape] injected=2500 in 1.50s (1667 pps), delivered=2500 packets/3000000 bytes
-e2e-tun: [shape] shaped=1002292 B/s (configured 1000000 B/s, +0.2%), peak backlog=1484400 B, drops=0, ingress_drops=0
+e2e-tun: [shape] shaped=999228 B/s (configured 1000000 B/s, -0.1%), peak backlog=1472400 B, drops=0, ingress_drops=0
 e2e-tun: PASS [shape]: shaper honoured the configured rate and the queue drained
+e2e-tun: [rtt] interval=100ms: tin0 target=5.0ms interval=100.0ms; tin1 target=36.0ms interval=131.0ms
+e2e-tun: [rtt] interval=40ms: tin0 target=5.0ms interval=40.0ms; tin1 target=36.0ms interval=72.0ms
+e2e-tun: PASS [rtt]: per-tin target/interval derive from rate and follow -interval/-rtt
 e2e-tun: [ecn] injected=2000 delivered=2000 ecn_marks=124 drops=0
 e2e-tun: PASS [ecn]: ECT(0) overload was CE-marked instead of tail-dropped
-e2e-tun: [ackfilter] sent=400 delivered=3 ack_drops=397
-e2e-tun: PASS [ackfilter]: redundant pure ACKs were dropped and data kept flowing
-e2e-tun: PASS: all scenarios (shape ecn ackfilter) succeeded
+e2e-tun: PASS [acceptance]: all scenarios (shape rtt ecn) succeeded
 ```
 
 > 这是墙钟测试，用于验证真实 TUN 读写 + Runner 接线 + 整形/AQM/ACK filter，

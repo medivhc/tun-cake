@@ -1,7 +1,7 @@
 # 快速上手（Quickstart）
 
 > 目标：5 分钟内完成「构建 → 校验配置 → 真实 TUN 冒烟 → 观察指标」。
-> 适用版本：`1.0.0`（`main@d5e1c7d`）。生产部署前请继续读
+> 适用版本：`1.1.0`。生产部署前请继续读
 > [deployment.md](deployment.md) 与 [../RUNBOOK.md](../RUNBOOK.md) 的已知限制。
 
 ## 0. 前提
@@ -27,6 +27,21 @@ go build -trimpath -o bin/tun-cake ./cmd/tun-cake
 ./bin/tun-cake -version
 ./bin/tun-cake help        # 子命令概览与全部 flag
 ```
+
+目标机没有 Go 时，直接用发布 tarball（静态二进制，含完整 docs/configs/scripts）：
+
+```bash
+cd dist
+sha256sum -c SHA256SUMS
+tar -xzf tun-cake-1.1.0-linux-amd64.tar.gz
+cd tun-cake-1.1.0-linux-amd64
+sudo install -m 0755 bin/tun-cake /usr/local/bin/tun-cake
+sudo install -m 0755 bin/tunbench /usr/local/bin/tunbench   # 仅基准脚本需要
+tun-cake -version          # 1.1.0
+```
+
+`bin/tun-cake` 与 `bin/tunbench` 都是静态链接；不需要 Go 工具链即可运行
+`scripts/e2e-tun.sh` 和 `scripts/bench-tun.sh`。
 
 ## 2. 先校验配置（不碰设备）
 
@@ -75,22 +90,29 @@ JSON
 优先级是 **内置默认值 < JSON 文件 < 显式 CLI 开关**。完整键表见
 [configuration.md](configuration.md)。
 
-## 3. 一条命令跑真实 TUN 冒烟（推荐先做）
+## 3. 一条命令跑真实 TUN 验收（推荐先做）
 
-`scripts/e2e-tun.sh` 会在**独立 netns** 里创建 TUN、启动守护进程、用 UDP 灌入
-约 2 倍配置速率的流量，并断言交付速率、队列建立/排空和入口不溢出：
+`scripts/e2e-tun.sh` 会在**独立 netns** 里创建 TUN、启动守护进程，默认运行
+发布验收三场景：
+
+- `shape`：UDP 过载，断言交付速率与 `-rate` 偏差 ±20%、队列建立/排空、入口不溢出；
+- `rtt`：diffserv4 下低速率 tin 必须得到更大的 target/interval，且 `-interval`
+  改变时整套 per-tin 参数跟着变；
+- `ecn`：ECT(0) 过载时必须 CE 标记而非尾丢。
 
 ```bash
-sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance
 ```
 
 成功时最后一行类似：
 
 ```text
-e2e-tun: PASS: shaper honoured the configured rate and the queue drained
+e2e-tun: PASS [acceptance]: all scenarios (shape rtt ecn) succeeded
 ```
 
-它不会改宿主机路由，退出时会清理 netns、TUN、socket 和临时文件。可调参数：
+`scripts/e2e-tun.sh ackfilter` 仍可单独验证 ACK 过滤。脚本不会改宿主机路由，
+退出时会清理 netns、TUN、socket 和临时文件。可调参数（完整表见
+[deployment.md](deployment.md#71-真实-tun-冒烟脚本)）：
 
 | 环境变量 | 默认 | 说明 |
 |---|---|---|

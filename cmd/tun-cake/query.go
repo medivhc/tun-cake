@@ -73,8 +73,10 @@ func helpCommandTo(args []string, out, errOut io.Writer) int {
 		fs, _ := newFlowsFlagSet()
 		fs.SetOutput(out)
 		fs.Usage()
+	case "version":
+		fmt.Fprintf(out, "Usage: tun-cake version\nPrint the tun-cake version (%s). Also available as tun-cake -version.\n", version)
 	default:
-		fmt.Fprintf(errOut, "tun-cake help: unknown command %q (want status|flows)\n", cmd)
+		fmt.Fprintf(errOut, "tun-cake help: unknown command %q (want status|flows|version)\n", cmd)
 		return 2
 	}
 	return 0

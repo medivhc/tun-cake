@@ -1,6 +1,6 @@
 # tun-cake 运维手册（RUNBOOK）
 
-> 适用版本：`1.0.0`（`main@d5e1c7d`，含 W-12 Cobalt / W-13 连接表 / W-14 RTT+ACK filter / P3 运维产品化 / P5 真实 TUN 基准）
+> 适用版本：`1.1.0`（含 W-15 数据面调优 / P8 契约测试 / P9 engine-CLI 拆分 / P10 验收；W-12 Cobalt / W-13 连接表 / W-14 RTT+ACK filter / P3 运维产品化 / P5 真实 TUN 基准）
 > 面向：部署、值班、故障排查、容量与告警配置
 > 配套文档：[cli.md](manual/cli.md) · [configuration.md](manual/configuration.md) ·
 > [observability.md](manual/observability.md) · [parameters.md](manual/parameters.md) ·
@@ -594,7 +594,7 @@ JSON 不支持注释；把所有键列在这里，按需删减。默认值见 §
 - `rate_bits` 取链路的 ~95%，给突发和二层开销留余量；不要超过真实上行。
 - `diffserv4` 需要上游 DSCP 可信；不信任时保持 `besteffort` 或开 `wash`。
 - `overhead=-14`/`mpu=64` 是常见 TUN/以太网计费起点，按实际封装校准。
-- `ack_filter` 当前不生效，保留 `none` 以免误以为已启用。
+- `ack_filter` 默认 `none`；确认上游 ACK 可被合并后再启用 `filter`/`aggressive`，并观察重传。
 
 #### C. 1 Gbit 骨干/POP
 
@@ -1193,7 +1193,7 @@ curl -fsS 127.0.0.1:9090/healthz
 
 ## 7. 已知限制与升级注意
 
-以下限制来自当前 `main@9f392aa` 的实现，不是配置错误。升级后请重新核对
+以下限制来自当前 `1.1.0` 的实现，不是配置错误。升级后请重新核对
 指标语义和本文阈值。
 
 | 限制 | 影响 | 运维建议 |

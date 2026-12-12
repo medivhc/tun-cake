@@ -87,19 +87,22 @@ semantics, alert thresholds and the latency/drop/backlog decision trees, see
 ## Real TUN smoke test
 
 `scripts/e2e-tun.sh` exercises the real data plane inside throw-away network
-namespaces. It runs three scenarios by default:
+namespaces. The release acceptance set is `shape`, `rtt` and `ecn`:
 
 - `shape` — UDP overload: delivered rate matches `-rate` (±20%), the queue
   builds and drains, and ingress never overflows;
+- `rtt` — diffserv4 per-tin target/interval derivation: a lower-rate tin gets a
+  larger target/interval, and changing `-interval`/`-rtt` moves the whole set;
 - `ecn` — ECT(0) overload with ECN on: CoDel CE-marks packets (`ecn_marks > 0`)
   instead of tail-dropping them;
-- `ackfilter` — crafted pure TCP ACKs: the ACK filter drops superseded ACKs
-  (`ack_drops > 0`) and delivers fewer ACKs than were sent.
+- `ackfilter` — optional fourth scenario: crafted pure TCP ACKs are dropped as
+  superseded (`ack_drops > 0`) and fewer ACKs are delivered.
 
 ```bash
 go build -o bin/tun-cake ./cmd/tun-cake
-sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh          # all three
-sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh ecn      # one scenario
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance  # shape rtt ecn
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh ecn         # one scenario
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh ackfilter   # optional
 ```
 
 The host routing table is untouched and everything is removed on exit. See
@@ -120,15 +123,15 @@ caveats live in [docs/benchmarks.md](docs/benchmarks.md) §12.
 
 ## Release
 
-The current release is **1.0.0**; see [CHANGELOG.md](CHANGELOG.md) for the
+The current release is **1.1.0**; see [CHANGELOG.md](CHANGELOG.md) for the
 feature list and known limitations, and
 [docs/RELEASE.md](docs/RELEASE.md) for the packaging and clean-room
 verification record. Build reproducible static tarballs with:
 
 ```bash
 scripts/release.sh
-# dist/tun-cake-1.0.0-linux-amd64.tar.gz
-# dist/tun-cake-1.0.0-linux-arm64.tar.gz
+# dist/tun-cake-1.1.0-linux-amd64.tar.gz
+# dist/tun-cake-1.1.0-linux-arm64.tar.gz
 # dist/SHA256SUMS, dist/release-manifest.txt
 ```
 
@@ -140,12 +143,14 @@ control-plane `/status`. Set `VERSION`, `TARGETS` or `OUT` to override the
 defaults. Release artifacts are not committed; the manifest records the commit,
 Go version and SHA-256 of every tarball.
 
-Run the packaged smoke and benchmark scripts without a Go toolchain:
+Run the packaged acceptance and benchmark scripts without a Go toolchain:
 
 ```bash
-tar -xzf dist/tun-cake-1.0.0-linux-amd64.tar.gz
-cd tun-cake-1.0.0-linux-amd64
-sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh
+cd dist && sha256sum -c SHA256SUMS
+tar -xzf tun-cake-1.1.0-linux-amd64.tar.gz
+cd tun-cake-1.1.0-linux-amd64
+sudo install -m 0755 bin/tun-cake /usr/local/bin/tun-cake
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance
 sudo TUNCAKE_BIN=$PWD/bin/tun-cake TUNBENCH_BIN=$PWD/bin/tunbench \
   BENCH_REPEATS=3 scripts/bench-tun.sh
 ```

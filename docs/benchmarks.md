@@ -4,7 +4,7 @@
 > §11 为 P3 合入前后对比（`110e975` → main `769a646`），
 > §12 为 P5 建立、P7 在 `main` `d5e1c7d` 上复测的**真实 TUN**
 > 吞吐 / 时延 / 内存基线；§13 为 W-15 调优迭代（`9f392aa` →
-> `w15-bench-tuning`）。
+> `w15-bench-tuning`）；§14 为 P10 在 1.1.0 发布 tarball 上的一键验收。
 > 目的：给 W-15 的 G1 门禁提供**可复现的软件基线**，并把吞吐、时延、抖动一起纳入回归。
 >
 > §1–§11 测**内存数据面**：合成 IPv4 包 → `engine.Enqueue/Dequeue`，不打开 TUN、
@@ -418,8 +418,8 @@ OS 的 GC heap。
   4–5 次堆分配与流表/队列元数据仍占大头。
 - **不限速场景也会涨到 330 MiB**：没有 backlog，但 6 s、约 2.0 Gbit/s
   （~200 kpps）持续分配会让 Go heap 扩张；GC 回收后 RSS 不立即归还 OS，
-  所以结束 RSS = 峰值。这是发布版最值得后续优化的内存项（W-15 的 0-alloc
-  改动尚未合入本 release）。
+  所以结束 RSS = 峰值。§12 测于 W-15 合入前；1.1.0 已包含 W-15 的 0-alloc
+  改动，内存复测见 §13。
 - **过载时延场景峰值高但结束 backlog=0**：发送结束后接收端还有 2 s idle
   窗口，队列在 snapshot 前排空；峰值 RSS 记录的是测试期间真实驻留的队列。
 - RSS 是进程级指标，不含内核 skb/TUN 队列；跨主机比较时必须带 §12.1 的
@@ -545,10 +545,11 @@ buffer 还池，ACK 密集时每包泄漏一个 64 KiB 缓冲（benchmark 中表
   target 分别为 5 / 28.8 / 5 / 7.2 ms）。
 - 该结果取代 §10 的“多 tin 权重与 ACK filter 成本”TODO。
 
-### 13.4 真实 TUN 冒烟（三场景）
+### 13.4 真实 TUN 冒烟（P10 前的三场景）
 
-`scripts/e2e-tun.sh` 现在默认依次运行 `shape`、`ecn`、`ackfilter`，每个
-场景使用独立 netns，可用位置参数或 `E2E_SCENARIOS` 选择。本次在共享
+W-15 合入时 `scripts/e2e-tun.sh` 默认依次运行 `shape`、`ecn`、`ackfilter`；
+P10 起默认验收集改为 `shape`/`rtt`/`ecn`（见 §14），`ackfilter` 仍可单独运行。
+每个场景使用独立 netns，可用位置参数或 `E2E_SCENARIOS` 选择。本次在共享
 开发机上的实测：
 
 | 场景 | 注入 | 结果 | 断言 |
@@ -563,7 +564,7 @@ ACK 场景通过 netns 内的 raw socket 直接构造 IPv4+TCP ACK 写入 TUN，
 复现：
 
 ```sh
-sudo scripts/e2e-tun.sh                 # 三个场景
+sudo scripts/e2e-tun.sh acceptance      # shape rtt ecn（当前默认）
 sudo scripts/e2e-tun.sh ecn             # 只跑 ECN
 sudo E2E_SCENARIOS="shape ackfilter" scripts/e2e-tun.sh
 ```
@@ -579,3 +580,29 @@ sudo E2E_SCENARIOS="shape ackfilter" scripts/e2e-tun.sh
 - 真实 TUN 三场景全绿，整形误差 +0.2%，ECN 与 ACK filter 行为符合预期。
 - 残留：真实 `Runner` 的 channel/timer 成本仍未计入本文；64k 流规模与
   `benchstat` CI 阈值仍是后续 TODO。
+
+## 14. P10 一键验收（1.1.0）
+
+P10 把吞吐、RTT 自适应和 AQM 三个场景收进同一个脚本：
+
+```sh
+sudo scripts/e2e-tun.sh acceptance        # shape → rtt → ecn
+sudo scripts/e2e-tun.sh ackfilter         # 可选的 ACK filter 场景
+```
+
+2026-12-12 在发布 tarball（`1.1.0`，无 Go 工具链）上的实测：
+
+| 场景 | 输入 | 结果 | 门禁 |
+|---|---|---|---|
+| `shape` | 2500×1200 B @ 1667 pps，8 Mbit | 交付 2500 包 / 3,000,000 B；**999,228 B/s**（配置 1,000,000 B/s，**-0.1%**）；峰值 backlog 1,472,400 B | 速率 ±20%、队列排空、0 丢弃、0 ingress 溢出 |
+| `rtt` | diffserv4，8 Mbit，interval 100ms → 40ms | tin0 target 5ms / interval 100ms；tin1（rate/16）target 36ms，interval **131ms → 72ms** | 低速率 tin 的 target/interval 更大；改 interval 后同步收缩 |
+| `ecn` | 2000×1000 B ECT(0) @ 12k pps，8 Mbit | 交付 2000；`ecn_marks=124`，`drops=0` | CE 标记 > 0、无 ingress 溢出、队列排空 |
+| `ackfilter`（可选） | 400 个构造纯 ACK | 交付 3，`ack_drops=397` | 丢弃多余 ACK |
+
+`rtt` 场景直接读 `status -json` 的 per-tin `target_ns` / `interval_ns`，与
+`cake_configure_rates()` 的推导对齐：`target = max(1.5 × mtu_time, cfg_target)`，
+`interval = max(cfg_interval, cfg_interval + target - cfg_target)`。它同时验证
+`-rtt` 是 `-interval` 的别名。
+
+同一 tarball 的 1-repeat 基准冒烟（`TUNCAKE_BIN` + `TUNBENCH_BIN`、无 Go）
+也跑通了完整摘要表；稳定基线仍看 §12（P5/P7）与 §13（W-15）。

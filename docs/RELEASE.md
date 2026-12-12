@@ -1,20 +1,22 @@
 # Release and verification
 
-> Current release: **1.0.0** (`main` `d5e1c7d`, P7 packaging).
+> Current release: **1.1.0** (`main`, P10 acceptance).
 > Feature list and known limitations: [../CHANGELOG.md](../CHANGELOG.md).
 
-This page documents how tun-cake is versioned and packaged, and records the
-clean-room verification performed for 1.0.0.
+This page documents how tun-cake is versioned and packaged, records the
+clean-room verification performed for 1.0.0, and the P10 acceptance run for
+1.1.0.
 
 ## 1. Versioning
 
 - Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-  The first production-oriented release is **1.0.0**.
+  1.0.0 was the first production-oriented release; 1.1.0 merges W-15, P8 and
+  P9 and adds the one-click acceptance gate.
 - The version lives in `cmd/tun-cake/main.go` (`var version`) and can be
   overridden at build time:
 
   ```bash
-  go build -trimpath -ldflags "-X main.version=1.0.1" ./cmd/tun-cake
+  go build -trimpath -ldflags "-X main.version=1.1.1" ./cmd/tun-cake
   ```
 
 - `tun-cake -version` and the control-plane `status` report the injected value.
@@ -27,7 +29,7 @@ clean-room verification performed for 1.0.0.
 
 ```bash
 scripts/release.sh                          # linux/amd64 + linux/arm64
-VERSION=1.0.1 scripts/release.sh            # explicit version
+VERSION=1.1.1 scripts/release.sh            # explicit version
 TARGETS="linux/amd64" scripts/release.sh    # one target
 OUT=/tmp/release scripts/release.sh         # alternate output directory
 ```
@@ -123,6 +125,43 @@ table (throughput, p99, drops, RSS). The 1-repeat smoke run is not the
 baseline; the 3-repeat numbers are in
 [benchmarks.md §12](benchmarks.md#12-真实-tun-端到端吞吐--p99--队列丢弃--内存p5--p7).
 
+### 3.5 P10 acceptance (1.1.0, 2026-12-12)
+
+The 1.1.0 tarball was unpacked on the benchmark host and the acceptance gate
+was run with **no Go toolchain** (only the packaged binaries):
+
+```bash
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance
+```
+
+```text
+e2e-tun: [shape] injected=2500 in 1.50s (1667 pps), delivered=2500 packets/3000000 bytes
+e2e-tun: [shape] shaped=999228 B/s (configured 1000000 B/s, -0.1%), peak backlog=1472400 B, drops=0, ingress_drops=0
+e2e-tun: PASS [shape]: shaper honoured the configured rate and the queue drained
+e2e-tun: [rtt] interval=100ms: tin0 target=5.0ms interval=100.0ms; tin1 target=36.0ms interval=131.0ms
+e2e-tun: [rtt] interval=40ms: tin0 target=5.0ms interval=40.0ms; tin1 target=36.0ms interval=72.0ms
+e2e-tun: PASS [rtt]: per-tin target/interval derive from rate and follow -interval/-rtt
+e2e-tun: [ecn] injected=2000 delivered=2000 ecn_marks=124 drops=0
+e2e-tun: PASS [ecn]: ECT(0) overload was CE-marked instead of tail-dropped
+e2e-tun: PASS [acceptance]: all scenarios (shape rtt ecn) succeeded
+```
+
+The `rtt` scenario is the regression test for the RTT-adaptive path: in
+diffserv4 the low-rate tin (rate/16) must derive a larger target/interval than
+the full-rate tin, and changing `-interval` (or its alias `-rtt`) must move the
+derived values while the rate-derived target stays fixed.
+
+The packaged benchmark was also checked on the same host without Go:
+
+```bash
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake TUNBENCH_BIN=$PWD/bin/tunbench \
+  BENCH_REPEATS=1 BENCH_DURATION=2 BENCH_LAT_DURATION=2 scripts/bench-tun.sh
+```
+
+It produced the full throughput/latency/RSS summary. That 1-repeat run is a
+packaging smoke test; the baselines are in
+[benchmarks.md §12–§14](benchmarks.md#12-真实-tun-端到端吞吐--p99--队列丢弃--内存p5--p7).
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to
@@ -134,24 +173,28 @@ baseline; the 3-repeat numbers are in
    `bin/tunbench` and adding `TUNBENCH_BIN`; `TUNCAKE_BIN` + `TUNBENCH_BIN`
    now run the benchmark on a host without Go.
 3. **Version references were stale.** `quickstart.md`, `RUNBOOK.md`, `cli.md`
-   and `main.go` still said `0.13.0` / `main@9f392aa`. Updated to `1.0.0` /
-   `main@d5e1c7d` and made the version injectable.
+   and `main.go` still said `0.13.0` / `main@9f392aa`. P7 moved them to
+   `1.0.0`; P10 now keeps them on the `main.go` version (1.1.0) and removes
+   commit-hash pinning from user-facing docs.
 4. **Benchmark output lacked memory.** P5 reported throughput/latency/drops
    only. `bench-tun.sh` now samples `/proc/<pid>/status` (`VmRSS`, `VmHWM`)
    and reports idle/peak/end RSS plus the daemon binary size.
 5. **Release artifacts could be silently `+dirty`.** The manifest records
    `commit=<sha>+dirty` when built from a dirty tree; always build releases
    from a clean checkout (the clean-room run shows a clean SHA).
+6. **The acceptance script grew informal scenarios.** P10 made
+   `shape`/`rtt`/`ecn` the explicit `acceptance` set and documented the
+   per-scenario env vars in `docs/manual/deployment.md`.
 
-## 5. Known limitations in 1.0.0
+## 5. Known limitations in 1.1.0
 
-See `CHANGELOG.md` and [benchmarks.md §12.5](benchmarks.md#125-结论与限制).
+See `CHANGELOG.md` and [benchmarks.md §13.5](benchmarks.md#135-结论与残留).
 The important ones for operators:
 
 - Single Engine goroutine, single-direction shaping; not a full forwarding
   gateway.
 - `-limit` is accounted but not enforced, so sustained overload grows backlog
   and p99. Size memory for the backlog budget.
-- W-15 (0-alloc data plane and tuned benchmarks) is implemented on
-  `w15-bench-tuning` but **not merged** into the 1.0.0 baseline; the RSS
-  numbers in §12.4 reflect the pre-W-15 per-packet allocations.
+- W-15 is merged in 1.1.0: the steady-state packet path is allocation-free and
+  the §13 numbers supersede the pre-W-15 §12 memory figures. The unshaped
+  userspace ceiling and RSS still depend on CPU, packet size and direction.
