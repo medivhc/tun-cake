@@ -15,6 +15,9 @@
 
 release：`1.2.0`（W-16）已打包并验证 `linux/amd64`、`linux/arm64`。
 
+本轮 P16 已在 `p16-product-deepening` 完成目标清单并通过三场景验收；
+实测数字见 [docs/acceptance/2026-12-12-p16.md](acceptance/2026-12-12-p16.md)。
+
 ## 2. 当前迭代：P16 产品深化
 
 派工要求二选一，本迭代选择「用户视角端到端验收」：把已有的模块级/发布级
@@ -23,15 +26,15 @@ release：`1.2.0`（W-16）已打包并验证 `linux/amd64`、`linux/arm64`。
 
 ### 目标清单
 
-- [ ] 新增 `scripts/user-acceptance.sh`：真实 TUN + 一次性 netns，覆盖
+- [x] 新增 `scripts/user-acceptance.sh`：真实 TUN + 一次性 netns，覆盖
       `call`（拥塞下载下的语音优先）、`fair`（三客户端公平共享）、
       `bloat`（满载下 CoDel 限时延）三个用户故事
-- [ ] 脚本自动断言并生成 Markdown 报告（吞吐、per-tin sojourn、丢包归因、
+- [x] 脚本自动断言并生成 Markdown 报告（吞吐、per-tin sojourn、丢包归因、
       队列排空），默认输出 `dist/user-acceptance-report.md`
-- [ ] 新增 `docs/acceptance/README.md` 与本期验收报告
+- [x] 新增 `docs/acceptance/README.md` 与本期验收报告
       `docs/acceptance/2026-12-12-p16.md`，记录方法、阈值、实测数字和限制
-- [ ] README 增加用户验收入口；RUNBOOK 增加一键命令
-- [ ] 验证：`bash -n`、`gofmt`、`go build ./...`、`go vet ./...`、
+- [x] README 增加用户验收入口；RUNBOOK 增加一键命令
+- [x] 验证：`bash -n`、`gofmt`、`go build ./...`、`go vet ./...`、
       `go test -count=1 ./...` 全绿；本机三场景 PASS
 
 ### 验收口径
