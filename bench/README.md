@@ -47,6 +47,12 @@ TUNCAKE_BENCH_BUDGET_SCALE=2 go test ./bench -run TestPerfRegressionBudget -v
 输出同时包含吞吐与 `sojourn` / `jitter` 的 p50/p90/p99/max/mean；完整方法与
 本次基线数字见 [`../docs/benchmarks.md`](../docs/benchmarks.md)。
 
+输出口径提醒：顶层 `Dropped` 只统计 `Enqueue` 返回 `Queued=false` 的入口失败；
+AQM 丢弃、`-limit`/`bufferLimit` 丢弃都在 `Snapshot.global.drops`，其中限长
+丢弃另计 `buffer_drops`。过载场景请以 snapshot 为准，§19/§20 的表格就是这样
+取数。自 P11 起 `-limit` 会真正执行（默认 10240 包 + 4 MiB buffer），所以过载
+时的交付数会小于包数，这是有界队列的预期行为，不是吞吐回退。
+
 真实 TUN 的吞吐 / 单向 p99 / 队列丢弃率不在本目录，而是用
 [`../scripts/bench-tun.sh`](../scripts/bench-tun.sh)：
 

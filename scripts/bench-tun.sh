@@ -28,6 +28,14 @@
 #
 # Requirements: Linux, root/CAP_NET_ADMIN, iproute2, iperf3, python3, and Go
 # unless both TUNCAKE_BIN and TUNBENCH_BIN point at existing binaries.
+#
+# Reading the result: since P11 the daemon enforces -limit/bufferLimit, so
+# overload scenarios drop from the longest queue instead of growing an
+# unbounded backlog. Delivered rate should stay near the shaper rate while
+# drop% rises and backlog/RSS stay bounded; compare against docs/benchmarks
+# §19/§20 for the post-P11 baseline. Daemon drops are read from /status
+# snapshots (drops/drop_pct), not from the benchmark's top-level ingress
+# counter.
 set -euo pipefail
 
 log() { printf 'bench-tun: %s\n' "$*"; }

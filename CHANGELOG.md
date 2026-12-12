@@ -29,6 +29,12 @@ Post-1.2.0 documentation and contract hardening.
   and known limitations.
 - `scripts/release.sh` / `release-checklist.sh` now package and verify
   `scripts/user-acceptance.sh`.
+- `docs/benchmarks.md` §20 (P20): re-ran the §1–§11 memory data-plane
+  benchmarks, the §16 1/8/64/256 connection gradient, §12 real-TUN matrix and
+  §17 release gate on `main` `aaee07b`, with item-by-item deltas and a root
+  cause for the P11 overflow-heap cost. `bench/README.md` and
+  `scripts/bench-tun.sh` now document snapshot-based drop accounting and the
+  post-P11 limit-enforced overload semantics.
 - **P17 RTT adaptation (opt-in `-rtt-auto` / `rtt_auto`)**: a per-tin EWMA of
   the enqueue→dequeue sojourn (alpha=1/8, first sample initialises) now drives
   Cobalt `target`/`interval`. When the smoothed RTT proxy exceeds the static
