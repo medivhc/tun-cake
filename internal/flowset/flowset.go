@@ -402,12 +402,24 @@ func (tin *Tin) DequeueHead(f *Flow) *pkt.Buffer {
 	if b == nil {
 		return nil
 	}
-	tin.TinBacklog -= b.Len
+	tin.RefundBacklog(f, b.Len)
+	return b
+}
+
+// RefundBacklog removes n bytes from the tin backlog without touching the flow
+// FIFO. DequeueHead uses it for a normal pop; the ACK filter uses it after
+// flowset.Flow.RemoveBetween already unlinked the victim and decremented the
+// flow backlog. Both paths apply the same non-negative clamp so the tin total
+// can never drift below zero.
+func (tin *Tin) RefundBacklog(f *Flow, n int) {
+	if tin == nil || f == nil {
+		return
+	}
+	tin.TinBacklog -= n
 	if tin.TinBacklog < 0 {
 		tin.TinBacklog = 0
 	}
 	tin.Backlogs[f.Index] = f.Backlog
-	return b
 }
 
 // ActivateOnEnqueue moves a newly non-empty flow into the new list and applies
@@ -452,57 +464,77 @@ func (tin *Tin) OnFlowDeficitExhausted(f *Flow) {
 	f.Set = SetSparseWait
 }
 
-// incHostBulk bumps the per-host bulk-flow count used by cake_get_flow_quantum.
-func (tin *Tin) incHostBulk(f *Flow) {
+// eachHost calls fn for the source and destination host slots that the flow
+// mode actually maintains. It centralises the mode and bounds checks shared by
+// the bulk counters and HostLoad.
+func (tin *Tin) eachHost(f *Flow, fn func(h *Host, src bool)) {
 	if tin == nil || f == nil {
 		return
 	}
 	if allocSrcHost(tin.FlowMode) && int(f.SrcHost) < len(tin.Hosts) {
-		if h := &tin.Hosts[f.SrcHost]; h.SrcBulkCount < Queues {
-			h.SrcBulkCount++
-		}
+		fn(&tin.Hosts[f.SrcHost], true)
 	}
 	if allocDstHost(tin.FlowMode) && int(f.DstHost) < len(tin.Hosts) {
-		if h := &tin.Hosts[f.DstHost]; h.DstBulkCount < Queues {
-			h.DstBulkCount++
-		}
+		fn(&tin.Hosts[f.DstHost], false)
 	}
+}
+
+// hostBulkCount returns the host slot's bulk counter selected by direction.
+func hostBulkCount(h *Host, src bool) *uint16 {
+	if src {
+		return &h.SrcBulkCount
+	}
+	return &h.DstBulkCount
+}
+
+// incHostBulk bumps the per-host bulk-flow count used by cake_get_flow_quantum.
+func (tin *Tin) incHostBulk(f *Flow) {
+	tin.eachHost(f, func(h *Host, src bool) {
+		if c := hostBulkCount(h, src); *c < Queues {
+			*c++
+		}
+	})
 }
 
 // decHostBulk is incHostBulk's inverse.
 func (tin *Tin) decHostBulk(f *Flow) {
-	if tin == nil || f == nil {
-		return
-	}
-	if allocSrcHost(tin.FlowMode) && int(f.SrcHost) < len(tin.Hosts) {
-		if h := &tin.Hosts[f.SrcHost]; h.SrcBulkCount > 0 {
-			h.SrcBulkCount--
+	tin.eachHost(f, func(h *Host, src bool) {
+		if c := hostBulkCount(h, src); *c > 0 {
+			*c--
 		}
-	}
-	if allocDstHost(tin.FlowMode) && int(f.DstHost) < len(tin.Hosts) {
-		if h := &tin.Hosts[f.DstHost]; h.DstBulkCount > 0 {
-			h.DstBulkCount--
-		}
-	}
+	})
 }
 
 // HostLoad returns cake_get_flow_quantum's host_load divisor for f.
-func (tin *Tin) HostLoad(f *Flow) int {
+func (tin *Tin) HostLoad(f *Flow) int { return tin.HostLoadFor(f, tin.flowMode()) }
+
+// HostLoadFor is HostLoad for an explicit flow mode. drr.QuantumFor uses it to
+// keep the host-table semantics in one place even though its public signature
+// carries the mode separately.
+func (tin *Tin) HostLoadFor(f *Flow, mode config.FlowMode) int {
 	load := 1
 	if tin == nil || f == nil {
 		return load
 	}
-	if allocSrcHost(tin.FlowMode) && int(f.SrcHost) < len(tin.Hosts) {
+	if allocSrcHost(mode) && int(f.SrcHost) < len(tin.Hosts) {
 		if n := int(tin.Hosts[f.SrcHost].SrcBulkCount); n > load {
 			load = n
 		}
 	}
-	if allocDstHost(tin.FlowMode) && int(f.DstHost) < len(tin.Hosts) {
+	if allocDstHost(mode) && int(f.DstHost) < len(tin.Hosts) {
 		if n := int(tin.Hosts[f.DstHost].DstBulkCount); n > load {
 			load = n
 		}
 	}
 	return load
+}
+
+// flowMode returns the tin's flow mode, treating a nil tin as FlowNone.
+func (tin *Tin) flowMode() config.FlowMode {
+	if tin == nil {
+		return config.FlowNone
+	}
+	return tin.FlowMode
 }
 
 // OnFlowEmpty removes an empty flow from its rotation and releases its tag.
@@ -561,13 +593,14 @@ func (f *Flow) RemoveBetween(prev, victim *pkt.Buffer) {
 		return
 	}
 	if prev == nil {
-		if f.head == victim {
-			f.head = victim.Next()
+		if f.head != victim {
+			return
 		}
-	} else if prev.Next() == victim {
-		prev.SetNext(victim.Next())
-	} else {
+		f.head = victim.Next()
+	} else if prev.Next() != victim {
 		return
+	} else {
+		prev.SetNext(victim.Next())
 	}
 	if f.tail == victim {
 		f.tail = prev
