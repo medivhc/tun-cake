@@ -803,6 +803,10 @@ sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance
 `buffer` 是 P11 limit enforcement 的端到端回归：AQM 被 `-interval/-target 1h`
 关闭后，超限包必须从最长队列丢弃并计入 `buffer_drops`，不能再无限涨 backlog。
 
+发布 tarball（amd64，无 Go 工具链）解包后重跑同一验收也全绿：
+`shape` 1,000,401 B/s（配置 1,000,000 B/s，+0.0%），`rtt`/`ecn`/`buffer` 数字
+与上表一致。这验证了打包后的 `bin/tun-cake` + `scripts/e2e-tun.sh` 路径。
+
 ### 17.2 RUNBOOK drill
 
 `scripts/runbook-drill.sh` 在一次性 netns 内跑通 7 项运维路径：

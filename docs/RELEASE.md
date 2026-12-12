@@ -213,6 +213,13 @@ rejection, `status`/`flows`, `/healthz` + `/metrics` + `/status`, overload
 counters, stale-socket recovery after `SIGKILL`, SIGTERM shutdown and restart
 with a saved config. It writes `dist/runbook-drill-report.md`.
 
+The 1.2.0 clean-tree run (`5f09349`) passed the full checklist: worktree clean,
+21 test packages, `gofmt`/build/vet clean, `linux/amd64` and `linux/arm64`
+tarballs verified by `sha256sum -c` and manifest, real-TUN
+`shape rtt ecn buffer` acceptance, and the 7-step RUNBOOK drill. The packaged
+amd64 tarball was also unpacked and its acceptance re-run without a Go
+toolchain (`shape` 1,000,401 B/s, +0.0%).
+
 Both scripts are shipped in the release tarball. On a host with the packaged
 binaries but no Go toolchain, `runbook-drill.sh` and the real-TUN acceptance /
 benchmark scripts still run; the full `release-checklist.sh` gate (build, vet,
