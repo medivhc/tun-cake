@@ -4,6 +4,7 @@
 > 面向：部署、值班、故障排查、容量与告警配置
 > 配套文档：[cli.md](manual/cli.md) · [configuration.md](manual/configuration.md) ·
 > [observability.md](manual/observability.md) · [parameters.md](manual/parameters.md) ·
+> [ops-runbook.md](manual/ops-runbook.md)（TUN 权限 / 缓冲 / AQM 调参） ·
 > [benchmarks.md](benchmarks.md) · [SOAK.md](SOAK.md) · [DESIGN.md](DESIGN.md)
 >
 > 当前仍是 MVP：单个 Engine goroutine、单方向、Linux TUN。本文会明确标出
@@ -633,8 +634,10 @@ JSON 不支持注释；把所有键列在这里，按需删减。默认值见 §
 }
 ```
 
-- 1 Gbit 下 5ms 预期队列约 625 KB；`limit=40960` 只是计算值，
-  **当前不会执行溢出丢弃**，不要把它当内存保护。
+- 1 Gbit 下 5ms 预期队列约 625 KB；`limit=40960` 与 `bufferLimit` 一起
+  **强制执行**（P11）。1 Gbit/100ms 的字节预算约 50 MB，`limit=40960` 在
+  MTU 1500 下允许 61.4 MB，因此实际由 50 MB 公式值约束；不要把 `limit`
+  单独当成内存保护。
 - `batch_size/ingress_queue` 放大可降低入口丢包，但会增加单次处理延迟；
   先在压测/灰度验证。
 - 高 pps 场景确认单核 CPU 余量；Engine 是单 goroutine。
@@ -777,6 +780,9 @@ sudo systemctl restart tun-cake
 ## 5. 故障排查决策树
 
 ### 5.1 总入口
+
+> TUN 权限/命名空间、缓冲预算与 AQM 调参的专项步骤见
+> [manual/ops-runbook.md](manual/ops-runbook.md)。
 
 ```text
 故障

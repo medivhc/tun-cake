@@ -53,9 +53,10 @@ ls -l out/tracekit-*.ndjson 2>/dev/null | tail -3
 
 | 现象 / 日志 | 可能原因 | 处理 |
 |---|---|---|
-| `open TUN: operation not permitted` | 非 root 或缺 `CAP_NET_ADMIN` | 用 root，或给二进制补 capability |
-| `open TUN: no such file or directory` | 设备未创建或 `-tun` 名字不符 | 先 `ip tuntap add dev tun-cake0 mode tun`，再核对 `-tun` |
+| `open TUN: ... operation not permitted`（含 `failed to set MTU of TUN device`） | 非 root 或缺 `CAP_NET_ADMIN`；附着已有 TUN 时还需改 MTU 的权限 | 用 root，或给二进制/单元补 `CAP_NET_ADMIN` |
+| `open TUN: ... /dev/net/tun does not exist` | 主机/容器没有 TUN 设备节点 | `modprobe tun` 并创建 `/dev/net/tun`；容器用 `--device /dev/net/tun` |
 | `open TUN: device or resource busy` | 同名 TUN 已被占用 | 换名字或停掉占用进程 |
+| `attached` 成功但 netns 内计数不动 | TUN 与守护进程不在同一 netns；进程会在自己的 netns 新建同名设备 | 用 `ip netns exec` 启动；`ip netns identify <pid>` 核对 |
 | `config: ...` / `invalid value ...` | 配置校验失败、枚举拼错、`target > interval` | 按报错修；`-config` 文件与 flag 冲突时注意优先级 |
 | `tracekit: invalid level "..."` | `-trace-level` 拼写错误 | 用 `trace\|debug\|info\|warn\|error\|fatal` |
 | `tracekit: ... permission denied` | `-trace-dir` 不可写 | 改目录权限，或 `-trace-dir ''` 只保留内存环 |
@@ -316,6 +317,7 @@ jq -r 'select(.event=="queue.dequeue") | .kv.sojourn' out/tracekit-*.ndjson \
 
 ## 9. 相关文档
 
+- TUN 权限/命名空间、缓冲预算与 AQM 调参： [ops-runbook.md](ops-runbook.md)
 - 指标/日志/健康检查全量： [observability.md](observability.md)
 - 部署模型、systemd、检查清单： [deployment.md](deployment.md)
 - 参数单位与默认值： [parameters.md](parameters.md)
