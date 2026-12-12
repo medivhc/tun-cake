@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -28,8 +29,8 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		panic(err)
 	}
-	daemonBin = filepath.Join(dir, "tun-cake")
-	benchBin = filepath.Join(dir, "tun-cake-bench")
+	daemonBin = filepath.Join(dir, "tun-cake"+exeSuffix())
+	benchBin = filepath.Join(dir, "tun-cake-bench"+exeSuffix())
 	for _, b := range []struct{ out, pkg string }{
 		{daemonBin, "./cmd/tun-cake"},
 		{benchBin, "./bench/cmd/tun-cake-bench"},
@@ -51,6 +52,16 @@ func goTool() string {
 		return v
 	}
 	return "go"
+}
+
+// exeSuffix keeps the CLI contract binaries executable on Windows, where
+// CreateProcess requires the .exe extension and `go build -o name` does not
+// append it automatically.
+func exeSuffix() string {
+	if runtime.GOOS == "windows" {
+		return ".exe"
+	}
+	return ""
 }
 
 func run(t *testing.T, bin string, args ...string) (stdout, stderr string, code int) {

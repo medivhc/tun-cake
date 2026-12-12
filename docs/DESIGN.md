@@ -28,9 +28,10 @@
    避免 hash 碰撞把无关流合并。语义在 §7 逐事件给出。
 6. 测试以**虚拟时钟 + 确定性合成流量 + 事件轨迹断言**为主：单位/属性/golden/
    集成/竞态/基准六层；断言包含时序、丢弃、ECN 计数与字节公平性。
-7. 决策记录：**D1 Go 维持**、**D2 Linux TUN 维持**、**D3 不依赖内核 sch_cake 维持**。
-   `wireguard/tun` 复核后维持（MIT、Linux 批处理/事件 API、成熟），但隐藏在
-   自有 `tunio.Device` 接口后。详见 §15。
+7. 决策记录：**D1 Go 维持**、**D2 Linux TUN + Windows/Wintun 维持**、**D3 不依赖内核 sch_cake 维持**。
+   `wireguard/tun` 复核后维持（MIT、Linux 批处理/事件 API、成熟），Windows
+   使用 `wintun.dll` 的原生 ring 会话；两者都隐藏在自有 `tunio.Device`
+   接口后。详见 §15。
 8. 拟新增默认值（不推翻 D1-D3）：MVP 缺省 `tin_mode=besteffort`、
    `flow_mode=triple`、`ecn=true`、`ack_filter=none`、速率为 unlimited；
    `diffserv4` 作为可选配置完整设计。此项属于新增设计取舍，已在进度中标注，
@@ -47,14 +48,15 @@
 
 MVP（阶段 1，W-10..W-15）：
 
-- 单进程、Linux TUN（`IFF_TUN | IFF_NO_PI`），单队列即可；
+- 单进程、Linux TUN（`IFF_TUN | IFF_NO_PI`），单队列即可；W-30 起
+  Windows/amd64 通过 Wintun ring 提供等价的三层包数据面；
 - 一个方向的整形和 AQM：`TUN.Read -> classify -> queue -> codel -> drr/shaper -> link.Write`；
 - IPv4/IPv6 最小解析；ECN marking；per-flow CoDel；DRR++；全局/每 tin 整形；
 - 确定性测试与端到端 pcap 回放；单进程 10k pps 门槛（G1）。
 
 非目标：
 
-- Windows/macOS；TAP；内核 netlink qdisc；内核模块；
+- macOS/TAP；内核 netlink qdisc；内核模块；
 - IPsec/WireGuard 加密本身（只做 TUN 处的包调度）；
 - conntrack/NAT 反转五元组（保留 `CAKE_FLOW_NAT_FLAG` 语义位置，MVP 不支持）；
 - 完整 GSO/TSO 拆包（TUN 的 `IFF_NO_PI` 下每次 read 视为一个 IP 包；
@@ -114,7 +116,7 @@ internal/shaper/          time-per-byte 定点、deficit schedule、failsafe
 internal/ackfilter/       TCP ACK 过滤（W-14）
 internal/overflow/        per-flow backlog 最大堆，buffer-limit 丢弃
 internal/engine/          Engine/Runner，把以上模块串成状态机
-internal/tunio/           wireguard/tun 适配；Device/Source/Sink 接口
+internal/tunio/           平台 TUN 适配（Linux wireguard/tun、Windows wintun）；Device/Source/Sink 接口
 internal/linkio/          UDP/raw/TUN sink（W-10）
 internal/stats/           原子计数器 + 每 tin/flow 快照
 internal/trace/           测试用事件记录器（构建 tag test 或 noop 接口）
@@ -1389,7 +1391,7 @@ type Config struct {
     MTU  int
     MultiQueue bool // MVP false
 }
-func Open(cfg Config) (Device, error) // wireguard/tun: tun.CreateTUN
+func Open(cfg Config) (Device, error) // linux: wireguard/tun; windows: wintun session
 ```
 
 ```go
@@ -1406,11 +1408,11 @@ type Discard struct{}
 ```
 
 - MVP 先支持 `tunio.Device` + `linkio.Discard`/pcap replay 做确定性测试；
-  W-10 再接真实 TUN 与 UDP/raw sink。
+  W-10 再接真实 TUN 与 UDP/raw sink。W-30 增加 Windows/Wintun 后端。
 - `wireguard/tun` 的 `Device.Read(bufs, sizes, offset)` 批处理 API 与我们的
-  `Read([]byte)` 不同；适配层做单包转换。若以后启用 `IFF_VNET_HDR`/GSO，
-  再扩展 `pkt.Meta.Segments` 和拆包逻辑。
-- 不要让 `wireguard/tun` 类型泄漏到 engine/flowset；W-02 只依赖 `tunio.Device`。
+  `Read([]byte)` 不同；适配层做单包转换。Wintun 的 ring 本身就是单包
+  message API，同样在适配层归一为一包一次 `Read`/`Write`。
+- 不要让平台驱动类型泄漏到 engine/flowset；W-02 只依赖 `tunio.Device`。
 
 ---
 
@@ -1884,14 +1886,16 @@ D1 复审（切 Rust 或部分热点用 cgo/asm）：
 - shaper 稳态速率误差 > 1%，或
 - 无法达到 0 allocs/op 且每包分配导致抖动不可接受。
 
-### 15.2 D2：仅 Linux TUN —— **维持**
+### 15.2 D2：Linux TUN + Windows/Wintun —— **维持并扩展**
 
-- 使用 `/dev/net/tun` + `IFF_TUN | IFF_NO_PI`，MVP 单队列；多队列/`IFF_VNET_HDR`
-  在 W-10 后按需开启。
-- 不做 Windows/macOS/Wintun/macOS UTUN。跨平台抽象只保留 `tunio.Device` 接口，
-  不写平台实现。
-- 测试环境若无 `/dev/net/tun` 或 root，走虚拟 Sink/pcap 回放；不因此引入
-  用户态网络栈依赖。
+- Linux 使用 `/dev/net/tun` + `IFF_TUN | IFF_NO_PI`，MVP 单队列；多队列/
+  `IFF_VNET_HDR` 在 W-10 后按需开启。
+- W-30 起 Windows/amd64 使用 `wintun.dll` 的 ring 会话（单队列、无 GSO），
+  包边界按“一次调用一个三层 IP 包”对齐；macOS/TAP 仍不在范围内。
+- 跨平台抽象只保留 `tunio.Device` 接口；平台实现分别位于 `open_linux.go`
+  和 `open_windows.go`，engine/flowset 不感知平台。
+- 测试环境若无 `/dev/net/tun`、root 或 Wintun 驱动，走虚拟 Sink/pcap 回放
+  和 fake Wintun ring；不因此引入用户态网络栈依赖。
 
 ### 15.3 D3：不依赖内核 sch_cake / 独立重写 —— **维持**
 
@@ -1927,7 +1931,9 @@ D1 复审（切 Rust 或部分热点用 cgo/asm）：
 
 **实施要求：**
 
-- 只 import `golang.zx2c4.com/wireguard/tun`，不 import 其 netstack/gvisor 代码。
+- Linux 只 import `golang.zx2c4.com/wireguard/tun`，不 import 其 netstack/gvisor
+  代码；Windows 直接 import `golang.zx2c4.com/wintun` 并封装其 Windows-only
+  API，两者都必须藏在 `internal/tunio.Device` 后。
 - 全部 TUN 类型藏在 `internal/tunio.Device` 后；engine 层零依赖。
 - `go.mod` 建议 `go 1.23`（wireguard/tun 当前要求 1.23.1）；这与 D1 的
   “Go 1.22+”不冲突，属于工具链下限上调。若协调者坚持 1.22，则退回最小

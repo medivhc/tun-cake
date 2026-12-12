@@ -12,7 +12,7 @@ TUN 层用户态 CAKE 队列算法项目。协作者请先读本文档。
 ## 技术约定
 
 - 语言：Go 1.22+；依赖尽量少（TUN 用 wireguard/tun）
-- MVP 只支持 Linux TUN
+- 平台：Linux TUN（`wireguard/tun`）与 Windows/amd64 Wintun；其他平台明确返回 `tunio.ErrUnsupported`
 - 算法实现以 Linux 内核 `net/sched/sch_cake.c` 与 FQ-CoDel 论文为蓝本，
   保留原文档中的常量与注释出处，便于对照
 - 测试：Go test；AQM/整形行为用确定性合成流量断言（时序、丢弃、标记计数）

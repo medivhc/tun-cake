@@ -11,6 +11,17 @@ that attaches to the fd from `VpnService.establish()` through
 [docs/PLATFORMS.md](docs/PLATFORMS.md) for framing, MTU, lifecycle/rebuild,
 cross-compile CI and the fwdstack composition interface, and
 [android/README.md](android/README.md) for the minimal demo app.
+### Windows/amd64 (W-30 preview)
+
+- Wintun via `wintun.dll`; needs an elevated process and the matching DLL next
+  to `tun-cake.exe`.
+
+The shaping/AQM/scheduling code is platform-independent. Windows uses a
+native Wintun packet session (`internal/tunio/wintun.go`) and a
+QueryPerformanceCounter-based monotonic clock. See
+[docs/PLATFORMS.md](docs/PLATFORMS.md) for installation, packet-boundary
+semantics, CI coverage and known limitations.
+
 
 ## Status and connection tracking
 

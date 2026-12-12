@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "w*-*"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: linux/amd64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Format
+        run: test -z "$(gofmt -l .)"
+      - name: Build
+        run: go build ./...
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test -count=1 ./...
+
+  windows:
+    name: windows/amd64 (wintun, VirtualClock)
+    runs-on: windows-latest
+    env:
+      GOOS: windows
+      GOARCH: amd64
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build
+        run: go build ./...
+      - name: Vet
+        run: go vet ./...
+      # The runner has no Wintun driver and no elevated adapter. The full test
+      # suite is expected to pass with VirtualClock and the fake Wintun ring;
+      # real-adapter tests are opt-in via TUN_CAKE_E2E.
+      - name: VirtualClock and Wintun packet-boundary tests
+        run: go test -count=1 -v ./internal/clock ./internal/tunio
+      - name: Full test suite
+        shell: bash
+        run: |
+          set -o pipefail
+          go test -count=1 -timeout 10m ./... 2>&1 | tee full-test.log
+
+      # Job logs need admin rights on this repository, so surface the failing
+      # tests in the public step summary as well.
+      - name: Surface failing tests
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo '### Windows full test suite failure'
+            echo '```'
+            tail -n 300 full-test.log 2>/dev/null || echo 'no full-test.log'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Step summaries are not visible anonymously either; annotations are.
+          # Emit one aggregated annotation so GitHub's 10-annotation cap cannot
+          # hide the failing packages behind passing lines.
+          if [ -f full-test.log ]; then
+            fails=$(grep -aE '^(--- FAIL|FAIL|panic:|# )|\.go:[0-9]+:' full-test.log \
+              | tr -d '\r' | head -n 120 || true)
+            msg=${fails//%/%25}
+            msg=${msg//$'\n'/%0A}
+            if [ -n "$msg" ]; then
+              printf '::error title=Windows full test suite::%s\n' "$msg"
+            fi
+          fi
+
+  windows-cross-compile:
+    name: windows/amd64 cross-compile
+    runs-on: ubuntu-latest
+    env:
+      GOOS: windows
+      GOARCH: amd64
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build Windows binaries
+        run: go build ./...
+      # Compile every test binary but do not execute it: this catches
+      # Windows-only API drift even when no Windows runner is available.
+      - name: Compile Windows test binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/w30-tests"
+          for pkg in $(go list ./...); do
+            out="${RUNNER_TEMP}/w30-tests/$(echo "$pkg" | tr '/' '_').test.exe"
+            go test -c -o "$out" "$pkg"
+          done

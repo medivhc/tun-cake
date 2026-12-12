@@ -75,6 +75,17 @@ Post-1.2.0 documentation and contract hardening.
 - `docs/ops.md` (P21): a day-to-day operations handbook with a five-minute
   triage table, key metric/drop-reason caveats, PromQL and alert starting
   points, plus upgrade and rollback procedures.
+- **W-30 Windows/wintun data plane**: `internal/tunio/open_windows.go` creates
+  or reuses a Wintun adapter, starts an 8 MiB ring session and hides it behind
+  the existing `tunio.Device` interface. `internal/tunio/wintun.go` pins the
+  one-IP-packet-per-read/write boundary (no `IFF_NO_PI` prefix, no GSO) and
+  treats a full send ring as a silent drop. Windows `clock.SystemClock` now
+  maps `QueryPerformanceCounter` to monotonic `Timestamp` nanoseconds.
+  `docs/PLATFORMS.md`, `.github/workflows/ci.yml` (windows/amd64 build,
+  cross-compile and VirtualClock/full tests) and the optional
+  `scripts/e2e-windows.ps1` smoke script document and verify the port.
+  Wall-clock benchmark tests now tolerate virtualized hosts whose QPC tick
+  cannot resolve a sub-millisecond run.
 
 ### Fixed
 

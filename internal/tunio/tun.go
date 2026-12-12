@@ -1,6 +1,10 @@
 // Package tunio isolates the TUN implementation behind the small interfaces in
-// design §11. W-10 attaches wireguard/tun on Linux; no wireguard/tun type leaks
-// past this package.
+// design §11. Linux attaches wireguard/tun; Windows attaches a native Wintun
+// session. No platform driver type leaks past this package.
+//
+// Every Device Read/Write is exactly one layer-3 IPv4/IPv6 packet. Platform
+// packet-info prefixes are stripped by the backend, and GSO/vnet metadata is
+// not used on Windows.
 package tunio
 
 import "errors"
@@ -39,6 +43,10 @@ type EventDevice interface {
 
 // DefaultName is used when Config.Name is empty.
 const DefaultName = "tun-cake0"
+
+// MaxPacketSize is the largest layer-3 packet a Device may read or write,
+// corresponding to the 16-bit IPv4 total-length field.
+const MaxPacketSize = 65535
 
 // Config selects the interface.
 type Config struct {
