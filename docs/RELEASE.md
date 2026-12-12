@@ -59,6 +59,7 @@ scripts/bench-tun.sh     real-TUN throughput/latency/drop/RSS benchmark
 scripts/soak-tun.sh      quick/full long-run stability soak
 scripts/runbook-drill.sh one-click RUNBOOK drill with markdown report
 scripts/release-checklist.sh automated pre-release checklist
+scripts/user-acceptance.sh user-story acceptance (call/fair/bloat) with report
 ```
 
 Verification:
@@ -253,6 +254,10 @@ RTT-adaptive parameters and ECN.
    `docs/manual/deployment.md`.
 7. **The RUNBOOK drill and release checklist were manual.** W-16 scripts them
    (`runbook-drill.sh`, `release-checklist.sh`) and ships both in the tarball.
+8. **Acceptance was still module-level.** P16 adds user-story acceptance
+   (`user-acceptance.sh`: `call`/`fair`/`bloat`) with a generated markdown
+   report, documented in `docs/acceptance/`, and ships the script in the
+   tarball.
 
 ## 5. Known limitations in 1.2.0
 

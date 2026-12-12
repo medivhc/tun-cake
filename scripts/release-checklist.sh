@@ -275,7 +275,8 @@ check_release() {
 docs/RELEASE.md docs/RUNBOOK.md docs/SOAK.md
 configs/tun-cake.example.json
 scripts/e2e-tun.sh scripts/bench-tun.sh scripts/soak-tun.sh
-scripts/runbook-drill.sh scripts/release-checklist.sh"
+scripts/runbook-drill.sh scripts/release-checklist.sh
+scripts/user-acceptance.sh"
   local listing="$WORK/tarball-list.txt"
   tar -tzf "$tarball" >"$listing" || return 1
   local f

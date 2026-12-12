@@ -113,6 +113,28 @@ The host routing table is untouched and everything is removed on exit. See
 [docs/manual/deployment.md](docs/manual/deployment.md#71-真实-tun-冒烟脚本) for
 the assertion details and tunables.
 
+### User-facing acceptance (P16)
+
+`scripts/user-acceptance.sh` turns the same real-TUN path into three product
+stories and writes `dist/user-acceptance-report.md`:
+
+- `call` — a DSCP-EF voice flow keeps low sojourn while a bulk download
+  saturates the uplink;
+- `fair` — three client hosts sharing one uplink get comparable delivered
+  bytes while all are backlogged;
+- `bloat` — a 1.2× overloaded uplink with CoDel keeps engine sojourn bounded,
+  with all loss attributed to AQM rather than the buffer limit.
+
+```bash
+go build -o bin/tun-cake ./cmd/tun-cake
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/user-acceptance.sh
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/user-acceptance.sh call bloat
+```
+
+Method, thresholds and measured results live in
+[docs/acceptance/](docs/acceptance/README.md). Latency is the in-engine
+enqueue→dequeue sojourn (the RTT proxy), not end-to-end TCP RTT.
+
 For throughput, one-way p99 latency and queue-drop measurements on the same
 kind of TUN + veth topology, use the benchmark script:
 
@@ -182,7 +204,7 @@ scripts/release.sh
 
 Each tarball contains `bin/tun-cake`, `bin/tunbench`, `README.md`,
 `CHANGELOG.md`, the full `docs/` tree, example configs, and
-`scripts/{e2e-tun,bench-tun,soak-tun,runbook-drill,release-checklist}.sh`.
+`scripts/{e2e-tun,bench-tun,soak-tun,runbook-drill,release-checklist,user-acceptance}.sh`.
 The version is injected at build time
 (`-ldflags "-X main.version=..."`) and reported by `tun-cake -version` and the
 control-plane `/status`. Set `VERSION`, `TARGETS` or `OUT` to override the

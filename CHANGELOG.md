@@ -19,6 +19,16 @@ Post-1.2.0 documentation and contract hardening.
   cumulative RTT histogram buckets and `/status` JSON fields.
 - `configs/grafana/` and `configs/prometheus/` are now linked from the
   troubleshooting and observability guides.
+- `docs/ROADMAP.md`: delivered phases, the P16 goal checklist and next-step
+  candidates.
+- `scripts/user-acceptance.sh` (P16): real-TUN user stories `call` (voice
+  priority under bulk download), `fair` (three-client fairness) and `bloat`
+  (CoDel latency bound under 1.2× overload), with automatic assertions and a
+  markdown report. The script is also shipped in release tarballs.
+- `docs/acceptance/`: acceptance method, thresholds, measured 1.2.0 results
+  and known limitations.
+- `scripts/release.sh` / `release-checklist.sh` now package and verify
+  `scripts/user-acceptance.sh`.
 
 ### Fixed
 
