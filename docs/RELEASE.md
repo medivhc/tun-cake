@@ -76,7 +76,15 @@ scripts/soak-tun.sh      quick/full long-run stability soak
 scripts/runbook-drill.sh one-click RUNBOOK drill with markdown report
 scripts/release-checklist.sh automated pre-release checklist
 scripts/user-acceptance.sh user-story acceptance (call/fair/bloat) with report
+WINDOWS.txt              Windows quickstart + DLL/elevation notes (zip only)
+scripts/smoke-windows.ps1 Windows build/run smoke (no driver or admin)
+scripts/e2e-windows.ps1  real Wintun traffic smoke (admin + wintun.dll)
 ```
+
+`wintun.dll` is deliberately not bundled: its license and binary architecture
+must match the operator's Windows installation. `WINDOWS.txt` in the Windows
+zip explains how to place it next to `bin/tun-cake.exe` and how to run the two
+PowerShell smoke scripts.
 
 The packager starts the host-compatible daemon (`bin/tun-cake -version`) and
 checks that `-version` matches the release version. Cross builds (darwin,

@@ -56,7 +56,8 @@ func TestPlatformCIContract(t *testing.T) {
 		"windows/amd64 cross-compile",
 		"GOOS: windows",
 		"GOARCH: amd64",
-		"go test -c",
+		"scripts/smoke-windows.ps1",
+		"scripts/smoke-windows-build.sh",
 		"Darwin cross-compile",
 		"GOOS=darwin GOARCH=arm64",
 	} {

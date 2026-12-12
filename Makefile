@@ -16,7 +16,7 @@
 SHELL := /bin/bash
 GO ?= $(shell command -v go 2>/dev/null || echo /usr/local/go/bin/go)
 
-.PHONY: all help dist release-check test fmt-check vendor-check clean
+.PHONY: all help dist release-check test fmt-check vendor-check windows-smoke clean
 
 all: help
 
@@ -27,6 +27,7 @@ help:
 	@printf '  make vendor-check    compare third_party/tracekit with its pinned tag\n'
 	@printf '  make test            go test -count=1 ./...\n'
 	@printf '  make fmt-check       fail if gofmt would change a file\n'
+	@printf '  make windows-smoke   cross-build + verify the Windows release zip\n'
 	@printf '  make clean           remove dist/ and out/\n'
 
 dist:
@@ -43,6 +44,9 @@ test:
 
 fmt-check:
 	@test -z "$$(gofmt -l .)" || { echo "gofmt needs to run on:"; gofmt -l .; exit 1; }
+
+windows-smoke:
+	./scripts/smoke-windows-build.sh
 
 clean:
 	rm -rf dist out

@@ -85,6 +85,10 @@ jobs:
             fi
           fi
 
+      - name: Build/run smoke (no driver)
+        shell: pwsh
+        run: ./scripts/smoke-windows.ps1 -SkipFullTests
+
   windows-cross-compile:
     name: windows/amd64 cross-compile
     runs-on: ubuntu-latest
@@ -98,16 +102,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Build Windows binaries
-        run: go build ./...
-      # Compile every test binary but do not execute it: this catches
-      # Windows-only API drift even when no Windows runner is available.
-      - name: Compile Windows test binaries
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "${RUNNER_TEMP}/w30-tests"
-          for pkg in $(go list ./...); do
-            out="${RUNNER_TEMP}/w30-tests/$(echo "$pkg" | tr '/' '_').test.exe"
-            go test -c -o "$out" "$pkg"
-          done
+      # Cross-compiles every package and test binary, checks the PE32+/amd64
+      # headers, and verifies the Windows release zip layout (scripts,
+      # WINDOWS.txt, SHA256SUMS). Wine is used automatically when installed.
+      - name: Windows build and packaging smoke
+        run: ./scripts/smoke-windows-build.sh
