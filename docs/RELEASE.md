@@ -1,9 +1,8 @@
 # Release and verification
 
-> Current release: **0.2.1** (P32 patch drill: P29 Android/Windows acceptance,
-> P30 benchmark re-baseline and P31 tracekit v0.3.0; packaging unchanged from
-> 0.2.0; P37 re-runs the gate after the P35/P36 docs and vendor-gate merges).
-> Release notes and upgrade steps: [release-notes/0.2.1.md](release-notes/0.2.1.md).
+> Current release: **0.2.2** (P39 release prep: version alignment, release
+> notes draft and tag-flow rehearsal; packaging unchanged from 0.2.1).
+> Release notes and upgrade steps: [release-notes/0.2.2.md](release-notes/0.2.2.md).
 > Feature list and known limitations: [../CHANGELOG.md](../CHANGELOG.md).
 > 24-hour soak plan, leak triage and the release checklist:
 > [SOAK.md](SOAK.md).
@@ -13,7 +12,8 @@ clean-room verification performed for 1.0.0, the P10 acceptance run for 1.1.0,
 the automated 1.2.0 release gate, and describes the 0.2.0 release-engineering
 cut that adds macOS/Windows/Android artifacts, `make dist` and CI uploads. The
 0.2.1 patch drill re-runs that gate after P29-P31 and verifies the Windows zip
-and Android AAR again.
+and Android AAR again; 0.2.2 prepares the next patch cut with the P38 platform
+smoke checklist and a tag-flow rehearsal.
 
 ## 1. Versioning
 
@@ -22,7 +22,8 @@ and Android AAR again.
   P9; 1.2.0 added P11–P13 and the W-16 one-click release gate; 0.2.0 unifies
   the version string across the daemon, Android facade, example app and docs,
   and packages Linux, macOS, Windows and Android artifacts from one script;
-  0.2.1 is the P29-P31 patch cut and keeps the same packaging contract.
+  0.2.1 is the P29-P31 patch cut and keeps the same packaging contract; 0.2.2
+  is the P38/P39 release-prep cut with the same contract.
 - The version lives in `cmd/tun-cake/main.go` (`var version`), with matching
   values in `mobile/tuncake` (`Version`) and
   `android/app/build.gradle.kts` (`versionName`). It can be overridden at build
@@ -408,6 +409,72 @@ docs), P34 (release anchors), P35 (docs-link contract) and P36 (vendored
 gate) in addition to this P37 regression. `docs/ROADMAP.md` marks P32/P33 as
 merged and records P34–P37 without calling an old branch "current".
 
+### 3.12 P39 0.2.2 release prep and tag flow rehearsal (2026-12-13)
+
+P39 prepares 0.2.2 on `p39-release-prep` (base `cd6e048`). The daemon, mobile
+facade and example app (`versionName=0.2.2`, `versionCode=5`), README, release
+notes, runbooks and manual are aligned on **0.2.2**. The packaging contract is
+unchanged from 0.2.1.
+
+Release gate on the prepared tree:
+
+| Check | Result |
+|---|---|
+| `bash -n scripts/*.sh` | PASS (12 scripts) |
+| `gofmt -l .` | PASS (clean) |
+| `go build ./...` | PASS |
+| `go vet ./...` | PASS |
+| `go test -count=1 ./...` | PASS (24 packages) |
+| version consistency | PASS (`0.2.2` in main.go/mobile/Android/CHANGELOG/README/RELEASE/manual/Makefile) |
+| `vendor-pin` | WARN: no tracekit checkout on this host; CI `vendored-tracekit` remains the hard gate |
+| release tarball | PASS: `SHA256SUMS`, manifest `version=0.2.2`, packaged `-version=0.2.2` |
+
+The locally verifiable items from `docs/platform-smoke.md` were re-run on this
+branch: Windows cross-build/vet/test-compile/PE/zip (PASS, zip 4,004,212 B),
+Android `arm64` cross-build/vet/test-compile (PASS, 24 packages), AAR
+(2,149,599 B) and demo APK (4,665,277 B, `versionName=0.2.2`,
+`versionCode=5`). Real Windows/Wintun and Android device runs remain BLOCKED;
+statuses and hashes are in [platform-smoke.md](platform-smoke.md).
+
+**Tag-flow rehearsal.** The annotated tag was created and deleted locally; it
+was not pushed. The rehearsal used the branch base commit, so the real tag must
+be recreated on `main` after merge:
+
+```bash
+git tag -a v0.2.2 -m "tun-cake 0.2.2"
+git cat-file -p v0.2.2
+git describe --tags --match 'v*' --exact-match
+git tag -n1 --list v0.2.2
+git tag -d v0.2.2
+```
+
+Observed:
+
+```text
+object cd6e048803415b08d996c58cff2e8ef85795e707
+type commit
+tag v0.2.2
+tagger medivhc <medivhc@users.noreply.github.com> 1797125116 +0800
+
+tun-cake 0.2.2
+v0.2.2
+v0.2.2          tun-cake 0.2.2
+已删除标签 'v0.2.2'（曾为 8e5039e）
+```
+
+Actual release sequence (not performed here):
+
+1. Merge `p39-release-prep` into `main` and wait for the Linux/Windows CI jobs.
+2. Create the annotated tag on `main`: `git tag -a v0.2.2 -m "tun-cake 0.2.2"`.
+3. Push only the tag: `git push origin v0.2.2`. The `v*` push triggers
+   `.github/workflows/release.yml`, which runs `make dist`, verifies the
+   manifest and uploads the archives/AAR as the `tun-cake-v0.2.2` artifact.
+4. Confirm `git ls-remote --tags origin v0.2.2` matches the local tag object,
+   then attach the release notes to the tag/release.
+
+Do not create the release tag on an iteration branch; the tag must point at the
+reviewed `main` commit.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to
@@ -445,7 +512,9 @@ merged and records P34–P37 without calling an old branch "current".
    and keep the explicit `ErrUnsupported` TUN path. CI cross-compiles
    `darwin/arm64`; `make dist` checks both darwin archives.
 
-## 5. Known limitations in 0.2.1
+<a name="5-known-limitations-in-021"></a>
+
+## 5. Known limitations in 0.2.2
 
 See `CHANGELOG.md` and [benchmarks.md §13.5](benchmarks.md#135-结论与残留).
 The important ones for operators:

@@ -1,6 +1,6 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p37-release-iter`（p32~p36 发布回归与变更日志核对）
+> 更新：2026-12-13 · 当前迭代 `p39-release-prep`（0.2.2 发布准备与平台冒烟补跑）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -27,13 +27,17 @@
 | P34 文档锚点修正 | 修正 README/manual/quickstart 指向 `deployment.md` 的发布验收锚点 | 完成 |
 | P35 文档链接契约 | 全仓 Markdown 相对链接与 GitHub 标题锚点契约测试 | 完成（随 P37 合入） |
 | P36 vendored 门禁 | vendored tracekit 的 tag/commit 双 ref 校验进入 CI 与发布清单，离线主机降级为 WARN | 完成（随 P37 合入） |
-| P37 发布回归 | p32~p36 合入后的 build/vet/test、版本记录与 CHANGELOG 补齐 | 完成（本分支） |
+| P37 发布回归 | p32~p36 合入后的 build/vet/test、版本记录与 CHANGELOG 补齐 | 完成 |
+| P38 平台冒烟清单 | Windows/Android 接入检查逐项状态、证据与解除阻塞条件（`docs/platform-smoke.md`） | 完成 |
+| P39 0.2.2 发布准备 | 版本对齐、发布说明草稿、tag 流程演练、平台冒烟本机复跑 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
 `darwin/arm64`、`windows/amd64` 与 Android `arm64` AAR；macOS 包目前仅验证
 CLI/tunbench 可启动，TUN 数据面尚未支持。历史基准/验收数字仍以 `1.2.0`
-包为准，P30 的当前基线见 `docs/benchmarks.md` §22。
+包为准，P30 的当前基线见 `docs/benchmarks.md` §22。`0.2.2` 是 P38/P39 的
+发布准备版本，打包契约与 0.2.1 相同，真机项仍按 `docs/platform-smoke.md`
+标注为 BLOCKED。
 
 P16 在 `p16-product-deepening` 完成用户视角验收；实测数字见
 [docs/acceptance/2026-12-12-p16.md](acceptance/2026-12-12-p16.md)。
@@ -128,7 +132,7 @@ issue #13 的根因是 vendored tracekit 副本过期后只在有人手动对照
 - [x] README、RELEASE、RUNBOOK、CHANGELOG 同步说明。
 - [x] 只推 `p36-vendor-gates`，不直接修改 `main`。
 
-## 1.7 当前迭代：P37 发布回归与变更日志核对
+## 1.7 P37 发布回归与变更日志核对（已合入）
 
 P37 是 p32~p36 的收口迭代：把 P35/P36 合入发布分支，对合入后的构建产物做
 一次完整发布回归，并让 CHANGELOG 覆盖近 5 个迭代。
@@ -141,6 +145,37 @@ P37 是 p32~p36 的收口迭代：把 P35/P36 合入发布分支，对合入后�
       P35 文档链接契约、P36 vendored 门禁。
 - [x] 发布清单的 `vendor-pin` 在缺少 tracekit checkout 时记 WARN；CI 的
       `vendored-tracekit` job 负责硬门禁。
+
+## 1.8 P38 Windows / Android 平台冒烟清单（已合入）
+
+P38 把 W-30/W-31 的接入检查收敛到 `docs/platform-smoke.md`：每一项都标注
+PASS（主机/交叉编译/打包）、CI、NOT RUN 或 BLOCKED，并给出证据、复现命令和
+解除阻塞条件。
+
+- [x] Windows：交叉编译/vet、23 个测试二进制、PE32+/amd64、zip 布局与
+      `wintun.dll` 排除。
+- [x] Android：`arm64` 交叉编译/vet、24 包测试编译、主机 fd/断流/重连、
+      AAR 与 demo APK。
+- [x] 记录 CI 分支过滤（`main` / `w*-*` / `p*-*` 和 PR），避免把 `p*`
+      分支的推送误读为 Windows 原生结果。
+- [x] 真实 Wintun 与 arm64 真机仍为 BLOCKED，附解除条件。
+
+## 1.9 当前迭代：P39 0.2.2 发布准备
+
+P39 在 P38 之后准备 0.2.2：版本对齐、发布说明草稿、tag 流程演练，并补跑
+`docs/platform-smoke.md` 中可在构建机验证的项目。
+
+- [x] 版本对齐到 `0.2.2`：`cmd/tun-cake`、`mobile/tuncake`、Android
+      `versionName=0.2.2` / `versionCode=5`、README、RELEASE、runbook、手册
+      与契约测试。
+- [x] 新增 `docs/release-notes/0.2.2.md`（草稿）与索引；`docs/ops.md`
+      §3.1.2 记录 0.2.2 升级要点。
+- [x] 复跑本机可验证项：主机 build/vet/test、Windows 冒烟与 zip、Android
+      交叉编译、AAR 与 demo APK；更新 `docs/platform-smoke.md` 状态和产物
+      版本/大小/SHA-256。
+- [x] tag 流程演练：本地创建 `v0.2.2` 注解标签、检查 `cat-file`/`describe`、
+      删除且不推送；实际发布步骤写入 `docs/RELEASE.md` §3.12。
+- [x] 只推 `p39-release-prep`，不直接修改 `main`，不在分支上创建发布标签。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

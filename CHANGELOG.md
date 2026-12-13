@@ -6,16 +6,19 @@ All notable changes to tun-cake are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-13
+
+Release-prep patch for the P38/P39 iteration. It adds the Windows/Android
+platform smoke checklist, re-runs the locally verifiable checks on 0.2.2 and
+prepares the tag flow. The packaging contract is unchanged from 0.2.1.
+
 ### Added
 
-- **P35 documentation link contract**:
-  `tests/contract/docs_links_contract_test.go` walks every Markdown file and
-  rejects relative links to missing files and `#fragment` links that do not
-  match a GitHub-style heading anchor, including duplicate-heading `-1`/`-2`
-  suffixes and explicit `<a name>`/`<a id>` anchors. Fenced code, inline code,
-  HTML comments, vendored sources and build output are skipped, and external
-  links are never fetched. `docs/ROADMAP.md` iteration headings were also
-  reconciled with `main` (P32/P33 no longer call themselves current).
+- **P38 Windows/Android platform smoke checklist**: `docs/platform-smoke.md`
+  records every W-30/W-31 acceptance check with an explicit PASS/BLOCKED
+  status, evidence, locally reproducible commands and the conditions needed to
+  unblock real Windows/Wintun and Android device runs. The CI branch filters
+  are documented so a `p*` branch is not mistaken for a native Windows result.
 - **P36 vendored dependency drift gates**: the P31 tracekit pin is now enforced
   automatically. `.github/workflows/ci.yml` gains a `vendored-tracekit` job that
   checks out `medivhc/tracekit`, prefers the `v<VERSION>` tag and falls back to
@@ -26,9 +29,24 @@ All notable changes to tun-cake are documented here. The format follows
   check that warns on hosts without a tracekit checkout and fails on drift;
   `--strict` requires the checkout so a release cannot skip the byte compare.
   `tests/contract/vendor_gate_contract_test.go` pins the gate wiring itself.
+- **P35 documentation link contract**:
+  `tests/contract/docs_links_contract_test.go` walks every Markdown file and
+  rejects relative links to missing files and `#fragment` links that do not
+  match a GitHub-style heading anchor, including duplicate-heading `-1`/`-2`
+  suffixes and explicit `<a name>`/`<a id>` anchors. Fenced code, inline code,
+  HTML comments, vendored sources and build output are skipped, and external
+  links are never fetched. `docs/ROADMAP.md` iteration headings were also
+  reconciled with `main` (P32/P33 no longer call themselves current).
 
 ### Changed
 
+- **P39 0.2.2 release preparation**: align `cmd/tun-cake`, `mobile/tuncake`,
+  the example app (`versionName=0.2.2`, `versionCode=5`), README, release
+  notes, runbooks and manual on 0.2.2; add `docs/release-notes/0.2.2.md` and a
+  tag-flow rehearsal in `docs/RELEASE.md §3.12`; re-run the locally verifiable
+  `docs/platform-smoke.md` items (host build/vet/test, Windows cross-build and
+  zip, Android cross-build, AAR and demo APK) and record the new artifact
+  versions and sizes.
 - **P37 release regression**: merge the P35 docs-link contract and P36
   vendored-tracekit gate into `p37-release-iter`, then re-run the release gate
   on version **0.2.1**: `bash -n` (12 scripts), `gofmt`, `go build ./...`,

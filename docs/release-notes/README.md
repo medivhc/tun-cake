@@ -6,6 +6,7 @@ verification records are in [docs/RELEASE.md](../RELEASE.md).
 
 | Version | Date | Type | Notes | Verification |
 |---|---|---|---|---|
+| [0.2.2](0.2.2.md) (draft) | 2026-12-13 | patch | P38 platform smoke checklist, 0.2.2 prep and local re-run, tag rehearsal | [RELEASE.md §3.12](../RELEASE.md#312-p39-022-release-prep-and-tag-flow-rehearsal-2026-12-13) |
 | [0.2.1](0.2.1.md) | 2026-12-13 | patch | Android reconnect, Windows smoke, P30 baseline, tracekit v0.3.0 | [RELEASE.md §3.9](../RELEASE.md#39-p32-021-patch-release-drill-2026-12-13) |
 
 Add a new row and file when a version is cut. Keep the version string in the

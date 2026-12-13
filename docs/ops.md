@@ -1,6 +1,6 @@
 # 运维手册：故障排查、监控与升级/回滚
 
-> 适用版本：`0.2.1`（含 P11 `limit` 强制执行、P13 指标、P14 指标契约、
+> 适用版本：`0.2.2`（含 P11 `limit` 强制执行、P13 指标、P14 指标契约、
 > P17 RTT/ACK 记账、W-10 TUN 帧统计）。当前数据面是**单 Engine goroutine、
 > 单方向、Linux TUN**，
 > 改配置或换二进制都需要重启，**不支持热更新**。
@@ -249,6 +249,22 @@ NDJSON schema（`v:1`）均未变化，按上面的流程直接替换二进制�
   `scripts/smoke-windows.ps1`，真实转发再用 `scripts/e2e-windows.ps1` 验证。
 - 回滚：恢复 0.2.0 的二进制/AAR 并重启即可，两版配置可互换。完整步骤见
   [release-notes/0.2.1.md](release-notes/0.2.1.md) 和本文 §4。
+
+### 3.1.2 0.2.2 发布准备要点
+
+0.2.2 与 0.2.1 使用同一打包契约，配置键、CLI、控制 socket、指标名和
+tracekit NDJSON schema 均未变化；本轮主要是版本对齐、发布说明草稿和 tag
+流程演练，另补跑 P38 平台冒烟清单中可在构建机验证的项目。
+
+- Linux：仍是 GA，升级后核对 `tun-cake -version` 与
+  `tun_cake_build_info{version="0.2.2"}`；回滚到 0.2.1 时配置可直接复用。
+- Android：AAR 为 `tun-cake-0.2.2-android-arm64.aar`，`versionName=0.2.2`、
+  `versionCode=5`；真机 VPN 授权/转发仍需按
+  [`android-e2e.md`](acceptance/android-e2e.md) 执行。
+- Windows：构建/打包与 PE 版本检查见 [`platform-smoke.md`](platform-smoke.md)；
+  真实 Wintun 转发仍需要管理员权限和匹配的 `wintun.dll`。
+- 发布：tag 只应由协调者在合入 `main` 后创建；演练步骤见
+  [RELEASE.md §3.12](RELEASE.md#312-p39-022-release-prep-and-tag-flow-rehearsal-2026-12-13)。
 
 ### 3.2 二进制升级
 

@@ -152,7 +152,7 @@ tun-cake status -socket /run/tun-cake.sock
 
 ```
 tun-cake status
-  version       0.2.1
+  version       0.2.2
   pid           4242
   uptime        1m30s
   socket        ./out/tun-cake.sock
