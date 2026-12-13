@@ -690,6 +690,7 @@ Android 降级安装仍按 [docs/migration-0.3.0.md](docs/migration-0.3.0.md)
 | 全部 CLI 开关、退出码、`status`/`flows` 字段 | [docs/manual/cli.md](docs/manual/cli.md) |
 | JSON 配置、优先级、日志与指标 | [docs/manual/configuration.md](docs/manual/configuration.md) |
 | 核心模块 Go API 与错误语义 | [docs/contracts.md](docs/contracts.md) |
+| CLI 退出码、查询输出与 HTTP 端点契约 | [docs/contract.md](docs/contract.md) |
 | 结构化日志、Prometheus、健康检查、JSONL 导出 | [docs/manual/observability.md](docs/manual/observability.md) |
 | 启动失败、运行期症状、trace 事件核对 | [docs/manual/troubleshooting.md](docs/manual/troubleshooting.md) |
 | 部署模型、systemd、验证与回滚 | [docs/manual/deployment.md](docs/manual/deployment.md) |

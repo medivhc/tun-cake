@@ -4,7 +4,9 @@
 > 固定用例：[`tests/contract/p67_contract_surface_test.go`](../tests/contract/p67_contract_surface_test.go)、
 > [`tests/contract/cli_http_contract_test.go`](../tests/contract/cli_http_contract_test.go)、
 > [`tests/contract/cli_surface_contract_test.go`](../tests/contract/cli_surface_contract_test.go)、
-> [`tests/contract/http_surface_contract_test.go`](../tests/contract/http_surface_contract_test.go)
+> [`tests/contract/http_surface_contract_test.go`](../tests/contract/http_surface_contract_test.go)、
+> [`tests/contract/p67_cli_contract_test.go`](../tests/contract/p67_cli_contract_test.go)、
+> [`tests/contract/p67_http_contract_test.go`](../tests/contract/p67_http_contract_test.go)
 > 相关文档：[`manual/cli.md`](manual/cli.md)、[`manual/observability.md`](manual/observability.md)、[`contracts.md`](contracts.md)
 
 本文固定 `tun-cake` 进程对**操作者与外部监控**暴露的接口：命令行参数、退出码、
@@ -189,6 +191,9 @@ go test ./tests/contract -run 'TestP67' -count=1 -v
 # 进程级 CLI/HTTP 补充契约（随机 loopback 端口，不需要真实 TUN）
 go test ./tests/contract -run 'TestDaemonCLIConfigAndErrorContract|TestHTTPEndpointContract' -count=1 -v
 
+# 实时 Unix socket 上的 query 契约 + HTTP 状态码/JSON 字段契约
+go test ./tests/contract -run 'TestCLIContractQueries|TestCLIContractErrors|TestHTTPContract' -count=1 -v
+
 # 跑全部契约测试
 go test ./tests/contract -count=1
 
@@ -221,3 +226,13 @@ go test ./...
   （带尾斜杠也 404）、四个写方法统一 `405` + `Allow: GET, HEAD`、`/status`
   顶层字段逐项校验、`/metrics` 首快照前后族差异、查询串被忽略、真实
   `httptest.Server` 下 `HEAD` 无正文，以及服务端超时与 16 KiB 头上限。
+- **实时 query 用例**：`p67_cli_contract_test.go` 在临时 Unix socket 上发布
+  可区分的快照，逐字段断言 `status -json`/`status -format table`、`flows`
+  的 `-limit`/`-sort`/`-tin`/`-state`/`-active`/`-min-qlen`、`connections`/
+  `conntrack` 别名，以及版本一致性、配置缺失、不可达 socket、非法格式/排序、
+  多余位置参数和 `help` 未知命令的退出码与 stderr 前缀。
+- **HTTP 精确用例**：`p67_http_contract_test.go` 用真实 `httptest` server
+  断言首份快照前 `/healthz`/`/status` 的 `503` 与错误 body、`/metrics` 的
+  `200` + `up 0`，三个端点的 `405`/`Allow`/错误 body、未知路由 `404`；发布
+  快照后断言 `/status` 顶层键与字段值、`/metrics` 计数/tin/直方图，以及
+  `HEAD /status` 的空 body 与 `Content-Type`。
