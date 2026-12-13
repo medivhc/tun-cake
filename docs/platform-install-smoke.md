@@ -33,7 +33,7 @@
 
 | # | 平台 | 安装检查项 | 状态 | 证据 / 解除条件 |
 |---|---|---|---|---|
-| W-I1 | Windows | 发布 zip 可下载且 SHA-256 匹配 | **PASS（打包）** | `tun-cake-0.3.0-windows-amd64.zip` 4,036,575 B；`SHA256SUMS` 校验通过 |
+| W-I1 | Windows | 发布 zip 可下载且 SHA-256 匹配 | **PASS（打包）** | `tun-cake-0.3.0-windows-amd64.zip` 4,045,007 B；`SHA256SUMS` 校验通过 |
 | W-I2 | Windows | zip 布局含 `bin/`、`docs/`、`scripts/`、`WINDOWS.txt` | **PASS（打包）** | `scripts/release.sh` 布局检查；两个 exe 为 PE32+ amd64 |
 | W-I3 | Windows | `WINDOWS.txt` 说明 `wintun.dll` 放置与提权 | **PASS（打包）** | zip 内 `WINDOWS.txt`；与 `docs/PLATFORMS.md` §9.1 一致 |
 | W-I4 | Windows | `tun-cake.exe -version` 报告 0.3.0 | **PASS（打包）** | PE 嵌入版本 `0.3.0`；目标机仍应执行 `-version` |
@@ -74,20 +74,27 @@
 
 ```text
 win-smoke: version 0.3.0, target windows/amd64, packaging=1
-win-smoke: PASS cross-build    go build ./... (windows/amd64) ok
-win-smoke: PASS cross-vet      go vet ./... (windows/amd64) ok
-win-smoke: PASS test-compile   compiled 23 windows/amd64 test binaries
-win-smoke: PASS daemon-pe      PE32+ amd64, version 0.3.0 embedded
-win-smoke: PASS package        scripts/release.sh built tun-cake-0.3.0-windows-amd64.zip
-win-smoke: PASS package-zip    zip layout ok, both exe PE32+ amd64, WINDOWS.txt notes DLL/elevation
+win-smoke: PASS platform-sources   selected open_windows.go + system_windows.go, wintun linked
+win-smoke: PASS wintun-module      golang.zx2c4.com/wintun v0.0.0-20211104114900-415007cec224 pinned
+win-smoke: PASS cross-build        go build ./... (windows/amd64) ok
+win-smoke: PASS cross-vet          go vet ./... (windows/amd64) ok
+win-smoke: PASS test-compile       compiled 23 windows/amd64 test binaries
+win-smoke: PASS host-tests         host fake-ring + clock + contract tests ok
+win-smoke: PASS windows-scripts    smoke-windows.ps1 + e2e-windows.ps1 flags/tokens present
+win-smoke: PASS daemon-pe          PE32+ amd64, version 0.3.0 embedded
+win-smoke: PASS tunbench-pe        PE32+ amd64
+win-smoke: PASS package            scripts/release.sh built tun-cake-0.3.0-windows-amd64.zip
+win-smoke: PASS package-zip        zip layout ok, both exe PE32+ amd64, WINDOWS.txt notes DLL/elevation
+win-smoke: BLOCKED real-wintun     needs Windows 10/11 + administrator + matching wintun.dll
 ```
 
 | 字段 | 值 |
 |---|---|
 | 文件 | `dist/windows-smoke/tun-cake-0.3.0-windows-amd64.zip` |
-| 大小 | 4,036,575 B |
-| SHA-256 | `8127253a6f98672e9565dabd2ed74dde4ad90ce27953fe1457e6820e077b5167` |
-| manifest | `version=0.3.0`、`commit=ba5ad17dba57+dirty`、`go=go1.23.1` |
+| 大小 | 4,045,007 B |
+| SHA-256 | `6459f2f298f53d574d442448657ec599765c00e3ee5d7e4a82e67d4c89317a6b` |
+| manifest | `version=0.3.0`、`commit=d3285caff286+dirty`、`go=go1.23.1` |
+| 机器报告 | `dist/windows-smoke-report.md` + `dist/windows-smoke-report.json` |
 | `wintun.dll` | 不在 zip 内；按 `WINDOWS.txt` 由操作者放入同架构 DLL |
 
 ### 3.3 目标机执行步骤

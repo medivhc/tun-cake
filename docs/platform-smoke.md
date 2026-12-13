@@ -1,8 +1,8 @@
-# Windows / Android 接入冒烟清单（P38 / P39 / P42 复跑）
+# Windows / Android 接入冒烟清单（P38 / P39 / P42 / P43 复跑）
 
-> 日期：2026-12-13 · 分支 `p42-win-android-progress`（P38 清单建立于
+> 日期：2026-12-13 · 分支 `p43-win-smoke-impl`（P38 清单建立于
 > `p38-win-android-smoke`，基线 `a26a823`；P39 复跑于 `p39-release-prep`）
-> 版本：`0.3.0`（P42 复跑）；P39 基线为 `0.2.2`，P38 基线为 `0.2.1`
+> 版本：`0.3.0`（P43 复跑）；P39 基线为 `0.2.2`，P38 基线为 `0.2.1`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -12,11 +12,12 @@
 > Evidence 模板。从发布产物安装、升级和回滚的门禁见
 > [`platform-install-smoke.md`](platform-install-smoke.md)（P41 契约）。
 
-P42 在 P41 的主机门禁之外补了一条 **x86_64 模拟器**路径：用
-`scripts/e2e-android-emulator.sh` 构建 `arm64 + amd64` 双 ABI、启动 headless
-AVD，并复用 `scripts/e2e-android.sh` 跑通安装 → 启动 → 隧道 → 转发 → 断流 →
-重连 → fd 重建 → 停止。Windows 侧本轮只复跑交叉编译/打包与 fake-ring 数据
-路径，真实 Wintun 转发仍为 `BLOCKED`。
+P43 把 Windows/wintun 路径中**不需要 Windows 主机或驱动**的检查全部收进
+`scripts/smoke-windows-build.sh`，并把结果同时写成 Markdown 和
+`dist/windows-smoke-report.json`。脚本新增了 Windows 源文件选择、wintun
+模块 pin、主机侧 fake-ring/clock/contract 测试、`tunbench.exe` PE、PowerShell
+操作脚本静态检查；真实适配器转发仍显式记为 `BLOCKED`，不会因为交叉编译
+通过而升级为平台 PASS。P42 的 Android x86_64 模拟器路径保持不变。
 
 ## 1. 状态口径
 
@@ -39,14 +40,14 @@ AVD，并复用 `scripts/e2e-android.sh` 跑通安装 → 启动 → 隧道 → 
 
 | # | 平台 | 检查项 | 状态 | 证据 |
 |---|---|---|---|---|
-| W1 | Windows | `windows/amd64` 全量 build / vet | **PASS（交叉编译）** | `scripts/smoke-windows-build.sh` cross-build / cross-vet |
+| W1 | Windows | `windows/amd64` 全量 build / vet，且选中 Wintun 源文件 | **PASS（交叉编译）** | `scripts/smoke-windows-build.sh` 的 `platform-sources` + cross-build / cross-vet |
 | W2 | Windows | Windows 测试二进制编译 | **PASS（交叉编译）** | 23 个 `windows/amd64` 测试二进制 |
-| W3 | Windows | Windows 原生测试执行 | **CI（`p*` 触发）** | `.github/workflows/ci.yml` 的 `windows-latest` job 覆盖 `main` / `w*-*` / `p*-*` 与 PR；P39 分支推送会触发 CI，本机无 Wine/Windows |
-| W4 | Windows | `tun-cake.exe` PE 头与版本 | **PASS（打包）** | PE32+ amd64，嵌入版本 `0.3.0` |
-| W5 | Windows | 发布 zip 布局与 SHA-256 | **PASS（打包）** | `tun-cake-0.3.0-windows-amd64.zip`，4,036,575 B |
-| W6 | Windows | Wintun fake-ring 数据路径 | **PASS（主机）** | `internal/tunio` 的 Wintun 读写/边界/突发用例 |
-| W7 | Windows | 真实 Wintun 适配器包转发 | **BLOCKED** | 无 Windows 主机、`wintun.dll`、管理员权限；脚本已就绪 |
-| W8 | Windows | Windows 文档与 zip 内说明 | **PASS** | `docs/PLATFORMS.md` §9、zip 内 `WINDOWS.txt` |
+| W3 | Windows | Windows 原生测试执行 | **CI（`p*` 触发）** | `.github/workflows/ci.yml` 的 `windows-latest` job；本机 `host-tests` 跑 Linux 主机侧 fake-ring/clock/contract，Wine 缺失记为 SKIP |
+| W4 | Windows | `tun-cake.exe` / `tunbench.exe` PE 头与版本 | **PASS（打包）** | 两个 PE32+ amd64；daemon 嵌入版本 `0.3.0` |
+| W5 | Windows | 发布 zip 布局与 SHA-256 | **PASS（打包）** | `tun-cake-0.3.0-windows-amd64.zip`，4,045,007 B |
+| W6 | Windows | Wintun 依赖 pin + fake-ring 数据路径 | **PASS（主机）** | `wintun-module` 校验 go.mod/go.sum pin；`host-tests` 跑 `internal/tunio` 读写/边界/突发用例 |
+| W7 | Windows | 真实 Wintun 适配器包转发 | **BLOCKED** | 无 Windows 主机、`wintun.dll`、管理员权限；报告写为 `real-wintun: BLOCKED` |
+| W8 | Windows | Windows 文档与 PowerShell 操作脚本 | **PASS** | `windows-scripts` 校验 `smoke-windows.ps1`/`e2e-windows.ps1` 参数与断言；zip 内含 `WINDOWS.txt` |
 | A1 | Android | `android/arm64` 全量 build / vet | **PASS（交叉编译）** | `GOOS=android GOARCH=arm64` build/vet |
 | A2 | Android | Android 测试二进制编译 | **PASS（交叉编译）** | `go test -exec=true`：24 包编译通过 |
 | A3 | Android | 主机侧 fd → engine → fd 关键路径 | **PASS（主机）** | `TestServiceCriticalPath`、`TestAndroidFDEngineSmoke`、OpenFD 用例 |
@@ -68,11 +69,11 @@ Issue #10 的范围是 tunio Wintun 设备、Windows 单调时钟、engine 包�
 
 | Issue #10 范围 | 检查项 | 入口 / 命令 | 本轮状态 | 说明 |
 |---|---|---|---|---|
-| 1. `tunio` Wintun 设备 | DLL 加载、ring 读写、session 生命周期 | `internal/tunio/wintun.go`、`open_windows.go`；`go test ./internal/tunio` | **PASS（主机，fake ring）** | 读写边界、短缓冲、满环、burst 保序、事件/关闭均已覆盖；真实 DLL 加载未执行 |
-| 2. Windows 单调时钟 | QPC → `Timestamp` ns | `internal/clock/system_windows.go`；`go test ./internal/clock` | **CI**（Windows 侧编译/运行） | 主机侧 VirtualClock 用例通过；Windows-only 分支由 `windows-latest` 执行 |
+| 1. `tunio` Wintun 设备 | DLL 加载、ring 读写、session 生命周期 | `internal/tunio/wintun.go`、`open_windows.go`；`go test ./internal/tunio` | **PASS（主机，fake ring）** | 读写边界、短缓冲、满环、burst 保序、事件/关闭均已覆盖；`platform-sources` 证明 windows 构建选中 `open_windows.go`，真实 DLL 加载未执行 |
+| 2. Windows 单调时钟 | QPC → `Timestamp` ns | `internal/clock/system_windows.go`；`go test ./internal/clock` | **CI**（Windows 侧编译/运行） | 主机侧 VirtualClock 用例通过；`platform-sources` 证明 windows 构建选中 `system_windows.go`；Windows-only 分支由 `windows-latest` 执行 |
 | 3. engine / Runner 包边界 | 无 `IFF_NO_PI`、无 GSO/vnet 头，每 Read/Write 一个 L3 包 | `internal/engine/tun.go`；`TestWintunReadPreservesPacketBoundaries`、`TestWintunBurstLoopPreservesPackets` | **PASS（主机）** | 逐字节比对，确认没有隐式添加/移除头 |
 | 4. shaper / Cobalt / DRR | 平台无关逻辑不因 Windows 变化 | `go test ./internal/...` | **PASS（主机）** | Linux 主机全量包测试通过；Windows 侧由 CI 再跑 |
-| 5. 构建与冒烟 | `windows/amd64` build/vet、测试编译、PE、zip | `scripts/smoke-windows-build.sh` | **PASS（交叉编译 + 打包）** | cross-build/cross-vet PASS；23 个测试二进制；PE32+ amd64；zip 布局通过 |
+| 5. 构建与冒烟 | `windows/amd64` build/vet、测试编译、PE、zip、JSON 报告 | `scripts/smoke-windows-build.sh` | **PASS（交叉编译 + 打包）** | `platform-sources`/`wintun-module`/`host-tests`/`windows-scripts`/`tunbench-pe` 全部 PASS；23 个测试二进制；PE32+ amd64；zip 布局通过；W7 显式 BLOCKED |
 | 5. VirtualClock 全量测试 | 无驱动环境下 `go test ./...` | `windows-latest` job | **CI（`p*` 触发）** | `ci.yml` 在 `main` / `w*-*` / `p*-*` 的 push 和 PR 上运行；本机没有 Windows/Wine，未在本轮执行原生测试 |
 | 5. 真实 Wintun 集成 | 适配器、DLL、包转发、指标增长 | `scripts/e2e-windows.ps1` | **BLOCKED** | 无 Windows 10/11、`wintun.dll`、管理员权限；脚本与 Evidence 模板已就绪 |
 | 6. 文档 | Windows 安装、DLL、限制、排障 | `docs/PLATFORMS.md` §9；zip 内 `WINDOWS.txt` | **PASS** | 安装、构建、提权、DLL 不打包、清理与排障均有说明 |
@@ -84,37 +85,62 @@ Issue #10 的范围是 tunio Wintun 设备、Windows 单调时钟、engine 包�
 
 ### 3.2 Windows 本轮实际结果
 
-`scripts/smoke-windows-build.sh`：
+`scripts/smoke-windows-build.sh`（P43 首次把每项映射到 W1–W8）：
+
+| 清单项 | 脚本 check | 本轮结果 |
+|---|---|---|
+| W1 | `platform-sources` + `cross-build` + `cross-vet` | PASS |
+| W2 | `test-compile` | PASS（23 个测试二进制） |
+| W3 | `host-tests`（Linux 主机侧）、`wine-tests`（Wine 缺失） | PASS（主机）+ SKIP（Wine） |
+| W4 | `daemon-pe` + `tunbench-pe` | PASS（两个 PE32+ amd64） |
+| W5 | `package` + `package-zip` + `artifacts` | PASS |
+| W6 | `wintun-module` + `host-tests` | PASS |
+| W7 | `real-wintun` | **BLOCKED** |
+| W8 | `windows-scripts` + zip `WINDOWS.txt` | PASS |
 
 ```text
-win-smoke: version 0.3.0, target windows/amd64, packaging=1
-win-smoke: PASS tools          go version go1.23.1 linux/amd64, wines=no
-win-smoke: PASS cross-build    go build ./... (windows/amd64) ok
-win-smoke: PASS cross-vet      go vet ./... (windows/amd64) ok
-win-smoke: PASS test-compile   compiled 23 windows/amd64 test binaries
-win-smoke: PASS daemon-pe      PE32+ amd64, version 0.3.0 embedded
-win-smoke: SKIP wine-tests     wine not installed; native run stays on windows-latest
-win-smoke: PASS package        scripts/release.sh built tun-cake-0.3.0-windows-amd64.zip
-win-smoke: PASS package-zip    zip layout ok, both exe PE32+ amd64, WINDOWS.txt notes DLL/elevation
-win-smoke: PASS artifacts      artifacts copied to dist/windows-smoke
+win-smoke: PASS tools              go version go1.23.1 linux/amd64, wines=no
+win-smoke: PASS platform-sources   selected open_windows.go + system_windows.go, wintun linked
+win-smoke: PASS wintun-module      golang.zx2c4.com/wintun v0.0.0-20211104114900-415007cec224 pinned (DLL supplied by operator)
+win-smoke: PASS cross-build        go build ./... (windows/amd64) ok
+win-smoke: PASS cross-vet          go vet ./... (windows/amd64) ok
+win-smoke: PASS test-compile       compiled 23 windows/amd64 test binaries
+win-smoke: PASS host-tests         host fake-ring + clock + contract tests ok
+win-smoke: PASS windows-scripts    smoke-windows.ps1 + e2e-windows.ps1 flags/tokens present
+win-smoke: PASS daemon-pe          PE32+ amd64, version 0.3.0 embedded
+win-smoke: PASS tunbench-pe        PE32+ amd64
+win-smoke: SKIP wine-tests         wine not installed; native run stays on windows-latest
+win-smoke: PASS package            scripts/release.sh built tun-cake-0.3.0-windows-amd64.zip
+win-smoke: PASS package-zip        zip layout ok, both exe PE32+ amd64, WINDOWS.txt notes DLL/elevation
+win-smoke: PASS artifacts          artifacts copied to dist/windows-smoke
+win-smoke: BLOCKED real-wintun     needs Windows 10/11 + administrator + matching wintun.dll; run scripts/e2e-windows.ps1
+win-smoke: report: dist/windows-smoke-report.md
+win-smoke: json: dist/windows-smoke-report.json
+win-smoke: PASS
 ```
+
+Markdown 报告写入 `dist/windows-smoke-report.md`，同目录/同名的
+`dist/windows-smoke-report.json` 是机器可读版本（`result`、`checks[].id`、
+`checks[].status`、`blocked[]`）。W7 在 JSON 中保持 `BLOCKED`，脚本退出码仍为
+0；`FAIL` 只表示自动检查失败。
 
 产物：
 
 | 字段 | 值 |
 |---|---|
 | 文件 | `dist/windows-smoke/tun-cake-0.3.0-windows-amd64.zip` |
-| 大小 | 4,036,575 B |
-| SHA-256 | `8127253a6f98672e9565dabd2ed74dde4ad90ce27953fe1457e6820e077b5167` |
+| 大小 | 4,045,007 B |
+| SHA-256 | `6459f2f298f53d574d442448657ec599765c00e3ee5d7e4a82e67d4c89317a6b` |
 | 关键内容 | `bin/tun-cake.exe`、`bin/tunbench.exe`、`WINDOWS.txt`、`scripts/smoke-windows.ps1`、`scripts/e2e-windows.ps1` |
 | `wintun.dll` | 不在 zip 内（按 `WINDOWS.txt` 由操作者放入同架构 DLL） |
-| manifest | `version=0.3.0`、`commit=ba5ad17dba57+dirty`、`go=go1.23.1` |
+| manifest | `version=0.3.0`、`commit=d3285caff286+dirty`、`go=go1.23.1` |
 
 P39 baseline（0.2.2）：`tun-cake-0.2.2-windows-amd64.zip`，4,004,212 B，
 SHA-256 `2a044d9727d53ff4d692066d01c1681a778e2a958b407b90cb0262e915ef2d2a`。
 P38 baseline（0.2.1）：`tun-cake-0.2.1-windows-amd64.zip`，3,992,400 B，
 SHA-256 `8bd0b6b1973ecf10f5d30495ebf251d7391a5b29a772831bcc60d2553c20e588`。
-P41 的尺寸变化来自版本字符串和构建时间戳，不涉及 zip 布局或载荷变化。
+P41–P43 的尺寸变化来自版本字符串、文档内容和构建时间戳，不涉及 zip 布局或
+载荷语义变化。
 
 `wine-tests` 为 SKIP，不代表 Windows 测试通过；Windows 原生测试仍以
 `windows-latest` CI 和目标机 `scripts/smoke-windows.ps1` 为准。
@@ -332,8 +358,9 @@ go build ./...                   # ok
 go vet ./...                     # ok
 go test ./... -count=1           # 24 packages ok, 0 FAIL
 
-# Windows 交叉编译 / 测试编译 / PE / zip
-scripts/smoke-windows-build.sh   # PASS
+# Windows 自动可执行项（build/vet/测试编译/PE/zip/JSON 报告）
+scripts/smoke-windows-build.sh
+# 或只跑编译/PE/主机侧测试：scripts/smoke-windows-build.sh --no-release   # PASS
 
 # Android 交叉编译与测试编译
 GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build ./...
@@ -356,7 +383,7 @@ scripts/e2e-android-emulator.sh --timeout 120 --traffic-timeout 60
 | `go build ./...` | PASS |
 | `go vet ./...` | PASS |
 | `go test ./... -count=1` | PASS（24 包，0 FAIL） |
-| `scripts/smoke-windows-build.sh` | PASS（Windows 交叉编译/打包） |
+| `scripts/smoke-windows-build.sh` | PASS（W1–W6/W8；W7 BLOCKED；Wine SKIP） |
 | `GOOS=android GOARCH=arm64 go build ./...` | PASS |
 | `GOOS=android GOARCH=arm64 go vet ./...` | PASS |
 | `GOOS=android GOARCH=arm64 go test -exec=true ./...` | PASS（24 包测试编译） |
@@ -370,6 +397,10 @@ scripts/e2e-android-emulator.sh --timeout 120 --traffic-timeout 60
 
 - Windows 的构建、静态检查、测试编译、PE 头、版本嵌入和发布 zip 布局在
   当前构建机通过；Wintun fake-ring 数据路径和包边界有主机侧测试。
+- P43 额外证明 windows/amd64 构建确实选中 `open_windows.go` 与
+  `system_windows.go`、链接了 pinned 的 `golang.zx2c4.com/wintun`，并把
+  PowerShell 操作脚本的参数/断言纳入静态检查；结果同时写入
+  `dist/windows-smoke-report.json`。
 - Android 的 `arm64` 构建、静态检查、测试编译、双 ABI AAR、demo APK 和主机侧
   fd/断流/重连关键路径通过；APK 版本与 ABI 符合预期。
 - Android x86_64 模拟器（Android 15 / SDK 35）上的安装、VPN app-op、
