@@ -791,30 +791,26 @@ README → quickstart → install → CLI，实际构建、跑验收、解包发
 - [x] 版本仍为 `0.4.0`；W7/A9/A10 与 W-S/A-S 目标机状态不变。
 - [x] 只推 `deepen-11-platform-release`，不直接修改 `main`。
 
-## 1.35 当前迭代：TC 吞吐 / RTT / AQM 基准复跑
+## 1.35 当前迭代：tc-next-platform 平台覆盖复核
 
-TC-iter(A) 在最新 `main` `d3abb86` 上复跑发布验收的吞吐 / RTT / AQM 三场景，
-每场景 5 次取中位数，核对 `docs/benchmarks.md` §15/§17.1 门禁。只跑基准和
-补记录，不改运行时代码：
+tc-next-platform 在 P68/深化-11 之后的 `origin/main` `d3abb86` 上走查
+issue #10/#11 的平台验收覆盖，补齐逐行台账与 0.4.0 安装证据。只改文档、
+验收记录与契约测试，不改运行时代码、CLI 默认值、指标或版本：
 
-- [x] `shape`：5 次 1,000,754–1,004,812 B/s（配置 1,000,000 B/s，
-      +0.1%～+0.5%），中位数 **1,004,065 B/s（+0.4%）**，`drops=0`、
-      `ingress=0`，队列排空。
-- [x] `rtt`：5 次逐位一致，tin1 target 36 ms、interval 131→72 ms，
-      满足低速率 tin 的 target/interval 更大并随 `-interval` 收缩。
-- [x] `ecn`：5 次都是 `ecn_marks=124`、`drops=0`，队列排空、无 ingress。
-- [x] `TestPerfRegressionBudget` 6 个用例全部在预算内，热路径保持
-      0 allocs/op。
-- [x] 三场景 5 次全部 PASS，无 >10% 回退，未触发运行时代码修复；结果记录
-      在 [`docs/benchmarks.md`](benchmarks.md) §25。
-- [x] 修复 `d3abb86` 上 P68 文档条目被 deepen-11 合并覆盖的问题：恢复
-      CHANGELOG/RELEASE/ROADMAP/契约索引中的 P68 记录，deepen-11 顺延为
-      3.24/1.34，`TestP68DocsOnboardingContract` 与
-      `TestDeepen11PlatformReleaseContract` 同时 PASS。
-- [x] 发布门禁：`gofmt`/`bash -n` 干净，`go build`/`vet`/`go test -count=1
-      ./...` 全绿，契约套件与 `make verify-version` 复跑。
-- [x] 版本仍为 `0.4.0`；W7/A9/A10 与目标机状态不变。
-- [x] 只推 `tc-next-bench`，不直接修改 `main`。
+- [x] 新增 [`docs/acceptance/platform-coverage-ledger.md`](acceptance/platform-coverage-ledger.md)：
+      19 个 canonical、23 个场景、17 个 W-I/A-I 安装行逐行给出命令、断言、
+      证据、状态与解除条件。
+- [x] `platform-install-smoke.md` 增加 0.4.0 本轮证据（§3.5/§4.5），保留
+      0.3.0 历史（§3.2/§4.2）；总览与升级/回滚改为 0.3.0 ↔ 0.4.0。
+- [x] `platform-closure.md` 把 D5 映射到 W-I/A-I 具体行；矩阵、平台冒烟、
+      平台验收、known-issues 与验收索引更新到 `d3abb86`。
+- [x] Windows `PASS_WITH_BLOCKED`（W7 BLOCKED、Wine SKIP）；Android
+      `PASS_WITH_BLOCKED`（A8 模拟器 8 阶段 PASS，`traffic_packets=1998`、
+      `reconnect_traffic_packets=3992`）。
+- [x] 新增 [`docs/acceptance/tc-next-platform.md`](acceptance/tc-next-platform.md)
+      与 `TestTCNextPlatformCoverageContract`，同步 CHANGELOG 与契约索引。
+- [x] 版本仍为 `0.4.0`；W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`。
+- [x] 只推 `tc-next-platform`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

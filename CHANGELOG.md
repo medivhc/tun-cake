@@ -8,18 +8,23 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
-- **TC benchmark rerun (throughput / RTT / AQM)**: re-ran the release
-  acceptance set (`shape`/`rtt`/`ecn` from `scripts/e2e-tun.sh`) five times
-  each on `main` `d3abb86` and took the median. `shape` stays at 1,004,065
-  B/s (+0.4%, 0 drops / 0 ingress, backlog 1,485,600 B); `rtt` keeps tin1 at
-  a 36 ms target and a 131→72 ms interval; `ecn` marks 124 packets with 0
-  drops. All `docs/benchmarks.md` §15/§17.1 gates pass and
-  `TestPerfRegressionBudget` stays within budget with 0 allocs/op, so no
-  runtime change was needed. The numbers and method are recorded in
-  `docs/benchmarks.md` §25. This branch also restores the P68 onboarding
-  entries that the deepen-11 merge resolution dropped from
-  CHANGELOG/RELEASE/ROADMAP and the contract index, renumbering deepen-11 to
-  3.24/1.34 so both record-contract tests pass. Version stays `0.4.0`.
+- **Windows/Android coverage ledger (issue #10/#11)**: added
+  `docs/acceptance/platform-coverage-ledger.md` mapping the 19 canonical
+  smoke rows, 23 issue #10/#11 scenario rows and 17 W-I/A-I install rows to
+  their command, expected assertion, evidence location, current status and
+  unblock condition. `docs/platform-install-smoke.md` now carries 0.4.0
+  build-host evidence (§3.5/§4.5) while keeping the 0.3.0 history (§3.2/§4.2);
+  `docs/platform-closure.md` maps D5 to the concrete install rows. Refreshed
+  the matrix, `platform-smoke.md`, `platform-acceptance.md`, known-issues and
+  the acceptance index to `origin/main` `d3abb86`, and updated artifact
+  snapshots (Windows zip 4,215,490 B; AAR 4,393,777 B; APK 12,576,385 B,
+  `versionCode=7`). Reran `scripts/acceptance-windows.sh`
+  (`PASS_WITH_BLOCKED`) and `scripts/acceptance-android.sh --emulator`
+  (`PASS_WITH_BLOCKED`, 8-stage path, `traffic_packets=1998`,
+  `reconnect_traffic_packets=3992`). No runtime, config, CLI-default, metric
+  or version change; W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`. See
+  `docs/acceptance/tc-next-platform.md`;
+  `TestTCNextPlatformCoverageContract` pins the ledger.
 - **P68 new-user docs walkthrough**: walked the documented onboarding path
   (README → quickstart → install → CLI) on `origin/main` `cd1cf6e` and fixed
   the drift between the docs and the 0.4.0 code/artifacts.

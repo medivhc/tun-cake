@@ -1,15 +1,18 @@
 # Windows / Android 平台支持闭环
 
-> 日期：2026-12-13 · 分支 `p60-win-android-compat`（P56 建立于
-> `p56-platform-closure`）· 基线 `origin/main` `8c3e1c1`
+> 日期：2026-12-14 · 覆盖复核于 `tc-next-platform`（基线 `origin/main`
+> `d3abb86`；P60 收尾于 `p60-win-android-compat`，P56 建立于
+> `p56-platform-closure`）
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
 > 本页回答两个问题：**issue #10/#11 现在到底完成到什么程度**，以及**还需要
 > 什么证据才能关闭它们**。逐项状态与复跑入口见
-> [`platform-smoke-matrix.md`](platform-smoke-matrix.md)；安装步骤见
-> [`docs/install.md`](install.md)（仓库内相对路径 `install.md`）；安装/升级/
-> 回滚门禁见 [`platform-install-smoke.md`](platform-install-smoke.md)。
+> [`platform-smoke-matrix.md`](platform-smoke-matrix.md)；逐行步骤、断言、
+> 证据字段与解除条件见
+> [`acceptance/platform-coverage-ledger.md`](acceptance/platform-coverage-ledger.md)；
+> 安装步骤见 [`docs/install.md`](install.md)（仓库内相对路径 `install.md`）；
+> 安装/升级/回滚门禁见 [`platform-install-smoke.md`](platform-install-smoke.md)。
 
 ## 1. 范围与判定原则
 
@@ -42,6 +45,15 @@
 > W7/A9/A10 仍未升级，契约快照见
 > [`acceptance/p62-compat-roadmap.md`](acceptance/p62-compat-roadmap.md)。
 
+> `tc-next-platform` 覆盖复核（2026-12-14，基线 `d3abb86`）：新增
+> [`acceptance/platform-coverage-ledger.md`](acceptance/platform-coverage-ledger.md)，
+> 把 19 个 canonical 行、23 个场景行和 W-I/A-I 安装行逐行映射到命令、
+> 断言、证据字段与解除条件。Windows 构建机/打包与 Android x86_64 模拟器
+> 8 阶段在本轮复跑 PASS（`traffic_packets=1998`、
+> `reconnect_traffic_packets=3992`）；W7/A9/A10 仍为
+> `BLOCKED`/`NOT RUN`/`BLOCKED`，目标机项没有升级。记录见
+> [`acceptance/tc-next-platform.md`](acceptance/tc-next-platform.md)。
+
 ## 3. Definition of Done
 
 一个平台只有同时满足以下 8 组条件，才允许把对应 issue 标记为完成。
@@ -52,7 +64,7 @@
 | D2 | 构建与静态检查 | `GOOS=windows` build/vet PASS | `GOOS=android` build/vet PASS |
 | D3 | 测试可执行或可编译 | Windows 测试二进制 + CI `windows-latest` | `go test -exec=true` + 主机 fd/重连测试 |
 | D4 | 发布产物可复现 | zip 布局、PE、版本、SHA-256、无捆绑 DLL | AAR/APK、ABI、`versionName`/`versionCode` |
-| D5 | 从产物安装/启动 | 目标机 W-I1–W-I8 完成 | 目标机 A-I1–A-I9 完成 |
+| D5 | 从产物安装/启动 | W-I1–W-I4 构建机 PASS；W-I5–W-I8 目标机 `BLOCKED`（台账 §4.1） | A-I1–A-I3/A-I5/A-I9 构建机/模拟器 PASS；A-I4/A-I6–A-I8 `BLOCKED`（台账 §4.2） |
 | D6 | 真实数据面 | **W7 必须在 Windows 10/11 + Wintun 上 PASS** | **A10 必须在 arm64 真机上 PASS** |
 | D7 | 生命周期/性能 | 启动/停止/升级/回滚无残留 | 断流/重连/`onRevoke`/Doze 基线（A9） |
 | D8 | 文档与 Evidence | `WINDOWS.txt`、PowerShell 脚本、Evidence 回填 | AAR/APK 说明、`e2e-android.sh`、Evidence 回填 |
@@ -63,7 +75,11 @@
 ## 4. 闭环状态摘要
 
 完整 19 项（W1–W8、A1–A11）见 [`platform-smoke-matrix.md`](platform-smoke-matrix.md)
-§2。与关闭 issue 直接相关的缺口只有三项：
+§2；23 个 issue #10/#11 场景行见同页 §2.1/§2.2；17 项安装/升级/回滚行见
+[`platform-install-smoke.md`](platform-install-smoke.md) §2。三组行的逐行
+命令、断言与证据落点见
+[`acceptance/platform-coverage-ledger.md`](acceptance/platform-coverage-ledger.md)。
+与关闭 issue 直接相关的缺口只有三项：
 
 | ID | 平台 | 当前状态 | 为什么不能关闭 |
 |---|---|---|---|

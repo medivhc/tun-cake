@@ -21,6 +21,8 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - 发布迭代与 README 旅程/CLI 速查（P66）：[p66-release-iter.md](p66-release-iter.md)
 - Wintun 身份边界回归与 CLI 速查核对（P67）：[p67-mainline-iter.md](p67-mainline-iter.md)
 - 平台适配收尾与 TUN 数据面回归（深化-11）：[deepen-11-platform-release.md](deepen-11-platform-release.md)
+- issue #10/#11 覆盖台账（19 canonical + 23 场景 + W-I/A-I）：[platform-coverage-ledger.md](platform-coverage-ledger.md)
+- 平台覆盖复核（tc-next-platform）：[tc-next-platform.md](tc-next-platform.md)
 - 当前已知问题汇总（KI-01…KI-14）：[../known-issues.md](../known-issues.md)
 - Windows 冒烟验收记录（P56）：[../acceptance-windows.md](../acceptance-windows.md)
 - Android 冒烟验收记录（P56）：[../acceptance-android.md](../acceptance-android.md)
@@ -40,8 +42,8 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 |---|---|---|---|---|
 | Linux amd64/arm64 | `go build/vet/test`、Linux CI | GA 0.4.0；真实 TUN 用户验收见 P16 | **PASS（主机）** | [P16 报告](2026-12-12-p16.md)、[PLATFORMS](../PLATFORMS.md) |
 | macOS amd64/arm64 | `darwin/amd64`、`darwin/arm64` 打包 | CLI/tunbench 可启动；`tunio.Open` 仍不支持 | **N/A（仅打包）** | [PLATFORMS](../PLATFORMS.md) |
-| Windows amd64 | `windows/amd64` build/vet/测试编译；CI `windows-latest` | P65/深化-11 复跑 PE32+ zip；Wintun fake-ring / 包边界测试 | **BLOCKED** | [P65 记录](p65-mainline-refresh.md)、[深化-11 记录](deepen-11-platform-release.md)、[接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)；缺 Windows/DLL/管理员 |
-| Android arm64 | `android/arm64` build/vet/测试编译；AAR/APK | P65/深化-11 复跑 host fd/断流/重连、AAR + demo APK 与 x86_64 模拟器 8 阶段 PASS | **BLOCKED（真机）** | [P65 记录](p65-mainline-refresh.md)、[深化-11 记录](deepen-11-platform-release.md)、[接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)、[Android E2E](android-e2e.md)；真机待设备，性能 NOT RUN |
+| Windows amd64 | `windows/amd64` build/vet/测试编译；CI `windows-latest` | P65/深化-11/tc-next 复跑 PE32+ zip；Wintun fake-ring / 包边界测试 | **BLOCKED** | [P65 记录](p65-mainline-refresh.md)、[深化-11 记录](deepen-11-platform-release.md)、[tc-next 记录](tc-next-platform.md)、[覆盖台账](platform-coverage-ledger.md)、[接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)；缺 Windows/DLL/管理员 |
+| Android arm64 | `android/arm64` build/vet/测试编译；AAR/APK | P65/深化-11/tc-next 复跑 host fd/断流/重连、AAR + demo APK 与 x86_64 模拟器 8 阶段 PASS | **BLOCKED（真机）** | [P65 记录](p65-mainline-refresh.md)、[深化-11 记录](deepen-11-platform-release.md)、[tc-next 记录](tc-next-platform.md)、[覆盖台账](platform-coverage-ledger.md)、[接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)、[Android E2E](android-e2e.md)；真机待设备，性能 NOT RUN |
 
 ## 场景
 
