@@ -3,6 +3,7 @@
 > Current release: **0.2.1** (P32 patch drill: P29 Android/Windows acceptance,
 > P30 benchmark re-baseline and P31 tracekit v0.3.0; packaging unchanged from
 > 0.2.0).
+> Release notes and upgrade steps: [release-notes/0.2.1.md](release-notes/0.2.1.md).
 > Feature list and known limitations: [../CHANGELOG.md](../CHANGELOG.md).
 > 24-hour soak plan, leak triage and the release checklist:
 > [SOAK.md](SOAK.md).
@@ -28,7 +29,7 @@ and Android AAR again.
   time:
 
   ```bash
-  go build -trimpath -ldflags "-X main.version=1.3.1" ./cmd/tun-cake
+  go build -trimpath -ldflags "-X main.version=0.2.2" ./cmd/tun-cake
   ```
 
 - `tun-cake -version` and the control-plane `status` report the injected value.
@@ -42,7 +43,7 @@ which builds static, reproducible Linux, macOS, Windows and Android artifacts:
 
 ```bash
 make dist                                    # linux + darwin + windows + android (auto)
-make dist VERSION=1.3.1                      # explicit version
+make dist VERSION=0.2.2                      # explicit version
 make dist TARGETS="linux/amd64"              # one binary target
 make dist ANDROID=1                          # require the AAR (fail if no SDK)
 make dist ANDROID=0                          # skip the AAR
@@ -346,6 +347,33 @@ layout. Wine is not installed, so native execution remains covered by the
 host. The committed tree also passed `scripts/release-checklist.sh --strict`
 with a clean worktree: version consistency, shell syntax, `gofmt`, build, vet,
 24 test packages and the complete artifact set all passed.
+
+### 3.10 P33 post-release documentation sync (2026-12-13)
+
+P33 audits the 0.2.1 cut from the outside and adds the user-facing release
+notes that the P32 drill did not ship:
+
+- Version references were re-checked across `cmd/tun-cake/main.go`,
+  `mobile/tuncake`, `android/app/build.gradle.kts`, `README.md`,
+  `CHANGELOG.md`, `docs/RELEASE.md`, `docs/manual/README.md`,
+  `docs/PLATFORMS.md` and the contract test. All agree on **0.2.1**; the
+  remaining `1.3.0` strings in `docs/acceptance/p29-win-smoke.md` are dated
+  evidence captured on the pre-P32 tree, not current version claims (the file
+  now says so explicitly).
+- Stale `1.3.1` examples in `docs/RELEASE.md`, `Makefile` and
+  `scripts/release.sh` were moved to `0.2.2` so the override examples do not
+  look like the current release.
+- [release-notes/0.2.1.md](release-notes/0.2.1.md) records highlights,
+  artifact names/sizes, upgrade and rollback steps, compatibility and the
+  known limitations, and [release-notes/README.md](release-notes/README.md)
+  indexes releases. README, this page and the manual link to them.
+- `tests/contract/release_notes_contract_test.go` pins the release-notes file,
+  its version and the README/RELEASE/manual links to the `main.go` version, so
+  a future bump fails instead of silently leaving stale notes.
+
+There are no code, configuration or artifact changes in this pass; the gate is
+`gofmt`, `go build`, `go vet`, `go test -count=1 ./...` and the version
+consistency check.
 
 ## 4. Problems found during clean-room testing (and fixes)
 

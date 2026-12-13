@@ -1,0 +1,13 @@
+# Release notes
+
+Human-readable notes for each tagged tun-cake release. The authoritative
+change list is [CHANGELOG.md](../../CHANGELOG.md); packaging and clean-room
+verification records are in [docs/RELEASE.md](../RELEASE.md).
+
+| Version | Date | Type | Notes | Verification |
+|---|---|---|---|---|
+| [0.2.1](0.2.1.md) | 2026-12-13 | patch | Android reconnect, Windows smoke, P30 baseline, tracekit v0.3.0 | [RELEASE.md §3.9](../RELEASE.md#39-p32-021-patch-release-drill-2026-12-13) |
+
+Add a new row and file when a version is cut. Keep the version string in the
+file name and body identical to `cmd/tun-cake/main.go`; the release checklist
+and `tests/contract` reject drift.

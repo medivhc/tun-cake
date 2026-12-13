@@ -99,13 +99,18 @@ CHECKLIST_OUT=dist/p29-win-smoke-checklist.md scripts/release-checklist.sh
 | `go build ./...`（windows/amd64） | PASS | 见 §5 报告 |
 | `go vet ./...`（windows/amd64） | PASS | 见 §5 报告 |
 | 测试二进制编译 | PASS | 23 个 `windows/amd64` 测试二进制 |
-| `tun-cake.exe` PE 头 | PASS | PE32+ amd64，版本 1.3.0 已嵌入 |
+| `tun-cake.exe` PE 头 | PASS | PE32+ amd64，版本 1.3.0（P32 版本对齐前的证据快照）已嵌入 |
 | Wine 执行 | SKIP | 本机未安装 Wine |
 | Windows release zip | PASS | 布局、PE、`SHA256SUMS`、manifest、`WINDOWS.txt` |
 | 全量 `make dist ANDROID=0` | PASS | Linux×2、macOS×2、Windows×1 + `SHA256SUMS`/manifest |
 | 发布 checklist | PASS | `dist/p29-win-smoke-checklist.md`（24 包测试、11 个 shell 语法） |
 | Windows 原生 `smoke-windows.ps1` | 未在本机执行 | 由 `windows-latest` CI 运行 |
 | 真实 Wintun 包转发 | BLOCKED | 无 Windows 主机/DLL/管理员权限 |
+
+> 版本说明：本页的 `1.3.0` 是 P29 分支在 P32 版本对齐前（`main` 仍为
+> `1.3.0`）的真实输出，作为历史证据保留。P32 起同一脚本会以 `0.2.1`
+> 构建并校验；当前发布版本以 `cmd/tun-cake/main.go` 和
+> [../RELEASE.md](../RELEASE.md) 为准。
 
 ## 5. 构建机冒烟报告
 

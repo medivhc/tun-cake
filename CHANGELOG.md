@@ -6,6 +6,17 @@ All notable changes to tun-cake are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **P33 post-release documentation sync**: add
+  `docs/release-notes/0.2.1.md` plus an index, link the notes from README,
+  RELEASE and the user manual, and record the 0.2.1 upgrade/rollback steps in
+  `docs/ops.md §3.1.1`. Version references were re-audited (the `1.3.0`
+  strings in `docs/acceptance/p29-win-smoke.md` are historical evidence and
+  are now labelled as such); the stale `1.3.1` override examples moved to
+  `0.2.2`. `tests/contract/release_notes_contract_test.go` pins the notes
+  file and links to the `main.go` version.
+
 ## [0.2.1] - 2026-12-13
 
 Patch release for the P29-P31 platform and release iteration. It adds Android

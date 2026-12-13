@@ -234,6 +234,22 @@ backlog 阈值按站点速率算更稳妥：
 4. **选择窗口**：当前单实例重启会短暂中断该方向的数据面；多实例逐台滚动，
    每台观察至少 10 分钟或一个业务高峰。
 
+### 3.1.1 0.2.1 补丁升级要点
+
+0.2.1 是 0.2.0 的补丁版，配置键、CLI 参数、控制 socket、指标名和 tracekit
+NDJSON schema（`v:1`）均未变化，按上面的流程直接替换二进制或 AAR 即可：
+
+- Linux：确认 `tun-cake -version` 与 `tun_cake_build_info{version="0.2.1"}`
+  一致；本轮改动集中在 Android 重连、Windows 冒烟、基准复测和 vendored
+  tracekit，不涉及数据面行为开关。
+- Android：使用 `tun-cake-0.2.1-android-arm64.aar` 重新构建，`versionCode`
+  为 4；`disconnect()`/`rebuild(fd)` 已可用于断流恢复，升级后建议在灰度设备
+  上跑一次 `scripts/e2e-android.sh`。
+- Windows：仍需匹配架构的 `wintun.dll` 和提权；升级后先跑
+  `scripts/smoke-windows.ps1`，真实转发再用 `scripts/e2e-windows.ps1` 验证。
+- 回滚：恢复 0.2.0 的二进制/AAR 并重启即可，两版配置可互换。完整步骤见
+  [release-notes/0.2.1.md](release-notes/0.2.1.md) 和本文 §4。
+
 ### 3.2 二进制升级
 
 ```bash

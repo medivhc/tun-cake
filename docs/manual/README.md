@@ -21,7 +21,9 @@
 | [parameters.md](parameters.md) | CLI 参数与 `config.Config` 字段总表、单位与默认值 | 开发、调参 |
 
 发布打包、版本注入与 0.2.1 一键发布门禁见
-[../RELEASE.md](../RELEASE.md)。值班分诊、关键指标速查与升级/回滚流程见
+[../RELEASE.md](../RELEASE.md)；0.2.1 的发布说明与升级步骤见
+[../release-notes/0.2.1.md](../release-notes/0.2.1.md)。值班分诊、关键指标
+速查与升级/回滚流程见
 [../ops.md](../ops.md)。
 
 ## 当前实现状态（重要）

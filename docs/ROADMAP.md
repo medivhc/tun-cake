@@ -1,6 +1,6 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p32-release-iter`（0.2.x 补丁发布演练）
+> 更新：2026-12-13 · 当前迭代 `p33-post-release-docs`（0.2.1 发布后文档同步）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -23,6 +23,7 @@
 | P29 Android / Windows | 断流/重连 E2E、Windows 构建/打包冒烟、Windows zip 契约 | 完成（真机待目标环境） |
 | P30 性能基准 | `docs/benchmarks.md` §22：Go/CLI/真实 TUN 复测，同机 A/B 与 W-12 策略取舍 | 完成 |
 | P31 tracekit | 同步 vendored tracekit v0.3.0，更新版本校验、文档与契约 | 完成 |
+| P33 发布后文档 | 0.2.1 版本引用核对、release notes 与升级说明、release-notes 契约测试 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -65,6 +66,22 @@ P16 在 `p16-product-deepening` 完成用户视角验收；实测数字见
   内容和 `wintun.dll` 排除检查。
 - [x] `go build ./...`、`go vet ./...`、`go test ./... -count=1` 全绿。
 - [x] 只推 `p32-release-iter`，不直接修改 `main`。
+
+## 1.3 当前迭代：P33 发布后文档同步
+
+0.2.1 已由 P32 合入 `main`；本轮只做发布后的版本引用核对、release notes
+与升级说明，不改数据面、配置或发布产物。
+
+- [x] 核对 `main.go`/mobile/Android/CHANGELOG/README/RELEASE/manual/PLATFORMS
+      的版本引用，全部为 `0.2.1`；把 RELEASE/Makefile/release.sh 里遗留的
+      `1.3.1` 示例改为 `0.2.2`。
+- [x] 新增 `docs/release-notes/0.2.1.md`（亮点、产物、升级/回滚、已知限制）
+      与 `docs/release-notes/README.md` 索引；README、RELEASE 和用户手册链接到它。
+- [x] `docs/ops.md` 增加 §3.1.1 0.2.1 补丁升级要点；`docs/RELEASE.md`
+      §3.10 记录本轮核对结果。
+- [x] `tests/contract/release_notes_contract_test.go` 固定 release notes
+      版本与链接，防止后续版本号漂移。
+- [x] 只推 `p33-post-release-docs`，不直接修改 `main`。
 
 ## 2. 当前迭代：P17 RTT 自适应 + ACK 过滤
 

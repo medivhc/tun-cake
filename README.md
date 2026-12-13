@@ -294,11 +294,12 @@ Reports are written to `dist/release-checklist-report.md` and
 
 ## Release
 
-The current release is **0.2.1**; see [CHANGELOG.md](CHANGELOG.md) for the
-feature list and known limitations, and
-[docs/RELEASE.md](docs/RELEASE.md) for the packaging and clean-room
-verification record. Build reproducible Linux, macOS, Windows and Android
-artifacts with one command:
+The current release is **0.2.1**; see
+[docs/release-notes/0.2.1.md](docs/release-notes/0.2.1.md) for the release
+notes and upgrade steps, [CHANGELOG.md](CHANGELOG.md) for the feature list and
+known limitations, and [docs/RELEASE.md](docs/RELEASE.md) for the packaging
+and clean-room verification record. Build reproducible Linux, macOS, Windows
+and Android artifacts with one command:
 
 ```bash
 make dist
