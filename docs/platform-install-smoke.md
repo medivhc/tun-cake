@@ -179,6 +179,24 @@ win-smoke: BLOCKED real-wintun     needs Windows 10/11 + administrator + matchin
 zip 内含 `docs/`，后续文档改动会改变重新打包后的大小与 SHA-256；以
 `dist/windows-smoke/release-manifest.txt` 为准。
 
+### 3.6 0.4.0 P70 复跑证据
+
+`p70-platform-closure` 在 `origin/main` `d09da8e` 上复跑
+`scripts/acceptance-windows.sh`，结果仍为 `PASS_WITH_BLOCKED`（W0–W6/W8
+PASS、W7 `BLOCKED`、Wine `SKIP`，23 个 `windows/amd64` 测试二进制）：
+
+| 字段 | 值 |
+|---|---|
+| 文件 | `dist/windows-smoke/tun-cake-0.4.0-windows-amd64.zip` |
+| 大小 | 4,225,500 B |
+| SHA-256 | `f65b28d082282180c9cfee292030d142fa39a48609bd20d1f19770fc80368cfd` |
+| manifest | `version=0.4.0`、`commit=d09da8e7140d`、`go=go1.23.1` |
+| 目标机项 | W-I5–W-I8 仍为 `BLOCKED`；需要 Windows 10/11 + `wintun.dll` + 管理员 |
+
+GitHub issue #10 已关闭（`completed`，2026-12-12），但本节不把 W-I5–W-I8 或
+W7 写成 PASS；完整记录见
+[`acceptance/p70-platform-closure.md`](acceptance/p70-platform-closure.md)。
+
 ## 4. Android 安装冒烟（issue #11）
 
 ### 4.1 检查清单
@@ -313,6 +331,43 @@ e2e-android: PASS model=Google ATD built for x86_64 android=15 sdk=35
 该 PASS 覆盖“能装上并启动”，包括通用 APK 的 x86_64 安装、app-op 授权、
 VpnService fd、断流/重连/重建与停止；**不**覆盖人工授权弹窗、arm64 真机
 升级/回滚（A-I6/A-I7）和 Doze 行为。A-I4、A-I6–A-I8 仍为 `BLOCKED`。
+
+### 4.6 0.4.0 P70 复跑证据
+
+`p70-platform-closure` 在 `origin/main` `d09da8e` 上复跑
+`scripts/acceptance-android.sh --emulator`，结果 `PASS_WITH_BLOCKED`：
+
+```text
+platform-smoke: PASS android-cross-build   ok
+platform-smoke: PASS android-cross-vet     ok
+platform-smoke: PASS android-test-compile  ok
+platform-smoke: PASS android-aar           4393441 bytes; 7 entries
+platform-smoke: PASS android-emulator      8 阶段 PASS
+platform-smoke: BLOCKED android-real-device no ANDROID_SERIAL/--android-serial
+```
+
+| 产物 | 大小 | SHA-256 | 关键字段 |
+|---|---|---|---|
+| `android/app/libs/tuncake.aar` | 4,393,360 B（脚本同轮测得 4,393,441 B，差异来自 gomobile zip 时间戳） | `58f5e3d5cb4064e62317a52c50590c74664a411b82b11ddc7988b882278c742f` | 7 条目；`classes.jar` + `arm64-v8a`/`x86_64` `libgojni.so` |
+| `android/app/build/outputs/apk/debug/app-debug.apk` | 8,623,457 B | `caca90a371575e3d8e9a9a28a3a6f65ab1c65467660f5f6445b514b8b424b405` | `versionName=0.4.0`、`versionCode=7`、`arm64-v8a`+`x86_64` |
+
+模拟器关键路径（Google ATD x86_64 / Android 15 / SDK 35，`ci35` AVD）：
+
+```text
+PASS start: started engine around fd=110
+PASS tunnel: tunnel ready ... running=true mtu=1500
+PASS traffic: ... packets=1998 ... forwarded=true
+PASS disconnect: disconnected engine running=true
+PASS reconnect: reconnected engine around fd=110
+PASS reconnect traffic: ... packets=1998 ... forwarded=true
+PASS rebuild: rebuilt engine around fd=119
+PASS stop: stopped engine running=false
+e2e-android: PASS model=Google ATD built for x86_64 android=15 sdk=35 traffic_packets=1998 reconnect_traffic_packets=1998
+```
+
+GitHub issue #11 已关闭（`completed`，2026-12-12），但 A-I4、A-I6–A-I8、
+A9 与 A10 仍为 `BLOCKED`/`NOT RUN`；本节只刷新 x86_64 模拟器证据。完整记录
+见 [`acceptance/p70-platform-closure.md`](acceptance/p70-platform-closure.md)。
 
 ## 5. 安装冒烟与发布门禁
 

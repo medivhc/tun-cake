@@ -1,8 +1,8 @@
-# 平台验收报告（P45 / P55 / P56 / P65 / 深化-11 · Windows / Android）
+# 平台验收报告（P45 / P55 / P56 / P65 / 深化-11 / P70 · Windows / Android）
 
-> 日期：2026-12-14 · 覆盖复核于 `tc-next-platform`（基线 `d3abb86`；深化-11
-> 复跑于 `cd1cf6e`；P65 复跑于 `6b02bff`；P56 收敛于
-> `p56-platform-closure`；P55 复核于
+> 日期：2026-12-14 · P70 收尾于 `p70-platform-closure`（基线 `d09da8e`）；
+> 覆盖复核于 `tc-next-platform`（基线 `d3abb86`；深化-11 复跑于 `cd1cf6e`；
+> P65 复跑于 `6b02bff`；P56 收敛于 `p56-platform-closure`；P55 复核于
 > `p55-release-prep`；P45 报告于 `p45-platform-acceptance`）· 历史基线
 > `59fa63c`（0.3.0）；P45 基线 `ccf7fcf`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
@@ -48,6 +48,15 @@ AAR/APK 双 ABI 重建（AAR 4,393,777 B、APK 12,576,385 B、`versionCode=7`）
 逐行台账；W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`。记录见
 [`acceptance/tc-next-platform.md`](acceptance/tc-next-platform.md)。
 
+P70 在 P69 合入后的 `d09da8e` 上复跑平台与数据面门禁：Windows 构建机/打包仍为
+`PASS_WITH_BLOCKED`（W7 BLOCKED、Wine SKIP，zip 4,225,500 B）；Android
+x86_64 模拟器 8 阶段再次 PASS（`traffic_packets=1998`、
+`reconnect_traffic_packets=1998`），AAR 4,393,360 B / APK 8,623,457 B；
+真实 TUN `shape`/`rtt`/`ecn`/`buffer` 与 600 s quick soak 通过。GitHub
+issue #10/#11 已于 2026-12-12 关闭（`completed`），但 A9/A10 与 W7 的
+目标机状态没有变化。记录见
+[`acceptance/p70-platform-closure.md`](acceptance/p70-platform-closure.md)。
+
 P55 复核 issue #10/#11 的当前状态，并把可执行入口收敛到
 `scripts/smoke-platforms.sh`：Windows 构建机检查（W1–W6/W8）、Android
 `arm64` build/vet/test 编译与 AAR 检查可一条命令复跑，报告写入
@@ -81,7 +90,7 @@ A9、A10 仍为 `BLOCKED` / `NOT RUN` / `BLOCKED`；构建机与模拟器 PASS �
 | A5 | Android | AAR 产物（gomobile，arm64 + amd64） | PASS（打包） | 见 §4.1：发布用 arm64 AAR 与模拟器用双 ABI AAR 均重建成功 |
 | A6 | Android | demo APK 构建（通用 ABI） | PASS（打包） | 见 §4.1：`versionName=0.4.0`、`versionCode=7`、`arm64-v8a` + `x86_64` |
 | A7 | Android | 契约测试（平台矩阵 / OpenFD / E2E 资产） | PASS（主机） | `go test ./tests/contract` 全部通过 |
-| A8 | Android | x86_64 模拟器 VpnService 关键路径 | PASS（模拟器） | `tc-next-platform` 在 `d3abb86` 上重跑 `ci35`：8 阶段 PASS，`traffic_packets=1998`、`reconnect_traffic_packets=3992`；P65 为 `3196` / `1998`；见 §4.2 |
+| A8 | Android | x86_64 模拟器 VpnService 关键路径 | PASS（模拟器） | P70 在 `d09da8e` 上重跑 `ci35`：8 阶段 PASS，`traffic_packets=1998`、`reconnect_traffic_packets=1998`；`tc-next-platform` 为 1998/3992，P65 为 3196/1998；见 §4.2 |
 | A9 | Android | 单核 pps / Doze 省电基线 | NOT RUN | 需要 arm64 真机、`taskset` / Perfetto 与 Doze 场景；口径见 `PLATFORMS.md` §6 |
 | A10 | Android | arm64 真机授权与隧道转发 | BLOCKED | 需要 arm64 设备或 arm64 AVD；`adb devices` 当前没有可用设备 |
 | A11 | Android | Android 文档与真机脚本 | PASS | `docs/PLATFORMS.md` §2–8、`acceptance/android-e2e.md`、`scripts/e2e-android.sh`、`scripts/e2e-android-emulator.sh` |

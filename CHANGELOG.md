@@ -8,6 +8,20 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P70 platform closure + TUN data-plane regression (issue #10/#11)**: re-ran
+  the Windows build-host/package smoke on `origin/main` `d09da8e`
+  (`PASS_WITH_BLOCKED`: W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 23 test
+  binaries, zip 4,225,500 B) and the Android x86_64 emulator path
+  (`PASS_WITH_BLOCKED`: A1/A2/A5 PASS, A8 8-stage PASS with
+  `traffic_packets=1998` / `reconnect_traffic_packets=1998`, A10 `BLOCKED`;
+  AAR 4,393,360 B, APK 8,623,457 B, `versionCode=7`). Real TUN
+  `shape`/`rtt`/`ecn`/`buffer` passes (`shape` 1,003,390 B/s, +0.3%, 0 drops;
+  `ecn` 124 marks / 0 drops) and the 600 s quick soak passes (RSS growth
+  44,548 KiB inside the 65,536 KiB budget, 0 fd growth). GitHub issues
+  #10/#11 were already closed as `completed` on 2026-12-12, but W7/A9/A10
+  stay `BLOCKED`/`NOT RUN`/`BLOCKED`; version stays `0.4.0`. See
+  `docs/acceptance/p70-platform-closure.md`; `TestP70PlatformClosureContract`
+  pins it.
 - **P69 benchmark iteration**: re-ran the data-plane benchmark on `main`
   `371def4` with five repeats per scenario (mean) and refreshed the v0.5
   known-issues index. Real TUN (UDP 1200 B, 6 s, 8 P-core `taskset` +

@@ -950,6 +950,30 @@ Windows Wintun identity paths. No runtime code changed:
 - Record: `docs/acceptance/p69-bench-iter.md`, pinned by
   `TestP69BenchIterContract`.
 
+### 3.27 P70 platform closure (2026-12-14)
+
+P70 is the platform-closure pass on `main` `d09da8e` (P69 merged). It only
+refreshes acceptance evidence and docs; runtime code, CLI defaults, metrics
+and the version stay unchanged.
+
+- GitHub issues #10/#11 are already `closed`/`completed` (2026-12-12). The
+  repository keeps the evidence distinction: W7 `BLOCKED`, A9 `NOT RUN`,
+  A10 `BLOCKED`; a GitHub close is not a target-device PASS.
+- Windows build host: `scripts/acceptance-windows.sh` is
+  `PASS_WITH_BLOCKED` (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 23 test
+  binaries, zip 4,225,500 B,
+  SHA-256 `f65b28d082282180c9cfee292030d142fa39a48609bd20d1f19770fc80368cfd`).
+- Android: `scripts/acceptance-android.sh --emulator` is
+  `PASS_WITH_BLOCKED` (A1/A2/A5 PASS, A8 8-stage PASS with
+  `traffic_packets=1998` / `reconnect_traffic_packets=1998`, A10 `BLOCKED`;
+  AAR 4,393,360 B, APK 8,623,457 B, `versionCode=7`).
+- TUN: `scripts/e2e-tun.sh acceptance` passes `shape` at 1,003,390 B/s
+  (+0.3%), identical `rtt` (tin1 36 ms; 131→72 ms), `ecn` 124 marks / 0
+  drops and the `-limit 100` buffer scenario. The 600 s quick soak passes
+  (RSS growth 44,548 KiB inside the 65,536 KiB budget, 0 fd growth).
+- Record: `docs/acceptance/p70-platform-closure.md`, pinned by
+  `TestP70PlatformClosureContract`.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to
