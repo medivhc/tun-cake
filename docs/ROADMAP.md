@@ -1,6 +1,6 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p53-android-regression`（Android 预检/E2E 回归汇总）
+> 更新：2026-12-13 · 当前迭代 `p54-bench-iter`（P45–P53 后性能基准复测）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -38,7 +38,8 @@
 | P45 平台契约/验收 | Android 关键路径契约矩阵、平台验收报告、release 可复现与 emulator boot 超时 | 完成（已合入） |
 | P46 Android 模拟器前置检查 | 启动前校验 APK `x86_64` slice 与 AVD 可用磁盘下限、失败即退出与契约测试 | 完成（已合入） |
 | P47 Android 模拟器实跑 | 小磁盘构建机用 1 GiB data image 实际启动 AVD 并跑通 8 阶段关键路径 | 完成（本分支） |
-| P53 Android 回归汇总 | 复核 P46/P47 预检与模拟器 E2E 证据，补 `--serial` 复用与 `--data-image` 磁盘守卫两条边界用例 | 完成（本分支） |
+| P53 Android 回归汇总 | 复核 P46/P47 预检与模拟器 E2E 证据，补 `--serial` 复用与 `--data-image` 磁盘守卫两条边界用例 | 完成（已合入） |
+| P54 性能基准复测 | `main` `d2216df` 上复跑 Go/CLI/RTT/ACK/真实 TUN，对比 §22 并确认无回退 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -360,6 +361,23 @@ P46/P47 已合入 `main`。本轮只做回归汇总、补边界用例和验收�
       并更新验收索引、`docs/acceptance/android-e2e.md`、`docs/android-e2e.md`。
 - [x] `gofmt`、`bash -n`、`go build/vet/test`、Android arm64 交叉编译全绿。
 - [x] 只推 `p53-android-regression`，不直接修改 `main`。
+
+## 1.18 当前迭代：P54 性能基准复测
+
+P45–P53 以 Android、打包和文档为主。本轮在 `main` `d2216df` 上按 §22 的
+同一口径复跑基准，确认数据面没有回退，并把结果写入
+[`docs/benchmarks.md`](benchmarks.md) §23：
+
+- [x] Go 单包/连接梯度：8 个核心点 -6.6%～+1.6%，12 个连接点 -9.6%～+1.3%，
+      全部 0 B/op、0 allocs/op。
+- [x] CLI 吞吐/AQM：交付/丢弃/ECN/`virtual_pps` 与 §22.3 逐位一致；墙钟
+      pps 波动 -9.8%～+12.5% 且区间重叠。
+- [x] RTT 自适应与 ACK filter：交付、丢弃、p99 和最终 target/interval 与
+      §22.4 逐值相同。
+- [x] 真实 TUN：9 个场景交付差 <0.1%，不限速 1984.10 Mbit/s，backlog/RSS
+      同一量级；`TestPerfRegressionBudget` 通过且预算未调整。
+- [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿。
+- [x] 只推 `p54-bench-iter`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

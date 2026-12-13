@@ -43,6 +43,14 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P54 performance baseline refresh**: `docs/benchmarks.md` §23 re-runs the
+  Go packet-path matrix, the CLI throughput/RTT/AQM scenarios and the real-TUN
+  benchmark on `main` `d2216df` (after P45–P53). The deterministic CLI columns
+  (delivery/drop/ECN/`virtual_pps`), RTT adaptive targets and ACK-filter
+  accounting are bit-identical to §22; the 8 core Go points land at -6.6% to
+  +1.6%, all hot paths stay 0 B/op / 0 allocs/op, real-TUN delivery differs by
+  <0.1% and unshaped throughput is 1984.10 Mbit/s. No engine/queue/shaper code
+  changed in this window, so this is a no-regression baseline confirmation.
 - **P47 desktop packaging (Windows/macOS)**: `scripts/build-desktop.sh` wraps
   the reproducible `scripts/release.sh` staging path for the desktop targets
   only (`windows/amd64`, `darwin/amd64`, `darwin/arm64`) and verifies the
