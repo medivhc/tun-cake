@@ -1,6 +1,6 @@
 # 平台支持（PLATFORMS）
 
-> 更新：2026-12-13 · W-32 发布工程（macOS 打包 + `make dist`）
+> 更新：2026-12-13 · W-32 发布工程（macOS 打包 + `make dist`）；P47 桌面端打包清单
 
 ## 1. 支持矩阵
 
@@ -23,6 +23,21 @@ macOS 目前**只提供发布产物**：`make dist` 交叉编译 `darwin/amd64` 
 `tunio.Open` 仍返回 `ErrUnsupported`（尚无 utun 后端），因此不能承载流量。
 打包路径用于验证发布脚本和 CLI/tunbench 的跨平台构建；数据面支持需要后续
 utun 迭代。
+
+桌面端可以单独打包并生成产物清单：
+
+```bash
+make desktop
+scripts/build-desktop.sh --os windows
+scripts/build-desktop.sh --os macos
+scripts/build-desktop.sh --check
+```
+
+产物在 `dist/desktop/`，除 Windows zip 与 macOS `amd64`/`arm64` tar.gz 外，
+还会写 `desktop-manifest.txt` / `desktop-manifest.json`，记录每个归档的
+OS/架构、大小、SHA-256、可执行文件、PE/Mach-O 校验结果和说明。打包通过
+仍不代表真实 Wintun 或 macOS 数据面通过；详见
+[`desktop-packaging.md`](desktop-packaging.md)。
 
 ## 2. 数据路径
 

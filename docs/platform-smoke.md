@@ -463,4 +463,5 @@ scripts/e2e-android-emulator.sh --timeout 120 --traffic-timeout 60
 - Windows 构建/打包冒烟（P29）：[`docs/acceptance/p29-win-smoke.md`](acceptance/p29-win-smoke.md)
 - Windows/Wintun 关键路径（P29）：[`docs/acceptance/p29-windows-e2e.md`](acceptance/p29-windows-e2e.md)
 - 安装/升级/回滚冒烟：[`docs/platform-install-smoke.md`](platform-install-smoke.md)
+- Windows/macOS 桌面端打包与产物清单：[`docs/desktop-packaging.md`](desktop-packaging.md)
 - 发布门禁与产物：[`docs/RELEASE.md`](RELEASE.md)
