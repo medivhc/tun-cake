@@ -230,19 +230,34 @@ class MainActivity : Activity() {
                 "traffic probe start sent=$PACKET_COUNT target=$DEMO_TARGET:$DEMO_PORT " +
                     "before_packets=${before.first} before_bytes=${before.second}",
             )
+            var sendErrors = 0
+            var firstSendError = ""
             try {
                 DatagramSocket().use { socket ->
                     val target = InetAddress.getByName(DEMO_TARGET)
                     val payload = ByteArray(1000) { (it % 251).toByte() }
                     repeat(PACKET_COUNT) { i ->
-                        socket.send(DatagramPacket(payload, payload.size, target, DEMO_PORT))
+                        try {
+                            socket.send(DatagramPacket(payload, payload.size, target, DEMO_PORT))
+                        } catch (e: Exception) {
+                            // A lost VpnService fd removes the 10.8.0.0/24 route,
+                            // so the negative stream-loss probe can fail with
+                            // ENETUNREACH. That is still valid evidence: keep
+                            // running and report the counter outcome instead of
+                            // ending the probe without a "complete" line.
+                            if (sendErrors == 0) {
+                                firstSendError = e.message ?: e.javaClass.simpleName
+                            }
+                            sendErrors++
+                        }
                         if (i % 500 == 0) {
                             Thread.sleep(10)
                         }
                     }
                 }
                 val elapsedMs = (System.nanoTime() - started) / 1_000_000
-                val pps = if (elapsedMs > 0) PACKET_COUNT * 1000L / elapsedMs else 0
+                val sent = PACKET_COUNT - sendErrors
+                val pps = if (elapsedMs > 0) sent * 1000L / elapsedMs else 0
 
                 // The engine publishes a snapshot every stats_interval (1s in
                 // the demo config). Poll until the global packet counter moves
@@ -260,13 +275,17 @@ class MainActivity : Activity() {
                 val forwarded = after.first > before.first
                 Log.i(
                     TAG,
-                    "traffic probe complete sent=$PACKET_COUNT before_packets=${before.first} " +
-                        "packets=${after.first} bytes=${after.second} forwarded=$forwarded",
+                    "traffic probe complete sent=$PACKET_COUNT send_errors=$sendErrors " +
+                        "before_packets=${before.first} packets=${after.first} " +
+                        "bytes=${after.second} forwarded=$forwarded",
                 )
+                if (sendErrors > 0) {
+                    Log.w(TAG, "traffic probe send errors=$sendErrors first=$firstSendError")
+                }
                 appendLog(
-                    "sent $PACKET_COUNT UDP datagrams to $DEMO_TARGET:$DEMO_PORT " +
+                    "sent $sent/$PACKET_COUNT UDP datagrams to $DEMO_TARGET:$DEMO_PORT " +
                         "(${elapsedMs} ms, ~$pps pps; forwarded=$forwarded, " +
-                        "packets=${after.first})",
+                        "packets=${after.first}, send_errors=$sendErrors)",
                 )
             } catch (e: Exception) {
                 Log.e(TAG, "traffic probe failed", e)

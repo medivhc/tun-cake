@@ -1,6 +1,6 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p54-bench-iter`（P45–P53 后性能基准复测）
+> 更新：2026-12-13 · 当前迭代 `p49-android-e2e-refresh`（`main` 上复跑 Android 模拟器 E2E）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -37,9 +37,11 @@
 | P44 Windows 冒烟 CI 修复 | `host-tests` 固定宿主 GOOS/GOARCH、失败日志回显、契约回归测试 | 完成（已合入） |
 | P45 平台契约/验收 | Android 关键路径契约矩阵、平台验收报告、release 可复现与 emulator boot 超时 | 完成（已合入） |
 | P46 Android 模拟器前置检查 | 启动前校验 APK `x86_64` slice 与 AVD 可用磁盘下限、失败即退出与契约测试 | 完成（已合入） |
-| P47 Android 模拟器实跑 | 小磁盘构建机用 1 GiB data image 实际启动 AVD 并跑通 8 阶段关键路径 | 完成（本分支） |
-| P48 Windows 冒烟复兴 | 在 `origin/main` 基线上复跑 P43/P44 的 Windows 自动冒烟并记录产物证据 | 完成（本分支） |
-| P53 Android 回归汇总 | 复核 P46/P47 预检与模拟器 E2E 证据，补 `--serial` 复用与 `--data-image` 磁盘守卫两条边界用例 | 完成（本分支） |
+| P47 Android 模拟器实跑 | 小磁盘构建机用 1 GiB data image 实际启动 AVD 并跑通 8 阶段关键路径 | 完成（已合入） |
+| P48 Windows 冒烟复兴 | 在 `origin/main` 基线上复跑 P43/P44 的 Windows 自动冒烟并记录产物证据 | 完成（已合入） |
+| P53 Android 回归汇总 | 复核 P46/P47 预检与模拟器 E2E 证据，补 `--serial` 复用与 `--data-image` 磁盘守卫两条边界用例 | 完成（已合入） |
+| P54 性能基准复测 | `main` `d2216df` 上复跑 Go/CLI/RTT/ACK/真实 TUN，对比 §22 并确认无回退 | 完成（已合入） |
+| P49 Android E2E 复跑 | `main` `d2216df` 上重跑模拟器关键路径，修复断流后路由移除导致负向探测超时 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -362,7 +364,7 @@ P46/P47 已合入 `main`。本轮只做回归汇总、补边界用例和验收�
 - [x] `gofmt`、`bash -n`、`go build/vet/test`、Android arm64 交叉编译全绿。
 - [x] 只推 `p53-android-regression`，不直接修改 `main`。
 
-## 1.18 当前迭代：P48 Windows 冒烟复兴
+## 1.18 P48 Windows 冒烟复兴（已合入）
 
 P43/P44 的脚本、契约与文档入口已通过合并进入 `main`，但旧分支本身已禁合。
 P48 以 `origin/main`（`d2216df`）为基重做有效内容：保留现有实现，在构建机
@@ -381,6 +383,49 @@ P48 以 `origin/main`（`d2216df`）为基重做有效内容：保留现有实�
       `TestP48WindowsSmokeReviveRecord` 固定分支/提交/摘要/W7 状态。
 - [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿。
 - [x] 只推 `p48-win-smoke-revive`，不直接修改 `main`。
+
+## 1.19 P54 性能基准复测（已合入）
+
+P43/P44 的脚本、契约与文档入口已通过合并进入 `main`，但旧分支本身已禁合。
+P48 以 `origin/main`（`d2216df`）为基重做有效内容：保留现有实现，在构建机
+重新执行 Windows 自动冒烟并记录证据，不重复改脚本：
+
+- [x] 核对 `scripts/smoke-windows-build.sh`、`scripts/smoke-windows.ps1`、
+      `scripts/e2e-windows.ps1`、`TestWindowsSmokeImplContract` 与
+      `TestWindowsSmokeHostTestsUseHostToolchain` 均已在 `origin/main`。
+- [x] 在构建机执行 `scripts/smoke-windows-build.sh`，报告写入
+      `/tmp/opencode/p48-win-smoke-report.{md,json}`：W1–W6/W8 PASS，
+      W7 BLOCKED，Wine SKIP，23 个 Windows 测试二进制。
+- [x] 生成 `tun-cake-0.3.0-windows-amd64.zip`（4,072,394 B，SHA-256
+      `04c840ccce5afbb44e31719765e41e34977deeb6b0f4d05bf577877ebd1a8a7c`，
+      `commit=d2216df8c856`），两个 exe 均为 PE32+ amd64。
+- [x] 更新 `docs/platform-smoke.md` 的复跑环境、结果与产物证据，新增
+      `TestP48WindowsSmokeReviveRecord` 固定分支/提交/摘要/W7 状态。
+- [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿。
+- [x] 只推 `p48-win-smoke-revive`，不直接修改 `main`。
+
+## 1.20 当前迭代：P49 Android 模拟器 E2E 复跑
+
+在 `main` `d2216df`（P53 合入后）上，用与 P47/P53 相同的小磁盘路径重跑
+x86_64 模拟器 8 阶段关键路径，并把证据写入
+[`docs/acceptance/p49-android-e2e-refresh.md`](acceptance/p49-android-e2e-refresh.md)：
+
+- [x] 首次实跑复现断流边界：`Disconnect()` 关闭 fd 后 Android 移除 demo
+      路由，负向流量探测的 `sendto` 返回 `ENETUNREACH`，旧 demo 只记录
+      `traffic probe failed`，脚本等不到
+      `traffic probe complete ... forwarded=false` 而超时。
+- [x] 修复 demo 探测：逐包捕获发送异常，继续读取全局计数并始终输出
+      `traffic probe complete sent=... send_errors=N ... forwarded=...`；
+      断流断言仍是 `forwarded=false`，不把发送失败误报成数据面回归。
+- [x] 新增 `TestAndroidStreamLossProbeReportsUnreachableRoute` 固定 demo
+      日志与 `scripts/e2e-android.sh` 的断流断言契约。
+- [x] 修复后连续两次复跑 PASS：`traffic_packets=1494`/`1998`、
+      `reconnect_traffic_packets=1998`，8 个阶段全部 PASS。
+- [x] 更新 `docs/android-e2e.md`、`docs/acceptance/android-e2e.md`、
+      验收索引、`CHANGELOG.md`。
+- [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；`app:assembleDebug`
+      重新构建通过。
+- [x] 只推 `p49-android-e2e-refresh`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

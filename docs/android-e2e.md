@@ -1,6 +1,6 @@
 # Android x86_64 模拟器关键路径 E2E 现状（issue #11）
 
-> 更新：2026-12-13 · 覆盖清单 P44；入口加固 P45/P46；P47 实跑；P53 回归汇总 · tun-cake `0.3.0`
+> 更新：2026-12-13 · 覆盖清单 P44；入口加固 P45/P46；P47 实跑；P53 回归汇总；P49 `main` 复跑与断流探测修复 · tun-cake `0.3.0`
 > 关联：[Issue #11 W-31 Android 支持：VpnService fd 接入](https://github.com/medivhc/tun-cake/issues/11)
 > 详细 runbook、逐阶段断言与 Evidence 模板：
 > [`docs/acceptance/android-e2e.md`](acceptance/android-e2e.md)
@@ -13,7 +13,7 @@
 
 | 范围 | 状态 | 证据 |
 |---|---|---|
-| x86_64 模拟器 8 阶段关键路径 | **PASS（模拟器）** | P47：Google ATD x86_64 / Android 15 / SDK 35，1 GiB data image 全新安装；`traffic_packets=3753`、`reconnect_traffic_packets=1998`。P42 首次 PASS 仍保留 `traffic_packets=3980`、`reconnect_traffic_packets=1997` |
+| x86_64 模拟器 8 阶段关键路径 | **PASS（模拟器）** | P49：`main` `d2216df` 上 1 GiB data image 复跑，`traffic_packets=1998`、`reconnect_traffic_packets=1998`，并修复断流后路由被移除时 `sendto ENETUNREACH` 的探测边界。P47：`traffic_packets=3753`、`reconnect_traffic_packets=1998`；P42 首次 PASS：`traffic_packets=3980`、`reconnect_traffic_packets=1997` |
 | 主机侧 Go 数据路径 | **PASS（主机）** | `mobile/tuncake` 的 `CriticalPath`/`Reconnect` 用例、`tests/integration` 的 `AndroidFD` 用例 |
 | `android/arm64` 构建与测试编译 | **PASS（交叉编译 / CI）** | [`.github/workflows/android.yml`](../.github/workflows/android.yml)：build + vet + `go test -exec=true` |
 | AAR / demo APK 双 ABI | **PASS（打包）** | `arm64-v8a` + `x86_64`；`versionName=0.3.0`、`versionCode=6` |
@@ -45,6 +45,17 @@ P53 回归汇总确认上述 preflight/E2E 断言仍有效，并补两条边界�
 守卫检查镜像所在文件系统。用例见
 `tests/contract/android_emulator_boundaries_test.go`，结论见
 [`docs/acceptance/p53-android-regression.md`](acceptance/p53-android-regression.md)。
+
+P49 在 `main` `d2216df` 上用同一小磁盘路径复跑，第一次运行在断流阶段复现
+`sendto failed: ENETUNREACH`：`Disconnect()` 关闭 fd 后 Android 有时会移除
+demo 路由，旧 demo 只记录 `traffic probe failed`，脚本等不到
+`traffic probe complete ... forwarded=false` 而超时。修复后 demo 统计每个
+datagram 的发送错误，仍读取全局计数并输出
+`traffic probe complete ... send_errors=N ... forwarded=...`；断流断言保持
+`forwarded=false`。修复后两次复跑均 PASS（`traffic_packets=1494`/`1998`、
+`reconnect_traffic_packets=1998`），证明这是探测口径问题而非数据面回退。
+`TestAndroidStreamLossProbeReportsUnreachableRoute` 固定日志契约；默认
+7.4 GB AVD、arm64 真机和 Doze 要求不变。
 
 ## 2. 已覆盖（对照 issue #11）
 
@@ -97,7 +108,9 @@ P53 回归汇总确认上述 preflight/E2E 断言仍有效，并补两条边界�
    `7400 MB`，`--min-free-mb` / `ANDROID_EMULATOR_MIN_FREE_MB` 可调）；
    P47 增加 `--data-image` / `--partition-size` / `--sdcard-size`，小磁盘
    构建机可用 1 GiB data image 跑完整路径。重连后的流量探测增加最多 3 次
-   有限重试，避免 `establish()` 后的短暂 settle 被误判为回归。
+   有限重试，避免 `establish()` 后的短暂 settle 被误判为回归；P49 又让
+   断流负向探测在路由被移除、`sendto` 返回 ENETUNREACH 时仍输出
+   `send_errors` 与 `forwarded=false`。
 4. [ ] 在带 KVM 的 self-hosted runner 上增加 nightly/手动模拟器任务，上传
    `dist/android-emulator-report.md` 与 `.e2e.log` 作为 CI artifact。
 5. [ ] 扩展关键路径：系统 `onRevoke()`、Always-on VPN、`force-stop` 后重启、
@@ -128,12 +141,12 @@ scripts/e2e-android-emulator.sh
 # 报告：dist/android-emulator-report.md（同目录保留 .emulator.log / .e2e.log）
 ```
 
-小磁盘构建机（P47 实测，1 GiB data image，磁盘下限自动降为
+小磁盘构建机（P49 实测，1 GiB data image，磁盘下限自动降为
 `partition + 500 MB`）：
 
 ```bash
 scripts/e2e-android-emulator.sh \
-  --data-image /tmp/p47-userdata.img \
+  --data-image /tmp/p49-userdata.img \
   --partition-size 1024 \
   --sdcard-size 64
 ```

@@ -8,6 +8,19 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Fixed
 
+- **P49 Android stream-loss probe survives a removed route**: rerunning the
+  x86_64 emulator critical path on `main` `d2216df` reproduced a timeout after
+  `Disconnect()`. Closing the VpnService fd sometimes removes the demo
+  `10.8.0.0/24` route, so the negative traffic probe's `sendto` returns
+  `ENETUNREACH`; the old demo logged only `traffic probe failed` and the host
+  script waited forever for `traffic probe complete ... forwarded=false`. The
+  demo now counts per-datagram send errors, still reads the global counters and
+  always emits `traffic probe complete ... send_errors=N ... forwarded=...`;
+  the script still requires `forwarded=false`. Two post-fix runs pass all
+  eight stages (`traffic_packets=1494`/`1998`,
+  `reconnect_traffic_packets=1998`).
+  `TestAndroidStreamLossProbeReportsUnreachableRoute` pins the log contract;
+  see `docs/acceptance/p49-android-e2e-refresh.md`.
 - **P53 Android preflight boundaries**: reusing an attached device with
   `--serial` no longer requires the emulator binary or an AVD; the script only
   checks adb and the x86_64 APK before delegating to `scripts/e2e-android.sh`.
@@ -54,6 +67,14 @@ All notable changes to tun-cake are documented here. The format follows
   The run and artifact are recorded in `docs/platform-smoke.md`;
   `TestP48WindowsSmokeReviveRecord` pins the branch/commit, report keys,
   artifact digest and the explicit W7 BLOCKED / Wine SKIP status.
+- **P54 performance baseline refresh**: `docs/benchmarks.md` §23 re-runs the
+  Go packet-path matrix, the CLI throughput/RTT/AQM scenarios and the real-TUN
+  benchmark on `main` `d2216df` (after P45–P53). The deterministic CLI columns
+  (delivery/drop/ECN/`virtual_pps`), RTT adaptive targets and ACK-filter
+  accounting are bit-identical to §22; the 8 core Go points land at -6.6% to
+  +1.6%, all hot paths stay 0 B/op / 0 allocs/op, real-TUN delivery differs by
+  <0.1% and unshaped throughput is 1984.10 Mbit/s. No engine/queue/shaper code
+  changed in this window, so this is a no-regression baseline confirmation.
 - **P47 desktop packaging (Windows/macOS)**: `scripts/build-desktop.sh` wraps
   the reproducible `scripts/release.sh` staging path for the desktop targets
   only (`windows/amd64`, `darwin/amd64`, `darwin/arm64`) and verifies the
