@@ -11,6 +11,10 @@
 #
 # A real arm64 phone is still the final acceptance target. This path makes the
 # Android data plane reproducible on a build host with KVM and the Android SDK.
+#
+# Preflight: the APK is built/validated (x86_64 slice) and the AVD's free disk
+# is checked before an emulator is launched, so a missing ABI or a full disk
+# fails fast instead of leaving an unbootable AVD behind.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,6 +30,7 @@ TRAFFIC_TIMEOUT=60
 SKIP_BUILD=0
 WIPE=1
 KEEP=0
+MIN_FREE_MB="${ANDROID_EMULATOR_MIN_FREE_MB:-7400}"
 APK=""
 REPORT=""
 
@@ -47,6 +52,8 @@ Options:
   --timeout <sec>         start/tunnel/rebuild/stop log timeout (default 180)
   --boot-timeout <sec>    emulator boot timeout (default 240)
   --traffic-timeout <s>   traffic-forwarded log timeout (default 60)
+  --min-free-mb <mb>      required free disk on the AVD filesystem before boot
+                          (default: 7400, the user-data partition requirement)
   --report <path>         markdown report (default: dist/android-emulator-report.md)
   -h, --help              show this help
 
@@ -54,6 +61,7 @@ Environment:
   ANDROID_HOME or ANDROID_SDK_ROOT   Android SDK (with emulator, platform-tools, NDK)
   ANDROID_NDK_HOME                   optional if the NDK lives under $ANDROID_HOME/ndk
   ANDROID_AVD / ANDROID_EMULATOR_PORT / ANDROID_SERIAL
+  ANDROID_EMULATOR_MIN_FREE_MB       default free-disk floor (7400 MB)
   ADB / EMULATOR                     override the binaries
   ANDROID_TARGETS                    default android/arm64,android/amd64
 
@@ -119,6 +127,11 @@ while (($#)); do
             TRAFFIC_TIMEOUT="$2"
             shift 2
             ;;
+        --min-free-mb)
+            [[ $# -ge 2 ]] || fail "--min-free-mb needs a value"
+            MIN_FREE_MB="$2"
+            shift 2
+            ;;
         --report)
             [[ $# -ge 2 ]] || fail "--report needs a value"
             REPORT="$2"
@@ -141,6 +154,7 @@ done
     fail "--boot-timeout must be a positive integer"
 [[ "$TRAFFIC_TIMEOUT" =~ ^[0-9]+$ ]] && ((TRAFFIC_TIMEOUT > 0)) || \
     fail "--traffic-timeout must be a positive integer"
+[[ "$MIN_FREE_MB" =~ ^[0-9]+$ ]] || fail "--min-free-mb must be a non-negative integer"
 
 [[ -d "$SDK" ]] || fail "Android SDK not found: $SDK (set ANDROID_HOME or ANDROID_SDK_ROOT)"
 [[ -x "$EMULATOR" ]] || fail "emulator not found: $EMULATOR"
@@ -170,6 +184,29 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Preflight build: produce the APK and prove it carries the x86_64 slice before
+# an emulator is booted. Building after boot used to waste minutes when the AAR
+# was built for arm64 only, and left an AVD half-initialised for nothing.
+if [[ $SKIP_BUILD -eq 0 ]]; then
+    export ANDROID_HOME="$SDK"
+    if [[ -z "${ANDROID_NDK_HOME:-}" && -d "$SDK/ndk" ]]; then
+        ANDROID_NDK_HOME="$(find "$SDK/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+        export ANDROID_NDK_HOME
+    fi
+    echo "==> building universal AAR (${ANDROID_TARGETS:-android/arm64,android/amd64}) and demo APK"
+    ANDROID_TARGETS="${ANDROID_TARGETS:-android/arm64,android/amd64}" \
+        "$ROOT/scripts/build-android-aar.sh"
+    (cd "$ROOT/android" && ./gradlew :app:assembleDebug --no-daemon)
+fi
+
+APK="${APK:-$ROOT/android/app/build/outputs/apk/debug/app-debug.apk}"
+[[ -f "$APK" ]] || fail "APK not found: $APK (run without --skip-build or pass --apk)"
+apk_listing="$(unzip -l "$APK" 2>/dev/null || true)"
+if ! grep -q 'lib/x86_64/libgojni.so' <<<"$apk_listing"; then
+    fail "APK has no x86_64 libgojni.so: $APK (rebuild with ANDROID_TARGETS=android/arm64,android/amd64)"
+fi
+echo "==> preflight: APK has the x86_64 slice"
+
 if "$ADB" -s "$SERIAL" get-state >/dev/null 2>&1; then
     REUSE=1
     echo "==> reusing attached device $SERIAL"
@@ -177,6 +214,19 @@ else
     if ! "$EMULATOR" -list-avds 2>/dev/null | grep -qx "$AVD"; then
         fail "AVD '$AVD' not found; create it with:
   avdmanager create avd -n $AVD -k 'system-images;android-35;google_atd;x86_64' --device pixel_6"
+    fi
+    # A full disk makes the emulator exit before boot; fail before launching so
+    # the operator gets the free-space number instead of an emulator log tail.
+    avd_home="${ANDROID_AVD_HOME:-${ANDROID_USER_HOME:-$HOME/.android}/avd}"
+    disk_path="$avd_home"
+    [[ -d "$disk_path" ]] || disk_path="${HOME:-$ROOT}"
+    avail_mb="$(df -Pm "$disk_path" 2>/dev/null | awk 'NR==2 {print $4}')"
+    if [[ ! "$avail_mb" =~ ^[0-9]+$ ]]; then
+        echo "==> WARNING: cannot read free space on $disk_path; skipping disk preflight" >&2
+    elif ((avail_mb < MIN_FREE_MB)); then
+        fail "only ${avail_mb} MB free on $disk_path, below the ${MIN_FREE_MB} MB floor; the AVD needs about 7.4 GB for its user-data partition. Free disk or lower --min-free-mb."
+    else
+        echo "==> preflight: ${avail_mb} MB free on $disk_path (floor ${MIN_FREE_MB} MB)"
     fi
     if [[ ! -r /dev/kvm ]]; then
         echo "==> WARNING: /dev/kvm is not readable; booting without acceleration will be slow" >&2
@@ -242,25 +292,6 @@ boot="$("$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d
 "$ADB" -s "$SERIAL" shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || true
 "$ADB" -s "$SERIAL" shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
 "$ADB" -s "$SERIAL" shell input keyevent 82 >/dev/null 2>&1 || true
-
-if [[ $SKIP_BUILD -eq 0 ]]; then
-    export ANDROID_HOME="$SDK"
-    if [[ -z "${ANDROID_NDK_HOME:-}" && -d "$SDK/ndk" ]]; then
-        ANDROID_NDK_HOME="$(find "$SDK/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-        export ANDROID_NDK_HOME
-    fi
-    echo "==> building universal AAR (${ANDROID_TARGETS:-android/arm64,android/amd64}) and demo APK"
-    ANDROID_TARGETS="${ANDROID_TARGETS:-android/arm64,android/amd64}" \
-        "$ROOT/scripts/build-android-aar.sh"
-    (cd "$ROOT/android" && ./gradlew :app:assembleDebug --no-daemon)
-fi
-
-APK="${APK:-$ROOT/android/app/build/outputs/apk/debug/app-debug.apk}"
-[[ -f "$APK" ]] || fail "APK not found: $APK (run without --skip-build or pass --apk)"
-apk_listing="$(unzip -l "$APK" 2>/dev/null || true)"
-if ! grep -q 'lib/x86_64/libgojni.so' <<<"$apk_listing"; then
-    fail "APK has no x86_64 libgojni.so: $APK (rebuild with ANDROID_TARGETS=android/arm64,android/amd64)"
-fi
 
 model="$("$ADB" -s "$SERIAL" shell getprop ro.product.model 2>/dev/null | tr -d '\r' || true)"
 release="$("$ADB" -s "$SERIAL" shell getprop ro.build.version.release 2>/dev/null | tr -d '\r' || true)"
