@@ -672,6 +672,7 @@ Android 降级安装仍按 [docs/migration-0.3.0.md](docs/migration-0.3.0.md)
 | Windows/Android 安装、升级与回滚冒烟 | [docs/platform-install-smoke.md](docs/platform-install-smoke.md) |
 | Windows/Android 冒烟测试矩阵（W1–W8 / A1–A11） | [docs/platform-smoke-matrix.md](docs/platform-smoke-matrix.md) |
 | issue #10/#11 闭环判据与剩余阻塞 | [docs/platform-closure.md](docs/platform-closure.md) |
+| 当前已知问题、阻塞项与关闭规则（KI-01…KI-14） | [docs/known-issues.md](docs/known-issues.md) |
 | 0.3.0 破坏性变更与迁移步骤 | [docs/migration-0.3.0.md](docs/migration-0.3.0.md) |
 | 产品级用户验收方法、阈值与结果 | [docs/acceptance/README.md](docs/acceptance/README.md) |
 | Windows/Android 真机验收与证据模板 | [docs/acceptance/platform-acceptance.md](docs/acceptance/platform-acceptance.md)、[docs/acceptance/android-e2e.md](docs/acceptance/android-e2e.md) |

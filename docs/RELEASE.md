@@ -746,6 +746,32 @@ changing the data plane:
   `TestP58ReleaseVerificationContract` pins the script, record and status
   vocabulary.
 
+### 3.20 P61 0.4.0 release regression (2026-12-13)
+
+P61 re-ran the 0.4.0 release gate on `p61-release-regression` (base
+`7368519`, after P58/P59/P60 merged) without changing the data plane, CLI
+defaults or version:
+
+- `go build ./...`, `go vet ./...` and `gofmt -l .` are clean; `go test
+  -count=1 ./...` passes all 24 test packages (439 test functions repo-wide,
+  including the Windows/Android build-tagged cases) with 0 FAIL.
+- `go test ./tests/contract -count=1 -v` is 115/115 PASS, 0 FAIL, 0 SKIP;
+  after adding `TestP61ReleaseRegressionContract` the suite is 116/116 PASS.
+  The P58, P59 and both P60 contract files all pass.
+- `make verify-version` (`scripts/verify-release-version.sh` without `--dir`)
+  reports `0 failed of 15 checks`: daemon/mobile/Android versions, docs and
+  release-notes links, the `## [0.4.0]` heading and its date. The artifact
+  check is the expected `SKIP` because P61 does not rebuild `dist/`.
+- `scripts/smoke-windows-build.sh --no-release` is PASS: W0–W6/W8 PASS,
+  Wine/W5 `SKIP`, W7 `BLOCKED`, 23 windows/amd64 test binaries compiled.
+  `scripts/smoke-platforms.sh --no-android-aar --no-release` is
+  `PASS_WITH_BLOCKED`: A1/A2 PASS, A5/A8 `SKIP`, A9 `NOT RUN`, A10 `BLOCKED`.
+- `docs/known-issues.md` is the consolidated KI-01…KI-14 list (target-device
+  blockers, data-plane design limits, verification gaps, release caveats)
+  with close rules; §5 links to it. The run record is
+  [acceptance/p61-release-regression.md](acceptance/p61-release-regression.md);
+  `TestP61ReleaseRegressionContract` pins the records and index links.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to
@@ -791,6 +817,9 @@ changing the data plane:
 ## 5. Known limitations in 0.4.0
 
 See `CHANGELOG.md` and [benchmarks.md §13.5](benchmarks.md#135-结论与残留).
+The consolidated, current list — KI-01…KI-14, including the W7/A9/A10 target
+blockers and the verification gaps left by a Linux build host — is
+[known-issues.md](known-issues.md); update it when a status changes.
 The important ones for operators:
 
 - Single Engine goroutine, single-direction shaping; not a full forwarding
