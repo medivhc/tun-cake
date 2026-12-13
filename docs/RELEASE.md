@@ -633,6 +633,29 @@ BLOCKED. The P48 CHANGELOG/ROADMAP records that were dropped during an
 earlier merge are restored so `TestP48WindowsSmokeReviveRecord` passes
 again.
 
+### 3.17 P56 platform closure, install guide and artifact verifier (2026-12-13)
+
+P56 closes the documentation/verification gap without upgrading any
+target-device check:
+
+- `scripts/verify-release-artifacts.sh` (`make verify-release`) verifies
+  published archives independently of the build that produced them: layout,
+  `SHA256SUMS` membership, ELF/Mach-O/PE headers, embedded `GOOS/GOARCH`
+  from `go version -m`, host-runnable `-version`, Windows zip rules
+  (`wintun.dll` excluded) and Android AAR members. It is version-agnostic,
+  so the legacy 1.x packages remain auditable after the train reset to
+  0.x. The release workflow runs it with `--strict` after `make dist`.
+- `docs/platform-smoke-matrix.md` is the 19-row W1–W8/A1–A11 matrix with a
+  single re-run entry per row. W7, A9 and A10 remain
+  `BLOCKED`/`NOT RUN`/`BLOCKED`.
+- `docs/platform-closure.md` defines D1–D8 as the Definition of Done for
+  issue #10/#11, plus the exact unblock commands and evidence locations.
+- `docs/install.md` is the unified Linux/Windows/Android/macOS install,
+  verify, upgrade, rollback and uninstall guide.
+
+The P56 acceptance record, including the 1.2.0 artifact checksums and
+`-version` output, is `docs/acceptance/p56-platform-closure.md`.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to

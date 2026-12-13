@@ -43,6 +43,7 @@
 | P54 性能基准复测 | `main` `d2216df` 上复跑 Go/CLI/RTT/ACK/真实 TUN，对比 §22 并确认无回退 | 完成（本分支） |
 | P48 Windows 冒烟复兴 | 在 `origin/main` 基线上复跑 P43/P44 的 Windows 自动冒烟并记录产物证据 | 完成（P55 补录） |
 | P55 0.4.0 发布准备 | 统一 Windows/Android 冒烟入口、对照 issue #10/#11 更新验收状态、落成发布前清单 | 完成（本分支） |
+| P56 平台支持闭环 | 定义 issue #10/#11 的 DoD 与解除条件、落成 19 项冒烟矩阵与统一安装指南、独立复核 0.x/legacy 1.x 发布包 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -417,6 +418,35 @@ P45–P54 已把平台验收、打包、Android 回归和性能基线推进到�
 - [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；新增
       `TestP55ReleasePrepContract` 固定脚本、Makefile、清单和 issue 状态。
 - [x] 只推 `p55-release-prep`，不直接修改 `main`。
+
+## 1.20 当前迭代：P56 平台支持闭环
+
+P55 已把 0.4.0 的冒烟入口和发布清单落成，但 issue #10/#11 的关闭条件仍散落在
+多处文档，发布包也缺少独立于构建脚本的复核入口。P56 只做收敛与验证，不改
+数据面，也不升级任何设备项：
+
+- [x] 新增 [`docs/platform-smoke-matrix.md`](platform-smoke-matrix.md)：W1–W8 /
+      A1–A11 共 19 行，每行给出平台、检查、真实状态和唯一复跑入口；
+      W7/A9/A10 固定为 `BLOCKED`/`NOT RUN`/`BLOCKED`。
+- [x] 新增 [`docs/platform-closure.md`](platform-closure.md)：D1–D8
+      Definition of Done、issue #10/#11 当前结论、解除条件与 Evidence 回填
+      位置。
+- [x] 新增 [`docs/install.md`](install.md)：Linux/Windows/Android/macOS 的
+      校验、安装、升级、回滚、卸载与最小验收清单。
+- [x] 新增 `scripts/verify-release-artifacts.sh`（`make verify-release`）：
+      独立复核布局、`SHA256SUMS`、ELF/Mach-O/PE、内嵌 `GOOS/GOARCH`、
+      `-version`、Windows zip 规则和 Android AAR 成员；支持当前 0.x 与
+      legacy 1.x。
+- [x] 实测 legacy `1.2.0` linux/amd64 与 arm64：布局与内嵌目标 PASS，
+      amd64 宿主 `-version` 输出 `1.2.0`，两个包 SHA-256 记录在
+      [`acceptance/p56-platform-closure.md`](acceptance/p56-platform-closure.md)。
+- [x] `scripts/smoke-platforms.sh` 复跑：Windows W1–W6/W8 PASS、W7 BLOCKED；
+      Android A1/A2/A5 PASS、A8 SKIP（未要求模拟器）、A10 BLOCKED；A9 仍
+      `NOT RUN`。
+- [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；新增
+      `TestP56PlatformClosureContract` 固定脚本、文档、矩阵状态和 1.x 复核
+      记录。
+- [x] 只推 `p56-platform-closure`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

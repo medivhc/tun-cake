@@ -1,9 +1,12 @@
-# 平台验收报告（P45 / P55 · Windows / Android）
+# 平台验收报告（P45 / P55 / P56 · Windows / Android）
 
-> 日期：2026-12-13 · 分支 `p55-release-prep`（P55 复核；P45 报告于
-> `p45-platform-acceptance`）· 基线 `0ac5ecd`（0.3.0）；P45 基线 `ccf7fcf`
+> 日期：2026-12-13 · 分支 `p56-platform-closure`（P55 复核于
+> `p55-release-prep`；P45 报告于 `p45-platform-acceptance`）· 基线 `59fa63c`
+> （0.3.0）；P45 基线 `ccf7fcf`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
+> 闭环判据：[platform-closure.md](platform-closure.md)
+> 冒烟矩阵：[platform-smoke-matrix.md](platform-smoke-matrix.md)
 > 上游清单：[platform-smoke.md](platform-smoke.md)（接入冒烟）、
 > [platform-install-smoke.md](platform-install-smoke.md)（安装/升级冒烟）
 > 0.4.0 发布门禁：[release-checklist.md](release-checklist.md)
@@ -32,6 +35,13 @@ P55 复核 issue #10/#11 的当前状态，并把可执行入口收敛到
 `dist/platform-smoke-report.{md,json}`。本轮 W7、A10 仍为 `BLOCKED`，A8 继续
 引用 P47 的模拟器 PASS（P55 未重启 AVD），A9 仍为 `NOT RUN`。上述状态与
 [`release-checklist.md`](release-checklist.md) 的 0.4.0 门禁一致。
+
+P56 不升级任何设备项，只把闭环条件写成可执行清单：
+[`platform-closure.md`](platform-closure.md) 明确 D1–D8 的 Definition of Done，
+[`platform-smoke-matrix.md`](platform-smoke-matrix.md) 固定 19 项状态与入口，
+`scripts/verify-release-artifacts.sh` 独立复核发布包（含 legacy 1.x）。W7、
+A9、A10 仍为 `BLOCKED` / `NOT RUN` / `BLOCKED`；构建机与模拟器 PASS 不被
+写成真机 PASS。
 
 ## 2. 验收总表
 

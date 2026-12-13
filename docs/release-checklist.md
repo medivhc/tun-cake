@@ -1,13 +1,17 @@
-# 0.4.0 发布前清单（P55）
+# 0.4.0 发布前清单（P55 / P56）
 
-> 日期：2026-12-13 · 分支 `p55-release-prep` · 基线 `origin/main` `0ac5ecd`
+> 日期：2026-12-13 · 分支 `p56-platform-closure`（P55 建立于
+> `p55-release-prep`）· 基线 `origin/main` `59fa63c`
 > 当前代码版本：`0.3.0`；本页是 **0.4.0 发布前门禁**，版本对齐与 release
 > notes 在正式 release-cut 分支完成，P55 只落清单和平台冒烟入口。
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
+> 闭环判据：[platform-closure.md](platform-closure.md)
+> 冒烟矩阵：[platform-smoke-matrix.md](platform-smoke-matrix.md)
 > 平台状态：[platform-smoke.md](platform-smoke.md)、
 > [platform-acceptance.md](platform-acceptance.md)
-> 安装/升级/回滚：[platform-install-smoke.md](platform-install-smoke.md)
+> 安装/升级/回滚：[install.md](install.md)（仓库路径 `docs/install.md`）、
+> [platform-install-smoke.md](platform-install-smoke.md)
 > 发布工程：[RELEASE.md](RELEASE.md)
 
 ## 1. 使用方式与状态口径
@@ -148,6 +152,8 @@ PASS 不覆盖厂商 ROM、屏幕授权弹窗、Doze 或性能。
 | R3.4 | manifest | `release-manifest.txt`、`desktop-manifest.txt` | 版本/commit/sha 与产物一致 | NOT RUN |
 | R3.5 | 可复现 | 同一树连续跑两次 `make dist` | 对应归档 SHA-256 相同 | NOT RUN |
 | R3.6 | Android AAR/APK | AAR `classes.jar` + ABI；APK `versionName/versionCode` | 与 0.4.0 对齐 | NOT RUN |
+| R3.7 | 产物独立复核 | `scripts/verify-release-artifacts.sh --version 0.4.0 --strict` | 布局、摘要、内嵌 GOOS/GOARCH、`-version` 全 PASS | NOT RUN（P56 脚本已就绪） |
+| R3.8 | legacy 1.x 复核 | `scripts/verify-release-artifacts.sh --version 1.2.0` | 历史 1.x 包可审计，不误判为当前线 | PASS（P56 本机，见 `acceptance/p56-platform-closure.md`） |
 
 `wintun.dll` 仍不进入 Windows zip；macOS 仍只验证 CLI/tunbench 构建启动，
 `tunio.Open` 的 utun 数据面不在 0.4.0 范围。
@@ -240,3 +246,33 @@ scripts/smoke-platforms.sh
 新摘要。
 
 P55 只把入口和清单落成，不把 0.4.0 标成已发布。
+
+## 12. P56 本轮证据
+
+P56 增加三个闭环入口，不改变数据面：
+
+```bash
+# 19 项冒烟矩阵（W1–W8 / A1–A11）与入口索引
+docs/platform-smoke-matrix.md
+
+# issue #10/#11 的 Definition of Done 与解除条件
+docs/platform-closure.md
+
+# 发布包独立复核（当前 0.x 与 legacy 1.x）
+scripts/verify-release-artifacts.sh
+scripts/verify-release-artifacts.sh --version 1.2.0 --strict
+```
+
+| 项 | 结果 |
+|---|---|
+| `gofmt -l .` / `bash -n scripts/*.sh` | PASS |
+| `go build ./...` / `go vet ./...` | PASS |
+| `go test -count=1 ./...` | PASS（含 `TestP56PlatformClosureContract`） |
+| `scripts/smoke-platforms.sh` | 见 `docs/acceptance/p56-platform-closure.md`（W7/A9/A10 状态不升级） |
+| legacy 1.x 产物复核 | `1.2.0` linux/amd64 与 arm64 布局、内嵌目标、`-version` PASS |
+| Windows 真实 Wintun | BLOCKED（W7） |
+| Android arm64 真机 | BLOCKED（A10） |
+| Android 性能/Doze | NOT RUN（A9） |
+
+0.4.0 的版本对齐、release notes 和 tag 仍按 §3、§6 在 release-cut 分支执行；
+P56 不改变“构建机可交付、真机 GA 未闭合”的结论。

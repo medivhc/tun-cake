@@ -1,9 +1,9 @@
-# Windows / Android 接入冒烟清单（P38 / P39 / P42 / P43 / P44 / P48 / P55 复跑）
+# Windows / Android 接入冒烟清单（P38 / P39 / P42 / P43 / P44 / P48 / P55 / P56 复跑）
 
-> 日期：2026-12-13 · 分支 `p55-release-prep`（P48 复跑于
-> `p48-win-smoke-revive`；P43 复跑于 `p43-win-smoke-impl`，P44 修复于
-> `p44-win-smoke-fix`；P38 清单建立于 `p38-win-android-smoke`，基线
-> `a26a823`；P39 复跑于 `p39-release-prep`）
+> 日期：2026-12-13 · 分支 `p56-platform-closure`（P55 复跑于
+> `p55-release-prep`；P48 复跑于 `p48-win-smoke-revive`；P43 复跑于
+> `p43-win-smoke-impl`，P44 修复于 `p44-win-smoke-fix`；P38 清单建立于
+> `p38-win-android-smoke`，基线 `a26a823`；P39 复跑于 `p39-release-prep`）
 > 版本：`0.3.0`（P55 复跑，基线 `origin/main` `0ac5ecd`；P48 基线
 > `d2216df`）；P39 基线为 `0.2.2`，P38 基线为 `0.2.1`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
@@ -40,6 +40,13 @@ build/vet、测试编译、AAR 检查，写出 `dist/platform-smoke-report.md` /
 `dist/platform-smoke-report.json`。设备项仍按本页口径记录：W7 与 A10 为
 `BLOCKED`，模拟器仅在被显式要求时启动；交叉编译和打包不会升级为目标平台
 PASS。发布门禁见 [`release-checklist.md`](release-checklist.md)。
+
+P56 把 W1–W8 / A1–A11 收敛成一张可执行矩阵
+[`platform-smoke-matrix.md`](platform-smoke-matrix.md)，并新增
+[`platform-closure.md`](platform-closure.md) 定义 issue #10/#11 的关闭判据：
+W7、A9、A10 仍分别为 `BLOCKED`、`NOT RUN`、`BLOCKED`，构建机与模拟器
+PASS 不被写成真机 PASS。发布包另由
+`scripts/verify-release-artifacts.sh` 独立复核（含 legacy 1.x）。
 
 ## 1. 状态口径
 

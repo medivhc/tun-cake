@@ -56,6 +56,21 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P56 Windows/Android platform closure**: `docs/platform-closure.md` defines
+  D1–D8 as the Definition of Done for issue #10/#11 and keeps W7, A9 and A10
+  at `BLOCKED` / `NOT RUN` / `BLOCKED`. `docs/platform-smoke-matrix.md` is the
+  19-row W1–W8/A1–A11 matrix with one re-run entry per row, and
+  `docs/install.md` is the unified Linux/Windows/Android/macOS install,
+  verify, upgrade, rollback and uninstall guide.
+  `scripts/verify-release-artifacts.sh` (also `make verify-release`) verifies
+  published archives independently of the build that produced them — layout,
+  `SHA256SUMS`, ELF/Mach-O/PE headers, embedded `GOOS/GOARCH`, host-runnable
+  `-version`, Windows zip rules and Android AAR members — and remains
+  version-agnostic so the legacy 1.2.0 packages stay auditable after the
+  release-train reset. The release workflow runs it with `--strict`.
+  `TestP56PlatformClosureContract` pins the script, docs, 1.x status and the
+  blocked/target-device vocabulary; see
+  `docs/acceptance/p56-platform-closure.md`.
 - **P55 0.4.0 release prep**: `scripts/smoke-platforms.sh` (also
   `make smoke-platforms`) scripts the Windows/wintun build-host smoke and the
   Android `arm64` build/vet/test-compile/AAR checks from one entry point and

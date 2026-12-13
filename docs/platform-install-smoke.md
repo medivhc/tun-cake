@@ -1,9 +1,13 @@
-# Windows / Android 安装冒烟清单（P41 契约）
+# Windows / Android 安装冒烟清单（P41 契约 · P56 复核）
 
-> 日期：2026-12-13 · 分支 `p41-release-030` · 基线 `ba5ad17`（`origin/main`）
+> 日期：2026-12-13 · 分支 `p56-platform-closure`（P41 建立于
+> `p41-release-030`，基线 `ba5ad17`；P56 复核安装入口与闭环状态）
 > 版本：`0.3.0`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
+>
+> 统一安装/升级/回滚步骤见 [`install.md`](install.md)；关闭判据与剩余阻塞见
+> [`platform-closure.md`](platform-closure.md)。
 >
 > 用途：验证**从发布产物安装** Windows/Android 版本，而不是重复构建/数据面
 > 冒烟。构建、交叉编译和数据面证据仍在

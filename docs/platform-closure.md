@@ -1,0 +1,116 @@
+# Windows / Android 平台支持闭环
+
+> 日期：2026-12-13 · 分支 `p56-platform-closure` · 基线 `origin/main` `59fa63c`
+> 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
+> [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
+>
+> 本页回答两个问题：**issue #10/#11 现在到底完成到什么程度**，以及**还需要
+> 什么证据才能关闭它们**。逐项状态与复跑入口见
+> [`platform-smoke-matrix.md`](platform-smoke-matrix.md)；安装步骤见
+> [`docs/install.md`](install.md)（仓库内相对路径 `install.md`）；安装/升级/
+> 回滚门禁见 [`platform-install-smoke.md`](platform-install-smoke.md)。
+
+## 1. 范围与判定原则
+
+- issue #10：Windows/amd64 + Wintun 数据面、单调时钟、包边界、构建/打包、
+  安装与真实适配器转发。
+- issue #11：Android/arm64 + `VpnService` fd、session 重建、断流/重连、
+  AAR/APK、模拟器与真机关键路径。
+- **构建机 PASS / 交叉编译 PASS / 打包 PASS 都不等于目标机 PASS。**
+  `BLOCKED` 与 `NOT RUN` 必须保留原样，直到有人在上表中回填目标机证据。
+
+## 2. 当前结论
+
+| 问题 | 结论 |
+|---|---|
+| issue #10 能否关闭？ | **不能。** 构建、测试编译、PE、zip、PowerShell 脚本和主机侧 Wintun fake-ring 已 PASS；W7 真实 Wintun 转发仍 BLOCKED。 |
+| issue #11 能否关闭？ | **不能。** arm64 build/vet、AAR/APK、主机 fd 路径和 x86_64 模拟器关键路径已 PASS；A10 arm64 真机授权/转发仍 BLOCKED，A9 性能基线 NOT RUN。 |
+| 0.4.0 能否进入 release-cut？ | **构建机可交付，真机 GA 不可声明。** 版本对齐、release notes、tag 仍需在 release-cut 分支完成；W7/A9/A10 未闭合。 |
+| v1.x 发布物是否仍可验证？ | **可以。** `scripts/verify-release-artifacts.sh --version 1.2.0` 会对 legacy 1.x 包做布局、摘要、内嵌 GOOS/GOARCH 与 `-version` 复核；1.x 是历史发布线，不再是当前线。 |
+
+## 3. Definition of Done
+
+一个平台只有同时满足以下 8 组条件，才允许把对应 issue 标记为完成。
+
+| # | 条件 | Windows（issue #10） | Android（issue #11） |
+|---|---|---|---|
+| D1 | 代码路径存在且平台分支明确 | `open_windows.go` / `system_windows.go`；wintun pin | `VpnService` fd、session/rebuild、OpenFD |
+| D2 | 构建与静态检查 | `GOOS=windows` build/vet PASS | `GOOS=android` build/vet PASS |
+| D3 | 测试可执行或可编译 | Windows 测试二进制 + CI `windows-latest` | `go test -exec=true` + 主机 fd/重连测试 |
+| D4 | 发布产物可复现 | zip 布局、PE、版本、SHA-256、无捆绑 DLL | AAR/APK、ABI、`versionName`/`versionCode` |
+| D5 | 从产物安装/启动 | 目标机 W-I1–W-I8 完成 | 目标机 A-I1–A-I9 完成 |
+| D6 | 真实数据面 | **W7 必须在 Windows 10/11 + Wintun 上 PASS** | **A10 必须在 arm64 真机上 PASS** |
+| D7 | 生命周期/性能 | 启动/停止/升级/回滚无残留 | 断流/重连/`onRevoke`/Doze 基线（A9） |
+| D8 | 文档与 Evidence | `WINDOWS.txt`、PowerShell 脚本、Evidence 回填 | AAR/APK 说明、`e2e-android.sh`、Evidence 回填 |
+
+当前只有 D1–D4 与 D8 的构建机部分满足；D5 的目标机项、D6、D7 未闭合。
+因此 issue #10/#11 保持 **open / preview**，不得以“构建机全绿”关闭。
+
+## 4. 闭环状态摘要
+
+完整 19 项（W1–W8、A1–A11）见 [`platform-smoke-matrix.md`](platform-smoke-matrix.md)
+§2。与关闭 issue 直接相关的缺口只有三项：
+
+| ID | 平台 | 当前状态 | 为什么不能关闭 |
+|---|---|---|---|
+| W7 | Windows | **BLOCKED** | 没有 Windows 10/11 主机、管理员权限和匹配 `wintun.dll`；真实适配器转发未执行 |
+| A9 | Android | **NOT RUN** | 没有 arm64 真机与 `taskset`/Perfetto/Doze 场景；绝对性能与省电基线未测 |
+| A10 | Android | **BLOCKED** | 没有 arm64 真机或 arm64 AVD；`VpnService` 授权弹窗与真机隧道未执行 |
+
+其余项（W1–W6、W8、A1–A8、A11）已有构建机、打包、主机或模拟器证据，且
+`scripts/smoke-platforms.sh` 可一条命令复跑；这些 PASS 不改变上面三项的状态。
+
+## 5. 解除条件与回填方式
+
+| 缺口 | 解除条件 | 执行入口 | 回填位置 |
+|---|---|---|---|
+| W7 | Windows 10/11 x64、管理员 PowerShell、匹配架构 `wintun.dll`、空闲 `10.99.0.0/24` | `scripts/e2e-windows.ps1` | `platform-smoke.md` W7、`acceptance/p29-windows-e2e.md` Evidence |
+| A9 | arm64 真机/AVD、`taskset`、Perfetto、Doze 场景 | `PLATFORMS.md` §6 口径 | 性能报告 + 硬件/ROM/内核信息 |
+| A10 | arm64 真机或 arm64 AVD、adb、可人工确认的 VPN 授权 | `scripts/e2e-android.sh --serial <arm64>` | `android-e2e.md` §6 Evidence |
+
+回填时必须写清：设备型号/OS 版本、产物版本与 SHA-256、执行命令、关键日志
+token、通过/失败判据。只有目标机证据才能把 `BLOCKED` 改为 `PASS`；仅重跑
+构建机脚本不算解除。
+
+## 6. 发布物复核（含 legacy 1.x）
+
+`scripts/verify-release-artifacts.sh` 是独立于构建脚本的产物复核入口：
+
+```bash
+# 当前 0.x 发布包
+scripts/verify-release-artifacts.sh
+
+# legacy 1.x 发布包（历史发布线）
+scripts/verify-release-artifacts.sh --version 1.2.0 --strict
+
+# 全部版本
+scripts/verify-release-artifacts.sh --all
+```
+
+它逐包检查布局（`bin/tun-cake`、`bin/tunbench`、`docs/`、`configs/`、
+`scripts/`）、`SHA256SUMS` 成员、ELF/Mach-O/PE、`go version -m` 的内嵌
+GOOS/GOARCH、宿主可执行时的 `-version`，以及 Windows zip 不捆绑
+`wintun.dll`、Android AAR 的 `classes.jar` 与 `libgojni.so`。报告写入
+`dist/artifact-verify-report.md` / `.json`。发布 workflow 在 `make dist`
+之后自动执行一次 `--strict`。
+
+1.x 与 0.x 的关系以 [`migration-0.3.0.md`](migration-0.3.0.md) 为准：
+`0.3.0` 取代 `1.2.0`/`1.3.0`，但 1.x 包仍作为历史发布物保留验证能力，不因
+版本线重置而无法审计。
+
+## 7. 关闭 issue 的操作顺序
+
+1. 在目标设备执行 §5 的入口，保存原始日志与截图。
+2. 回填对应 Evidence 文档，并把 `platform-smoke-matrix.md` 的 W7/A9/A10
+   状态改为 `PASS`（附证据链接）。
+3. 重跑 `scripts/smoke-platforms.sh` 与 `scripts/verify-release-artifacts.sh`，
+   确认没有回归。
+4. 在 release PR 中引用本页 §2 的结论；只有 D1–D8 全部满足才关闭 issue。
+5. 若只完成构建机部分，保持 issue open，并在 PR 中写“构建机 PASS，目标机
+   BLOCKED/NOT RUN”，不要改写为完成。
+
+## 8. 非目标
+
+- 不在 P56 内伪造 Windows/Android 真机结果。
+- 不把 macOS 纳入 TUN 数据面闭环；当前仅 CLI/tunbench。
+- 不改变 0.x 与 1.x 的版本线规则；迁移语义仍以 `migration-0.3.0.md` 为准。
