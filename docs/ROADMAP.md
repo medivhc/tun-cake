@@ -1,6 +1,6 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p43-win-smoke-impl`（Windows/wintun 自动可执行项与机器可读报告）
+> 更新：2026-12-13 · 当前迭代 `p44-win-smoke-fix`（修复 Windows 冒烟 CI 的 host-tests 平台泄漏）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -33,7 +33,8 @@
 | P40 平台冒烟契约 | 用契约测试固定 `platform-smoke.md` 的结构、状态词、阻塞项和引用资产 | 完成 |
 | P41 0.3.0 发布准备 | 版本对齐、发布说明、安装冒烟契约、破坏性变更迁移说明 | 完成（已合入） |
 | P42 Android 模拟器关键路径 | x86_64 AVD 一键 E2E、双 ABI 产物、平台冒烟复跑与契约 | 完成（已合入） |
-| P43 Windows 自动冒烟 | Wintun 源文件/pin 校验、主机 fake-ring、PE/PS 脚本/zip、JSON 报告 | 完成（本分支） |
+| P43 Windows 自动冒烟 | Wintun 源文件/pin 校验、主机 fake-ring、PE/PS 脚本/zip、JSON 报告 | 完成（已合入） |
+| P44 Windows 冒烟 CI 修复 | `host-tests` 固定宿主 GOOS/GOARCH、失败日志回显、契约回归测试 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -269,6 +270,28 @@ P43 按 `docs/platform-smoke.md` §3 把 Windows/wintun 中不需要 Windows 主
 - [ ] 真实 Wintun 转发仍需 Windows 主机、管理员权限、匹配 `wintun.dll`；
       原生测试仍以 `windows-latest` CI 为准。
 - [x] 只推 `p43-win-smoke-impl`，不直接修改 `main`。
+
+## 1.14 当前迭代：P44 Windows 冒烟 CI 修复
+
+P43 的 `host-tests` 检查在本地（`GOOS` 未设置）通过，但 CI 的
+`windows/amd64 cross-compile` job 会在整个步骤导出 `GOOS=windows`，导致
+`go test ./internal/tunio ./internal/clock ./tests/contract` 构建 Windows
+测试二进制后在 Linux runner 上执行失败（`exec format error`），对外表现为
+`tests/contract` 构建失败。P44 只修脚本、契约与文档，不回滚功能：
+
+- [x] `HOST_OS`/`HOST_ARCH` 取自 `go env GOHOSTOS/GOHOSTARCH`，
+      `check_host_tests` 显式设置 `GOOS/GOARCH`，不再继承 CI 目标平台。
+- [x] `run_check` 失败时打印检查日志尾部，避免 CI 注解只显示最后一行
+      `FAIL`。
+- [x] 新增 `TestWindowsSmokeHostTestsUseHostToolchain` 契约测试，固定宿主
+      GOOS/GOARCH 与失败日志回显。
+- [x] 复现 CI 调用方式（`GOOS=windows GOARCH=amd64 CGO_ENABLED=0`）后，
+      `scripts/smoke-windows-build.sh` 的 `host-tests` 以
+      `host fake-ring + clock + contract tests ok (linux/amd64)` 通过；整脚本
+      PASS，zip 4,046,546 B。
+- [x] `gofmt`/`go build`/`go vet`/`go test -count=1 ./...` 全绿；
+      Windows/Android 交叉 build、`bash -n` 与 release checklist 通过。
+- [x] 只推 `p44-win-smoke-fix`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

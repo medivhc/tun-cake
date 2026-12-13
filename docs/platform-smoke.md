@@ -1,7 +1,8 @@
-# Windows / Android 接入冒烟清单（P38 / P39 / P42 / P43 复跑）
+# Windows / Android 接入冒烟清单（P38 / P39 / P42 / P43 / P44 复跑）
 
-> 日期：2026-12-13 · 分支 `p43-win-smoke-impl`（P38 清单建立于
-> `p38-win-android-smoke`，基线 `a26a823`；P39 复跑于 `p39-release-prep`）
+> 日期：2026-12-13 · 分支 `p44-win-smoke-fix`（P43 复跑于
+> `p43-win-smoke-impl`；P38 清单建立于 `p38-win-android-smoke`，基线 `a26a823`；
+> P39 复跑于 `p39-release-prep`）
 > 版本：`0.3.0`（P43 复跑）；P39 基线为 `0.2.2`，P38 基线为 `0.2.1`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
@@ -18,6 +19,12 @@ P43 把 Windows/wintun 路径中**不需要 Windows 主机或驱动**的检查�
 模块 pin、主机侧 fake-ring/clock/contract 测试、`tunbench.exe` PE、PowerShell
 操作脚本静态检查；真实适配器转发仍显式记为 `BLOCKED`，不会因为交叉编译
 通过而升级为平台 PASS。P42 的 Android x86_64 模拟器路径保持不变。
+
+P44 修复了该脚本在 CI `windows/amd64 cross-compile` job 中的失败：该 job 为
+整个步骤导出 `GOOS=windows`，`host-tests` 原先会继承它并尝试在 Linux runner
+上执行 Windows 测试二进制（`exec format error`，对外表现为 `tests/contract`
+构建失败）。现在 `host-tests` 用 `go env GOHOSTOS/GOHOSTARCH` 显式固定回构建
+主机，并在检查失败时打印日志尾部，便于 CI 注解直接显示原因。
 
 ## 1. 状态口径
 
@@ -42,9 +49,9 @@ P43 把 Windows/wintun 路径中**不需要 Windows 主机或驱动**的检查�
 |---|---|---|---|---|
 | W1 | Windows | `windows/amd64` 全量 build / vet，且选中 Wintun 源文件 | **PASS（交叉编译）** | `scripts/smoke-windows-build.sh` 的 `platform-sources` + cross-build / cross-vet |
 | W2 | Windows | Windows 测试二进制编译 | **PASS（交叉编译）** | 23 个 `windows/amd64` 测试二进制 |
-| W3 | Windows | Windows 原生测试执行 | **CI（`p*` 触发）** | `.github/workflows/ci.yml` 的 `windows-latest` job；本机 `host-tests` 跑 Linux 主机侧 fake-ring/clock/contract，Wine 缺失记为 SKIP |
+| W3 | Windows | Windows 原生测试执行 | **CI（`p*` 触发）** | `.github/workflows/ci.yml` 的 `windows-latest` job；本机 `host-tests` 固定用 `GOHOSTOS/GOHOSTARCH` 跑 Linux 主机侧 fake-ring/clock/contract，Wine 缺失记为 SKIP |
 | W4 | Windows | `tun-cake.exe` / `tunbench.exe` PE 头与版本 | **PASS（打包）** | 两个 PE32+ amd64；daemon 嵌入版本 `0.3.0` |
-| W5 | Windows | 发布 zip 布局与 SHA-256 | **PASS（打包）** | `tun-cake-0.3.0-windows-amd64.zip`，4,045,007 B |
+| W5 | Windows | 发布 zip 布局与 SHA-256 | **PASS（打包）** | `tun-cake-0.3.0-windows-amd64.zip`，4,046,546 B |
 | W6 | Windows | Wintun 依赖 pin + fake-ring 数据路径 | **PASS（主机）** | `wintun-module` 校验 go.mod/go.sum pin；`host-tests` 跑 `internal/tunio` 读写/边界/突发用例 |
 | W7 | Windows | 真实 Wintun 适配器包转发 | **BLOCKED** | 无 Windows 主机、`wintun.dll`、管理员权限；报告写为 `real-wintun: BLOCKED` |
 | W8 | Windows | Windows 文档与 PowerShell 操作脚本 | **PASS** | `windows-scripts` 校验 `smoke-windows.ps1`/`e2e-windows.ps1` 参数与断言；zip 内含 `WINDOWS.txt` |
@@ -85,13 +92,14 @@ Issue #10 的范围是 tunio Wintun 设备、Windows 单调时钟、engine 包�
 
 ### 3.2 Windows 本轮实际结果
 
-`scripts/smoke-windows-build.sh`（P43 首次把每项映射到 W1–W8）：
+`scripts/smoke-windows-build.sh`（P43 首次把每项映射到 W1–W8；P44 修复 CI
+`GOOS=windows` 泄漏到 `host-tests` 的问题）：
 
 | 清单项 | 脚本 check | 本轮结果 |
 |---|---|---|
 | W1 | `platform-sources` + `cross-build` + `cross-vet` | PASS |
 | W2 | `test-compile` | PASS（23 个测试二进制） |
-| W3 | `host-tests`（Linux 主机侧）、`wine-tests`（Wine 缺失） | PASS（主机）+ SKIP（Wine） |
+| W3 | `host-tests`（固定 `linux/amd64` 主机侧）、`wine-tests`（Wine 缺失） | PASS（主机）+ SKIP（Wine） |
 | W4 | `daemon-pe` + `tunbench-pe` | PASS（两个 PE32+ amd64） |
 | W5 | `package` + `package-zip` + `artifacts` | PASS |
 | W6 | `wintun-module` + `host-tests` | PASS |
@@ -105,7 +113,7 @@ win-smoke: PASS wintun-module      golang.zx2c4.com/wintun v0.0.0-20211104114900
 win-smoke: PASS cross-build        go build ./... (windows/amd64) ok
 win-smoke: PASS cross-vet          go vet ./... (windows/amd64) ok
 win-smoke: PASS test-compile       compiled 23 windows/amd64 test binaries
-win-smoke: PASS host-tests         host fake-ring + clock + contract tests ok
+win-smoke: PASS host-tests         host fake-ring + clock + contract tests ok (linux/amd64)
 win-smoke: PASS windows-scripts    smoke-windows.ps1 + e2e-windows.ps1 flags/tokens present
 win-smoke: PASS daemon-pe          PE32+ amd64, version 0.3.0 embedded
 win-smoke: PASS tunbench-pe        PE32+ amd64
@@ -122,24 +130,25 @@ win-smoke: PASS
 Markdown 报告写入 `dist/windows-smoke-report.md`，同目录/同名的
 `dist/windows-smoke-report.json` 是机器可读版本（`result`、`checks[].id`、
 `checks[].status`、`blocked[]`）。W7 在 JSON 中保持 `BLOCKED`，脚本退出码仍为
-0；`FAIL` 只表示自动检查失败。
+0；`FAIL` 只表示自动检查失败。该结果在 `GOOS=windows GOARCH=amd64
+CGO_ENABLED=0` 环境下同样通过，复现了 CI cross-compile job 的调用方式。
 
 产物：
 
 | 字段 | 值 |
 |---|---|
 | 文件 | `dist/windows-smoke/tun-cake-0.3.0-windows-amd64.zip` |
-| 大小 | 4,045,007 B |
-| SHA-256 | `6459f2f298f53d574d442448657ec599765c00e3ee5d7e4a82e67d4c89317a6b` |
+| 大小 | 4,046,546 B |
+| SHA-256 | `259964d7d624c535c3c211eb926a95bbc4d357725154864a9746b11a9f7fc37d` |
 | 关键内容 | `bin/tun-cake.exe`、`bin/tunbench.exe`、`WINDOWS.txt`、`scripts/smoke-windows.ps1`、`scripts/e2e-windows.ps1` |
 | `wintun.dll` | 不在 zip 内（按 `WINDOWS.txt` 由操作者放入同架构 DLL） |
-| manifest | `version=0.3.0`、`commit=d3285caff286+dirty`、`go=go1.23.1` |
+| manifest | `version=0.3.0`、`commit=71608d7ddd4d+dirty`、`go=go1.23.1` |
 
 P39 baseline（0.2.2）：`tun-cake-0.2.2-windows-amd64.zip`，4,004,212 B，
 SHA-256 `2a044d9727d53ff4d692066d01c1681a778e2a958b407b90cb0262e915ef2d2a`。
 P38 baseline（0.2.1）：`tun-cake-0.2.1-windows-amd64.zip`，3,992,400 B，
 SHA-256 `8bd0b6b1973ecf10f5d30495ebf251d7391a5b29a772831bcc60d2553c20e588`。
-P41–P43 的尺寸变化来自版本字符串、文档内容和构建时间戳，不涉及 zip 布局或
+P41–P44 的尺寸变化来自版本字符串、文档内容和构建时间戳，不涉及 zip 布局或
 载荷语义变化。
 
 `wine-tests` 为 SKIP，不代表 Windows 测试通过；Windows 原生测试仍以
