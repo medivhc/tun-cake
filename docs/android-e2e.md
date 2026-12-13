@@ -1,6 +1,6 @@
 # Android x86_64 模拟器关键路径 E2E 现状（issue #11）
 
-> 更新：2026-12-13 · 覆盖清单 P44；入口加固 P45/P46；P47 实跑 · tun-cake `0.3.0`
+> 更新：2026-12-13 · 覆盖清单 P44；入口加固 P45/P46 · tun-cake `0.3.0`
 > 关联：[Issue #11 W-31 Android 支持：VpnService fd 接入](https://github.com/medivhc/tun-cake/issues/11)
 > 详细 runbook、逐阶段断言与 Evidence 模板：
 > [`docs/acceptance/android-e2e.md`](acceptance/android-e2e.md)
@@ -27,18 +27,13 @@ arm64 真机、厂商 ROM/内核、屏幕授权弹窗、Doze 或绝对性能。
 
 ### 1.1 本轮复核说明
 
-P44/P45 在构建机上尝试复跑模拟器时，默认 AVD 需要 `7372.80 MB` 创建
-userdata，而当轮只有约 `3–4.9 GB`，因此沿用了 P42 的 PASS 证据。P45 已把
-`adb wait-for-device` 换成带 `--boot-timeout` 的 `get-state` 轮询，P46 又把
-APK/ABI 校验和可用磁盘下限前移到启动模拟器之前：缺 `x86_64` slice 或磁盘
-不足会在几秒内失败并给出数字，不再留下半初始化的 AVD。
-
-P47 不再把该环境记为 `BLOCKED`：用 `--data-image` 指定 1 GiB userdata 镜像
-（`--partition-size 1024 --sdcard-size 64`），脚本自动把默认磁盘下限降到
-`partition + 500 MB`，在同一个 `ci35` AVD 上完成全新安装并跑通 8 个阶段。
-P47 第一次脚本内启动时，重连后的第一次流量探测出现一次 `forwarded=false`，
-复跑即恢复；现在对重连后的流量探测做最多 3 次、每次间隔 2 秒的有限重试，
-三次都失败仍然报错。默认 7.4 GB AVD 路径、arm64 真机和 Doze 要求不变。
+P44 在构建机上尝试复用 P42 的 APK 复跑模拟器，AVD 在创建 userdata 前
+退出：需要 `7372.80 MB`，当轮可用约 `4.9 GB`。因此本文沿用 P42 的 PASS
+证据，不把 P44 记为新的执行轮次。复跑前应先保证至少 `7.4 GB` 可用磁盘。
+P45 已把 `adb wait-for-device` 换成带 `--boot-timeout` 的 `get-state` 轮询，
+P46 又把 APK/ABI 校验和可用磁盘下限前移到启动模拟器之前：缺 `x86_64`
+slice 或磁盘不足会在几秒内失败并给出数字，不再留下半初始化的 AVD。剩余
+缺口只是带 KVM 的常驻 runner，见 §4 的 P1。
 
 ## 2. 已覆盖（对照 issue #11）
 
@@ -88,10 +83,7 @@ P47 第一次脚本内启动时，重连后的第一次流量探测出现一次 
 3. [x] 加固 `scripts/e2e-android-emulator.sh`：P45 给启动等待加
    `--boot-timeout` 并在 emulator 提前退出时打印 log 尾部；P46 在启动前
    校验 APK 的 `x86_64` slice 和 AVD 文件系统可用空间（默认下限
-   `7400 MB`，`--min-free-mb` / `ANDROID_EMULATOR_MIN_FREE_MB` 可调）；
-   P47 增加 `--data-image` / `--partition-size` / `--sdcard-size`，小磁盘
-   构建机可用 1 GiB data image 跑完整路径。重连后的流量探测增加最多 3 次
-   有限重试，避免 `establish()` 后的短暂 settle 被误判为回归。
+   `7400 MB`，`--min-free-mb` / `ANDROID_EMULATOR_MIN_FREE_MB` 可调）。
 4. [ ] 在带 KVM 的 self-hosted runner 上增加 nightly/手动模拟器任务，上传
    `dist/android-emulator-report.md` 与 `.e2e.log` 作为 CI artifact。
 5. [ ] 扩展关键路径：系统 `onRevoke()`、Always-on VPN、`force-stop` 后重启、
