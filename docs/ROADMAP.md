@@ -1,6 +1,7 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p58-release-040`（0.4.0 正式发布核对、Windows/wintun 冒烟补齐与三处版本一致性验证）
+> 更新：2026-12-13 · 当前迭代 `p59-post-release`（0.4.0 发布后 Windows/Android
+> 契约测试回归与 v0.5 规划草案）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -519,6 +520,26 @@ P58 在 P57 的 release candidate 上做正式发布核对，不改数据面，�
 - [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
       `p58-release-040`，不直接修改 `main`。
 
+## 1.24 当前迭代：P59 0.4.0 发布后回归与 v0.5 规划
+
+P59 在 0.4.0 正式发布后只做回归与规划，不改数据面、不改版本号，也不把
+构建机结果升级为目标机 PASS：
+
+- [x] 契约测试复跑：`go test ./tests/contract -count=1 -v` 109/109 PASS、
+      0 FAIL（提交本轮记录后为 110/110）；Windows/Android 直接相关的 27 个
+      用例全部 PASS，P55/P58 发布门禁用例同时保持通过。
+- [x] Windows 构建机回归：`scripts/smoke-windows-build.sh --no-release`
+      PASS；W0/W1/W2/W3/W4/W6/W8 PASS，Wine/W5 SKIP，W7 `BLOCKED`。
+- [x] Android 构建机回归：`scripts/smoke-platforms.sh --no-android-aar
+      --no-release` 结果 `PASS_WITH_BLOCKED`；A1/A2 PASS，A5/A8 SKIP，
+      A10 `BLOCKED`，A9 安装/升级保持 `NOT RUN`。
+- [x] 新增 [`docs/acceptance/p59-post-release.md`](acceptance/p59-post-release.md)，
+      记录环境、复现命令、逐项状态与未升级的设备项。
+- [x] 在 §3.1 起草 v0.5 增量：tracekit SDK 两级缓存对齐、批量导出格式与
+      聚合语义对齐 tracekit，仅规划不实现。
+- [x] `gofmt`、`go build/vet/test` 全绿；只推 `p59-post-release`，不直接
+      修改 `main`。
+
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin
@@ -571,6 +592,101 @@ Cobalt target/interval，并交付 ACK filter；本迭代补上**运行期平滑
   in-place qdisc 语义），需要先补契约测试再改热路径。
 - **P19 运维闭环**：配置热更新/回滚、Prometheus 告警规则演练、长期 soak
   的 CI 化。
+
+### 3.1 v0.5 规划草案：trace SDK 缓存与批量导出（P59 起草）
+
+> 状态：**草案**，仅规划，不在 P59 实现。0.4.0 已发布的 trace 行为、CLI
+> flag 和事件词汇保持不变；本节的未勾选条目进入 v0.5 候选。
+
+**背景**
+
+- `third_party/tracekit` 固定为 v0.3.0 的**仅库**副本
+  （[`README.tun-cake.md`](../third_party/tracekit/README.tun-cake.md)），
+  不含 `cmd/tracekit`；查询与批量导出目前要求用户自行构建 tracekit CLI。
+- tun-cake 在 `cmd/tun-cake` 的 `initTrace` 中把 `Capacity` 固定为 32768、
+  `FlushInterval` 固定为 100 ms，只暴露 `-trace-dir` 与 `-trace-level`。
+  ring 满后的丢弃可以从 tracekit `Stats()` 读出，但 `status`/`/metrics`
+  没有暴露，运维无法区分“没有事件”和“事件被丢弃”。
+- tracekit v0.3 的 SDK/CLI 已经提供两级缓存（热路径内存 ring + 可回放的
+  NDJSON 分段）和批量导出/聚合（`--format json-array|csv|logfmt`、
+  `--agg count|sum|avg|p95`、`--group-by`、`--top`）；tun-cake 目前只有
+  `-export-json` 的运行时快照 JSONL，两条导出链路的口径没有对齐。
+
+**目标**
+
+1. **SDK/缓存对齐**：让 tun-cake 的 trace 缓存配置和可观测口径与 tracekit
+   SDK 一致，而不是在进程里写死常量。
+   - 评估改用 `tracekitx` / `tk.Init` 的缓存语义，或至少暴露
+     `-trace-capacity`、`-trace-flush`（默认值与 tracekit SDK 对齐），并把
+     ring 容量、已用、丢弃、flush 错误、分段文件数与字节数暴露到
+     `status` 和 `/metrics`。
+   - 明确 `-trace-dir=""`（仅内存）与落盘两级的生命周期、分段轮转、磁盘
+     预算和关闭时 flush 语义；文档写清“ring 满 = 可观测丢弃”，不再把
+     静默丢弃当成正常。
+   - 保持热路径零分配：`kit.go` 的固定 `Field` 数组和 tracekit ring 的
+     `0 allocs/op` 不能被新配置读取破坏。
+
+2. **批量导出对齐 tracekit**：提供一个官方入口，把 trace NDJSON 和运行时
+   JSONL 按 tracekit 的格式与聚合语义导出，不再让用户自己拼
+   `tracekit query`。
+   - 入口二选一（在实现前定稿）：`tun-cake trace export` 子命令，或
+     `scripts/trace-export.sh` 包装外部 `tracekit` CLI；两者都必须复用
+     tracekit 的过滤/聚合语义。
+   - 至少支持 `--format json-array|csv|logfmt`、`--event`、`--level`、
+     `--last`/`--from`/`--to`、`--trace`/`--span`、`--kv`，以及
+     `--agg count|sum|avg|p95 --agg-field --group-by --top`。
+   - 运行时 JSONL（`-export-json`，含 `sequence` 与重置标记）也能批量导出，
+     并与 tracekit 事件按 `trace_id`/时间窗对齐；输出字段顺序、CSV 表头和
+     数值格式必须有 golden 文件固定。
+   - 导出必须流式处理分段文件，大目录不把全部事件读进内存。
+
+**非目标**
+
+- 不新增私有导出格式，不改 tracekit 事件词汇或现有 NDJSON 字段。
+- 不改数据面分类、队列、整形、ACK 过滤和 RTT 行为。
+- 不强制依赖 Python SDK；vendored 副本是否继续仅库由 tracekit 版本同步
+  策略决定。
+
+**任务清单（v0.5 候选）**
+
+- [ ] 定稿缓存配置面：flag 名称/默认值/校验、仅内存与落盘组合、分段轮转
+      和磁盘预算；补 `config` 契约测试。
+- [ ] 暴露 trace 缓存统计：`status` JSON 与 `/metrics` 增加 ring 容量、
+      已用、丢弃、flush 错误、分段文件数/字节数；补指标契约测试。
+- [ ] 更新 `docs/manual/observability.md`、`README.md`、troubleshooting，
+      写清缓存/丢弃/回放语义和与 tracekit SDK 的对应关系。
+- [ ] 定稿导出入口与兼容策略（子命令或脚本），复用 tracekit
+      `Query`/`Scan`；聚合/CSV 语义以 tracekit CLI 为基准。
+- [ ] 增加 golden 用例：同一份 NDJSON 的 `json-array`、CSV、logfmt 与
+      `count/sum/avg/p95 + group-by/top` 输出与 tracekit 参考结果一致。
+- [ ] 支持运行时 JSONL 批量导出，并与 trace 事件按 `trace_id` 对齐；
+      补重置/序号断档场景。
+- [ ] 对 32768/65536 等容量做一次热路径开销复测，确认
+      `TestPerfRegressionBudget` 和 trace 开关前后基准无 >10% 回退。
+- [ ] 若 flag 或默认值变化，补 `docs/migration-0.5.0.md` 与 0.5.0 release
+      notes；`scripts/check-vendored-tracekit.sh` 升级到新 tag 后重新固定。
+
+**验收口径**
+
+- 缓存：ring 满时 `status`/`/metrics` 的丢弃计数与 tracekit `Stats()`
+  一致；`-trace-dir=""` 仍只保留内存；关闭时 flush 行为可复现；热路径
+  benchmark 保持 0 B/op、0 allocs/op。
+- 导出：golden 对比 tracekit CLI（版本在脚本中固定）逐字节一致，或对
+  允许的时间戳/顺序差异给出显式归一化规则；流式导出 1 GiB 级目录时内存
+  上限可测。
+- 兼容：0.4.0 的事件名、字段、`-trace-dir`/`-trace-level` 行为不变；
+  升级只增加可选 flag，不改变默认输出语义。
+- 文档：README、manual、troubleshooting、release notes 与
+  `docs/benchmarks.md` 同步，`go test ./...` 与契约测试全绿。
+
+**依赖与风险**
+
+- tracekit 的聚合/CSV 格式目前在 `cmd/tracekit`，不在 vendored 库内；
+  需要决定是扩充 vendored 表面、包装外部 CLI，还是用 golden 文件固定
+  兼容性。
+- 分段缓存会增加磁盘占用；需要默认上限和清理策略，避免 0.4.0 的
+  “文件不会自动轮转”问题扩大。
+- 高基数 `--group-by` 可能放大内存和输出；需要 `--top` 和流式聚合。
 
 ## 4. 通用完成定义（DoD）
 
