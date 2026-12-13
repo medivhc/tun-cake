@@ -6,8 +6,41 @@ All notable changes to tun-cake are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **P35 documentation link contract**:
+  `tests/contract/docs_links_contract_test.go` walks every Markdown file and
+  rejects relative links to missing files and `#fragment` links that do not
+  match a GitHub-style heading anchor, including duplicate-heading `-1`/`-2`
+  suffixes and explicit `<a name>`/`<a id>` anchors. Fenced code, inline code,
+  HTML comments, vendored sources and build output are skipped, and external
+  links are never fetched. `docs/ROADMAP.md` iteration headings were also
+  reconciled with `main` (P32/P33 no longer call themselves current).
+- **P36 vendored dependency drift gates**: the P31 tracekit pin is now enforced
+  automatically. `.github/workflows/ci.yml` gains a `vendored-tracekit` job that
+  checks out `medivhc/tracekit`, prefers the `v<VERSION>` tag and falls back to
+  the commit in `third_party/tracekit/UPSTREAM`, then runs
+  `scripts/check-vendored-tracekit.sh` byte-for-byte (including
+  `internal/tkwire`). `ci.yml` also runs on `p*-*` branches so iteration work
+  cannot skip the gate. `scripts/release-checklist.sh` gains a `vendor-pin`
+  check that warns on hosts without a tracekit checkout and fails on drift;
+  `--strict` requires the checkout so a release cannot skip the byte compare.
+  `tests/contract/vendor_gate_contract_test.go` pins the gate wiring itself.
+
 ### Changed
 
+- **P37 release regression**: merge the P35 docs-link contract and P36
+  vendored-tracekit gate into `p37-release-iter`, then re-run the release gate
+  on version **0.2.1**: `bash -n` (12 scripts), `gofmt`, `go build ./...`,
+  `go vet ./...`, `go test -count=1 ./...` (24 packages) and the static
+  `release-checklist.sh` tarball/SHA256/manifest checks. `vendor-pin` warns on
+  this host because no tracekit checkout is present; the CI
+  `vendored-tracekit` job remains the hard byte-for-byte gate. Evidence:
+  `docs/RELEASE.md §3.11`.
+- **P34 release documentation anchors**: fix the README, user-manual index and
+  quickstart links to `deployment.md` so they point at the current
+  `7.1 真实 TUN 冒烟 / 发布验收脚本` heading instead of a stale fragment that
+  fell back to the top of the page. P35 turns this into a contract test.
 - **P33 post-release documentation sync**: add
   `docs/release-notes/0.2.1.md` plus an index, link the notes from README,
   RELEASE and the user manual, and record the 0.2.1 upgrade/rollback steps in
@@ -101,6 +134,12 @@ and user docs all move to 0.2.1.
   (`mobile/tuncake`), the example app (`android/app/build.gradle.kts`),
   `README.md`, `docs/RELEASE.md`, the runbooks and the user manual. Android
   `versionCode` moves to 4 for the patch package.
+- **P32 0.2.1 patch release drill**: align the daemon, mobile facade, example
+  app and user docs on 0.2.1, then run `scripts/release-checklist.sh` with the
+  Android SDK/NDK present to produce the Linux/macOS/Windows archives and the
+  Android AAR. The drill verifies `SHA256SUMS`/manifest, the Windows PE32+
+  headers and zip layout (no bundled `wintun.dll`), and the packaged
+  `tun-cake -version`. Evidence: `docs/RELEASE.md §3.9`.
 
 ## [0.2.0] - 2026-12-13
 

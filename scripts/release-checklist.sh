@@ -215,6 +215,25 @@ check_version() {
   echo "version=$VERSION main.go/mobile/android/CHANGELOG/README/RELEASE/manual/Makefile agree"
 }
 
+# check_vendor compares third_party/tracekit with the upstream ref pinned in
+# VERSION/UPSTREAM. A missing tracekit checkout is a WARN (77) for the static
+# gate so it still works offline; --strict requires the checkout because a
+# release must verify the vendored bytes. CI checks out the upstream repository
+# and runs the same script as a hard gate.
+check_vendor() {
+  local out rc=0
+  out=$("$ROOT/scripts/check-vendored-tracekit.sh" 2>&1) || rc=$?
+  printf '%s\n' "$out"
+  [ "$rc" -eq 0 ] || return 1
+  if printf '%s\n' "$out" | grep -q '^SKIP:'; then
+    if [ "$STRICT" = "1" ]; then
+      echo "release gate needs a tracekit checkout; set TRACEKIT_SRC or clone medivhc/tracekit next to this worktree"
+      return 1
+    fi
+    return 77
+  fi
+}
+
 check_shell_syntax() {
   local f n=0
   for f in "$ROOT"/scripts/*.sh; do
@@ -453,6 +472,7 @@ render_report() {
 log "version $VERSION, mode $MODE"
 run_check git-state check_git
 run_check version-consistency check_version
+run_check vendor-pin check_vendor
 run_check shell-syntax check_shell_syntax
 run_check gofmt check_gofmt
 run_check build check_build

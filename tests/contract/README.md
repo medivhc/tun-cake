@@ -18,6 +18,8 @@ go test ./tests/contract -count=1 -v
 | `metrics_contract_test.go` | `/metrics` 文本暴露面：必需指标族与其 TYPE/HELP、枚举标签、队列深度/丢包率公式、RTT 直方图累计桶与 `_sum`/`_count`、无快照时 `up=0`、`/status` JSON 新字段；并校验 `observability.md` 列出全部指标族 |
 | `trace_docs_contract_test.go` | trace 事件词汇与文档一致：`internal/trace` 的 16 个事件名必须出现在 `README.md`、`observability.md`、`troubleshooting.md` |
 | `tracekit_vendored_version_test.go` | `third_party/tracekit` 与 `VERSION` 一致：`tracekit.Version == VERSION`、`go.mod` 保留本地 `replace`、vendored README 提到同一版本，并存在 `version.go` |
+| `docs_links_contract_test.go` | Markdown 相对链接与锚点：所有本地目标文件存在，`#fragment` 命中 GitHub 风格标题锚点（含重复标题 `-1`/`-2` 与显式 `<a name>`/`<a id>`）；跳过围栏代码、行内代码、HTML 注释、`third_party` 与构建目录 |
+| `vendor_gate_contract_test.go` | vendored tracekit 漂移门禁存在：`UPSTREAM` 为 commit、`VERSION`/`version.go` 一致、校验脚本优先 tag 并回退 commit，`make vendor-check`、release-checklist `vendor-pin` 与 CI `vendored-tracekit` job 都调用它，且 `p*-*` 分支会触发 CI |
 | `platform_contract_test.go` | 平台矩阵与验收资产一致：README/PLATFORMS 行、windows/android CI job、`tunio`/`mobile` build tag、`e2e-windows.ps1`/`e2e-android.sh`/平台验收 runbook 存在且含关键断言 |
 | `tun_fd_contract_test.go` | Android fd 公共契约（linux/android）：`OpenFD` 参数校验、零 MTU 回退、裸 IP 帧边界、短缓冲不消费、dup 所有权、Close 幂等并解除阻塞 |
 | `tun_windows_contract_test.go` | Wintun 公共契约（windows）：适配器名长度在加载驱动前被拒绝 |

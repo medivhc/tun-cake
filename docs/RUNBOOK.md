@@ -1250,7 +1250,11 @@ sudo scripts/release-checklist.sh --all
 ```
 
 报告分别写到 `dist/release-checklist-report.md` 和
-`dist/runbook-drill-report.md`。只想演练运维路径时运行
+`dist/runbook-drill-report.md`。静态检查里的 `vendor-pin` 会对照
+`third_party/tracekit/VERSION`/`UPSTREAM` 校验 vendored 副本；本机没有
+tracekit checkout 时记为 WARN（`--strict` 发布模式则要求 checkout，可克隆
+`medivhc/tracekit` 到同级目录或设置 `TRACEKIT_SRC`），CI 的
+`vendored-tracekit` job 会把同一比对作为硬门禁。只想演练运维路径时运行
 `sudo scripts/runbook-drill.sh`；它覆盖配置拒绝、status/flows、HTTP 观测、
 过载计数、陈旧 socket 恢复、SIGTERM 退出和带配置重启。
 

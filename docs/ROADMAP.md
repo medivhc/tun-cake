@@ -1,6 +1,6 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p33-post-release-docs`（0.2.1 发布后文档同步）
+> 更新：2026-12-13 · 当前迭代 `p37-release-iter`（p32~p36 发布回归与变更日志核对）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -23,7 +23,11 @@
 | P29 Android / Windows | 断流/重连 E2E、Windows 构建/打包冒烟、Windows zip 契约 | 完成（真机待目标环境） |
 | P30 性能基准 | `docs/benchmarks.md` §22：Go/CLI/真实 TUN 复测，同机 A/B 与 W-12 策略取舍 | 完成 |
 | P31 tracekit | 同步 vendored tracekit v0.3.0，更新版本校验、文档与契约 | 完成 |
-| P33 发布后文档 | 0.2.1 版本引用核对、release notes 与升级说明、release-notes 契约测试 | 完成（本分支） |
+| P33 发布后文档 | 0.2.1 版本引用核对、release notes 与升级说明、release-notes 契约测试 | 完成 |
+| P34 文档锚点修正 | 修正 README/manual/quickstart 指向 `deployment.md` 的发布验收锚点 | 完成 |
+| P35 文档链接契约 | 全仓 Markdown 相对链接与 GitHub 标题锚点契约测试 | 完成（随 P37 合入） |
+| P36 vendored 门禁 | vendored tracekit 的 tag/commit 双 ref 校验进入 CI 与发布清单，离线主机降级为 WARN | 完成（随 P37 合入） |
+| P37 发布回归 | p32~p36 合入后的 build/vet/test、版本记录与 CHANGELOG 补齐 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -52,7 +56,7 @@ P16 在 `p16-product-deepening` 完成用户视角验收；实测数字见
 - [ ] 真机执行并回填 Evidence；当前 runner 无 Android SDK/NDK 与 adb 设备，
   结论为“主机路径 PASS，真机待环境”。
 
-## 1.2 当前迭代：P32 0.2.x 补丁发布演练
+## 1.2 P32 0.2.x 补丁发布演练（已合入）
 
 在 `0.2.0` 打包契约上汇总 P29-P31，验证一个补丁版本可以从干净 worktree
 完成版本对齐、CHANGELOG、发布清单与 Windows/Android 产物冒烟。
@@ -67,7 +71,7 @@ P16 在 `p16-product-deepening` 完成用户视角验收；实测数字见
 - [x] `go build ./...`、`go vet ./...`、`go test ./... -count=1` 全绿。
 - [x] 只推 `p32-release-iter`，不直接修改 `main`。
 
-## 1.3 当前迭代：P33 发布后文档同步
+## 1.3 P33 发布后文档同步（已合入）
 
 0.2.1 已由 P32 合入 `main`；本轮只做发布后的版本引用核对、release notes
 与升级说明，不改数据面、配置或发布产物。
@@ -83,7 +87,62 @@ P16 在 `p16-product-deepening` 完成用户视角验收；实测数字见
       版本与链接，防止后续版本号漂移。
 - [x] 只推 `p33-post-release-docs`，不直接修改 `main`。
 
-## 2. 当前迭代：P17 RTT 自适应 + ACK 过滤
+## 1.4 P34 文档锚点修正（已合入）
+
+P34 把 README、用户手册索引和 quickstart 指向的 `deployment.md` 发布验收
+锚点从旧片段改为当前标题 `7.1 真实 TUN 冒烟 / 发布验收脚本`，避免点击后
+落到页面顶部。该问题说明“文档标题改名但链接未同步”需要自动检查。
+
+## 1.5 P35 文档链接与锚点契约（随 P37 合入）
+
+在 P34 的手工修正之上，把 Markdown 导航固定成可回归的契约：以后重命名
+标题或移动文档时，CI 直接指出失效的相对链接和 `#fragment`，而不是等用户
+点开才发现。
+
+- [x] 新增 `tests/contract/docs_links_contract_test.go`：扫描仓库内全部
+      Markdown，校验相对路径存在、`#fragment` 命中 GitHub 风格标题锚点；
+      支持重复标题的 `-1`/`-2` 后缀和显式 `<a name>`/`<a id>` 锚点。
+- [x] 跳过围栏代码、行内代码、HTML 注释、`third_party`、`vendor` 与
+      `dist`/`out`/`bin`/`build` 等构建目录，外部 http(s) 链接不做网络访问。
+- [x] 负向验证：临时加入缺失文件与不存在锚点会分别报错；删除后
+      `go test ./tests/contract -count=1` 全绿。
+- [x] 清理 `docs/ROADMAP.md` 的迭代标题漂移（P32/P33 不再自称“当前迭代”），
+      登记 P34 与本迭代；`tests/contract/README.md` 增加契约行。
+- [x] 只推 `p35-docs-links`，不直接修改 `main`。
+
+## 1.6 P36 vendored 依赖漂移门禁（随 P37 合入）
+
+issue #13 的根因是 vendored tracekit 副本过期后只在有人手动对照上游时才会
+暴露。P31 已加上 `VERSION`/`UPSTREAM` 与逐字节校验脚本，本轮把校验接进
+自动化门禁，离线主机仍能完成静态发布检查。
+
+- [x] CI 新增 `vendored-tracekit` job：检出 `medivhc/tracekit`（完整历史），
+      优先按 `VERSION` 的 tag、缺失时回退到 `UPSTREAM` commit，逐字节比对
+      `third_party/tracekit`（含 `internal/tkwire`）。
+- [x] `ci.yml` 的 push 触发补上 `p*-*`，迭代分支不再绕过 Linux CI。
+- [x] `scripts/release-checklist.sh` 新增 `vendor-pin` 检查；没有 tracekit
+      checkout 时记为 WARN，`--strict` 发布模式要求 checkout，有 drift 即
+      FAIL 阻断发布。
+- [x] `tests/contract/vendor_gate_contract_test.go` 固定门禁本身：pin 元数据、
+      Makefile、发布清单与 CI job 缺一不可。
+- [x] README、RELEASE、RUNBOOK、CHANGELOG 同步说明。
+- [x] 只推 `p36-vendor-gates`，不直接修改 `main`。
+
+## 1.7 当前迭代：P37 发布回归与变更日志核对
+
+P37 是 p32~p36 的收口迭代：把 P35/P36 合入发布分支，对合入后的构建产物做
+一次完整发布回归，并让 CHANGELOG 覆盖近 5 个迭代。
+
+- [x] 基于 `origin/main` 新建 `p37-release-iter`，合入 `p35-docs-links` 与
+      `p36-vendor-gates`，不直接修改 `main`。
+- [x] 记录构建版本（`cmd/tun-cake/main.go`）、`gofmt`、`go build ./...`、
+      `go vet ./...`、`go test -count=1 ./...` 与发布清单结果。
+- [x] CHANGELOG 补齐 P32~P36：P32 发布演练、P33 发布后文档、P34 锚点修正、
+      P35 文档链接契约、P36 vendored 门禁。
+- [x] 发布清单的 `vendor-pin` 在缺少 tracekit checkout 时记 WARN；CI 的
+      `vendored-tracekit` job 负责硬门禁。
+
+## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin
 Cobalt target/interval，并交付 ACK filter；本迭代补上**运行期平滑 RTT 估计

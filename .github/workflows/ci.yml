@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - "w*-*"
+      - "p*-*"
   pull_request:
 
 permissions:
@@ -30,6 +31,24 @@ jobs:
         run: go vet ./...
       - name: Test
         run: go test -count=1 ./...
+
+  vendored-tracekit:
+    name: vendored tracekit pin (byte-for-byte)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The pin is a version plus the upstream commit used while the release
+      # tag is unpublished. A full clone is needed so the script can resolve
+      # either ref; VERSION wins once the tag exists.
+      - uses: actions/checkout@v4
+        with:
+          repository: medivhc/tracekit
+          path: .upstream/tracekit
+          fetch-depth: 0
+
+      - name: Compare third_party/tracekit with its pinned upstream ref
+        run: TRACEKIT_SRC="$PWD/.upstream/tracekit" ./scripts/check-vendored-tracekit.sh
 
   windows:
     name: windows/amd64 (wintun, VirtualClock)

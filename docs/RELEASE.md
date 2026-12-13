@@ -2,7 +2,7 @@
 
 > Current release: **0.2.1** (P32 patch drill: P29 Android/Windows acceptance,
 > P30 benchmark re-baseline and P31 tracekit v0.3.0; packaging unchanged from
-> 0.2.0).
+> 0.2.0; P37 re-runs the gate after the P35/P36 docs and vendor-gate merges).
 > Release notes and upgrade steps: [release-notes/0.2.1.md](release-notes/0.2.1.md).
 > Feature list and known limitations: [../CHANGELOG.md](../CHANGELOG.md).
 > 24-hour soak plan, leak triage and the release checklist:
@@ -250,11 +250,18 @@ sudo scripts/runbook-drill.sh                # just the RUNBOOK drill
 ```
 
 `scripts/release-checklist.sh` checks the worktree (strict mode rejects a dirty
-tree), version/CHANGELOG/docs consistency, `bash -n` on every script,
-`gofmt -l`, `go build`, `go vet`, `go test -count=1`, and a real
-`scripts/release.sh` build with `sha256sum -c`, manifest verification, required
-tarball members and packaged `bin/tun-cake -version`. It writes
-`dist/release-checklist-report.md`.
+tree), version/CHANGELOG/docs consistency, the vendored tracekit pin
+(`vendor-pin`), `bash -n` on every script, `gofmt -l`, `go build`, `go vet`,
+`go test -count=1`, and a real `scripts/release.sh` build with `sha256sum -c`,
+manifest verification, required tarball members and packaged
+`bin/tun-cake -version`. It writes `dist/release-checklist-report.md`.
+
+The `vendor-pin` check runs `scripts/check-vendored-tracekit.sh`; when no
+tracekit checkout is available it warns instead of failing, so the static gate
+still works offline. `--strict` (release mode) requires the checkout: clone
+`medivhc/tracekit` next to the worktree or set `TRACEKIT_SRC`. The
+`vendored-tracekit` CI job checks out `medivhc/tracekit` and turns the same
+comparison into a hard gate on `main`, `w*-*`, `p*-*` and every pull request.
 
 `scripts/runbook-drill.sh` exercises the operational paths in
 [RUNBOOK.md](RUNBOOK.md) inside a throw-away network namespace: bad config
@@ -374,6 +381,32 @@ notes that the P32 drill did not ship:
 There are no code, configuration or artifact changes in this pass; the gate is
 `gofmt`, `go build`, `go vet`, `go test -count=1 ./...` and the version
 consistency check.
+
+### 3.11 P37 p32–p36 release regression (2026-12-13)
+
+P37 closes the p32–p36 series on `p37-release-iter`, based on `origin/main`
+`a26a823`. It merges `p35-docs-links` (the Markdown link/anchor contract) and
+`p36-vendor-gates` (the vendored tracekit pin in CI and the release checklist);
+P32, P33 and the P34 anchor fix were already on `main`.
+
+The version stays **0.2.1**; there are no data-plane, configuration or artifact
+changes in this pass. Full gate on the merged tree:
+
+| Check | Result |
+|---|---|
+| `bash -n scripts/*.sh` | PASS (12 scripts) |
+| `gofmt -l .` | PASS (clean) |
+| `go build ./...` | PASS |
+| `go vet ./...` | PASS |
+| `go test -count=1 ./...` | PASS (24 packages) |
+| version consistency (`main.go`/mobile/Android/CHANGELOG/README/RELEASE/manual/Makefile) | PASS (`0.2.1`) |
+| `vendor-pin` | WARN: no tracekit checkout on this host; CI `vendored-tracekit` is the hard gate |
+| release tarball | PASS: `SHA256SUMS`, manifest `version=0.2.1`, packaged `-version=0.2.1` |
+
+`CHANGELOG.md` now carries entries for P32 (0.2.1 patch drill), P33 (post-release
+docs), P34 (release anchors), P35 (docs-link contract) and P36 (vendored
+gate) in addition to this P37 regression. `docs/ROADMAP.md` marks P32/P33 as
+merged and records P34–P37 without calling an old branch "current".
 
 ## 4. Problems found during clean-room testing (and fixes)
 

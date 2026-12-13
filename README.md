@@ -277,10 +277,12 @@ overload counters, stale-socket recovery, SIGTERM shutdown and restart with a
 saved config.
 
 `scripts/release-checklist.sh` automates the mechanical release checks: git
-state, version/CHANGELOG/docs consistency, shell syntax, `gofmt`, build, vet,
-test, tarball contents/checksums/manifest, and optionally real-TUN acceptance,
-the RUNBOOK drill and the quick soak. Both scripts are also shipped in the
-release tarball.
+state, version/CHANGELOG/docs consistency, the vendored tracekit pin, shell
+syntax, `gofmt`, build, vet, test, tarball contents/checksums/manifest, and
+optionally real-TUN acceptance, the RUNBOOK drill and the quick soak. The
+`vendored-tracekit` CI job runs the same byte-for-byte comparison against
+upstream, so a drifted `third_party/tracekit` copy fails before merge. Both
+scripts are also shipped in the release tarball.
 
 ```bash
 scripts/release-checklist.sh                 # static + packaging checks
