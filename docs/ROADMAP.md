@@ -1,7 +1,7 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-14 · 当前迭代 `p65-mainline-refresh`（P64 合入后在最新
-> `main` 复跑 Windows 冒烟与 Android E2E，刷新 0.4.x 发布核对与验收记录）
+> 更新：2026-12-14 · 当前迭代 `p67-mainline-iter`（在 P66 合入后的最新
+> `main` 补 Wintun 身份边界回归，并核对 README CLI 速查与实际命令）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -706,6 +706,32 @@ README 的旅程入口补成可直接复制的 CLI 速查。只做回归、文�
       契约索引。
 - [x] 版本仍为 `0.4.0`；W7/A9/A10 与 W-S/A-S 目标机状态不变。
 - [x] 只推 `p66-release-iter`，不直接修改 `main`。
+
+## 1.32 当前迭代：P67 主线迭代
+
+P67 在 P66 合入后的 `origin/main` `b3a4f60` 上补 Wintun 适配器身份边界
+回归，并逐条核对 README 的 CLI 速查。只改测试、文档和一处速查命令，不改
+运行时代码、CLI 默认值、指标或目标机状态：
+
+- [x] 新增四条主机侧 GUID 边界用例：ASCII/Unicode 大小写折叠、八个近似名
+      不碰撞（含空名）、版本/variant 精确位、默认名与空名规范化 UUID。
+- [x] 扩展 Windows 布局用例：固定 `Data1/Data2/Data3/Data4` 小端字段，
+      并验证大小写变体传给 `CreateAdapter` 的 GUID 相同。
+- [x] README CLI 速查逐条核对 `cmd/tun-cake` 与 `scripts/*.sh`；修正长稳/
+      发布门禁行：默认 soak 是 quick（约 2 分钟），24 小时门禁需
+      `SOAK_PROFILE=full`，完整发布清单需 `release-checklist.sh --full`。
+- [x] 发布门禁：`gofmt -l .`/`bash -n scripts/*.sh` 干净，`go build ./...`、
+      `go vet ./...` 通过，`go test -count=1 ./...` 24 个测试包 `ok`、0 FAIL。
+- [x] 契约套件：121/121 PASS，新增 `TestP67MainlineIterContract` 后
+      122/122 PASS；`make verify-version` 为
+      `PASS (0 failed of 15 checks)`。
+- [x] Windows 构建机冒烟在本分支干净工作树复跑，交叉 build/vet/test-compile
+      PASS；真实 Wintun 仍 `BLOCKED`。
+- [x] 新增 [`docs/acceptance/p67-mainline-iter.md`](acceptance/p67-mainline-iter.md)
+      与 `TestP67MainlineIterContract`，并同步 CHANGELOG、RELEASE、验收索引、
+      契约索引。
+- [x] 版本仍为 `0.4.0`；W7/A9/A10 与 W-S/A-S 目标机状态不变。
+- [x] 只推 `p67-mainline-iter`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

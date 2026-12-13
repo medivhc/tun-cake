@@ -8,6 +8,26 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P67 Wintun identity boundaries + README CLI audit**: added four
+  platform-neutral boundary tests for the P64 adapter GUID (ASCII and Unicode
+  case folding, eight near-name non-collisions including the empty name,
+  exact RFC 4122 version/variant bits across boundary inputs, and pinned
+  canonical UUIDs for `tun-cake0` and the empty name) plus a Windows-only
+  exact `GUID` field-layout test and case-folded `CreateAdapter` vector. The
+  README CLI quick reference was audited against `cmd/tun-cake` and
+  `scripts/*.sh`; the soak gate row was corrected because
+  `scripts/soak-tun.sh` defaults to `quick` (~2 minutes) while the 24-hour
+  gate needs `SOAK_PROFILE=full`, and `scripts/release-checklist.sh` only runs
+  the full host gate with `--full`. `gofmt`, `bash -n`, `go build`, `go vet`
+  and `go test -count=1 ./...` pass (24 packages, 0 FAIL); contract tests are
+  121/121 PASS before the new record test and 122/122 after;
+  `make verify-version` reports `PASS (0 failed of 15 checks)`; the Windows
+  build-host smoke is PASS (cross-build/cross-vet/test-compile, 23 test
+  binaries; Wine/W5 `SKIP`, W7 `BLOCKED`). No runtime,
+  config, metric or version change; W7 stays `BLOCKED` and A9/A10 stay
+  `NOT RUN`/`BLOCKED`. See `docs/acceptance/p67-mainline-iter.md`;
+  `TestP67MainlineIterContract` pins the record, boundary tests and README
+  correction. Baseline: `origin/main` `b3a4f60`.
 - **P66 release iteration**: reran the 0.4.0 release gate on `origin/main`
   `9a58bd9` after P65 merged. `gofmt -l .` and `bash -n scripts/*.sh` are
   clean; `go build ./...` and `go vet ./...` PASS; `go test -count=1 ./...`

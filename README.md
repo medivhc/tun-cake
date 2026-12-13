@@ -120,7 +120,7 @@ Windows W7、Android A10 仍 `BLOCKED`，Android A9 `NOT RUN`。构建机 PASS
 | 抓指标/健康检查 | `curl -fsS 127.0.0.1:9090/metrics`、`curl -fsS 127.0.0.1:9090/healthz` | 需 `-metrics-listen` |
 | 真机 TUN 验收 | `sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance` | 独立 netns，退出自动清理 |
 | 用户故事验收 | `sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/user-acceptance.sh call bloat` | 报告写到 `dist/` |
-| 长稳/发布门禁 | `sudo scripts/soak-tun.sh`、`scripts/release-checklist.sh` | `full` soak 为 24 小时门禁 |
+| 长稳/发布门禁 | `sudo scripts/soak-tun.sh`（quick）、`sudo SOAK_PROFILE=full scripts/soak-tun.sh`（24 小时）、`sudo scripts/release-checklist.sh --full` | 默认 quick 约 2 分钟；发布前跑 full |
 | 查帮助 | `tun-cake help`、`tun-cake help status` | 守护进程不接受位置参数 |
 
 ### 2.2 先校验配置（不打开设备）
