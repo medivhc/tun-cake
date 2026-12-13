@@ -1,0 +1,184 @@
+{
+  "iteration": "P62",
+  "branch": "p62-compat-roadmap",
+  "baseline": "63b42be",
+  "version": "0.4.0",
+  "canonical": {
+    "section": "## 2. 冒烟矩阵",
+    "rows": 19,
+    "statuses": {
+      "W1": "PASS",
+      "W2": "PASS",
+      "W3": "CI",
+      "W4": "PASS",
+      "W5": "PASS",
+      "W6": "PASS",
+      "W7": "BLOCKED",
+      "W8": "PASS",
+      "A1": "PASS",
+      "A2": "PASS",
+      "A3": "PASS",
+      "A4": "PASS",
+      "A5": "PASS",
+      "A6": "PASS",
+      "A7": "PASS",
+      "A8": "PASS",
+      "A9": "NOT RUN",
+      "A10": "BLOCKED",
+      "A11": "PASS"
+    }
+  },
+  "scenarios": [
+    {
+      "id": "W-S1",
+      "platform": "Windows",
+      "status": "BLOCKED",
+      "evidence": "wintun.dll"
+    },
+    {
+      "id": "W-S2",
+      "platform": "Windows",
+      "status": "BLOCKED",
+      "evidence": "W7"
+    },
+    {
+      "id": "W-S3",
+      "platform": "Windows",
+      "status": "BLOCKED",
+      "evidence": "e2e-windows.ps1"
+    },
+    {
+      "id": "W-S4",
+      "platform": "Windows",
+      "status": "PASS",
+      "evidence": "TestWintunReadWakesAndCloses"
+    },
+    {
+      "id": "W-S5",
+      "platform": "Windows",
+      "status": "PASS",
+      "evidence": "TestWintunRead"
+    },
+    {
+      "id": "W-S6",
+      "platform": "Windows",
+      "status": "PASS",
+      "evidence": "TestSystemClockUsesMonotonicQPC"
+    },
+    {
+      "id": "W-S7",
+      "platform": "Windows",
+      "status": "PASS",
+      "evidence": "tun_cake_build_info"
+    },
+    {
+      "id": "W-S8",
+      "platform": "Windows",
+      "status": "BLOCKED",
+      "evidence": "W-I8"
+    },
+    {
+      "id": "W-S9",
+      "platform": "Windows",
+      "status": "BLOCKED",
+      "evidence": "e2e-windows.ps1"
+    },
+    {
+      "id": "A-S1",
+      "platform": "Android",
+      "status": "PASS",
+      "evidence": "TestOpenFDReadsRawFrameWithoutPacketInfo"
+    },
+    {
+      "id": "A-S2",
+      "platform": "Android",
+      "status": "PASS",
+      "evidence": "TestOpenFDDuplicateIsCloseOnExec"
+    },
+    {
+      "id": "A-S3",
+      "platform": "Android",
+      "status": "PASS",
+      "evidence": "TestOpenFDRejectsEmptyWrite"
+    },
+    {
+      "id": "A-S4",
+      "platform": "Android",
+      "status": "PASS",
+      "evidence": "TestServiceCriticalPath"
+    },
+    {
+      "id": "A-S5",
+      "platform": "Android",
+      "status": "PASS",
+      "evidence": "TestReconnectAfterStreamLoss"
+    },
+    {
+      "id": "A-S6",
+      "platform": "Android",
+      "status": "PASS",
+      "evidence": "reconnect_traffic_packets"
+    },
+    {
+      "id": "A-S7",
+      "platform": "Android",
+      "status": "PASS",
+      "evidence": "TestEngineForwardsAcrossRebuild"
+    },
+    {
+      "id": "A-S8",
+      "platform": "Android",
+      "status": "PASS",
+      "evidence": "e2e-android-emulator.sh"
+    },
+    {
+      "id": "A-S9",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "evidence": "onRevoke"
+    },
+    {
+      "id": "A-S10",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "evidence": "deviceidle"
+    },
+    {
+      "id": "A-S11",
+      "platform": "Android",
+      "status": "BLOCKED",
+      "evidence": "e2e-android.sh"
+    },
+    {
+      "id": "A-S12",
+      "platform": "Android",
+      "status": "BLOCKED",
+      "evidence": "adb install -d"
+    },
+    {
+      "id": "A-S13",
+      "platform": "Android",
+      "status": "PASS",
+      "evidence": "4,379,529"
+    },
+    {
+      "id": "A-S14",
+      "platform": "Android",
+      "status": "PASS",
+      "evidence": "android-emulator-report.md"
+    }
+  ],
+  "v05": {
+    "work_packages": [
+      "V05-01",
+      "V05-02",
+      "V05-03",
+      "V05-04",
+      "V05-05",
+      "V05-06",
+      "V05-07",
+      "V05-08"
+    ],
+    "milestones": ["M0", "M1", "M2", "M3"]
+  }
+}

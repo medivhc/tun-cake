@@ -89,8 +89,10 @@ func TestP56PlatformClosureContract(t *testing.T) {
 	}
 
 	matrix := readContractText(t, filepath.Join("docs", "platform-smoke-matrix.md"))
+	// P62 appends issue-scenario tables in §2.1/§2.2; the P56 contract keeps
+	// pinning exactly the 19 canonical W/A rows and ignores the scenario rows.
 	rows := platformSmokeRows(t, matrix, "platform smoke matrix",
-		"## 2. 冒烟矩阵", "## 3.")
+		"## 2. 冒烟矩阵", "### 2.1")
 	if len(rows) != 19 {
 		t.Fatalf("platform smoke matrix has %d rows, want 19 (W1-W8, A1-A11)", len(rows))
 	}

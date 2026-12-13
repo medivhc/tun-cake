@@ -1,7 +1,8 @@
-# Windows / Android 冒烟测试矩阵（P56 / P58 / P60）
+# Windows / Android 冒烟测试矩阵（P56 / P58 / P60 / P62）
 
-> 日期：2026-12-13 · 分支 `p60-win-android-compat`（P56 建立于
-> `p56-platform-closure`，P58 复跑于 `p58-release-040`）· 基线 `origin/main` `8c3e1c1`
+> 日期：2026-12-13 · 分支 `p62-compat-roadmap`（P56 建立于
+> `p56-platform-closure`，P58 复跑于 `p58-release-040`，P60 收尾于
+> `p60-win-android-compat`）· 基线 `origin/main` `63b42be`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -68,6 +69,48 @@
 > 模拟器证据），A9/A10 仍为 **NOT RUN** / **BLOCKED**。记录见
 > [`acceptance/p60-win-android-compat.md`](acceptance/p60-win-android-compat.md)。
 
+> P62 矩阵扩展（`p62-compat-roadmap`，基线 `63b42be`）：在 19 项接入冒烟
+> 之上拆出 23 个 issue #10/#11 场景行（W-S1…W-S9、A-S1…A-S14），覆盖 DLL
+> 缺失、提权、适配器生命周期、包边界/MTU、单调时钟、控制面、升级回滚、
+> 真实转发、fd 所有权/CLOEXEC、断流重连、系统撤销、Doze、真机授权与
+> AAR/APK。状态仍按证据分级：W7/A9/A10 没有升级，`W-S2/W-S3/W-S8/W-S9`、
+> `A-S11/A-S12` 保持目标机阻塞。契约快照见
+> `tests/contract/testdata/p62_platform_compat_snapshot.json` 与
+> `TestP62CompatRoadmapContract`。
+
+### 2.1 issue #10 Windows/wintun 回归场景
+
+| ID | 平台 / 范围 | 场景与断言 | 状态 | 证据 / 复跑入口 |
+|---|---|---|---|---|
+| W-S1 | Windows · 安装前置 | 缺少 `wintun.dll` 时 `-run` 非零退出且错误文本含 `wintun`，不静默降级为无 TUN | **BLOCKED（目标机）** | `scripts/smoke-windows.ps1` 的 `wintun.dll` 缺失断言；需 Windows 10/11 执行 |
+| W-S2 | Windows · 权限 | 非管理员启动给出明确提权错误，且不创建或残留半初始化适配器 | **BLOCKED（目标机）** | 非管理员 PowerShell 手动执行；解除条件同 W7 |
+| W-S3 | Windows · 适配器生命周期 | 同名适配器创建/复用、重复启动不重复建设备、停止后句柄释放 | **BLOCKED（目标机）** | `scripts/e2e-windows.ps1` 的启动/停止与残留检查 |
+| W-S4 | Windows · 关闭/唤醒 | `Close` 关闭会话并唤醒阻塞中的 `Read`，fake ring 不泄漏 slot | **PASS（主机）** | `TestWintunReadWakesAndCloses`、`TestWintunMetaAndEvents` |
+| W-S5 | Windows · 包边界 / MTU | 一次读写一个 L3 包；零长 ring 包返回 `io.ErrNoProgress`；短 send slot 报错不截断；`-mtu` 与系统 MTU 同步 | **PASS（主机）** | P60 用例 `TestWintunRead*`、`TestWintunWrite*`；MTU 同步见 `PLATFORMS.md` §9 |
+| W-S6 | Windows · 单调时钟 | QPC/单调时钟在墙钟跳变时不倒退，定时器按 QPC 差值换算 | **PASS（主机）** | `TestQPCTimestampConversion`、`TestSystemClockUsesMonotonicQPC` |
+| W-S7 | Windows · 控制面 | `/status`、`/metrics`、`tun_cake_build_info` 可读，`-version` 报告 `0.4.0` | **PASS（打包 + 主机）** | W4 PE 内嵌版本 + `/metrics` 的 `tun_cake_build_info` 主机测试；目标机 W-I7 仍依赖 W7 |
+| W-S8 | Windows · 升级 / 回滚 | 0.4.0 覆盖升级与回滚保留配置、无适配器/服务残留 | **BLOCKED（目标机）** | `platform-install-smoke.md` W-I8；需已安装旧版的 Windows 主机 |
+| W-S9 | Windows · 真实转发 | 适配器、路由、双向流量计数与清理全部通过 | **BLOCKED（W7）** | `scripts/e2e-windows.ps1`；只有目标机日志可解除 |
+
+### 2.2 issue #11 Android/VpnService 回归场景
+
+| ID | 平台 / 范围 | 场景与断言 | 状态 | 证据 / 复跑入口 |
+|---|---|---|---|---|
+| A-S1 | Android · fd 接入 | `VpnService.establish()` fd → `OpenFD`，裸 L3 包无 packet-info 前缀 | **PASS（主机 + 模拟器）** | `TestOpenFDReadsRawFrameWithoutPacketInfo`、`TestOpenFDWritesRawFrame`；P47/P49 模拟器 |
+| A-S2 | Android · fd 所有权 | `OpenFD` 只关闭自己的 duplicate；调用方 fd 保留；duplicate 带 `FD_CLOEXEC` | **PASS（主机）** | P60 `TestOpenFDDuplicatesDescriptor`、`TestOpenFDDuplicateIsCloseOnExec*` |
+| A-S3 | Android · 缓冲边界 | 短读不消费包；短写不丢帧；空写返回 `io.ErrShortBuffer` | **PASS（主机）** | `TestOpenFDShortBufferDoesNotConsumePacket`、`TestOpenFDRejectsEmptyWrite` |
+| A-S4 | Android · 启停 | `Start`/`StatusJSON`/`Stop` 状态与计数一致，重复 `Stop` 幂等 | **PASS（主机 + 模拟器）** | `TestServiceCriticalPath`；模拟器 `stopped engine running=false` |
+| A-S5 | Android · 断流 | app `disconnect()` 后 supervisor 存活、`last_error` 暴露、Traffic `forwarded=false` | **PASS（主机 + 模拟器）** | `TestReconnectAfterStreamLoss`；模拟器 `disconnected engine running=true` |
+| A-S6 | Android · 重连 | 新 fd `rebuild` 后 `last_error` 清空、计数新代际、Traffic 恢复、路由探测有界重试 | **PASS（主机 + 模拟器）** | 同上 + P49 重连流量断言；`reconnect_traffic_packets=1998` |
+| A-S7 | Android · fd 代际 | Rebuild 保留配置并关闭旧代际；Stop 后无残留错误 | **PASS（主机 + 模拟器）** | `TestEngineForwardsAcrossRebuild`、`TestDisconnectReconnectLifecycle` |
+| A-S8 | Android · 授权快捷路径 | `appops set ... ACTIVATE_VPN allow` 后 `prepare()`/`establish()` 可自动执行 | **PASS（模拟器）** | `scripts/e2e-android-emulator.sh`；不代替真机授权弹窗 |
+| A-S9 | Android · 系统撤销 | `onRevoke()`、Always-on、锁定 VPN 场景能停止/重建且无泄漏 | **NOT RUN** | 需目标设备覆盖 `onRevoke()`；`android-e2e.md` §3 未覆盖清单 |
+| A-S10 | Android · 后台/Doze | 后台冻结、Doze、省电模式下隧道与重连行为可解释 | **NOT RUN** | 需真机 + `dumpsys deviceidle force-idle`、`cmd power set-mode 1` |
+| A-S11 | Android · arm64 真机 | 首次 VPN 屏幕授权、arm64 隧道转发、厂商 ROM/内核差异 | **BLOCKED** | `scripts/e2e-android.sh --serial <arm64>`；对应 A10 |
+| A-S12 | Android · 升级/回滚 | 旧版覆盖升级、`adb install -d` 回滚、卸载清理 | **BLOCKED** | 需旧版设备；`adb install -d` 回滚与 `platform-install-smoke.md` A-I 清单 |
+| A-S13 | Android · 产物 | AAR/APK 双 ABI、`versionName=0.4.0`、`versionCode=7`、`libgojni.so` 完整 | **PASS（打包）** | P60 AAR 4,379,529 B / APK 12,506,689 B；`aapt2 dump badging` |
+| A-S14 | Android · 模拟器 E2E | 8 阶段关键路径（启动/收发/断流/重连/重建/停止）自动断言 | **PASS（模拟器）** | P47/P49 `dist/android-emulator-report.md`；入口 `scripts/smoke-platforms.sh --android-emulator` |
+
 ## 3. 一键复跑与证据落点
 
 构建机可执行项：
@@ -114,6 +157,9 @@ scripts/e2e-android.sh --serial <arm64-serial>
 PASS，并显式列出 W7 / A9 / A10 的 BLOCKED / NOT RUN。任何一项 FAIL 都
 阻断发布；BLOCKED 不阻断“构建机可交付”，但阻断“真机 GA”声明。
 
-矩阵与 `platform-smoke.md` 的 W/A 编号一一对应；若后续新增检查项，必须同时
-更新本页、`platform-smoke.md`、`platform-closure.md` 和
+矩阵与 `platform-smoke.md` 的 W/A 编号一一对应；P62 起额外维护 §2.1/§2.2 的
+23 个 issue #10/#11 场景行（W-S1…W-S9、A-S1…A-S14），用于把“有主机测试”
+和“必须在目标机执行”分开。若后续新增检查项，必须同时更新本页、§2.1/§2.2、
+`platform-smoke.md`、`platform-closure.md`、
+`tests/contract/testdata/p62_platform_compat_snapshot.json` 和
 `tests/contract/p56_platform_closure_contract_test.go`，否则契约测试失败。

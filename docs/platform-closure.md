@@ -35,6 +35,13 @@
 > A10 的状态没有变化，仍分别为 `BLOCKED`、`NOT RUN`、`BLOCKED`。逐项证据见
 > [`acceptance/p60-win-android-compat.md`](acceptance/p60-win-android-compat.md)。
 
+> P62 矩阵扩展（2026-12-13）：[`platform-smoke-matrix.md`](platform-smoke-matrix.md)
+> 在 19 项接入冒烟之上新增 §2.1/§2.2 的 23 个 issue #10/#11 场景行
+> （W-S1…W-S9、A-S1…A-S14），把 DLL 缺失、提权、适配器生命周期、包边界/
+> MTU、QPC 时钟、系统撤销、Doze、arm64 真机和升级回滚分别落到唯一状态。
+> W7/A9/A10 仍未升级，契约快照见
+> [`acceptance/p62-compat-roadmap.md`](acceptance/p62-compat-roadmap.md)。
+
 ## 3. Definition of Done
 
 一个平台只有同时满足以下 8 组条件，才允许把对应 issue 标记为完成。

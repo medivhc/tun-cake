@@ -108,7 +108,7 @@ func TestP61ReleaseRegressionContract(t *testing.T) {
 
 	roadmap := readContractText(t, filepath.Join("docs", "ROADMAP.md"))
 	for _, want := range []string{
-		"1.26 当前迭代：P61 0.4.0 发布回归",
+		"1.26 P61 0.4.0 发布回归（已合入）",
 		"docs/known-issues.md",
 		"acceptance/p61-release-regression.md",
 		"TestP61ReleaseRegressionContract",
