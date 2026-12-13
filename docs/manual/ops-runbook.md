@@ -1,6 +1,6 @@
 # 运维 Runbook：TUN 权限、缓冲与 AQM 调参
 
-> 适用版本：`0.2.0`（P11 `limit` 强制执行、P13 指标、P17 RTT/ACK 记账、W-10 TUN 帧统计；`main` 另含未发版的 P27 Android E2E 文档）。
+> 适用版本：`0.2.1`（P11 `limit` 强制执行、P13 指标、P17 RTT/ACK 记账、W-10 TUN 帧统计、P27/P29 Android E2E、P29 Windows 冒烟）。
 > 面向：首次上线、值班排障、容量调参。
 >
 > 本文只覆盖三类高频问题：**TUN 打不开/权限**、**缓冲与丢包归因**、

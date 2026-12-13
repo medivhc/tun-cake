@@ -1,16 +1,18 @@
 # Release and verification
 
-> Current release: **0.2.0** (W-32 publish engineering: unified versioning,
-> `make dist`, Linux/macOS/Windows/Android artifacts and CI uploads).
+> Current release: **0.2.1** (P32 patch drill: P29 Android/Windows acceptance,
+> P30 benchmark re-baseline and P31 tracekit v0.3.0; packaging unchanged from
+> 0.2.0).
 > Feature list and known limitations: [../CHANGELOG.md](../CHANGELOG.md).
 > 24-hour soak plan, leak triage and the release checklist:
 > [SOAK.md](SOAK.md).
 
 This page documents how tun-cake is versioned and packaged, records the
 clean-room verification performed for 1.0.0, the P10 acceptance run for 1.1.0,
-and the automated 1.2.0 release gate, and describes the 0.2.0 release-
-engineering cut that adds macOS/Windows/Android artifacts, `make dist` and CI
-uploads.
+the automated 1.2.0 release gate, and describes the 0.2.0 release-engineering
+cut that adds macOS/Windows/Android artifacts, `make dist` and CI uploads. The
+0.2.1 patch drill re-runs that gate after P29-P31 and verifies the Windows zip
+and Android AAR again.
 
 ## 1. Versioning
 
@@ -18,7 +20,8 @@ uploads.
   1.0.0 was the first production-oriented release; 1.1.0 merged W-15, P8 and
   P9; 1.2.0 added P11–P13 and the W-16 one-click release gate; 0.2.0 unifies
   the version string across the daemon, Android facade, example app and docs,
-  and packages Linux, macOS, Windows and Android artifacts from one script.
+  and packages Linux, macOS, Windows and Android artifacts from one script;
+  0.2.1 is the P29-P31 patch cut and keeps the same packaging contract.
 - The version lives in `cmd/tun-cake/main.go` (`var version`), with matching
   values in `mobile/tuncake` (`Version`) and
   `android/app/build.gradle.kts` (`versionName`). It can be overridden at build
@@ -295,6 +298,55 @@ RTT-adaptive parameters and ECN.
 - Historical benchmark and acceptance numbers stay tied to the 1.2.0 package;
   they are not re-measured by the 0.2.0 version bump.
 
+### 3.9 P32 0.2.1 patch release drill (2026-12-13)
+
+P32 exercises the patch-release path on `p32-release-iter` with the same
+packaging contract as 0.2.0. The version is aligned in `cmd/tun-cake`,
+`mobile/tuncake`, `android/app/build.gradle.kts` (`versionName=0.2.1`,
+`versionCode=4`), `README.md`, `docs/RELEASE.md`, the platform matrix, the
+runbooks/manual and `tests/contract/platform_contract_test.go`.
+
+`scripts/release-checklist.sh` was run with `ANDROID_HOME` and the Android
+NDK present, so the Android artifact was required rather than skipped. All
+checks passed:
+
+| Check | Result |
+|---|---|
+| version consistency (`main.go`/mobile/Android/CHANGELOG/README/RELEASE/manual) | PASS |
+| shell syntax (12 scripts) | PASS |
+| `gofmt`, `go build ./...`, `go vet ./...` | PASS |
+| `go test -count=1 ./...` | PASS (24 packages) |
+| Linux/macOS/Windows archives, Android AAR, `SHA256SUMS`, manifest | PASS |
+| Windows zip PE32+/amd64 headers and `wintun.dll` exclusion | PASS |
+| packaged `tun-cake -version` | `0.2.1` |
+
+Artifact set from the checklist work directory:
+
+```text
+tun-cake-0.2.1-linux-amd64.tar.gz
+tun-cake-0.2.1-linux-arm64.tar.gz
+tun-cake-0.2.1-darwin-amd64.tar.gz
+tun-cake-0.2.1-darwin-arm64.tar.gz
+tun-cake-0.2.1-windows-amd64.zip
+tun-cake-0.2.1-android-arm64.aar
+SHA256SUMS
+release-manifest.txt
+```
+
+The Android AAR is 2,149,501 bytes and contains `classes.jar` plus
+`jni/arm64-v8a/libgojni.so`; the Windows zip is 3,985,782 bytes and contains
+the `.exe` binaries, `WINDOWS.txt` and both PowerShell smoke scripts without a
+bundled `wintun.dll`.
+
+`scripts/smoke-windows-build.sh` (`make windows-smoke`) also passed: it
+cross-built and vetted `windows/amd64`, compiled 23 Windows test binaries,
+found `PE32+ amd64` headers with `0.2.1` embedded, and re-verified the zip
+layout. Wine is not installed, so native execution remains covered by the
+`windows-latest` CI job and the real Wintun traffic smoke stays on the target
+host. The committed tree also passed `scripts/release-checklist.sh --strict`
+with a clean worktree: version consistency, shell syntax, `gofmt`, build, vet,
+24 test packages and the complete artifact set all passed.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to
@@ -332,7 +384,7 @@ RTT-adaptive parameters and ECN.
    and keep the explicit `ErrUnsupported` TUN path. CI cross-compiles
    `darwin/arm64`; `make dist` checks both darwin archives.
 
-## 5. Known limitations in 0.2.0
+## 5. Known limitations in 0.2.1
 
 See `CHANGELOG.md` and [benchmarks.md §13.5](benchmarks.md#135-结论与残留).
 The important ones for operators:

@@ -6,6 +6,14 @@ All notable changes to tun-cake are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-13
+
+Patch release for the P29-P31 platform and release iteration. It adds Android
+stream-loss/reconnect acceptance and Windows build/packaging smoke,
+re-baselines the throughput, RTT and AQM numbers on the current `main`, and
+syncs the vendored tracekit to v0.3.0. The daemon, Android facade, example app
+and user docs all move to 0.2.1.
+
 ### Added
 
 - **P29 Android connection / stream-loss / reconnect E2E (issue #11)**:
@@ -18,16 +26,6 @@ All notable changes to tun-cake are documented here. The format follows
   `TestDisconnectReconnectLifecycle` use socketpairs instead of a device.
   Stale source/sink errors from a replaced device generation are suppressed so
   a reconnect does not surface a permanent `last_error`.
-- **P31 tracekit v0.3.0 sync (issue #13)**: `third_party/tracekit` is now the
-  upstream v0.3.0 library source (from tracekit `main`), replacing v0.2.0. The
-  vendored package includes the pluggable `Backend`/`Sink` API and
-  `internal/tkwire`; existing emit/query calls stay source-compatible and the
-  NDJSON event schema remains `v:1`. `VERSION`, `version.go`, the vendored
-  README and the operator docs (README, RUNBOOK, manual/observability) all say
-  v0.3.0. `UPSTREAM` records the synced commit because the `v0.3.0` tag was not
-  published yet; `scripts/check-vendored-tracekit.sh` verifies against the tag
-  when present and otherwise against that commit, recursively including
-  `internal/tkwire`.
 - **P28 vendored tracekit sync (issue #13)**: `third_party/tracekit` is now the
   upstream v0.2.0 library source instead of the stale v0.1.0 copy, with a
   `VERSION` pin and a matching `version.go`.
@@ -66,6 +64,32 @@ All notable changes to tun-cake are documented here. The format follows
   now use `go env GOHOSTOS/GOHOSTARCH` for the host smoke-run decision, so a
   shell with `GOOS=windows` no longer tries to execute the Windows `.exe` on
   the Linux build host.
+
+### Changed
+
+- **P31 tracekit v0.3.0 sync (issue #13)**: `third_party/tracekit` is now the
+  upstream v0.3.0 library source (from tracekit `main`), replacing v0.2.0. The
+  vendored package includes the pluggable `Backend`/`Sink` API and
+  `internal/tkwire`; existing emit/query calls stay source-compatible and the
+  NDJSON event schema remains `v:1`. `VERSION`, `version.go`, the vendored
+  README and the operator docs (README, RUNBOOK, manual/observability) all say
+  v0.3.0. `UPSTREAM` records the synced commit because the `v0.3.0` tag was not
+  published yet; `scripts/check-vendored-tracekit.sh` verifies against the tag
+  when present and otherwise against that commit, recursively including
+  `internal/tkwire`.
+- **P30 performance baseline refresh**: `docs/benchmarks.md` §22 re-runs the
+  Go packet-path matrix, the CLI throughput/RTT/AQM scenarios and the real-TUN
+  benchmark on `main` `f4da1b6` (W-10/W-12/P26). A same-host interleaved A/B
+  against `aaee07b` shows no measurable per-packet regression (overlapping
+  points are -0.1% to -11.0%). The deterministic CLI A/B records the W-12
+  bulk-flow trade-off: 100 flows at 10 Mbit/s move p50 from 614.8 ms to 5.1 ms
+  (p99 3.139 s to 2.941 s, delivery -3.6%), while 32 flows at 1500 B move p99
+  from 454.8 ms to 1.101 s as a documented follow-up. Real-TUN delivery and RSS
+  stay within 0.1% of §21.4.
+- Version is now **0.2.1** across `cmd/tun-cake`, the Android facade
+  (`mobile/tuncake`), the example app (`android/app/build.gradle.kts`),
+  `README.md`, `docs/RELEASE.md`, the runbooks and the user manual. Android
+  `versionCode` moves to 4 for the patch package.
 
 ## [0.2.0] - 2026-12-13
 
