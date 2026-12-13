@@ -6,6 +6,17 @@ All notable changes to tun-cake are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **P44 Windows smoke CI regression**: the `windows/amd64 cross-compile` job
+  exports `GOOS=windows` for the whole step, and the P43 `host-tests` check
+  inherited it, so `go test` built Windows test binaries and failed to execute
+  them on the Linux runner (`exec format error`), surfacing as a
+  `tests/contract` build failure. `scripts/smoke-windows-build.sh` now derives
+  `HOST_OS`/`HOST_ARCH` from `go env GOHOSTOS/GOHOSTARCH` and pins them for the
+  host-side test run, and prints the failing check log instead of only its last
+  line. `TestWindowsSmokeHostTestsUseHostToolchain` pins both behaviours.
+
 ### Added
 
 - **P43 Windows automatable smoke checklist**: `scripts/smoke-windows-build.sh`
