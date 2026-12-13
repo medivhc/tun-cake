@@ -539,6 +539,26 @@ without pretending to be a Windows acceptance:
   Native execution still belongs to the `windows-latest` CI job and
   `scripts/smoke-windows.ps1` / `scripts/e2e-windows.ps1` on a real host.
 
+### 3.15 P44 Windows smoke CI fix (2026-12-13)
+
+The P43 `host-tests` check ran `go test ./internal/tunio ./internal/clock
+./tests/contract` without pinning the platform. The `windows/amd64
+cross-compile` CI job exports `GOOS=windows` for the whole step, so the check
+built Windows test binaries and failed with `exec format error` on the Linux
+runner; the `tests/contract` package looked like a build failure and the job
+went red.
+
+`scripts/smoke-windows-build.sh` now reads `go env GOHOSTOS` /
+`GOHOSTARCH` once and passes them explicitly to the host test run, and
+`run_check` prints the failing check log (last 20 lines) before recording
+`FAIL`. Re-running the script with `GOOS=windows GOARCH=amd64 CGO_ENABLED=0`
+now reports `host fake-ring + clock + contract tests ok (linux/amd64)` and
+passes; `TestWindowsSmokeHostTestsUseHostToolchain` pins the fix. The P44
+packaging run produced
+`dist/windows-smoke/tun-cake-0.3.0-windows-amd64.zip` (4,046,546 B,
+SHA-256 `259964d7d624c535c3c211eb926a95bbc4d357725154864a9746b11a9f7fc37d`)
+with the same W1–W6/W8 PASS, Wine SKIP and W7 BLOCKED status.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to

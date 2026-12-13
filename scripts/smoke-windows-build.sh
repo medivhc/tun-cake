@@ -222,10 +222,15 @@ check_wintun_module() {
 # check_host_tests runs the Wintun fake-ring, clock and contract suites on the
 # build host. On a native Windows/Wine run these are the real platform tests;
 # on Linux they are the documented fake-ring substitutes for W3/W6.
+#
+# GOOS/GOARCH are pinned to the build host on purpose: the CI cross-compile
+# job exports GOOS=windows, and an inherited GOOS makes `go test` build .exe
+# binaries and then fail with "exec format error" instead of running them.
 check_host_tests() {
-  ( cd "$ROOT" && CGO_ENABLED=0 "$GO" test -count=1 \
-      ./internal/tunio ./internal/clock ./tests/contract ) || return 1
-  echo "host fake-ring + clock + contract tests ok"
+  ( cd "$ROOT" && GOOS="$HOST_OS" GOARCH="$HOST_ARCH" CGO_ENABLED=0 \
+      "$GO" test -count=1 ./internal/tunio ./internal/clock ./tests/contract ) ||
+    return 1
+  echo "host fake-ring + clock + contract tests ok ($HOST_OS/$HOST_ARCH)"
 }
 
 # check_windows_scripts statically verifies the opt-in PowerShell entry points
