@@ -128,7 +128,7 @@ e2e-tun: PASS [acceptance]: all scenarios (shape rtt ecn buffer) succeeded
 
 `scripts/e2e-tun.sh ackfilter` 仍可单独验证 ACK 过滤。脚本不会改宿主机路由，
 退出时会清理 netns、TUN、socket 和临时文件。可调参数（完整表见
-[deployment.md](deployment.md#71-真实-tun-冒烟脚本)）：
+[deployment.md](deployment.md#71-真实-tun-冒烟--发布验收脚本)）：
 
 | 环境变量 | 默认 | 说明 |
 |---|---|---|

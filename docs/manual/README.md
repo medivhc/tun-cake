@@ -61,7 +61,7 @@
 - 要接 Prometheus、健康检查：见 [observability.md](observability.md)。
 - 启动失败、丢包/时延异常、日志或 trace 不会看：见 [troubleshooting.md](troubleshooting.md)。
 - TUN 打不开、缓冲/丢包怎么调、AQM 参数怎么选：见 [ops-runbook.md](ops-runbook.md)。
-- 想用真实 TUN 验证整形：见 [deployment.md](deployment.md#71-真实-tun-冒烟脚本)。
+- 想用真实 TUN 验证整形：见 [deployment.md](deployment.md#71-真实-tun-冒烟--发布验收脚本)。
 - 性能基线（吞吐/时延/抖动）与基准脚手架：见 [../benchmarks.md](../benchmarks.md)。
 - 指标语义、告警阈值、JSON 样例与故障排查决策树：见 [../RUNBOOK.md](../RUNBOOK.md)。
 - 集成/契约测试覆盖：见 `tests/integration/README.md`、`tests/contract/README.md`。

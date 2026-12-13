@@ -174,7 +174,7 @@ sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh ackfilter   # optional
 ```
 
 The host routing table is untouched and everything is removed on exit. See
-[docs/manual/deployment.md](docs/manual/deployment.md#71-真实-tun-冒烟脚本) for
+[docs/manual/deployment.md](docs/manual/deployment.md#71-真实-tun-冒烟--发布验收脚本) for
 the assertion details and tunables.
 
 ### User-facing acceptance (P16)
