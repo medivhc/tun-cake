@@ -8,6 +8,46 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **Windows/Android coverage ledger (issue #10/#11)**: added
+  `docs/acceptance/platform-coverage-ledger.md` mapping the 19 canonical
+  smoke rows, 23 issue #10/#11 scenario rows and 17 W-I/A-I install rows to
+  their command, expected assertion, evidence location, current status and
+  unblock condition. `docs/platform-install-smoke.md` now carries 0.4.0
+  build-host evidence (§3.5/§4.5) while keeping the 0.3.0 history (§3.2/§4.2);
+  `docs/platform-closure.md` maps D5 to the concrete install rows. Refreshed
+  the matrix, `platform-smoke.md`, `platform-acceptance.md`, known-issues and
+  the acceptance index to `origin/main` `d3abb86`, and updated artifact
+  snapshots (Windows zip 4,215,490 B; AAR 4,393,777 B; APK 12,576,385 B,
+  `versionCode=7`). Reran `scripts/acceptance-windows.sh`
+  (`PASS_WITH_BLOCKED`) and `scripts/acceptance-android.sh --emulator`
+  (`PASS_WITH_BLOCKED`, 8-stage path, `traffic_packets=1998`,
+  `reconnect_traffic_packets=3992`). No runtime, config, CLI-default, metric
+  or version change; W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`. See
+  `docs/acceptance/tc-next-platform.md`;
+  `TestTCNextPlatformCoverageContract` pins the ledger.
+- **P68 new-user docs walkthrough**: walked the documented onboarding path
+  (README → quickstart → install → CLI) on `origin/main` `cd1cf6e` and fixed
+  the drift between the docs and the 0.4.0 code/artifacts.
+  `docs/install.md` now pins `0.4.0` everywhere, reads
+  `release-manifest.txt` from the `dist/` top level instead of inside the
+  archive, adds `-metrics-listen 127.0.0.1:9090` to the Windows start
+  command, and replaces the non-existent
+  `tun-cake-<v>-android-arm64.apk` with the real
+  `android/app/build/outputs/apk/debug/app-debug.apk` build/install path
+  using the `com.medivhc.tuncake.demo` package.
+  `docs/manual/cli.md` adds the `snapshot`/`cobalt`/`conn timeout`/`ecn
+  marks` status rows and the `queue_depth_packets`/`queue_depth_bytes`/
+  `rtt_histogram`/`tun_frames` JSON fields, linking `docs/contract.md` §3.2.
+  `docs/contract.md` gained the `GET /status`, `tun-cake help`/`version`,
+  `-min-qlen` and `Cache-Control: no-store` tokens plus its surface-test
+  references, repairing the two contract-documentation tests that were red on
+  `cd1cf6e`. Quickstart/manual status lines and the README release/docs-map
+  entries cover P67/P68 and the CLI/HTTP contract. No runtime, config,
+  CLI-default, metric or tracekit change; the version stays `0.4.0` and
+  W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`. `gofmt`, `bash -n`, `go
+  build/vet/test` pass (24 packages, 0 FAIL) and the contract suite is 150/150
+  PASS. See `docs/acceptance/p68-docs-onboarding.md`;
+  `TestP68DocsOnboardingContract` pins the fixes.
 - **Deepen-11 platform acceptance + TUN data-plane regression**: reran the
   Windows build-host/package smoke and the Android x86_64 emulator E2E on
   `origin/main` `cd1cf6e` after P67 merged. Windows is `PASS_WITH_BLOCKED`

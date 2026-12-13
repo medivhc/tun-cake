@@ -1,8 +1,9 @@
 # Windows / Android 冒烟测试矩阵（P56 / P58 / P60 / P62）
 
-> 日期：2026-12-13 · 分支 `p62-compat-roadmap`（P56 建立于
+> 日期：2026-12-14 · 覆盖复核于 `tc-next-platform`（基线 `origin/main`
+> `d3abb86`；P62 建立于 `p62-compat-roadmap`/`63b42be`，P56 建立于
 > `p56-platform-closure`，P58 复跑于 `p58-release-040`，P60 收尾于
-> `p60-win-android-compat`）· 基线 `origin/main` `63b42be`
+> `p60-win-android-compat`）
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -11,6 +12,10 @@
 > 平台、检查内容、当前真实状态和唯一复跑入口。矩阵是索引，不是新的证据；
 > 证据仍以 `dist/platform-smoke-report.{md,json}`、`dist/artifact-verify-report.*`
 > 和目标机回填为准。
+>
+> 逐行步骤、期望断言、证据字段与解除条件见
+> [`acceptance/platform-coverage-ledger.md`](acceptance/platform-coverage-ledger.md)；
+> 本页 §2、§2.1/§2.2 与台账 §2、§3 一一对应。
 >
 > 两个待闭合 issue：issue #10 负责 Windows/wintun，issue #11 负责 Android
 > VpnService fd。闭环判据见 [`platform-closure.md`](platform-closure.md)；从发布
@@ -51,7 +56,7 @@
 | A5 | Android | AAR 产物（gomobile，arm64 + amd64） | **PASS（打包）** | `scripts/build-android-aar.sh`；AAR 含 `classes.jar` 与对应 ABI 的 `libgojni.so` |
 | A6 | Android | demo APK 构建（通用 ABI） | **PASS（打包）** | `(cd android && ./gradlew :app:assembleDebug)`；检查 `versionName`/`versionCode`/ABI |
 | A7 | Android | 契约测试（平台矩阵 / OpenFD / E2E 资产） | **PASS（主机）** | `go test -count=1 ./tests/contract` |
-| A8 | Android | x86_64 模拟器 VpnService 关键路径 | **PASS（模拟器）** | P65 在 `6b02bff` 重跑：Google ATD Android 15 / SDK 35，1 GiB data image，8 阶段 PASS，`traffic_packets=3196`；入口 `scripts/smoke-platforms.sh --android-emulator` |
+| A8 | Android | x86_64 模拟器 VpnService 关键路径 | **PASS（模拟器）** | `tc-next-platform` 在 `d3abb86` 重跑：Google ATD Android 15 / SDK 35，1 GiB data image，8 阶段 PASS，`traffic_packets=1998`、`reconnect_traffic_packets=3992`；入口 `scripts/smoke-platforms.sh --android-emulator` |
 | A9 | Android | 单核 pps / Doze 省电基线 | **NOT RUN** | 需要 arm64 真机、`taskset`/Perfetto 与 Doze 场景；口径见 `PLATFORMS.md` §6 |
 | A10 | Android | arm64 真机授权与隧道转发 | **BLOCKED** | 需要 arm64 设备或 arm64 AVD；入口 `scripts/e2e-android.sh --serial <arm64>` |
 | A11 | Android | Android 文档与真机脚本 | **PASS** | `docs/PLATFORMS.md` §2–8、`acceptance/android-e2e.md`、`android-e2e.md`、两个 Android E2E 脚本 |
@@ -120,8 +125,8 @@
 | A-S10 | Android · 后台/Doze | 后台冻结、Doze、省电模式下隧道与重连行为可解释 | **NOT RUN** | 需真机 + `dumpsys deviceidle force-idle`、`cmd power set-mode 1` |
 | A-S11 | Android · arm64 真机 | 首次 VPN 屏幕授权、arm64 隧道转发、厂商 ROM/内核差异 | **BLOCKED** | `scripts/e2e-android.sh --serial <arm64>`；对应 A10 |
 | A-S12 | Android · 升级/回滚 | 旧版覆盖升级、`adb install -d` 回滚、卸载清理 | **BLOCKED** | 需旧版设备；`adb install -d` 回滚与 `platform-install-smoke.md` A-I 清单 |
-| A-S13 | Android · 产物 | AAR/APK 双 ABI、`versionName=0.4.0`、`versionCode=7`、`libgojni.so` 完整 | **PASS（打包）** | P60 AAR 4,379,529 B / APK 12,506,689 B；`aapt2 dump badging` |
-| A-S14 | Android · 模拟器 E2E | 8 阶段关键路径（启动/收发/断流/重连/重建/停止）自动断言 | **PASS（模拟器）** | P47/P49/P65 `dist/android-emulator-report.md`；P65 `traffic_packets=3196`、`reconnect_traffic_packets=1998`；入口 `scripts/smoke-platforms.sh --android-emulator` |
+| A-S13 | Android · 产物 | AAR/APK 双 ABI、`versionName=0.4.0`、`versionCode=7`、`libgojni.so` 完整 | **PASS（打包）** | `tc-next-platform` AAR 4,393,777 B / APK 12,576,385 B；`aapt2 dump badging` |
+| A-S14 | Android · 模拟器 E2E | 8 阶段关键路径（启动/收发/断流/重连/重建/停止）自动断言 | **PASS（模拟器）** | `tc-next-platform` `d3abb86` 的 `dist/android-emulator-report.md`；`traffic_packets=1998`、`reconnect_traffic_packets=3992`；入口 `scripts/smoke-platforms.sh --android-emulator` |
 
 ## 3. 一键复跑与证据落点
 
@@ -171,7 +176,10 @@ PASS，并显式列出 W7 / A9 / A10 的 BLOCKED / NOT RUN。任何一项 FAIL �
 
 矩阵与 `platform-smoke.md` 的 W/A 编号一一对应；P62 起额外维护 §2.1/§2.2 的
 23 个 issue #10/#11 场景行（W-S1…W-S9、A-S1…A-S14），用于把“有主机测试”
-和“必须在目标机执行”分开。若后续新增检查项，必须同时更新本页、§2.1/§2.2、
+和“必须在目标机执行”分开。`tc-next-platform` 起，19 个 canonical 行、
+23 个场景行与 `W-I`/`A-I` 安装行的逐行步骤见
+[`acceptance/platform-coverage-ledger.md`](acceptance/platform-coverage-ledger.md)。
+若后续新增检查项，必须同时更新本页、§2.1/§2.2、台账、
 `platform-smoke.md`、`platform-closure.md`、
 `tests/contract/testdata/p62_platform_compat_snapshot.json` 和
 `tests/contract/p56_platform_closure_contract_test.go`，否则契约测试失败。

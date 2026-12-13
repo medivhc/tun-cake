@@ -1,8 +1,8 @@
 # Windows / Android 安装冒烟清单（P41 契约 · P56 复核）
 
-> 日期：2026-12-13 · 分支 `p41-release-030` · 基线 `ba5ad17`（`origin/main`）
-> 版本：`0.4.0`（本页 §3.2 / §4.2 的安装证据是 0.3.0 本轮实测；0.4.0 的版本
-> 对齐与冒烟复跑见 §0）
+> 日期：2026-12-14 · 分支 `tc-next-platform` · 基线 `origin/main` `d3abb86`
+> 版本：`0.4.0`（§3.5 / §4.5 是 0.4.0 本轮构建机证据；§3.2 / §4.2 保留
+> 0.3.0 历史实测，避免改写历史）
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -11,8 +11,10 @@
 >
 > 用途：验证**从发布产物安装** Windows/Android 版本，而不是重复构建/数据面
 > 冒烟。构建、交叉编译和数据面证据仍在
-> [`platform-smoke.md`](platform-smoke.md)；本页只回答“拿到 0.3.0 产物后能否
-> 完成安装、启动、升级和回滚”。
+> [`platform-smoke.md`](platform-smoke.md)；本页只回答“拿到 0.4.0 产物后能否
+> 完成安装、启动、升级和回滚”。逐行台账见
+> [`acceptance/platform-coverage-ledger.md`](acceptance/platform-coverage-ledger.md)
+> §4。
 >
 > 本页由 `tests/contract/platform_install_smoke_contract_test.go` 固定结构、
 > 状态词和引用资产；任何一项安装步骤被删除或指向不存在的脚本都会让契约失败。
@@ -23,7 +25,7 @@
 |---|---|
 | 当前代码版本 | `0.4.0`（`cmd/tun-cake/main.go`、`mobile/tuncake`、Android `versionName`） |
 | Android `versionCode` | `versionCode=7`（0.3.0 为 6） |
-| 0.4.0 安装证据 | 构建机检查在 `p57-rc-finalize` 复跑；目标机安装/升级/回滚项仍为 `NOT RUN` / `BLOCKED` |
+| 0.4.0 安装证据 | `tc-next-platform` 在 `d3abb86` 复跑构建机检查（§3.5/§4.5）；目标机安装/升级/回滚项仍为 `NOT RUN` / `BLOCKED` |
 | 历史证据 | §3.2 / §4.2 保留 0.3.0 的 zip/AAR/APK 实测数字，避免改写历史 |
 
 本页的结构、状态词和版本证据由
@@ -51,21 +53,21 @@
 
 | # | 平台 | 安装检查项 | 状态 | 证据 / 解除条件 |
 |---|---|---|---|---|
-| W-I1 | Windows | 发布 zip 可下载且 SHA-256 匹配 | **PASS（打包）** | `tun-cake-0.3.0-windows-amd64.zip` 4,046,546 B；`SHA256SUMS` 校验通过 |
+| W-I1 | Windows | 发布 zip 可下载且 SHA-256 匹配 | **PASS（打包）** | `tun-cake-0.4.0-windows-amd64.zip` 4,215,490 B；`SHA256SUMS` 校验通过 |
 | W-I2 | Windows | zip 布局含 `bin/`、`docs/`、`scripts/`、`WINDOWS.txt` | **PASS（打包）** | `scripts/release.sh` 布局检查；两个 exe 为 PE32+ amd64 |
 | W-I3 | Windows | `WINDOWS.txt` 说明 `wintun.dll` 放置与提权 | **PASS（打包）** | zip 内 `WINDOWS.txt`；与 `docs/PLATFORMS.md` §9.1 一致 |
-| W-I4 | Windows | `tun-cake.exe -version` 报告 0.3.0 | **PASS（打包）** | PE 嵌入版本 `0.3.0`；目标机仍应执行 `-version` |
+| W-I4 | Windows | `tun-cake.exe -version` 报告 0.4.0 | **PASS（打包）** | PE 嵌入版本 `0.4.0`；目标机仍应执行 `-version` |
 | W-I5 | Windows | 无驱动 smoke（`scripts/smoke-windows.ps1`） | **BLOCKED** | 需要 Windows 10/11 主机；脚本已随 zip 发布 |
 | W-I6 | Windows | 管理员启动并创建 Wintun 适配器 | **BLOCKED** | 需要管理员权限和匹配的 `wintun.dll` |
 | W-I7 | Windows | `/status`、`/metrics` 与 `tun_cake_build_info` 可读 | **BLOCKED** | 依赖 W-I6；解除后按 §3.3 执行 |
-| W-I8 | Windows | 0.2.2 → 0.3.0 升级与回滚 | **BLOCKED** | 需要一台已安装 0.2.2 的 Windows 主机 |
-| A-I1 | Android | AAR 生成且版本/ABI 正确 | **PASS（打包）** | 4,379,914 B；`classes.jar` + arm64/x86_64 两个 `libgojni.so` |
-| A-I2 | Android | demo APK 的 `versionName`/`versionCode` | **PASS（打包）** | `versionName=0.3.0`、`versionCode=6`、`native-code=arm64-v8a,x86_64` |
+| W-I8 | Windows | 0.3.0 → 0.4.0 升级与回滚 | **BLOCKED** | 需要一台已安装 0.3.0 的 Windows 主机 |
+| A-I1 | Android | AAR 生成且版本/ABI 正确 | **PASS（打包）** | 4,393,777 B；`classes.jar` + arm64/x86_64 两个 `libgojni.so` |
+| A-I2 | Android | demo APK 的 `versionName`/`versionCode` | **PASS（打包）** | `versionName=0.4.0`、`versionCode=7`、`native-code=arm64-v8a,x86_64` |
 | A-I3 | Android | `adb install -r` 安装成功 | **PASS（模拟器）** | x86_64 AVD 安装成功；arm64 真机仍需回填 |
 | A-I4 | Android | 首次启动的 VPN 授权流程 | **BLOCKED** | 模拟器用 app-op 授权；`VpnService.prepare()` 弹窗只能人工确认 |
 | A-I5 | Android | Start → 隧道 → Traffic → Stop | **PASS（模拟器）** | 判据见 `scripts/e2e-android.sh`；x86_64 AVD 全阶段 PASS |
-| A-I6 | Android | 0.2.2 → 0.3.0 升级（versionCode 5 → 6） | **BLOCKED** | 需要已安装 0.2.2 的 arm64 设备 |
-| A-I7 | Android | 0.3.0 → 0.2.2 回滚（`adb install -d`） | **BLOCKED** | 需要目标设备；文档步骤见 §4.4 |
+| A-I6 | Android | 0.3.0 → 0.4.0 升级（versionCode 6 → 7） | **BLOCKED** | 需要已安装 0.3.0 的 arm64 设备 |
+| A-I7 | Android | 0.4.0 → 0.3.0 回滚（`adb install -d`） | **BLOCKED** | 需要目标设备；文档步骤见 §4.4 |
 | A-I8 | Android | 卸载/清数据后重新授权 | **BLOCKED** | 需要目标设备；用于验证 VPN 状态清理 |
 | A-I9 | Android | 模拟器一键复跑安装关键路径 | **PASS（模拟器）** | `scripts/e2e-android-emulator.sh`；报告 `dist/android-emulator-report.md` |
 
@@ -75,15 +77,15 @@
 
 | 步骤 | 检查 | 命令 / 入口 | 状态 | 证据/说明 |
 |---|---|---|---|---|
-| 1. 校验下载 | `SHA256SUMS` 与 zip 匹配 | `certutil -hashfile tun-cake-0.3.0-windows-amd64.zip SHA256` | **BLOCKED** | 目标机执行；构建机已记录 zip SHA-256 |
+| 1. 校验下载 | `SHA256SUMS` 与 zip 匹配 | `certutil -hashfile tun-cake-0.4.0-windows-amd64.zip SHA256` | **BLOCKED** | 目标机执行；构建机已记录 zip SHA-256 |
 | 2. 解压布局 | `bin/tun-cake.exe`、`bin/tunbench.exe`、`docs/`、`scripts/` 存在 | `Expand-Archive` | **PASS（打包）** | 布局由 `scripts/release.sh` 断言 |
 | 3. 放置 DLL | 同架构 `wintun.dll` 与 exe 同目录 | `Copy-Item .\wintun.dll .\bin\wintun.dll` | **BLOCKED** | 需要从 wintun.net 下载 amd64 DLL |
-| 4. 版本检查 | `-version` 输出 `0.3.0` | `.\bin\tun-cake.exe -version` | **PASS（打包）** | PE 资源已嵌入 0.3.0 |
+| 4. 版本检查 | `-version` 输出 `0.4.0` | `.\bin\tun-cake.exe -version` | **PASS（打包）** | PE 资源已嵌入 0.4.0 |
 | 5. 无驱动 smoke | 构建/测试/缺 DLL 提示 | `powershell -ExecutionPolicy Bypass -File scripts\smoke-windows.ps1` | **BLOCKED** | 需要 Windows 主机；脚本随 zip 发布 |
 | 6. 提权启动 | 创建/复用 Wintun 适配器 | `bin\tun-cake.exe -run -tun tun-cake0 -mtu 1500 -rate 1000000000` | **BLOCKED** | 需要管理员 PowerShell |
-| 7. 控制面 | `/status`、`/metrics` 可读且版本为 0.3.0 | `Invoke-RestMethod http://127.0.0.1:9090/status` | **BLOCKED** | 依赖步骤 6 |
+| 7. 控制面 | `/status`、`/metrics` 可读且版本为 0.4.0 | `Invoke-RestMethod http://127.0.0.1:9090/status` | **BLOCKED** | 依赖步骤 6 |
 | 8. 停止清理 | 停止 daemon 后无残留进程 | `Stop-Process -Name tun-cake` | **BLOCKED** | 依赖步骤 6；适配器清理见 PLATFORMS §9.1.4 |
-| 9. 升级/回滚 | 0.2.2 ↔ 0.3.0 替换 exe 后仍可启动 | 替换 `bin\tun-cake.exe` 后重跑步骤 4–7 | **BLOCKED** | 需要已安装 0.2.2 的 Windows 主机 |
+| 9. 升级/回滚 | 0.3.0 ↔ 0.4.0 替换 exe 后仍可启动 | 替换 `bin\tun-cake.exe` 后重跑步骤 4–7 | **BLOCKED** | 需要已安装 0.3.0 的 Windows 主机 |
 | 10. 真实转发 | `e2e-windows.ps1` 通过 | `.\scripts\e2e-windows.ps1 -TunCakeExe .\bin\tun-cake.exe -WintunDll .\wintun.dll` | **BLOCKED** | 这是数据面验收，不是安装门禁；解除条件同 W-I6 |
 
 ### 3.2 0.3.0 本轮证据
@@ -118,37 +120,64 @@ win-smoke: BLOCKED real-wintun     needs Windows 10/11 + administrator + matchin
 ### 3.3 目标机执行步骤
 
 ```powershell
-Expand-Archive .\tun-cake-0.3.0-windows-amd64.zip -DestinationPath .
-Copy-Item .\wintun.dll .\tun-cake-0.3.0-windows-amd64\bin\wintun.dll
+Expand-Archive .\tun-cake-0.4.0-windows-amd64.zip -DestinationPath .
+Copy-Item .\wintun.dll .\tun-cake-0.4.0-windows-amd64\bin\wintun.dll
 
 # 无驱动 smoke（普通 PowerShell 即可）
 powershell -ExecutionPolicy Bypass -File `
-  .\tun-cake-0.3.0-windows-amd64\scripts\smoke-windows.ps1
+  .\tun-cake-0.4.0-windows-amd64\scripts\smoke-windows.ps1
 
 # 提权 PowerShell
-cd .\tun-cake-0.3.0-windows-amd64
+cd .\tun-cake-0.4.0-windows-amd64
 .\bin\tun-cake.exe -version
 .\bin\tun-cake.exe -run -tun tun-cake0 -mtu 1500 -rate 1000000000
 Invoke-RestMethod http://127.0.0.1:9090/status
 ```
 
-通过判据：`-version` 精确输出 `0.3.0`；`/status` 的 `version` 与之一致；
+通过判据：`-version` 精确输出 `0.4.0`；`/status` 的 `version` 与之一致；
 `smoke-windows.ps1` 退出码 0；启动日志出现 Wintun 适配器名和 `running=true`。
 
 ### 3.4 Evidence 模板
 
 ```text
-Windows install smoke — tun-cake 0.3.0
+Windows install smoke — tun-cake 0.4.0
 Host: Windows <version> <arch>; user: <name>; elevated: yes/no
-Artifact: tun-cake-0.3.0-windows-amd64.zip; SHA-256: <hash>
+Artifact: tun-cake-0.4.0-windows-amd64.zip; SHA-256: <hash>
 DLL: wintun.dll <version/arch>; path: <path>
 -version: <output>
 smoke-windows.ps1: PASS/FAIL <tail>
 -start: adapter=<name> running=<bool> mtu=<n>
-/status: version=<v>; /metrics: tun_cake_build_info{version="0.3.0"}
+/status: version=<v>; /metrics: tun_cake_build_info{version="0.4.0"}
 Upgrade/rollback: <commands and result>
 Blockers: <none / exact missing item>
 ```
+
+### 3.5 0.4.0 本轮证据
+
+`tc-next-platform` 在 `origin/main` `d3abb86` 上复跑
+`scripts/acceptance-windows.sh`，结果 `PASS_WITH_BLOCKED`（W0–W6/W8 PASS，
+W7 `BLOCKED`，Wine `SKIP`）：
+
+```text
+win-smoke: PASS host-tests         host fake-ring + clock + contract tests ok
+win-smoke: PASS daemon-pe          PE32+ amd64, version 0.4.0 embedded
+win-smoke: PASS package            scripts/release.sh built tun-cake-0.4.0-windows-amd64.zip
+win-smoke: PASS package-zip        zip layout ok, both exe PE32+ amd64, WINDOWS.txt notes DLL/elevation
+win-smoke: BLOCKED real-wintun     needs Windows 10/11 + administrator + matching wintun.dll
+```
+
+| 字段 | 值 |
+|---|---|
+| 文件 | `dist/windows-smoke/tun-cake-0.4.0-windows-amd64.zip` |
+| 大小 | 4,215,490 B |
+| SHA-256 | `f479af39d4e5a6fffa3ddefb40cd9ce8ecb2c3404c4131151b502c9edcc81c28` |
+| manifest | `version=0.4.0`、`commit=d3abb86eb675+dirty`、`go=go1.23.1` |
+| 机器报告 | `dist/acceptance-windows-smoke.md` + `.json` |
+| 目标机项 | W-I5–W-I8 仍为 `BLOCKED`；需要 Windows 10/11 + `wintun.dll` + 管理员 |
+
+0.3.0 的历史证据保留在 §3.2，数字不覆盖；0.4.0 的版本对齐以本节为准。
+zip 内含 `docs/`，后续文档改动会改变重新打包后的大小与 SHA-256；以
+`dist/windows-smoke/release-manifest.txt` 为准。
 
 ## 4. Android 安装冒烟（issue #11）
 
@@ -156,15 +185,15 @@ Blockers: <none / exact missing item>
 
 | 步骤 | 检查 | 命令 / 入口 | 状态 | 证据/说明 |
 |---|---|---|---|---|
-| 1. 构建 AAR | `scripts/build-android-aar.sh` 产出 arm64+amd64 AAR | `scripts/build-android-aar.sh` | **PASS（打包）** | 4,379,914 B；含 `classes.jar` 与两个 ABI 的 `libgojni.so` |
-| 2. 构建 APK | demo `assembleDebug` 成功 | `(cd android && ./gradlew :app:assembleDebug)` | **PASS（打包）** | 8,587,153 B；`versionName=0.3.0`、`versionCode=6`；`arm64-v8a`+`x86_64` |
+| 1. 构建 AAR | `scripts/build-android-aar.sh` 产出 arm64+amd64 AAR | `ANDROID_TARGETS=android/arm64,android/amd64 scripts/build-android-aar.sh` | **PASS（打包）** | 4,393,777 B；含 `classes.jar` 与两个 ABI 的 `libgojni.so` |
+| 2. 构建 APK | demo `assembleDebug` 成功 | `(cd android && ./gradlew :app:assembleDebug)` | **PASS（打包）** | 12,576,385 B；`versionName=0.4.0`、`versionCode=7`；`arm64-v8a`+`x86_64` |
 | 3. 设备可见 | 至少一台 ABI 匹配的设备 | `adb devices -l` | **PASS（模拟器）** | `adb devices` 可见 `emulator-5554`（x86_64）；arm64 设备仍缺 |
 | 4. 安装 | `adb install -r` 成功 | `adb install -r android/app/build/outputs/apk/debug/app-debug.apk` | **PASS（模拟器）** | 通用 APK 在 x86_64 AVD 安装成功 |
 | 5. 首次授权 | VPN consent 对话框确认 | `VpnService.prepare()`（App 首次 Start） | **BLOCKED** | 模拟器用 `appops set ... ACTIVATE_VPN allow` 绕过；弹窗仍需人工确认 |
 | 6. 启动/隧道 | 日志出现 `started engine` / `tunnel ready` | `scripts/e2e-android.sh` | **PASS（模拟器）** | `started engine around fd=110`、`tunnel ready ... running=true` |
-| 7. 转发/停止 | Traffic `forwarded=true`，Stop 后 `running=false` | `scripts/e2e-android.sh` | **PASS（模拟器）** | `traffic_packets=3980`；`stopped engine running=false` |
-| 8. 升级 | 0.2.2 → 0.3.0 正常覆盖安装 | `adb install -r app-debug.apk` | **BLOCKED** | 需要已装 0.2.2 的设备；versionCode 5 → 6 |
-| 9. 回滚 | 0.3.0 → 0.2.2 允许降级安装 | `adb install -d tun-cake-0.2.2.apk` | **BLOCKED** | 需要目标设备；降级后重新授权 VPN |
+| 7. 转发/停止 | Traffic `forwarded=true`，Stop 后 `running=false` | `scripts/e2e-android.sh` | **PASS（模拟器）** | `traffic_packets=1998`、`reconnect_traffic_packets=3992`；`stopped engine running=false` |
+| 8. 升级 | 0.3.0 → 0.4.0 正常覆盖安装 | `adb install -r app-debug.apk` | **BLOCKED** | 需要已装 0.3.0 的设备；versionCode 6 → 7 |
+| 9. 回滚 | 0.4.0 → 0.3.0 允许降级安装 | `adb install -d <0.3.0-apk>` | **BLOCKED** | 需要目标设备；降级后重新授权 VPN |
 | 10. 清理 | 卸载/清数据后状态不残留 | `adb uninstall com.medivhc.tuncake.demo` | **BLOCKED** | 需要目标设备；确认下次启动重新弹授权 |
 
 ### 4.2 0.3.0 本轮证据
@@ -227,19 +256,63 @@ scripts/e2e-android.sh --skip-build --skip-install
 ### 4.4 升级、回滚与清理
 
 ```bash
-# 升级（0.2.2 → 0.3.0）
-adb install -r android/app/build/outputs/apk/debug/app-debug.apk   # versionCode 5 → 6
+# 升级（0.3.0 → 0.4.0）
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk   # versionCode 6 → 7
 
-# 回滚（0.3.0 → 0.2.2）；-d 允许较低 versionCode
-adb install -d tun-cake-0.2.2.apk
+# 回滚（0.4.0 → 0.3.0）；-d 允许较低 versionCode
+adb install -d <0.3.0-apk>
 # 或彻底卸载后重装
 adb uninstall com.medivhc.tuncake.demo
-adb install tun-cake-0.2.2.apk
+adb install <0.3.0-apk>
 ```
 
 降级或重装后 VPN 授权会失效，下一次 Start 必须重新确认。Evidence 至少记录
 `adb devices -l`、安装命令输出、`dumpsys package` 的版本字段、脚本结果和
 降级后的授权状态。
+
+### 4.5 0.4.0 本轮证据
+
+`tc-next-platform` 在 `origin/main` `d3abb86` 上复跑
+`scripts/acceptance-android.sh --emulator`，结果 `PASS_WITH_BLOCKED`：
+
+```text
+platform-smoke: PASS android-cross-build   ok
+platform-smoke: PASS android-cross-vet     ok
+platform-smoke: PASS android-test-compile  ok
+platform-smoke: PASS android-aar           4393821 bytes; 7 entries
+platform-smoke: PASS android-emulator      8 阶段 PASS
+platform-smoke: BLOCKED android-real-device no ANDROID_SERIAL/--android-serial
+```
+
+| 产物 | 大小 | SHA-256 | 关键字段 |
+|---|---|---|---|
+| `android/app/libs/tuncake.aar` | 4,393,777 B | `eb902c6ec8b6026461e3c3539e2644a939c12439101ea038a17369b64c237840` | 7 条目；`classes.jar` + `jni/arm64-v8a/libgojni.so` + `jni/x86_64/libgojni.so` |
+| `android/app/build/outputs/apk/debug/app-debug.apk` | 12,576,385 B | `f1177dcf44a4bbdb3ae1ddc8160be385f3f4442e355e4c25269ce4df8deac2dd` | `versionName=0.4.0`、`versionCode=7`、`arm64-v8a`+`x86_64` |
+
+`aapt2 dump badging` 关键行：
+
+```text
+package: name='com.medivhc.tuncake.demo' versionCode='7' versionName='0.4.0'
+native-code: 'arm64-v8a' 'x86_64'
+```
+
+模拟器关键路径（Google ATD x86_64 / Android 15 / SDK 35，`ci35` AVD）：
+
+```text
+PASS start: started engine around fd=110
+PASS tunnel: tunnel ready ... running=true mtu=1500
+PASS traffic: traffic probe complete ... packets=1998 ... forwarded=true
+PASS disconnect: disconnected engine running=true
+PASS reconnect: reconnected engine around fd=115
+PASS reconnect traffic: ... packets=3992 ... forwarded=true
+PASS rebuild: rebuilt engine around fd=121
+PASS stop: stopped engine running=false
+e2e-android: PASS model=Google ATD built for x86_64 android=15 sdk=35
+```
+
+该 PASS 覆盖“能装上并启动”，包括通用 APK 的 x86_64 安装、app-op 授权、
+VpnService fd、断流/重连/重建与停止；**不**覆盖人工授权弹窗、arm64 真机
+升级/回滚（A-I6/A-I7）和 Doze 行为。A-I4、A-I6–A-I8 仍为 `BLOCKED`。
 
 ## 5. 安装冒烟与发布门禁
 
@@ -266,6 +339,8 @@ adb install tun-cake-0.2.2.apk
 
 ## 7. 相关文档
 
+- [`acceptance/platform-coverage-ledger.md`](acceptance/platform-coverage-ledger.md)
+  — 19 项 canonical、23 个场景与 W-I/A-I 安装行的逐行台账。
 - [`platform-smoke.md`](platform-smoke.md) — 构建、交叉编译和数据面冒烟。
 - [`PLATFORMS.md`](PLATFORMS.md) §9 — Windows 安装、DLL、提权、清理。
 - [`acceptance/platform-acceptance.md`](acceptance/platform-acceptance.md) —

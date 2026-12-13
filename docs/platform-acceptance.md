@@ -1,10 +1,10 @@
 # 平台验收报告（P45 / P55 / P56 / P65 / 深化-11 · Windows / Android）
 
-> 日期：2026-12-14 · 分支 `deepen-11-platform-release`（深化-11 复跑于最新
-> `origin/main` `cd1cf6e`；P65 复跑于 `6b02bff`；P56 收敛于
+> 日期：2026-12-14 · 覆盖复核于 `tc-next-platform`（基线 `d3abb86`；深化-11
+> 复跑于 `cd1cf6e`；P65 复跑于 `6b02bff`；P56 收敛于
 > `p56-platform-closure`；P55 复核于
-> `p55-release-prep`；P45 报告于 `p45-platform-acceptance`）· 基线 `59fa63c`
-> （0.3.0）；P45 基线 `ccf7fcf`
+> `p55-release-prep`；P45 报告于 `p45-platform-acceptance`）· 历史基线
+> `59fa63c`（0.3.0）；P45 基线 `ccf7fcf`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 > 闭环判据：[platform-closure.md](platform-closure.md)
@@ -40,6 +40,14 @@ A8 在 Google ATD x86_64 / Android 15 / SDK 35 上再次 8 阶段 PASS
 `BLOCKED`；同轮 TUN `acceptance` 与 quick soak 通过，记录见
 [`acceptance/deepen-11-platform-release.md`](acceptance/deepen-11-platform-release.md)。
 
+`tc-next-platform` 在 `d3abb86` 上做覆盖复核：Windows 构建机/打包仍为
+`PASS_WITH_BLOCKED`（W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段
+再次 PASS（`traffic_packets=1998`、`reconnect_traffic_packets=3992`），
+AAR/APK 双 ABI 重建（AAR 4,393,777 B、APK 12,576,385 B、`versionCode=7`）。
+新增 [`acceptance/platform-coverage-ledger.md`](acceptance/platform-coverage-ledger.md)
+逐行台账；W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`。记录见
+[`acceptance/tc-next-platform.md`](acceptance/tc-next-platform.md)。
+
 P55 复核 issue #10/#11 的当前状态，并把可执行入口收敛到
 `scripts/smoke-platforms.sh`：Windows 构建机检查（W1–W6/W8）、Android
 `arm64` build/vet/test 编译与 AAR 检查可一条命令复跑，报告写入
@@ -71,9 +79,9 @@ A9、A10 仍为 `BLOCKED` / `NOT RUN` / `BLOCKED`；构建机与模拟器 PASS �
 | A3 | Android | 主机侧 fd → engine → fd 关键路径 | PASS（主机） | `TestServiceCriticalPath`、`TestAndroidFDEngineSmoke`、`TestOpenFD*` |
 | A4 | Android | 断流 / 重连 / fd 代际重建 | PASS（主机） | `TestReconnectAfterStreamLoss`、`TestDisconnectReconnectLifecycle`、`TestEngineForwardsAcrossRebuild` |
 | A5 | Android | AAR 产物（gomobile，arm64 + amd64） | PASS（打包） | 见 §4.1：发布用 arm64 AAR 与模拟器用双 ABI AAR 均重建成功 |
-| A6 | Android | demo APK 构建（通用 ABI） | PASS（打包） | 见 §4.1：`versionName=0.3.0`、`versionCode=6`、`arm64-v8a` + `x86_64` |
+| A6 | Android | demo APK 构建（通用 ABI） | PASS（打包） | 见 §4.1：`versionName=0.4.0`、`versionCode=7`、`arm64-v8a` + `x86_64` |
 | A7 | Android | 契约测试（平台矩阵 / OpenFD / E2E 资产） | PASS（主机） | `go test ./tests/contract` 全部通过 |
-| A8 | Android | x86_64 模拟器 VpnService 关键路径 | PASS（模拟器） | P65 在 `6b02bff` 上重跑 `ci35`：8 阶段 PASS，`traffic_packets=3196`、`reconnect_traffic_packets=1998`；P47 为 `3753` / `1998`；见 §4.2 |
+| A8 | Android | x86_64 模拟器 VpnService 关键路径 | PASS（模拟器） | `tc-next-platform` 在 `d3abb86` 上重跑 `ci35`：8 阶段 PASS，`traffic_packets=1998`、`reconnect_traffic_packets=3992`；P65 为 `3196` / `1998`；见 §4.2 |
 | A9 | Android | 单核 pps / Doze 省电基线 | NOT RUN | 需要 arm64 真机、`taskset` / Perfetto 与 Doze 场景；口径见 `PLATFORMS.md` §6 |
 | A10 | Android | arm64 真机授权与隧道转发 | BLOCKED | 需要 arm64 设备或 arm64 AVD；`adb devices` 当前没有可用设备 |
 | A11 | Android | Android 文档与真机脚本 | PASS | `docs/PLATFORMS.md` §2–8、`acceptance/android-e2e.md`、`scripts/e2e-android.sh`、`scripts/e2e-android-emulator.sh` |
@@ -186,7 +194,7 @@ versionCode='6' versionName='0.3.0'`、`native-code: 'arm64-v8a' 'x86_64'`。
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| A8 x86_64 模拟器关键路径 | PASS（模拟器） | P65 在 Google ATD Android 15 / SDK 35 上重跑，用 1 GiB data image 绕过默认 7.4 GB userdata 需求，8 阶段全部 PASS，`traffic_packets=3196`、`reconnect_traffic_packets=1998`；P47 为 `3753` / `1998` |
+| A8 x86_64 模拟器关键路径 | PASS（模拟器） | `tc-next-platform` 在 Google ATD Android 15 / SDK 35 上重跑，用 1 GiB data image 绕过默认 7.4 GB userdata 需求，8 阶段全部 PASS，`traffic_packets=1998`、`reconnect_traffic_packets=3992`；P65 为 `3196` / `1998` |
 | A9 单核 pps / Doze | NOT RUN | 需要 arm64 真机；`adb devices` 没有目标设备 |
 | A10 arm64 真机授权与转发 | BLOCKED | 需要 arm64 设备或 arm64 AVD |
 | 安装 / 升级（A-I1–A-I9） | PASS（打包）/ BLOCKED（真机） | AAR、APK 与 `adb install` 的输入已重建；授权弹窗、升级和回滚仍需目标设备，见 [platform-install-smoke.md](platform-install-smoke.md) §4 |

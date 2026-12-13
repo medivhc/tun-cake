@@ -1,7 +1,9 @@
 # tun-cake 已知问题清单
 
-> 更新：2026-12-14 · 版本 `0.4.0` · 基线 `main` `cd1cf6e`（深化-11 平台与数据面复跑）
-> 复核记录：[`docs/acceptance/deepen-11-platform-release.md`](acceptance/deepen-11-platform-release.md)
+> 更新：2026-12-14 · 版本 `0.4.0` · 基线 `main` `d3abb86`（tc-next-platform 覆盖复核）
+> 复核记录：[`docs/acceptance/tc-next-platform.md`](acceptance/tc-next-platform.md)、
+> [`docs/acceptance/platform-coverage-ledger.md`](acceptance/platform-coverage-ledger.md)
+> 上一轮记录（基线 `cd1cf6e`）：[`docs/acceptance/deepen-11-platform-release.md`](acceptance/deepen-11-platform-release.md)
 > P61 首次索引：[`docs/acceptance/p61-release-regression.md`](acceptance/p61-release-regression.md)
 > 状态词与 [`docs/platform-smoke-matrix.md`](platform-smoke-matrix.md) 一致：
 > `PASS` / `BLOCKED` / `NOT RUN` / `SKIP`。

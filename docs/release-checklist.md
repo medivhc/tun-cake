@@ -379,3 +379,20 @@ scripts/soak-tun.sh
 验收记录：[`acceptance/deepen-11-platform-release.md`](acceptance/deepen-11-platform-release.md)、
 [`acceptance-windows.md`](acceptance-windows.md)、
 [`acceptance-android.md`](acceptance-android.md)。
+
+## 15. tc-next-platform 覆盖复核证据（2026-12-14）
+
+| 项 | 结果 |
+|---|---|
+| 基线 | `origin/main` `d3abb86`（P68/深化-11 之后） |
+| 覆盖台账 | [`acceptance/platform-coverage-ledger.md`](acceptance/platform-coverage-ledger.md)：19 canonical + 23 场景 + 17 安装行 |
+| Windows 验收记录 | PASS_WITH_BLOCKED（W0–W6/W8 PASS、W7 BLOCKED、Wine SKIP、zip 4,215,490 B） |
+| Android 验收记录 | PASS_WITH_BLOCKED（A1/A2/A5 PASS、AAR 4,393,777 B、A8 模拟器 8 阶段 PASS、A10 BLOCKED） |
+| Android 模拟器 | PASS（Google ATD x86_64 / Android 15 / SDK 35；`traffic_packets=1998`、`reconnect_traffic_packets=3992`） |
+| APK | 12,576,385 B；`versionCode=7`、`versionName=0.4.0`、`arm64-v8a`+`x86_64` |
+| W7 / A9 / A10 | **BLOCKED / NOT RUN / BLOCKED**（没有升级） |
+| 版本 / tag | `0.4.0`；tag 仍 `NOT RUN` |
+
+验收记录：[`acceptance/tc-next-platform.md`](acceptance/tc-next-platform.md)、
+[`acceptance-windows.md`](acceptance-windows.md)、
+[`acceptance-android.md`](acceptance-android.md)。

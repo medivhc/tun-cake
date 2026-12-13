@@ -733,7 +733,37 @@ P67 在 P66 合入后的 `origin/main` `b3a4f60` 上补 Wintun 适配器身份�
 - [x] 版本仍为 `0.4.0`；W7/A9/A10 与 W-S/A-S 目标机状态不变。
 - [x] 只推 `p67-mainline-iter`，不直接修改 `main`。
 
-## 1.33 当前迭代：深化-11 平台验收与数据面回归
+## 1.33 当前迭代：P68 新用户上手走查
+
+P68 在 P67 合入后的 `origin/main` `cd1cf6e` 上以新用户路径重走
+README → quickstart → install → CLI，实际构建、跑验收、解包发布产物并修正
+文档漂移。只改文档与契约测试，不改运行时代码、CLI 默认值、指标或版本：
+
+- [x] `docs/install.md`：版本示例统一 `0.4.0`；`release-manifest.txt` 从
+      `dist/` 顶层读取；Windows 启动补 `-metrics-listen`；Android demo APK
+      改为 `./gradlew :app:assembleDebug` +
+      `android/app/build/outputs/apk/debug/app-debug.apk`，包名改为
+      `com.medivhc.tuncake.demo`；回滚示例不再引用不存在的 0.2.2 APK。
+- [x] `docs/manual/cli.md`：`status` 文本样例补 `snapshot`/`cobalt`/
+      `conn timeout`/`ecn marks`，JSON 顶层字段补 `queue_depth_packets`/
+      `queue_depth_bytes`/`rtt_histogram`/`tun_frames`，链接
+      `docs/contract.md` §3.2。
+- [x] quickstart/manual 状态行更新到 P58–P67 + P68 走查；README §6.3 与
+      文档地图补 P67/P68 与 `docs/contract.md`；known-issues §4 指向当前
+      基线记录。
+- [x] `docs/contract.md`：补 `GET /status`、`tun-cake help`/`version`、
+      `-min-qlen`、`Cache-Control: no-store` 与 surface 测试映射，修复
+      `cd1cf6e` 上两个契约文档用例的失败；只改文档。
+- [x] 走查证据：干净 worktree 构建、配置 dry-run、`e2e-tun.sh acceptance`
+      PASS、手工 TUN 查询、`TARGETS=linux/amd64 scripts/release.sh` 解包
+      校验与 `-version`。
+- [x] 新增 [`docs/acceptance/p68-docs-onboarding.md`](acceptance/p68-docs-onboarding.md)
+      与 `TestP68DocsOnboardingContract`，并同步 CHANGELOG、RELEASE、验收
+      索引与契约索引。
+- [x] 版本仍为 `0.4.0`；W7/A9/A10 与 W-S/A-S 目标机状态不变。
+- [x] 只推 `p68-docs`，不直接修改 `main`。
+
+## 1.34 当前迭代：深化-11 平台验收与数据面回归
 
 深化-11 在 P67 合入后的 `origin/main` `cd1cf6e` 上重跑 Windows/Android 平台
 冒烟、真实 TUN 验收与 quick soak，并修复 P67 合入后 `docs/contract.md` 的
@@ -760,6 +790,27 @@ P67 在 P66 合入后的 `origin/main` `b3a4f60` 上补 Wintun 适配器身份�
       验收索引、契约索引与 0.4.0 release notes 复跑附注。
 - [x] 版本仍为 `0.4.0`；W7/A9/A10 与 W-S/A-S 目标机状态不变。
 - [x] 只推 `deepen-11-platform-release`，不直接修改 `main`。
+
+## 1.35 当前迭代：tc-next-platform 平台覆盖复核
+
+tc-next-platform 在 P68/深化-11 之后的 `origin/main` `d3abb86` 上走查
+issue #10/#11 的平台验收覆盖，补齐逐行台账与 0.4.0 安装证据。只改文档、
+验收记录与契约测试，不改运行时代码、CLI 默认值、指标或版本：
+
+- [x] 新增 [`docs/acceptance/platform-coverage-ledger.md`](acceptance/platform-coverage-ledger.md)：
+      19 个 canonical、23 个场景、17 个 W-I/A-I 安装行逐行给出命令、断言、
+      证据、状态与解除条件。
+- [x] `platform-install-smoke.md` 增加 0.4.0 本轮证据（§3.5/§4.5），保留
+      0.3.0 历史（§3.2/§4.2）；总览与升级/回滚改为 0.3.0 ↔ 0.4.0。
+- [x] `platform-closure.md` 把 D5 映射到 W-I/A-I 具体行；矩阵、平台冒烟、
+      平台验收、known-issues 与验收索引更新到 `d3abb86`。
+- [x] Windows `PASS_WITH_BLOCKED`（W7 BLOCKED、Wine SKIP）；Android
+      `PASS_WITH_BLOCKED`（A8 模拟器 8 阶段 PASS，`traffic_packets=1998`、
+      `reconnect_traffic_packets=3992`）。
+- [x] 新增 [`docs/acceptance/tc-next-platform.md`](acceptance/tc-next-platform.md)
+      与 `TestTCNextPlatformCoverageContract`，同步 CHANGELOG 与契约索引。
+- [x] 版本仍为 `0.4.0`；W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`。
+- [x] 只推 `tc-next-platform`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
