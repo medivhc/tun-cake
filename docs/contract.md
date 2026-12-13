@@ -44,6 +44,9 @@ flag 与枚举拼写见 [`manual/cli.md`](manual/cli.md)。
 | `help <unknown>` | 退出 `2`，stderr 含 `unknown command "<name>"` |
 | 查询位置参数 | `status`/`flows` 不接受额外位置参数，退出 `2` |
 
+`tun-cake help` 打印总览与全部 flag，`tun-cake version` 是版本子命令（与
+`-version` 等价）。
+
 ### 2.2 退出码与输出流
 
 | 退出码 | 场景 | 输出 |
@@ -61,7 +64,7 @@ tun-cake flows: -sort must be one of tin|qlen|backlog|drops|bytes|idle|hash
 
 `status`/`flows` 的 `-format` 只接受 `table|json`；非法值退出 `2`，文案含
 `unknown output format "<value>" (want table|json)`。`flows` 的 filter 在
-**拨号之前**校验，因此非法 `-sort/-limit/-tin/-hash` 不会先尝试连接 socket。
+**拨号之前**校验，因此非法 `-sort/-limit/-tin/-hash/-min-qlen` 不会先尝试连接 socket。
 
 ### 2.3 测试映射
 
@@ -86,6 +89,8 @@ tun-cake flows: -sort must be one of tin|qlen|backlog|drops|bytes|idle|hash
 | C15 | 非法 `-sort` 退出 `2` | `TestCLIQueryErrorContract/flows_rejects_sort_key` |
 | C16 | 非法 `-limit`/`-tin`/`-hash` 退出 `2` | `TestCLIQueryErrorContract/flows_rejects_negative_limit`、`flows_rejects_tin_below_all`、`flows_rejects_hash_above_uint32` |
 
+CLI 外部表面的总表另由 `tests/contract/cli_surface_contract_test.go` 固定。
+
 ## 3. HTTP 契约
 
 `-metrics-listen <addr>` 启动只读 HTTP 面，实现见
@@ -103,6 +108,8 @@ tun-cake flows: -sort must be one of tin|qlen|backlog|drops|bytes|idle|hash
 | 其他方法 | 上述三条 | `405` | `text/plain; charset=utf-8` | — | `method not allowed\n` + `Allow: GET, HEAD` |
 | GET/HEAD | 其他路径 | `404` | 标准库默认 | — | 标准 `404 page not found` |
 
+三条只读路由都返回 `Cache-Control: no-store`。
+
 补充不变式：
 
 - `/metrics` 在首份快照发布前仍返回 `200`，只暴露 `tun_cake_build_info` 与
@@ -110,6 +117,8 @@ tun-cake flows: -sort must be one of tin|qlen|backlog|drops|bytes|idle|hash
 - `/healthz` 的 `503` 只表示**还没有快照**，不是进程存活探针的替代品。
 - `/status` 的 `503` 是错误信封：`{"ok":false,"error":"no snapshot published yet"}`。
 - `/status` 成功响应不使用 `ok` 信封，顶层直接是 `control.Status` 对象。
+- `GET /status`、`GET /metrics` 与 `GET /healthz` 都只读已发布快照；`HEAD`
+  与 `GET` 同等放行，响应体按协议丢弃。
 - `HEAD` 与 `GET` 同等放行；真实 `net/http` 服务按协议丢弃 HEAD 响应体。
 
 ### 3.2 `/status` JSON 字段
@@ -135,7 +144,8 @@ tun-cake flows: -sort must be one of tin|qlen|backlog|drops|bytes|idle|hash
 ### 3.3 测试映射
 
 `http_routes_contract_test.go` 直接驱动 `control.NewHTTPHandler` +
-`httptest.ResponseRecorder`，不监听 TCP、不访问外网：
+`httptest.ResponseRecorder`，不监听 TCP、不访问外网；
+`tests/contract/http_surface_contract_test.go` 固定路由/方法/头部的总表：
 
 | 编号 | 契约 | 测试 |
 |---|---|---|

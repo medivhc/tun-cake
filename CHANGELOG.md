@@ -8,6 +8,29 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P68 new-user docs walkthrough**: walked the documented onboarding path
+  (README → quickstart → install → CLI) on `origin/main` `cd1cf6e` and fixed
+  the drift between the docs and the 0.4.0 code/artifacts.
+  `docs/install.md` now pins `0.4.0` everywhere, reads
+  `release-manifest.txt` from the `dist/` top level instead of inside the
+  archive, adds `-metrics-listen 127.0.0.1:9090` to the Windows start
+  command, and replaces the non-existent
+  `tun-cake-<v>-android-arm64.apk` with the real
+  `android/app/build/outputs/apk/debug/app-debug.apk` build/install path
+  using the `com.medivhc.tuncake.demo` package.
+  `docs/manual/cli.md` adds the `snapshot`/`cobalt`/`conn timeout`/`ecn
+  marks` status rows and the `queue_depth_packets`/`queue_depth_bytes`/
+  `rtt_histogram`/`tun_frames` JSON fields, linking `docs/contract.md` §3.2.
+  `docs/contract.md` gained the `GET /status`, `tun-cake help`/`version`,
+  `-min-qlen` and `Cache-Control: no-store` tokens plus its surface-test
+  references, repairing the two contract-documentation tests that were red on
+  `cd1cf6e`. Quickstart/manual status lines and the README release/docs-map
+  entries cover P67/P68 and the CLI/HTTP contract. No runtime, config,
+  CLI-default, metric or tracekit change; the version stays `0.4.0` and
+  W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`. `gofmt`, `bash -n`, `go
+  build/vet/test` pass (24 packages, 0 FAIL) and the contract suite is 150/150
+  PASS. See `docs/acceptance/p68-docs-onboarding.md`;
+  `TestP68DocsOnboardingContract` pins the fixes.
 - **P67 Wintun identity boundaries + README CLI audit**: added four
   platform-neutral boundary tests for the P64 adapter GUID (ASCII and Unicode
   case folding, eight near-name non-collisions including the empty name,

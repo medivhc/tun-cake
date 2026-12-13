@@ -831,6 +831,43 @@ version change:
   `TestP67MainlineIterContract` pins the record, boundary tests and README
   correction.
 
+### 3.23 P68 new-user docs walkthrough (2026-12-14)
+
+P68 walked the documented onboarding path (README → quickstart → install →
+CLI) on `p68-docs` (base `cd1cf6e`, after P67 merged) in a clean worktree:
+built the daemon, ran the config dry-run with `examples/` and `configs/`,
+ran `scripts/e2e-tun.sh acceptance`, exercised `status`/`flows`/`/healthz`/
+`/metrics` against a manual TUN, and built/unpacked a `linux/amd64` release
+tarball. Docs were corrected where they disagreed with the 0.4.0 code and
+artifacts:
+
+- `docs/install.md` pins `0.4.0` in every example, reads
+  `release-manifest.txt` from the `dist/` top level (it is not duplicated
+  inside the archive), adds `-metrics-listen 127.0.0.1:9090` to the Windows
+  start command, and replaces the non-existent
+  `tun-cake-<v>-android-arm64.apk` with
+  `(cd android && ./gradlew :app:assembleDebug)` +
+  `android/app/build/outputs/apk/debug/app-debug.apk`, using the real
+  `com.medivhc.tuncake.demo` package for `appops`/`am start`/`uninstall`.
+- `docs/manual/cli.md` documents the full `status` table (`snapshot`,
+  `cobalt`, `conn timeout`, `ecn marks`) and the
+  `queue_depth_packets`/`queue_depth_bytes`/`rtt_histogram`/`tun_frames`
+  JSON fields, linking `docs/contract.md` §3.2.
+- Quickstart/manual status lines cover P58–P67 plus the P68 walk; README
+  §6.3, the docs map and known-issues §4 point at P67/P68 and the CLI/HTTP
+  contract.
+- No runtime, config, CLI-default, metric or tracekit change; `gofmt`,
+  `bash -n`, `go build/vet/test` pass (24 packages, 0 FAIL). The baseline
+  `cd1cf6e` had two red contract-documentation tests because
+  `docs/contract.md` lacked the `GET /status`, `tun-cake help`/`version`,
+  `-min-qlen` and `Cache-Control: no-store` tokens; P68 adds them, so the
+  contract suite is 150/150 PASS (including
+  `TestP68DocsOnboardingContract`) and `make verify-version` stays `0 failed
+  of 15 checks`. W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED` and the version
+  stays `0.4.0`. The record is
+  [acceptance/p68-docs-onboarding.md](acceptance/p68-docs-onboarding.md);
+  `TestP68DocsOnboardingContract` pins the fixes.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to

@@ -1,7 +1,7 @@
 # 跨平台安装（Linux / Windows / Android / macOS）
 
-> 日期：2026-12-13 · 分支 `p56-platform-closure` · 版本线 `0.x`（当前源码版本以
-> `cmd/tun-cake/main.go` 为准）
+> 日期：2026-12-14 · 审查：P68 新用户上手走查 · 版本线 `0.x`（当前源码版本以
+> `cmd/tun-cake/main.go` 为准：`0.4.0`）
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -30,7 +30,7 @@
 ### 2.1 下载与校验
 
 ```bash
-VERSION=0.3.0
+VERSION=0.4.0
 ARCH=amd64          # 或 arm64
 curl -LO "https://github.com/medivhc/tun-cake/releases/download/v${VERSION}/tun-cake-${VERSION}-linux-${ARCH}.tar.gz"
 curl -LO "https://github.com/medivhc/tun-cake/releases/download/v${VERSION}/SHA256SUMS"
@@ -39,8 +39,9 @@ curl -LO "https://github.com/medivhc/tun-cake/releases/download/v${VERSION}/SHA2
 sha256sum -c SHA256SUMS --ignore-missing
 
 # 可选：核对版本、提交与产物摘要
+# manifest 在 dist/ 顶层，与 SHA256SUMS 同级；发布包内不再重复一份
+cat release-manifest.txt
 tar -xzf "tun-cake-${VERSION}-linux-${ARCH}.tar.gz"
-cat "tun-cake-${VERSION}-linux-${ARCH}/release-manifest.txt"
 ```
 
 ### 2.2 安装
@@ -73,7 +74,7 @@ sudo rm -f /usr/local/bin/tun-cake /usr/local/bin/tunbench
 ### 3.1 解压与放置 DLL
 
 ```powershell
-$VERSION = "0.3.0"
+$VERSION = "0.4.0"
 Expand-Archive ".\tun-cake-$VERSION-windows-amd64.zip" -DestinationPath .
 cd "tun-cake-$VERSION-windows-amd64"
 
@@ -91,7 +92,8 @@ certutil -hashfile "..\tun-cake-$VERSION-windows-amd64.zip" SHA256
 powershell -ExecutionPolicy Bypass -File .\scripts\smoke-windows.ps1
 
 # 管理员 PowerShell：创建/复用 Wintun 适配器
-.\bin\tun-cake.exe -run -tun tun-cake0 -mtu 1500 -rate 1000000000
+.\bin\tun-cake.exe -run -tun tun-cake0 -mtu 1500 -rate 1000000000 `
+  -metrics-listen 127.0.0.1:9090
 Invoke-RestMethod http://127.0.0.1:9090/status
 ```
 
@@ -137,13 +139,15 @@ AAR 内包含 `classes.jar` 与 `jni/arm64-v8a/libgojni.so`。当前 Android
 
 ### 4.2 demo APK 安装
 
+发布包只带 AAR；demo APK 从源码构建（见 [android/README.md](../android/README.md)）：
+
 ```bash
-VERSION=0.3.0
-adb install -r "tun-cake-${VERSION}-android-arm64.apk"
+(cd android && ./gradlew :app:assembleDebug)
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 
 # 首次启动会弹出 VPN 授权；模拟器可用 app-op 预授权
-adb shell appops set com.medivhc.tuncake ACTIVATE_VPN allow
-adb shell am start -n com.medivhc.tuncake/.MainActivity
+adb shell appops set com.medivhc.tuncake.demo ACTIVATE_VPN allow
+adb shell am start -n com.medivhc.tuncake.demo/.MainActivity
 ```
 
 关键路径：
@@ -167,15 +171,15 @@ scripts/smoke-platforms.sh --android-emulator
 ### 4.4 升级 / 回滚 / 卸载
 
 ```bash
-# 升级：versionCode 必须递增
-adb install -r tun-cake-<new>-android-arm64.apk
+# 升级：递增 versionCode 后重新 assembleDebug，覆盖安装
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 
-# 回滚：允许降级安装
-adb install -d tun-cake-0.2.2-android-arm64.apk
+# 回滚：保留上一版 APK（更低 versionCode），允许降级安装
+adb install -d <上一版构建目录>/app-debug.apk
 
 # 卸载 / 清数据后重新授权
-adb uninstall com.medivhc.tuncake
-adb shell pm clear com.medivhc.tuncake
+adb uninstall com.medivhc.tuncake.demo
+adb shell pm clear com.medivhc.tuncake.demo
 ```
 
 ### 4.5 真机验收
@@ -188,7 +192,7 @@ scripts/e2e-android.sh --serial <arm64-serial>
 ## 5. macOS 安装（CLI only）
 
 ```bash
-VERSION=0.3.0
+VERSION=0.4.0
 ARCH=arm64          # 或 amd64
 tar -xzf "tun-cake-${VERSION}-darwin-${ARCH}.tar.gz"
 "tun-cake-${VERSION}-darwin-${ARCH}/bin/tun-cake" -version
@@ -212,6 +216,7 @@ macOS 包当前只验证 CLI/tunbench 可启动；TUN 数据面未支持，不�
 发布包本身的布局、内嵌 GOOS/GOARCH、版本和摘要可以用一条命令独立复核：
 
 ```bash
+VERSION=0.4.0
 scripts/verify-release-artifacts.sh --version "${VERSION}"
 # 历史 1.x 包
 scripts/verify-release-artifacts.sh --version 1.2.0

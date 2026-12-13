@@ -43,6 +43,7 @@ go test ./tests/contract -count=1 -v
 | `p65_mainline_refresh_contract_test.go` | P65 主线续段：最新 `main` 的 Windows/Android 验收记录、A8 模拟器 8 阶段与流量计数、0.4.x 发布清单/平台说明/矩阵刷新，以及 W7/A9/A10 与版本不变式 |
 | `p66_release_iter_contract_test.go` | P66 发布迭代：`docs/acceptance/p66-release-iter.md` 的回归结果，README 的 1–7 旅程顺序、`2.1 命令速查` 与锚点，CHANGELOG/RELEASE/ROADMAP/验收索引入口，以及 0.4.0 版本不变式 |
 | `p67_mainline_iter_contract_test.go` | P67 主线迭代：`docs/acceptance/p67-mainline-iter.md` 的边界测试与验证结果，Wintun 大小写/近似名/版本位/规范 UUID/Windows 字段布局用例，README 长稳门禁命令修正，以及 CHANGELOG/RELEASE/ROADMAP/验收索引与 0.4.0/W7/A9/A10 不变式 |
+| `p68_docs_onboarding_contract_test.go` | P68 新用户上手走查：`docs/install.md` 的 0.4.0 版本、manifest 位置、Windows `-metrics-listen`、demo APK 路径与 `com.medivhc.tuncake.demo` 包名；`docs/manual/cli.md` 的 `status` 文本/JSON 字段；README/索引记录与版本不变式 |
 | `desktop_package_contract_test.go` | P47 桌面端打包：`build-desktop.sh` 的 Windows/macOS 目标、PE/Mach-O 校验、`desktop-manifest.txt/.json` 清单、Makefile 入口、RELEASE/PLATFORMS 互链，以及 CHANGELOG 的 P45–P47 条目 |
 | `windows_e2e_contract_test.go` | Windows E2E 指标正则与 daemon `/metrics` 渲染一致（含 `1e+06` 大计数边界） |
 | `tun_fd_contract_test.go` | Android fd 公共契约（linux/android）：`OpenFD` 参数校验、零 MTU 回退、裸 IP 帧边界、短缓冲不消费、dup 所有权与 CLOEXEC、空写拒绝、Close 幂等并解除阻塞 |

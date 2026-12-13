@@ -55,7 +55,8 @@ scripts/smoke-windows-build.sh --no-release
 scripts/smoke-platforms.sh --no-android-aar --no-release
 ```
 
-结论写入 `docs/acceptance/p61-release-regression.md`（或同编号的后续记录），
+结论写入 `docs/acceptance/p61-release-regression.md`（或同编号的后续记录，
+当前基线的上手走查见 `docs/acceptance/p68-docs-onboarding.md`），
 并检查本表每一条是否仍然成立。状态从 `BLOCKED`/`NOT RUN`/`SKIP` 变成
 `PASS` 时，必须附目标环境证据；反方向（例如新发现的回归）也应新增条目而
 不是静默删除。历史发布说明中的 `Known limitations` 段落保留原文，本文件是
