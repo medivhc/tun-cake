@@ -19,8 +19,14 @@ go test ./tests/contract -count=1 -v
 | `trace_docs_contract_test.go` | trace 事件词汇与文档一致：`internal/trace` 的 16 个事件名必须出现在 `README.md`、`observability.md`、`troubleshooting.md` |
 | `tracekit_vendored_version_test.go` | `third_party/tracekit` 与 `VERSION` 一致：`tracekit.Version == VERSION`、`go.mod` 保留本地 `replace`、vendored README 提到同一版本，并存在 `version.go` |
 | `docs_links_contract_test.go` | Markdown 相对链接与锚点：所有本地目标文件存在，`#fragment` 命中 GitHub 风格标题锚点（含重复标题 `-1`/`-2` 与显式 `<a name>`/`<a id>`）；跳过围栏代码、行内代码、HTML 注释、`third_party` 与构建目录 |
+| `release_notes_contract_test.go` | 发布说明与索引跟当前版本一致：`docs/release-notes/<version>.md`、CHANGELOG 段、索引与 README/RELEASE 链接不漂移 |
 | `vendor_gate_contract_test.go` | vendored tracekit 漂移门禁存在：`UPSTREAM` 为 commit、`VERSION`/`version.go` 一致、校验脚本优先 tag 并回退 commit，`make vendor-check`、release-checklist `vendor-pin` 与 CI `vendored-tracekit` job 都调用它，且 `p*-*` 分支会触发 CI |
 | `platform_contract_test.go` | 平台矩阵与验收资产一致：README/PLATFORMS 行、windows/android CI job、`tunio`/`mobile` build tag、`e2e-windows.ps1`/`e2e-android.sh`/平台验收 runbook 存在且含关键断言 |
+| `platform_smoke_contract_test.go` | `docs/platform-smoke.md` 结构、状态词、Windows/Android 行数、W7/A8/A9 阻塞项、`scripts/...` 引用和命名的 Go 测试必须存在 |
+| `platform_install_smoke_contract_test.go` | `docs/platform-install-smoke.md` 结构、当前版本与 Android `versionCode`、安装脚本，以及它与 platform-smoke/release-notes/migration 的互链 |
+| `acceptance_board_contract_test.go` | `docs/acceptance/README.md` 跨平台看板：Linux/macOS/Windows/Android 行、已知状态、platform-smoke/platform-install-smoke/android-e2e 链接，结果索引含 P41/P40/P38 |
+| `windows_build_contract_test.go` | Windows 构建/打包入口与 zip 产物：`smoke-windows-build.sh`、`smoke-windows.ps1`、PE/`wintun.dll`/`WINDOWS.txt` 检查 |
+| `windows_e2e_contract_test.go` | Windows E2E 指标正则与 daemon `/metrics` 渲染一致（含 `1e+06` 大计数边界） |
 | `tun_fd_contract_test.go` | Android fd 公共契约（linux/android）：`OpenFD` 参数校验、零 MTU 回退、裸 IP 帧边界、短缓冲不消费、dup 所有权、Close 幂等并解除阻塞 |
 | `tun_windows_contract_test.go` | Wintun 公共契约（windows）：适配器名长度在加载驱动前被拒绝 |
 | `tun_android_contract_test.go` | Android 公共契约（android 编译）：`Open` 返回 `ErrUnsupported` 并提示 `VpnService.establish() + OpenFD` |
