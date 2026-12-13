@@ -33,6 +33,12 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P45 platform acceptance report**: `docs/platform-acceptance.md` rolls the
+  Windows/wintun and Android/VpnService checks into one page with per-item
+  status and evidence. It keeps real Wintun (W7), the local x86_64 emulator
+  re-run (A8, blocked by disk in this environment), Doze (A9) and arm64 devices
+  (A10) explicit as BLOCKED/NOT RUN, and links the detailed checklists.
+  `TestPlatformAcceptanceReportContract` pins the board and the links.
 - **P44 Android issue #11 coverage ledger**: `docs/android-e2e.md` records what
   the x86_64 emulator critical path actually covers against issue #11, what is
   still blocked on arm64 hardware/consent/Doze/performance, and the next steps
