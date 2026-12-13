@@ -1,7 +1,6 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p59-post-release`（0.4.0 发布后 Windows/Android
-> 契约测试回归与 v0.5 规划草案）
+> 更新：2026-12-13 · 当前迭代 `p58-release-040`（0.4.0 正式发布核对、Windows/wintun 冒烟补齐与三处版本一致性验证）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -519,26 +518,6 @@ P58 在 P57 的 release candidate 上做正式发布核对，不改数据面，�
       与 `TestP58ReleaseVerificationContract` 固定本轮核对结果。
 - [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
       `p58-release-040`，不直接修改 `main`。
-
-## 1.24 当前迭代：P59 0.4.0 发布后回归与 v0.5 规划
-
-P59 在 0.4.0 正式发布后只做回归与规划，不改数据面、不改版本号，也不把
-构建机结果升级为目标机 PASS：
-
-- [x] 契约测试复跑：`go test ./tests/contract -count=1 -v` 109/109 PASS、
-      0 FAIL（提交本轮记录后为 110/110）；Windows/Android 直接相关的 27 个
-      用例全部 PASS，P55/P58 发布门禁用例同时保持通过。
-- [x] Windows 构建机回归：`scripts/smoke-windows-build.sh --no-release`
-      PASS；W0/W1/W2/W3/W4/W6/W8 PASS，Wine/W5 SKIP，W7 `BLOCKED`。
-- [x] Android 构建机回归：`scripts/smoke-platforms.sh --no-android-aar
-      --no-release` 结果 `PASS_WITH_BLOCKED`；A1/A2 PASS，A5/A8 SKIP，
-      A10 `BLOCKED`，A9 安装/升级保持 `NOT RUN`。
-- [x] 新增 [`docs/acceptance/p59-post-release.md`](acceptance/p59-post-release.md)，
-      记录环境、复现命令、逐项状态与未升级的设备项。
-- [x] 在 §3.1 起草 v0.5 增量：tracekit SDK 两级缓存对齐、批量导出格式与
-      聚合语义对齐 tracekit，仅规划不实现。
-- [x] `gofmt`、`go build/vet/test` 全绿；只推 `p59-post-release`，不直接
-      修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

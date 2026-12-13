@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59）
+# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -84,7 +84,6 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
-| 2026-12-13 | P59 / `p59-post-release` | [p59-post-release.md](p59-post-release.md) | 0.4.0 发布后回归：契约测试 109/109 PASS；Windows 构建机 PASS（W0–W4/W6/W8 PASS、Wine/W5 SKIP、W7 BLOCKED）；Android `PASS_WITH_BLOCKED`（A1/A2 PASS、A5/A8 SKIP、A10 BLOCKED、A9 NOT RUN）；v0.5 规划草案见 ROADMAP §3.1 |
 | 2026-12-13 | P58 / `p58-release-040` | [p58-release-040.md](p58-release-040.md)、[acceptance-windows.md](../acceptance-windows.md) | 0.4.0 正式发布核对：源码/CHANGELOG/产物三处一致；Windows 冒烟 W0–W6/W8 PASS、W7 BLOCKED、Wine SKIP，总结果 `PASS_WITH_BLOCKED`；A9/A10 未重跑，保持 NOT RUN/BLOCKED |
 | 2026-12-13 | P57 / `p57-rc-finalize` | [release-notes/0.4.0.md](../release-notes/0.4.0.md)、[RELEASE.md §3.18](../RELEASE.md#318-p57-040-release-candidate-finalize-2026-12-13) | 0.4.0 版本对齐与发布收尾；复跑 `scripts/smoke-platforms.sh` 得 `PASS_WITH_BLOCKED`（W1–W6/W8 PASS、W7 BLOCKED、Wine SKIP；A1/A2/A5 PASS、A8 SKIP、A9 NOT RUN、A10 BLOCKED）；目标机安装/升级/回滚与 tag 保持 NOT RUN/BLOCKED |
 | 2026-12-13 | P56 / `p56-win-android-acceptance` | [acceptance-windows.md](../acceptance-windows.md)、[acceptance-android.md](../acceptance-android.md) | 生成可提交的 Windows/Android 验收记录：Windows W0–W6/W8 PASS、Wine SKIP、W7 BLOCKED；Android A1/A2/A5 PASS、A8 SKIP、A10 BLOCKED；版本仍为 `0.3.0`，0.4.0 门禁保持 NOT RUN |
