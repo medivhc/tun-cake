@@ -1,0 +1,337 @@
+# Windows / Android 接入冒烟清单（P38）
+
+> 日期：2026-12-13 · 分支 `p38-win-android-smoke` · 基线 `a26a823`（`origin/main`）
+> 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
+> [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
+>
+> 用途：把 W-30 / W-31 的接入冒烟拆成可执行检查项，并标注 **P38 本轮实际
+> 验证状态**。本页是清单与证据索引，不替代
+> [`platform-acceptance.md`](acceptance/platform-acceptance.md) 的验收步骤和
+> Evidence 模板。
+
+## 1. 状态口径
+
+| 标记 | 含义 |
+|---|---|
+| **PASS（主机）** | 在当前 Linux 构建机实际执行并通过；可能使用 fake ring / socketpair 等主机侧替身 |
+| **PASS（交叉编译）** | `GOOS=windows` 或 `GOOS=android` 的 build/vet/测试编译通过，未在目标平台运行 |
+| **PASS（打包）** | 产物已生成并通过内容/PE/版本/SHA-256 等静态检查 |
+| **CI** | 仓库 workflow 覆盖，本轮未在本机等待结果 |
+| **NOT RUN** | 需要 Windows 或 Android 目标环境，本轮未执行 |
+| **BLOCKED** | 当前环境缺少必要设备/驱动/权限，无法执行；已注明解除条件 |
+| **N/A** | 超出本轮接入冒烟范围 |
+
+原则：交叉编译、测试编译和打包都不能替代目标平台上的真实数据面运行。只有
+`scripts/e2e-windows.ps1` / `scripts/e2e-android.sh` 在目标环境通过，才能把对应
+平台记为真机 PASS。
+
+## 2. 总览
+
+| # | 平台 | 检查项 | 状态 | 证据 |
+|---|---|---|---|---|
+| W1 | Windows | `windows/amd64` 全量 build / vet | **PASS（交叉编译）** | `scripts/smoke-windows-build.sh` cross-build / cross-vet |
+| W2 | Windows | Windows 测试二进制编译 | **PASS（交叉编译）** | 23 个 `windows/amd64` 测试二进制 |
+| W3 | Windows | Windows 原生测试执行 | **CI（分支过滤）** | `.github/workflows/ci.yml` 的 `windows-latest` job 覆盖 `main` / `w*-*`；p38 分支不触发该 job；本机无 Wine/Windows |
+| W4 | Windows | `tun-cake.exe` PE 头与版本 | **PASS（打包）** | PE32+ amd64，嵌入版本 `0.2.1` |
+| W5 | Windows | 发布 zip 布局与 SHA-256 | **PASS（打包）** | `tun-cake-0.2.1-windows-amd64.zip`，3,992,400 B |
+| W6 | Windows | Wintun fake-ring 数据路径 | **PASS（主机）** | `internal/tunio` 的 Wintun 读写/边界/突发用例 |
+| W7 | Windows | 真实 Wintun 适配器包转发 | **BLOCKED** | 无 Windows 主机、`wintun.dll`、管理员权限；脚本已就绪 |
+| W8 | Windows | Windows 文档与 zip 内说明 | **PASS** | `docs/PLATFORMS.md` §9、zip 内 `WINDOWS.txt` |
+| A1 | Android | `android/arm64` 全量 build / vet | **PASS（交叉编译）** | `GOOS=android GOARCH=arm64` build/vet |
+| A2 | Android | Android 测试二进制编译 | **PASS（交叉编译）** | `go test -exec=true`：24 包编译通过 |
+| A3 | Android | 主机侧 fd → engine → fd 关键路径 | **PASS（主机）** | `TestServiceCriticalPath`、`TestAndroidFDEngineSmoke`、OpenFD 用例 |
+| A4 | Android | 断流 / 重连 / fd 代际重建 | **PASS（主机）** | `TestReconnectAfterStreamLoss`、`TestDisconnectReconnectLifecycle`、`TestEngineForwardsAcrossRebuild` |
+| A5 | Android | AAR 产物（gomobile） | **PASS（打包）** | 2,149,470 B，含 `classes.jar` 与 `libgojni.so` |
+| A6 | Android | demo APK 构建 | **PASS（打包）** | `BUILD SUCCESSFUL`；4,665,181 B；`0.2.1` / `versionCode=4` |
+| A7 | Android | 契约测试（平台矩阵 / OpenFD / E2E 资产） | **PASS（主机）** | `tests/contract` 相关用例全部通过 |
+| A8 | Android | 真实 VpnService 授权与隧道转发 | **BLOCKED** | `adb devices` 为空；仅有 x86_64 AVD，APK 为 arm64-v8a |
+| A9 | Android | 单核 pps / Doze 省电基线 | **NOT RUN** | 需要目标 arm64 设备；测量口径见 `PLATFORMS.md` §6 |
+| A10 | Android | Android 文档与真机脚本 | **PASS** | `PLATFORMS.md` §2–8、`acceptance/android-e2e.md`、`scripts/e2e-android.sh` |
+
+## 3. Windows / wintun（对照 issue #10）
+
+Issue #10 的范围是 tunio Wintun 设备、Windows 单调时钟、engine 包边界、
+调度逻辑平台无关性、`windows/amd64` 构建/冒烟和文档。逐项状态如下。
+
+### 3.1 检查清单
+
+| Issue #10 范围 | 检查项 | 入口 / 命令 | 本轮状态 | 说明 |
+|---|---|---|---|---|
+| 1. `tunio` Wintun 设备 | DLL 加载、ring 读写、session 生命周期 | `internal/tunio/wintun.go`、`open_windows.go`；`go test ./internal/tunio` | **PASS（主机，fake ring）** | 读写边界、短缓冲、满环、burst 保序、事件/关闭均已覆盖；真实 DLL 加载未执行 |
+| 2. Windows 单调时钟 | QPC → `Timestamp` ns | `internal/clock/system_windows.go`；`go test ./internal/clock` | **CI**（Windows 侧编译/运行） | 主机侧 VirtualClock 用例通过；Windows-only 分支由 `windows-latest` 执行 |
+| 3. engine / Runner 包边界 | 无 `IFF_NO_PI`、无 GSO/vnet 头，每 Read/Write 一个 L3 包 | `internal/engine/tun.go`；`TestWintunReadPreservesPacketBoundaries`、`TestWintunBurstLoopPreservesPackets` | **PASS（主机）** | 逐字节比对，确认没有隐式添加/移除头 |
+| 4. shaper / Cobalt / DRR | 平台无关逻辑不因 Windows 变化 | `go test ./internal/...` | **PASS（主机）** | Linux 主机全量包测试通过；Windows 侧由 CI 再跑 |
+| 5. 构建与冒烟 | `windows/amd64` build/vet、测试编译、PE、zip | `scripts/smoke-windows-build.sh` | **PASS（交叉编译 + 打包）** | cross-build/cross-vet PASS；23 个测试二进制；PE32+ amd64；zip 布局通过 |
+| 5. VirtualClock 全量测试 | 无驱动环境下 `go test ./...` | `windows-latest` job | **CI（分支过滤）** | `ci.yml` 只在 `main` / `w*-*` 的 push 和 PR 上运行；本机没有 Windows/Wine，未在本轮执行原生测试 |
+| 5. 真实 Wintun 集成 | 适配器、DLL、包转发、指标增长 | `scripts/e2e-windows.ps1` | **BLOCKED** | 无 Windows 10/11、`wintun.dll`、管理员权限；脚本与 Evidence 模板已就绪 |
+| 6. 文档 | Windows 安装、DLL、限制、排障 | `docs/PLATFORMS.md` §9；zip 内 `WINDOWS.txt` | **PASS** | 安装、构建、提权、DLL 不打包、清理与排障均有说明 |
+
+> CI 触发说明：`ci.yml` 的 push 过滤是 `main` / `w*-*`，因此
+> `p38-win-android-smoke` 的推送不会触发 Windows `windows-latest` job。
+> Windows 原生测试要在 `main`、`w*-*` 或 PR 上验证；本页的 Windows 结论
+> 来自构建机交叉编译与打包，不把 CI 配置当成已执行结果。
+
+### 3.2 Windows 本轮实际结果
+
+`scripts/smoke-windows-build.sh`：
+
+```text
+win-smoke: version 0.2.1, target windows/amd64, packaging=1
+win-smoke: PASS tools          go version go1.23.1 linux/amd64, wines=no
+win-smoke: PASS cross-build    go build ./... (windows/amd64) ok
+win-smoke: PASS cross-vet      go vet ./... (windows/amd64) ok
+win-smoke: PASS test-compile   compiled 23 windows/amd64 test binaries
+win-smoke: PASS daemon-pe      PE32+ amd64, version 0.2.1 embedded
+win-smoke: SKIP wine-tests     wine not installed; native run stays on windows-latest
+win-smoke: PASS package        scripts/release.sh built tun-cake-0.2.1-windows-amd64.zip
+win-smoke: PASS package-zip    zip layout ok, both exe PE32+ amd64, WINDOWS.txt notes DLL/elevation
+win-smoke: PASS artifacts      artifacts copied to dist/windows-smoke
+```
+
+产物：
+
+| 字段 | 值 |
+|---|---|
+| 文件 | `dist/windows-smoke/tun-cake-0.2.1-windows-amd64.zip` |
+| 大小 | 3,992,400 B |
+| SHA-256 | `8bd0b6b1973ecf10f5d30495ebf251d7391a5b29a772831bcc60d2553c20e588` |
+| 关键内容 | `bin/tun-cake.exe`、`bin/tunbench.exe`、`WINDOWS.txt`、`scripts/smoke-windows.ps1`、`scripts/e2e-windows.ps1` |
+| `wintun.dll` | 不在 zip 内（按 `WINDOWS.txt` 由操作者放入同架构 DLL） |
+| manifest | `version=0.2.1`、`commit=a26a8236cd16`、`go=go1.23.1` |
+
+`wine-tests` 为 SKIP，不代表 Windows 测试通过；Windows 原生测试仍以
+`windows-latest` CI 和目标机 `scripts/smoke-windows.ps1` 为准。
+
+### 3.3 Windows 待执行项
+
+真实 Wintun 包转发（`BLOCKED`）需要在管理员 PowerShell 中执行：
+
+```powershell
+$env:GOOS = "windows"; $env:GOARCH = "amd64"; $env:CGO_ENABLED = "0"
+go build -o bin\tun-cake.exe .\cmd\tun-cake
+Copy-Item .\wintun.dll .\bin\wintun.dll
+.\scripts\e2e-windows.ps1 -TunCakeExe .\bin\tun-cake.exe -WintunDll .\wintun.dll
+```
+
+通过判据：脚本退出码 0，且输出 `e2e-windows: PASS adapter=... packets=.../... mtu=...`，
+`tun_cake_packets_total` 在发送流量后增长。Evidence 模板见
+[`acceptance/platform-acceptance.md` §5](acceptance/platform-acceptance.md#5-evidence-模板)。
+
+## 4. Android / VpnService（对照 issue #11）
+
+Issue #11 的范围是 VpnService fd 接入、包边界/MTU、生命周期重建、性能基线、
+示例工程与 CI、文档。逐项状态如下。
+
+### 4.1 检查清单
+
+| Issue #11 范围 | 检查项 | 入口 / 命令 | 本轮状态 | 说明 |
+|---|---|---|---|---|
+| 1. VpnService fd 接入 | `establish()` fd → gomobile → `tunio.OpenFD` | `scripts/build-android-aar.sh`；`TestOpenFD*`；AAR 内容检查 | **PASS（打包 + 主机）** | AAR 含 `classes.jar`、`jni/arm64-v8a/libgojni.so`；真实 `establish()` 未执行 |
+| 2. 包边界 / MTU | 无 PI 头、每次读写一个 IP 包、短缓冲保护 | `TestOpenFDReadsRawFrameWithoutPacketInfo`、`TestOpenFDWritesRawFrame`、`TestOpenFDShortBufferDoesNotConsumePacket` | **PASS（主机）** | 真实 VpnService MTU/分片行为仍需真机确认 |
+| 3. 生命周期 | VPN 挂起/恢复、fd 重建、配置不丢 | `TestServiceCriticalPath`、`TestReconnectAfterStreamLoss`、`TestEngineForwardsAcrossRebuild` | **PASS（主机）** | socketpair 替身覆盖断流/重连/代际切换；系统 `onRevoke()` 未执行 |
+| 4. 性能基线 | 单核 pps、Doze/省电影响 | `PLATFORMS.md` §6 的测量口径 | **NOT RUN** | 需要 arm64 真机、`taskset`/Perfetto、Doze 场景 |
+| 5. 示例工程 | AAR + demo APK 构建 | `scripts/build-android-aar.sh`；`(cd android && ./gradlew :app:assembleDebug)` | **PASS（打包）** | APK 构建成功；`versionName=0.2.1`、`versionCode=4`、`native-code=arm64-v8a` |
+| 5. CI 交叉编译 | `android/arm64` build/vet/test 编译 | `GOOS=android GOARCH=arm64 CGO_ENABLED=0 ...` | **PASS（交叉编译）** | build/vet PASS；24 包测试编译通过 |
+| 5. 真机安装/转发 | 授权、VpnService、隧道收发、logcat | `scripts/e2e-android.sh` | **BLOCKED** | `adb devices` 为空；只有 x86_64 AVD，和 arm64 APK ABI 不匹配 |
+| 6. 文档 | Android 章节、E2E 判据、Evidence | `docs/PLATFORMS.md` §2–8；`acceptance/android-e2e.md` | **PASS** | 启动/转发/断流/重连/重建/停止判据齐全 |
+| fwdstack 组合 | `session.Options.Source/Sink` 注入点 | `PLATFORMS.md` §7 | **N/A（接口预留）** | 跨仓库上游转发未实现，示例只做 in-place qdisc |
+
+### 4.2 Android 本轮实际结果
+
+构建 AAR：
+
+```bash
+export ANDROID_HOME=/home/appen/android-sdk
+export ANDROID_NDK_HOME=/home/appen/android-sdk/ndk/29.0.14206865
+scripts/build-android-aar.sh
+```
+
+```text
+==> installing pinned gomobile (v0.0.0-20240520174638-fa72addaaa1b)
+==> gomobile bind android/arm64
+==> wrote /home/appen/repos/tun-cake-p38/android/app/libs/tuncake.aar
+```
+
+AAR：
+
+| 字段 | 值 |
+|---|---|
+| 文件 | `android/app/libs/tuncake.aar` |
+| 大小 | 2,149,470 B |
+| SHA-256 | `451bd11c625b81a0ca23b0df9380b54c4eefab3a1f04970de414dac24d2d6058` |
+| 内容 | `AndroidManifest.xml`、`classes.jar`（10,102 B）、`jni/arm64-v8a/libgojni.so`（3,844,872 B） |
+
+构建 demo APK：
+
+```bash
+cd android
+./gradlew :app:assembleDebug --no-daemon
+```
+
+```text
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+
+BUILD SUCCESSFUL in 1m 57s
+38 actionable tasks: 38 executed
+```
+
+APK：
+
+| 字段 | 值 |
+|---|---|
+| 文件 | `android/app/build/outputs/apk/debug/app-debug.apk` |
+| 大小 | 4,665,181 B |
+| SHA-256 | `358af83b3ecad9bf464bd8a6e2653723a795e377b52552444b263f72498963c5` |
+| package | `com.medivhc.tuncake.demo` |
+| 版本 | `versionName=0.2.1`、`versionCode=4` |
+| SDK | `minSdk=26`、`targetSdk=34`、`compileSdk=34` |
+| ABI | `arm64-v8a`（含 `lib/arm64-v8a/libgojni.so`） |
+
+主机侧关键路径与契约测试：
+
+```text
+--- PASS: TestServiceCriticalPath
+--- PASS: TestReconnectAfterStreamLoss
+--- PASS: TestDisconnectReconnectLifecycle
+--- PASS: TestEngineForwardsAcrossRebuild
+--- PASS: TestAndroidFDEngineSmoke
+--- PASS: TestOpenFDReadsRawFrameWithoutPacketInfo
+--- PASS: TestOpenFDWritesRawFrame
+--- PASS: TestOpenFDShortBufferDoesNotConsumePacket
+--- PASS: TestOpenFDDuplicatesDescriptor
+--- PASS: TestOpenFDCloseUnblocksRead
+--- PASS: TestPlatformMatrixContract
+--- PASS: TestPlatformCIContract
+--- PASS: TestPlatformBuildTagContract
+--- PASS: TestPlatformAcceptanceAssetsContract
+--- PASS: TestAndroidCriticalPathE2EAssetsContract
+--- PASS: TestWintunBurstLoopPreservesPackets
+```
+
+### 4.3 Android 待执行项
+
+真实 VpnService 验收（`BLOCKED`）需要一台 arm64 真机或 arm64 模拟器：
+`adb devices` 能找到设备，且 APK ABI 与设备匹配。执行：
+
+```bash
+export ANDROID_HOME=/home/appen/android-sdk
+export ANDROID_NDK_HOME=/home/appen/android-sdk/ndk/29.0.14206865
+export ANDROID_SERIAL=<adb-serial>
+scripts/e2e-android.sh
+```
+
+通过判据：脚本退出码 0，最后输出 `e2e-android: PASS model=... sdk=...`，并且
+logcat 中依次出现：
+
+```text
+started engine around fd=...
+tunnel ready ... running=true mtu=1500
+traffic probe complete ... forwarded=true packets=...
+smoke status {"running":true,...}
+disconnected engine running=true last_error=...
+traffic probe complete ... forwarded=false packets=...
+reconnected engine around fd=...
+tunnel ready ... reconnect=true running=true mtu=1500
+traffic probe complete ... forwarded=true packets=...
+rebuilt engine around fd=...
+stopped engine running=false
+```
+
+首次安装需要人工授予 VPN 权限。完整判据与 Evidence 模板见
+[`acceptance/android-e2e.md`](acceptance/android-e2e.md)。
+
+本轮环境只有 x86_64 AVD（`ci35`），没有 arm64 设备/镜像；没有把 x86_64
+模拟器启动后强行安装 arm64 APK，因此真机项保持 `BLOCKED`，不记 PASS。
+
+## 5. 本轮执行环境
+
+| 项 | 值 |
+|---|---|
+| 主机 | Linux 5.15.0-139-generic x86_64 |
+| Go | `go1.23.1 linux/amd64` |
+| JDK | OpenJDK 17.0.15 |
+| Android SDK | `/home/appen/android-sdk`（platforms 34/35，build-tools 34.0.0/35.0.0） |
+| Android NDK | `/home/appen/android-sdk/ndk/29.0.14206865` |
+| Gradle | wrapper 8.9（首次下载），Android Gradle Plugin 8.5.2 |
+| adb | `/home/appen/android-sdk/platform-tools/adb`，`adb devices` 为空 |
+| 缺失 | Windows 主机、Wine、PowerShell、`wintun.dll`、管理员权限、arm64 设备/模拟器 |
+
+## 6. 复现命令与全量结果
+
+```bash
+export PATH=/usr/local/go/bin:$PATH
+export ANDROID_HOME=/home/appen/android-sdk
+export ANDROID_NDK_HOME=/home/appen/android-sdk/ndk/29.0.14206865
+export GOPROXY=https://goproxy.cn,direct
+
+# 主机通用门禁
+gofmt -l .                       # 无输出
+go build ./...                   # ok
+go vet ./...                     # ok
+go test ./... -count=1           # 24 packages ok, 0 FAIL
+
+# Windows 交叉编译 / 测试编译 / PE / zip
+scripts/smoke-windows-build.sh   # PASS
+
+# Android 交叉编译与测试编译
+GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build ./...
+GOOS=android GOARCH=arm64 CGO_ENABLED=0 go vet ./...
+GOOS=android GOARCH=arm64 CGO_ENABLED=0 go test -exec=true -count=1 ./...
+
+# Android 产物
+scripts/build-android-aar.sh
+(cd android && ./gradlew :app:assembleDebug --no-daemon)
+```
+
+结果汇总：
+
+| 检查 | 结果 |
+|---|---|
+| `gofmt -l .` | PASS（无输出） |
+| `go build ./...` | PASS |
+| `go vet ./...` | PASS |
+| `go test ./... -count=1` | PASS（24 包，0 FAIL） |
+| `scripts/smoke-windows-build.sh` | PASS（Windows 交叉编译/打包） |
+| `GOOS=android GOARCH=arm64 go build ./...` | PASS |
+| `GOOS=android GOARCH=arm64 go vet ./...` | PASS |
+| `GOOS=android GOARCH=arm64 go test -exec=true ./...` | PASS（24 包测试编译） |
+| AAR 构建 | PASS |
+| demo APK 构建 | PASS |
+
+## 7. 当前结论与解除条件
+
+### 7.1 可以确认
+
+- Windows 的构建、静态检查、测试编译、PE 头、版本嵌入和发布 zip 布局在
+  当前构建机通过；Wintun fake-ring 数据路径和包边界有主机侧测试。
+- Android 的 `arm64` 构建、静态检查、测试编译、AAR、demo APK 和主机侧
+  fd/断流/重连关键路径通过；APK 版本与 ABI 符合预期。
+- 两个平台的相关文档、验收脚本和 Evidence 模板已齐备。
+
+### 7.2 不能确认
+
+- Windows 真实 Wintun 适配器上的包转发、指标增长和驱动/提权行为。
+- Windows 原生 `go test ./...` / `smoke-windows.ps1` 的本机结果（由 CI 覆盖）。
+- Android 真实 `VpnService.establish()`、系统 VPN 授权、真机 TUN 收发、
+  `onRevoke()`/Doze 生命周期和 arm64 设备性能。
+- 与 fwdstack 的跨仓库上游转发（接口已预留，未实现）。
+
+### 7.3 解除阻塞
+
+| 待执行项 | 需要 | 执行入口 | 通过后回填 |
+|---|---|---|---|
+| Windows 真实 Wintun | Windows 10/11 x64、管理员、匹配架构的 `wintun.dll`、空闲 `10.99.0.0/24` | `scripts/e2e-windows.ps1` | `acceptance/platform-acceptance.md` §5 Evidence |
+| Windows 原生测试 | Windows 主机（或 Wine） | `scripts/smoke-windows.ps1` / CI | 本页 W3、`acceptance/p29-win-smoke.md` |
+| Android 真机 E2E | arm64 真机/模拟器、adb、VPN 授权 | `scripts/e2e-android.sh` | `acceptance/android-e2e.md` §6 Evidence |
+| Android 性能 | 目标 arm64 设备、`taskset`/Perfetto、Doze 场景 | `PLATFORMS.md` §6 | 性能报告 + 硬件/ROM 信息 |
+
+## 8. 相关文档
+
+- 平台矩阵与安装/限制：[`docs/PLATFORMS.md`](PLATFORMS.md)
+- Windows / Android 通用验收 Runbook：[`docs/acceptance/platform-acceptance.md`](acceptance/platform-acceptance.md)
+- Android VpnService E2E 判据：[`docs/acceptance/android-e2e.md`](acceptance/android-e2e.md)
+- Windows 构建/打包冒烟（P29）：[`docs/acceptance/p29-win-smoke.md`](acceptance/p29-win-smoke.md)
+- Windows/Wintun 关键路径（P29）：[`docs/acceptance/p29-windows-e2e.md`](acceptance/p29-windows-e2e.md)
+- 发布门禁与产物：[`docs/RELEASE.md`](RELEASE.md)
