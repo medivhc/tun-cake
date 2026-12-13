@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27 / P29）
+# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -9,7 +9,22 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - Linux 运行入口：[`scripts/user-acceptance.sh`](../../scripts/user-acceptance.sh)
 - Linux 最近一次报告：[2026-12-12-p16.md](2026-12-12-p16.md)
 - Android 最近一次验收：[android-e2e.md](android-e2e.md)（主机侧 PASS、真机 BLOCKED）
+- Windows/Android 接入冒烟：[platform-smoke.md](../platform-smoke.md)
+- Windows/Android 安装与升级冒烟：[platform-install-smoke.md](../platform-install-smoke.md)
 - 生成物（不提交）：`dist/user-acceptance-report.md`
+
+## 跨平台验收看板（2026-12-13 · 0.3.0）
+
+> 这里只汇总当前可复现的证据。构建机、交叉编译或打包 PASS 都不代表目标机
+> PASS；真实 Wintun 与 Android 设备项以详细清单里的 `BLOCKED` / `NOT RUN`
+> 为准。
+
+| 平台/范围 | 构建机 / CI | 产物 / 主机侧证据 | 目标机状态 | 详细清单 |
+|---|---|---|---|---|
+| Linux amd64/arm64 | `go build/vet/test`、Linux CI | GA 0.3.0；真实 TUN 用户验收见 P16 | **PASS（主机）** | [P16 报告](2026-12-12-p16.md)、[PLATFORMS](../PLATFORMS.md) |
+| macOS amd64/arm64 | `darwin/amd64`、`darwin/arm64` 打包 | CLI/tunbench 可启动；`tunio.Open` 仍不支持 | **N/A（仅打包）** | [PLATFORMS](../PLATFORMS.md) |
+| Windows amd64 | `windows/amd64` build/vet/测试编译；CI `windows-latest` | PE32+ zip；Wintun fake-ring / 包边界测试 | **BLOCKED** | [接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)；缺 Windows/DLL/管理员 |
+| Android arm64 | `android/arm64` build/vet/测试编译；AAR/APK | host fd/断流/重连 PASS；AAR + demo APK | **BLOCKED** | [接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)、[Android E2E](android-e2e.md)；真机待设备，性能 NOT RUN |
 
 ## 场景
 
@@ -62,6 +77,10 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
+| 2026-12-13 | P41 / `p41-release-030` | [platform-install-smoke.md](../platform-install-smoke.md)、[RELEASE.md](../RELEASE.md) | 0.3.0 安装输入重建；Windows zip / Android AAR+APK PASS；真实安装 BLOCKED |
+| 2026-12-13 | P40 / `p40-platform-smoke-contract` | [platform-smoke.md](../platform-smoke.md) | 清单结构/状态词/引用资产契约 PASS；真实设备项保持 BLOCKED / NOT RUN |
+| 2026-12-13 | P39 / `p39-release-prep` | [platform-smoke.md](../platform-smoke.md) | 0.2.2 本机复跑 PASS；Windows/Android 真机 BLOCKED |
+| 2026-12-13 | P38 / `p38-win-android-smoke` | [platform-smoke.md](../platform-smoke.md) | 清单建立；Windows 交叉/打包、Android AAR/APK PASS；真机 BLOCKED |
 | 2026-12-13 | P32 / `p32-release-iter` | [RELEASE.md §3.9](../RELEASE.md#39-p32-021-patch-release-drill-2026-12-13) | 0.2.1 发布清单 PASS；Windows zip 与 Android AAR 产物 smoke PASS |
 | 2026-12-13 | P29 / `p29-android-e2e` | [android-e2e.md](android-e2e.md) | 主机连接/断流/重连 PASS；真机执行被环境阻塞（无 Android SDK/NDK/adb） |
 | 2026-12-13 | P29 / `p29-win-smoke` | [p29-win-smoke.md](p29-win-smoke.md) | 构建机交叉编译 + Windows 打包 PASS；原生 Windows/Wintun 运行待 CI 或目标机 |
@@ -98,10 +117,12 @@ CI 额外执行 `GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build ./...` 与
 连接/断流/重连 PASS、真机 BLOCKED**，不写成设备 PASS。解除阻塞后按
 [android-e2e.md §6](android-e2e.md#6-evidence-模板) 回填证据。
 
-## 平台验收（W-30 / W-31 / P27 / P29）
+## 平台验收（W-30 / W-31 / P27 / P29 / P38 / P41）
 
 Windows/wintun 与 Android VpnService 的真实设备验收入口、判定标准和
-Evidence 模板见 [platform-acceptance.md](platform-acceptance.md)。只有
+Evidence 模板见 [platform-acceptance.md](platform-acceptance.md)。构建机侧
+接入检查与逐项状态见 [platform-smoke.md](../platform-smoke.md)，安装/升级
+检查见 [platform-install-smoke.md](../platform-install-smoke.md)。只有
 `scripts/e2e-windows.ps1` / `scripts/e2e-android.sh` 在目标环境通过后，才应
 把对应平台记为真机 PASS；Android 的 critical_path 主机覆盖见上一节，
 Windows 的 critical_path、离线用例和指标脚本修复见
