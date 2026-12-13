@@ -187,6 +187,9 @@ TUN 行为。
 
 ### 4.1 critical_path 覆盖矩阵
 
+逐阶段的契约矩阵、状态口径和可执行入口见
+[`android-contract.md`](../android-contract.md)；下表保留 P29/P42 的覆盖对照。
+
 | 关键路径阶段 | 主机侧测试（CI 可执行） | 真机脚本断言 | 主机侧未覆盖 |
 |---|---|---|---|
 | service start | `mobile/tuncake.TestServiceCriticalPath`：`Start` 后 `Running` 为真、`StatusJSON.running=true` | `started engine around fd=...` | 系统 VPN 授权弹窗、前台服务/通知 |

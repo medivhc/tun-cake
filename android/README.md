@@ -155,7 +155,9 @@ go test ./tests/integration -run AndroidFD -v -count=1
 These prove the Go facade/session/engine/fd path, not real VpnService
 establishment. Full prerequisites, evidence template, current blockers and
 fallback steps are in
-[docs/acceptance/android-e2e.md](../docs/acceptance/android-e2e.md).
+[docs/acceptance/android-e2e.md](../docs/acceptance/android-e2e.md). The
+per-stage contract matrix, host-test mapping and current PASS/`NOT RUN` status
+live in [docs/android-contract.md](../docs/android-contract.md).
 
 ## Manual acceptance checklist
 

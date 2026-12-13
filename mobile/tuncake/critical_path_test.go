@@ -50,6 +50,9 @@ func TestServiceCriticalPath(t *testing.T) {
 	if status["tun"] != "android0" {
 		t.Fatalf("status tun = %v, want android0", status["tun"])
 	}
+	if gotFD, ok := status["fd"].(float64); !ok || int(gotFD) != fd {
+		t.Fatalf("status fd = %v, want the VpnService fd %d", status["fd"], fd)
+	}
 
 	// 2/3. Tunnel + forwarding: write one IP frame to the "VpnService" peer and
 	// require the engine to deliver the same bytes back on that fd.
@@ -105,5 +108,15 @@ func TestServiceCriticalPath(t *testing.T) {
 	}
 	if got := LastError(); got != "" {
 		t.Fatalf("last error after stop = %q", got)
+	}
+	// The same status document the demo panel renders must also report the
+	// stopped generation, otherwise the UI could keep showing running:true
+	// after SMOKE_STOP.
+	var stopped map[string]any
+	if err := json.Unmarshal([]byte(StatusJSON()), &stopped); err != nil {
+		t.Fatalf("StatusJSON after stop: %v", err)
+	}
+	if stopped["running"] != false {
+		t.Fatalf("status running after stop = %v, want false", stopped["running"])
 	}
 }
