@@ -8,6 +8,20 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P65 mainline refresh**: after P64 (Wintun adapter identity) merged,
+  reran the Windows build-host/package smoke and Android x86_64 emulator E2E
+  on `origin/main` `6b02bff`. Windows acceptance is `PASS_WITH_BLOCKED`
+  (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, zip packaging PASS); Android
+  acceptance is `PASS_WITH_BLOCKED` (A1/A2/A5 PASS, A8 emulator PASS,
+  A10 `BLOCKED`). The emulator ran the 8-stage critical path on Google ATD
+  x86_64 / Android 15 / SDK 35 with `traffic_packets=3196` and
+  `reconnect_traffic_packets=1998`. Refreshed
+  `docs/acceptance-windows.md`, `docs/acceptance-android.md`,
+  `docs/release-checklist.md`, `docs/platform-smoke.md`,
+  `docs/platform-acceptance.md` and `docs/platform-smoke-matrix.md`.
+  W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`, and `VERSION` stays
+  `0.4.0`. See `docs/acceptance/p65-mainline-refresh.md`;
+  `TestP65MainlineRefreshContract` pins the records and status vocabulary.
 - **P64 Wintun adapter identity**: Wintun now receives a deterministic
   RFC 4122 version-5 GUID derived from the adapter name (case-insensitive,
   fixed tun-cake namespace) instead of `nil`. Windows therefore reuses the

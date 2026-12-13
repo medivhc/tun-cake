@@ -1,10 +1,12 @@
-# 0.4.0 发布前清单（P55 / P56 / P57 / P58）
+# 0.4.0 发布前清单（0.4.x 线 · P55 / P56 / P57 / P58 / P65）
 
-> 日期：2026-12-13 · 分支 `p58-release-040`（P55/P56/P57 已合入）·
-> 基线 `origin/main` `082203b`
-> 当前代码版本：`0.4.0`；本页是 **0.4.0 发布门禁**。P57 已完成版本对齐、
+> 日期：2026-12-14 · 分支 `p65-mainline-refresh`（P64 已合入 `main`）·
+> 基线 `origin/main` `6b02bff`
+> 当前代码版本：`0.4.0`；本页是 **0.4.x 发布门禁**。P57 完成版本对齐、
 > CHANGELOG、release notes 和发布物核对；P58 复跑正式发布核对并补齐
-> Windows 冒烟证据。tag 与目标机安装/升级项仍按 Gate 6/7 保持 `NOT RUN`。
+> Windows 冒烟证据；P65 在 P64 合入后的最新 `main` 上复跑 Windows 冒烟与
+> Android x86_64 模拟器 E2E。tag 与目标机安装/升级项仍按 Gate 6/7 保持
+> `NOT RUN` / `BLOCKED`。
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 > 闭环判据：[platform-closure.md](platform-closure.md)
@@ -37,13 +39,13 @@
 Android arm64 真机授权/隧道或安装升级验收。`BLOCKED` / `NOT RUN` 不得被写成
 `PASS`。
 
-## 2. 当前结论（P58）
+## 2. 当前结论（P58 / P65 复跑）
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| Windows 构建机冒烟 | **PASS（构建机 + 打包）** | P58 复跑 `scripts/acceptance-windows.sh`；W0–W6/W8 PASS，W7 BLOCKED，Wine SKIP，总结果 `PASS_WITH_BLOCKED` |
-| Android 构建机冒烟 | **PASS（构建机）** | `android/arm64` build/vet、测试编译、arm64 AAR 与 demo APK 检查通过；A8/A10 未升级 |
-| Android 模拟器关键路径 | **PASS（模拟器，沿用 P47）** | Google ATD x86_64 / Android 15 / SDK 35，1 GiB data image，8 阶段 PASS |
+| Windows 构建机冒烟 | **PASS（构建机 + 打包）** | P65 在 `6b02bff` 复跑 `scripts/acceptance-windows.sh`；W0–W6/W8 PASS，W7 BLOCKED，Wine SKIP，总结果 `PASS_WITH_BLOCKED`；P58 结果保持 |
+| Android 构建机冒烟 | **PASS（构建机）** | P65 复跑 `scripts/acceptance-android.sh --emulator`：`android/arm64` build/vet、测试编译、AAR 通过；A10 仍 BLOCKED |
+| Android 模拟器关键路径 | **PASS（模拟器，P65 重跑）** | Google ATD x86_64 / Android 15 / SDK 35，1 GiB data image，8 阶段 PASS；`traffic_packets=3196`、`reconnect_traffic_packets=1998` |
 | Windows 真实 Wintun | **BLOCKED** | 需要 Windows 10/11、管理员、匹配架构 `wintun.dll` |
 | Android arm64 真机 | **BLOCKED** | 当前构建机没有 arm64 设备 |
 | 0.4.0 三处版本一致 | **PASS（P58）** | 源码、CHANGELOG、`release-manifest.txt` 与打包 `-version` 均为 `0.4.0` |
@@ -299,3 +301,41 @@ scripts/verify-release-artifacts.sh --dir /tmp/opencode/p58-dist --version 0.4.0
 本轮产物来自 `p58-release-040` 的 dirty 工作树；归档内嵌 `docs/`，提交后
 字节数与 SHA-256 会变化，最终 tag 必须重新 `make dist` 并重跑上述两个脚本。
 W7、A9、A10 的状态没有因本轮构建机核对而升级。
+
+## 13. P65 主线续段复核证据（2026-12-14）
+
+P64（Wintun 确定性适配器 GUID）合入后，在最新 `origin/main` `6b02bff` 上
+复跑 Windows 与 Android 主线回归，刷新本清单和验收记录。只做回归与证据
+回填，没有改运行时代码、版本或目标机状态。
+
+执行：
+
+```sh
+gofmt -l .
+bash -n scripts/*.sh
+go build ./...
+go vet ./...
+go test -count=1 ./...
+go test ./tests/contract -count=1 -v
+scripts/acceptance-windows.sh
+ANDROID_AVD_HOME="$HOME/.android/avd" \
+  ANDROID_EMULATOR_DATA_IMAGE=/tmp/opencode/p65-avd-data.img \
+  ANDROID_EMULATOR_PARTITION_MB=1024 \
+  scripts/acceptance-android.sh --emulator
+```
+
+| 项 | 结果 |
+|---|---|
+| 基线 | `origin/main` `6b02bff`，P64 已合入 |
+| `gofmt` / `bash -n` / `go build` / `go vet` | PASS |
+| `go test -count=1 ./...` | PASS（24 个测试包，0 FAIL） |
+| `go test ./tests/contract -count=1 -v` | PASS（120 PASS / 0 FAIL） |
+| Windows 验收记录 | PASS_WITH_BLOCKED（W0–W6/W8 PASS、W7 BLOCKED、Wine SKIP、zip 打包 PASS） |
+| Android 验收记录 | PASS_WITH_BLOCKED（A1/A2/A5 PASS、A8 模拟器 PASS、A10 BLOCKED） |
+| Android 模拟器 | PASS（Google ATD x86_64 / Android 15 / SDK 35；`traffic_packets=3196`、`reconnect_traffic_packets=1998`） |
+| W7 / A9 / A10 | **BLOCKED / NOT RUN / BLOCKED**（没有升级） |
+| 版本 / tag | `0.4.0`；tag 仍 `NOT RUN` |
+
+验收记录：[`acceptance/p65-mainline-refresh.md`](acceptance/p65-mainline-refresh.md)、
+[`acceptance-windows.md`](acceptance-windows.md)、
+[`acceptance-android.md`](acceptance-android.md)。

@@ -83,8 +83,6 @@ func TestP60PlatformCompatContract(t *testing.T) {
 
 	windows := readContractText(t, filepath.Join("docs", "acceptance-windows.md"))
 	for _, want := range []string{
-		"p60-win-android-compat",
-		"8c3e1c1",
 		"0.4.0",
 		"PASS_WITH_BLOCKED",
 		"| BLOCKED | W7 | real-wintun |",
@@ -96,8 +94,6 @@ func TestP60PlatformCompatContract(t *testing.T) {
 
 	android := readContractText(t, filepath.Join("docs", "acceptance-android.md"))
 	for _, want := range []string{
-		"p60-win-android-compat",
-		"8c3e1c1",
 		"0.4.0",
 		"PASS_WITH_BLOCKED",
 		"A1",

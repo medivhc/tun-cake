@@ -1,12 +1,14 @@
-# Windows / Android 接入冒烟清单（P38 / P39 / P42 / P43 / P44 / P48 / P55 / P56 / P58 / P60 复跑）
+# Windows / Android 接入冒烟清单（P38 / P39 / P42 / P43 / P44 / P48 / P55 / P56 / P58 / P60 / P65 复跑）
 
-> 日期：2026-12-13 · 分支 `p60-win-android-compat`（P58 复跑于
+> 日期：2026-12-14 · 分支 `p65-mainline-refresh`（P65 复跑于最新
+> `origin/main` `6b02bff`；P60 复跑于 `p60-win-android-compat`；P58 复跑于
 > `p58-release-040`；P56 收敛于 `p56-platform-closure`；P55 复跑于
 > `p55-release-prep`；P48 复跑于 `p48-win-smoke-revive`；P43 复跑于
 > `p43-win-smoke-impl`，P44 修复于 `p44-win-smoke-fix`；P38 清单建立于
 > `p38-win-android-smoke`，基线 `a26a823`；P39 复跑于 `p39-release-prep`）
-> 版本：`0.4.0`（P60/P58 复跑，P60 基线 `origin/main` `8c3e1c1`；P56/P55
-> 复跑时为 `0.3.0`）；P39 基线为 `0.2.2`，P38 基线为 `0.2.1`
+> 版本：`0.4.0`（P65/P60/P58 复跑，P65 基线 `6b02bff`，P60 基线
+> `8c3e1c1`；P56/P55 复跑时为 `0.3.0`）；P39 基线为 `0.2.2`，P38 基线为
+> `0.2.1`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -69,6 +71,14 @@ MTU、QPC 时钟、控制面、升级回滚、fd 所有权/CLOEXEC、断流重�
 Doze、arm64 真机与 AAR/APK。W7/A9/A10 的状态不变，场景证据与 v0.5 拆解见
 [`acceptance/p62-compat-roadmap.md`](acceptance/p62-compat-roadmap.md)。
 
+P65 在 P64 合入后的最新 `main`（`6b02bff`）上复跑主线回归：
+`scripts/acceptance-windows.sh` 为 `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、
+W7 BLOCKED、Wine SKIP），`scripts/acceptance-android.sh --emulator` 在
+Google ATD x86_64 / Android 15 / SDK 35 上重新跑通 8 阶段
+（`traffic_packets=3196`、`reconnect_traffic_packets=1998`）。A8 保持
+**PASS（模拟器）**，W7/A9/A10 仍为 **BLOCKED / NOT RUN / BLOCKED**；
+记录见 [`acceptance/p65-mainline-refresh.md`](acceptance/p65-mainline-refresh.md)。
+
 ## 1. 状态口径
 
 | 标记 | 含义 |
@@ -105,7 +115,7 @@ Doze、arm64 真机与 AAR/APK。W7/A9/A10 的状态不变，场景证据与 v0.
 | A5 | Android | AAR 产物（gomobile，arm64+amd64） | **PASS（打包）** | 4,379,529 B，含 `classes.jar` 与 `arm64-v8a`/`x86_64` 的 `libgojni.so`（P60 复跑） |
 | A6 | Android | demo APK 构建（通用 ABI） | **PASS（打包）** | 12,506,689 B；`versionName=0.4.0` / `versionCode=7`；`arm64-v8a`+`x86_64`（P60 复跑，native libs 未压缩） |
 | A7 | Android | 契约测试（平台矩阵 / OpenFD / E2E 资产） | **PASS（主机）** | `tests/contract` 相关用例全部通过（含新增模拟器契约） |
-| A8 | Android | x86_64 模拟器 VpnService 关键路径 | **PASS（模拟器）** | P47：Google ATD Android 15 / SDK 35，1 GiB data image 全新安装；`adb devices` 可见；`traffic_packets=3753`、`reconnect_traffic_packets=1998`（P42 为 `3980` / `1997`） |
+| A8 | Android | x86_64 模拟器 VpnService 关键路径 | **PASS（模拟器）** | P65 在 `6b02bff` 重跑：Google ATD Android 15 / SDK 35，1 GiB data image，`adb devices` 可见，`traffic_packets=3196`、`reconnect_traffic_packets=1998`；P47 为 `3753` / `1998`（P42 为 `3980` / `1997`） |
 | A9 | Android | 单核 pps / Doze 省电基线 | **NOT RUN** | 需要目标 arm64 设备；测量口径见 `PLATFORMS.md` §6 |
 | A10 | Android | arm64 真机授权与隧道转发 | **BLOCKED** | 需要 arm64 设备或 arm64 AVD；`adb devices` 当前只有 x86_64 模拟器 |
 | A11 | Android | Android 文档与真机脚本 | **PASS** | `PLATFORMS.md` §2–8、`acceptance/android-e2e.md`、`android-e2e.md`（issue #11 覆盖清单）、`scripts/e2e-android.sh`、`scripts/e2e-android-emulator.sh` |
@@ -315,7 +325,7 @@ Issue #11 的范围是 VpnService fd 接入、包边界/MTU、生命周期重建
 | 4. 性能基线 | 单核 pps、Doze/省电影响 | `PLATFORMS.md` §6 的测量口径 | **NOT RUN** | 需要 arm64 真机、`taskset`/Perfetto、Doze 场景 |
 | 5. 示例工程 | AAR + demo APK 构建（arm64+amd64） | `scripts/build-android-aar.sh`；`(cd android && ./gradlew :app:assembleDebug)` | **PASS（打包）** | AAR 4,379,914 B；APK 8,587,153 B；`versionName=0.3.0`、`versionCode=6`、`native-code=arm64-v8a,x86_64` |
 | 5. CI 交叉编译 | `android/arm64` build/vet/test 编译 | `GOOS=android GOARCH=arm64 CGO_ENABLED=0 ...` | **PASS（交叉编译）** | build/vet PASS；24 包测试编译通过 |
-| 5. 模拟器关键路径 | 授权、VpnService、隧道收发、断流/重连/重建/停止 | `scripts/e2e-android-emulator.sh`（复用 `scripts/e2e-android.sh`） | **PASS（模拟器）** | P47：Google ATD x86_64 / Android 15 / SDK 35；1 GiB data image，8 个阶段全部 PASS，报告 `dist/android-emulator-report.md` |
+| 5. 模拟器关键路径 | 授权、VpnService、隧道收发、断流/重连/重建/停止 | `scripts/e2e-android-emulator.sh`（复用 `scripts/e2e-android.sh`） | **PASS（模拟器）** | P65：Google ATD x86_64 / Android 15 / SDK 35；1 GiB data image，8 个阶段全部 PASS，`traffic_packets=3196`、`reconnect_traffic_packets=1998`；报告 `dist/android-emulator-report.md` |
 | 5. 真机安装/转发 | arm64 授权、VpnService、隧道收发、logcat | `scripts/e2e-android.sh --serial <arm64>` | **BLOCKED** | `adb devices` 只有 x86_64 模拟器；需要 arm64 真机或 arm64 AVD |
 | 6. 文档 | Android 章节、E2E 判据、Evidence、覆盖清单 | `docs/PLATFORMS.md` §2–8；`acceptance/android-e2e.md`；`android-e2e.md` | **PASS** | 启动/转发/断流/重连/重建/停止判据与 issue #11 已覆盖/未覆盖清单齐全 |
 | fwdstack 组合 | `session.Options.Source/Sink` 注入点 | `PLATFORMS.md` §7 | **N/A（接口预留）** | 跨仓库上游转发未实现，示例只做 in-place qdisc |
@@ -552,8 +562,8 @@ scripts/e2e-android-emulator.sh --timeout 120 --traffic-timeout 60
 | `go build ./...` | PASS |
 | `go vet ./...` | PASS |
 | `go test ./... -count=1` | PASS（24 包，0 FAIL） |
-| `scripts/smoke-windows-build.sh` | PASS（P48 复跑：W1–W6/W8；W7 BLOCKED；Wine SKIP；zip 4,072,394 B） |
-| `scripts/smoke-platforms.sh`（P55） | PASS_WITH_BLOCKED（Windows W1–W6/W8；W7 BLOCKED；Android A1/A2/A5；A8 SKIP；A10 BLOCKED） |
+| `scripts/smoke-windows-build.sh` | PASS（P65 复跑：W1–W6/W8；W7 BLOCKED；Wine SKIP；zip 打包 PASS） |
+| `scripts/smoke-platforms.sh`（P55 / P65） | PASS_WITH_BLOCKED（Windows W1–W6/W8；W7 BLOCKED；Android A1/A2/A5/A8；A10 BLOCKED） |
 | `GOOS=android GOARCH=arm64 go build ./...` | PASS |
 | `GOOS=android GOARCH=arm64 go vet ./...` | PASS |
 | `GOOS=android GOARCH=arm64 go test -exec=true ./...` | PASS（24 包测试编译） |
@@ -579,10 +589,16 @@ scripts/e2e-android-emulator.sh --timeout 120 --traffic-timeout 60
   一个可执行入口：Windows W1–W6/W8 PASS、W7 BLOCKED，Android `arm64`
   build/vet、测试编译和 AAR PASS，A8 未重跑、A10 仍 BLOCKED。0.4.0 门禁见
   [`release-checklist.md`](release-checklist.md)。
+- P65 在 P64 合入后的 `origin/main` `6b02bff` 上复跑主线：Windows 验收为
+  `PASS_WITH_BLOCKED`（W7 BLOCKED），Android x86_64 模拟器 8 阶段重新 PASS
+  （`traffic_packets=3196`、`reconnect_traffic_packets=1998`）；A8 PASS，
+  A9/A10 仍 `NOT RUN` / `BLOCKED`。记录见
+  [`acceptance/p65-mainline-refresh.md`](acceptance/p65-mainline-refresh.md)。
 - Android 的 `arm64` 构建、静态检查、测试编译、双 ABI AAR、demo APK 和主机侧
   fd/断流/重连关键路径通过；APK 版本与 ABI 符合预期。
 - Android x86_64 模拟器（Android 15 / SDK 35）上的安装、VPN app-op、
-  `VpnService.establish()`、隧道转发、断流/重连、fd 重建与停止通过。
+  `VpnService.establish()`、隧道转发、断流/重连、fd 重建与停止在 P65 复跑中
+  再次通过。
 - 两个平台的相关文档、验收脚本和 Evidence 模板已齐备。
 
 ### 7.2 不能确认

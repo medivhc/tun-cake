@@ -617,7 +617,8 @@ enqueue→dequeue sojourn（RTT 代理），不是端到端 TCP RTT。
 兼容矩阵、已知问题与 v0.5 规划，未改变版本、配置、CLI 默认值、指标名或
 tracekit wire schema；P63 文档包同步 README、快速上手与平台说明的入口；
 P64 为 Windows Wintun 适配器补确定性 GUID，使重启/升级/回滚复用同一网络
-配置文件，仍不改变版本或目标机状态。
+配置文件；P65 在 P64 合入后的 `main` 复跑 Windows 冒烟与 Android x86_64
+模拟器 E2E，刷新发布核对和验收记录。两者都不改变版本或目标机状态。
 
 ```bash
 make dist

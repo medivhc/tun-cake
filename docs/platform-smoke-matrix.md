@@ -51,7 +51,7 @@
 | A5 | Android | AAR 产物（gomobile，arm64 + amd64） | **PASS（打包）** | `scripts/build-android-aar.sh`；AAR 含 `classes.jar` 与对应 ABI 的 `libgojni.so` |
 | A6 | Android | demo APK 构建（通用 ABI） | **PASS（打包）** | `(cd android && ./gradlew :app:assembleDebug)`；检查 `versionName`/`versionCode`/ABI |
 | A7 | Android | 契约测试（平台矩阵 / OpenFD / E2E 资产） | **PASS（主机）** | `go test -count=1 ./tests/contract` |
-| A8 | Android | x86_64 模拟器 VpnService 关键路径 | **PASS（模拟器）** | P47：Google ATD Android 15 / SDK 35，1 GiB data image，8 阶段 PASS；入口 `scripts/smoke-platforms.sh --android-emulator` |
+| A8 | Android | x86_64 模拟器 VpnService 关键路径 | **PASS（模拟器）** | P65 在 `6b02bff` 重跑：Google ATD Android 15 / SDK 35，1 GiB data image，8 阶段 PASS，`traffic_packets=3196`；入口 `scripts/smoke-platforms.sh --android-emulator` |
 | A9 | Android | 单核 pps / Doze 省电基线 | **NOT RUN** | 需要 arm64 真机、`taskset`/Perfetto 与 Doze 场景；口径见 `PLATFORMS.md` §6 |
 | A10 | Android | arm64 真机授权与隧道转发 | **BLOCKED** | 需要 arm64 设备或 arm64 AVD；入口 `scripts/e2e-android.sh --serial <arm64>` |
 | A11 | Android | Android 文档与真机脚本 | **PASS** | `docs/PLATFORMS.md` §2–8、`acceptance/android-e2e.md`、`android-e2e.md`、两个 Android E2E 脚本 |
@@ -84,6 +84,12 @@
 > 仍是 **BLOCKED（目标机）**；真实创建/复用/清理必须由 Windows 10/11 管理员
 > 主机日志解除。
 
+> P65 主线续段（`p65-mainline-refresh`，基线 `6b02bff`）：在 P64 合入后的最新
+> `main` 上复跑 Windows 验收（`PASS_WITH_BLOCKED`，W7 BLOCKED、Wine SKIP）与
+> Android x86_64 模拟器 8 阶段 E2E（A8 PASS，`traffic_packets=3196`、
+> `reconnect_traffic_packets=1998`）。A9/A10、W-S3/W-S8 等目标机行状态不变。
+> 记录见 [`acceptance/p65-mainline-refresh.md`](acceptance/p65-mainline-refresh.md)。
+
 ### 2.1 issue #10 Windows/wintun 回归场景
 
 | ID | 平台 / 范围 | 场景与断言 | 状态 | 证据 / 复跑入口 |
@@ -115,7 +121,7 @@
 | A-S11 | Android · arm64 真机 | 首次 VPN 屏幕授权、arm64 隧道转发、厂商 ROM/内核差异 | **BLOCKED** | `scripts/e2e-android.sh --serial <arm64>`；对应 A10 |
 | A-S12 | Android · 升级/回滚 | 旧版覆盖升级、`adb install -d` 回滚、卸载清理 | **BLOCKED** | 需旧版设备；`adb install -d` 回滚与 `platform-install-smoke.md` A-I 清单 |
 | A-S13 | Android · 产物 | AAR/APK 双 ABI、`versionName=0.4.0`、`versionCode=7`、`libgojni.so` 完整 | **PASS（打包）** | P60 AAR 4,379,529 B / APK 12,506,689 B；`aapt2 dump badging` |
-| A-S14 | Android · 模拟器 E2E | 8 阶段关键路径（启动/收发/断流/重连/重建/停止）自动断言 | **PASS（模拟器）** | P47/P49 `dist/android-emulator-report.md`；入口 `scripts/smoke-platforms.sh --android-emulator` |
+| A-S14 | Android · 模拟器 E2E | 8 阶段关键路径（启动/收发/断流/重连/重建/停止）自动断言 | **PASS（模拟器）** | P47/P49/P65 `dist/android-emulator-report.md`；P65 `traffic_packets=3196`、`reconnect_traffic_packets=1998`；入口 `scripts/smoke-platforms.sh --android-emulator` |
 
 ## 3. 一键复跑与证据落点
 

@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63 / P64）
+# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63 / P64 / P65）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -17,6 +17,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - Win/Android 回归矩阵与 v0.5 拆解（P62）：[p62-compat-roadmap.md](p62-compat-roadmap.md)
 - 发布前文档包（P63）：[p63-docs.md](p63-docs.md)
 - Wintun 适配器身份稳定性（P64）：[p64-platform-support.md](p64-platform-support.md)
+- 主线续段回归（P65）：[p65-mainline-refresh.md](p65-mainline-refresh.md)
 - 当前已知问题汇总（KI-01…KI-14）：[../known-issues.md](../known-issues.md)
 - Windows 冒烟验收记录（P56）：[../acceptance-windows.md](../acceptance-windows.md)
 - Android 冒烟验收记录（P56）：[../acceptance-android.md](../acceptance-android.md)
@@ -36,8 +37,8 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 |---|---|---|---|---|
 | Linux amd64/arm64 | `go build/vet/test`、Linux CI | GA 0.4.0；真实 TUN 用户验收见 P16 | **PASS（主机）** | [P16 报告](2026-12-12-p16.md)、[PLATFORMS](../PLATFORMS.md) |
 | macOS amd64/arm64 | `darwin/amd64`、`darwin/arm64` 打包 | CLI/tunbench 可启动；`tunio.Open` 仍不支持 | **N/A（仅打包）** | [PLATFORMS](../PLATFORMS.md) |
-| Windows amd64 | `windows/amd64` build/vet/测试编译；CI `windows-latest` | PE32+ zip；Wintun fake-ring / 包边界测试 | **BLOCKED** | [接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)；缺 Windows/DLL/管理员 |
-| Android arm64 | `android/arm64` build/vet/测试编译；AAR/APK | host fd/断流/重连 PASS；AAR + demo APK；x86_64 模拟器 8 阶段 PASS | **BLOCKED（真机）** | [接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)、[Android E2E](android-e2e.md)、[issue #11 覆盖清单](../android-e2e.md)；真机待设备，性能 NOT RUN |
+| Windows amd64 | `windows/amd64` build/vet/测试编译；CI `windows-latest` | P65 复跑 PE32+ zip；Wintun fake-ring / 包边界测试 | **BLOCKED** | [P65 记录](p65-mainline-refresh.md)、[接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)；缺 Windows/DLL/管理员 |
+| Android arm64 | `android/arm64` build/vet/测试编译；AAR/APK | P65 复跑 host fd/断流/重连、AAR + demo APK 与 x86_64 模拟器 8 阶段 PASS | **BLOCKED（真机）** | [P65 记录](p65-mainline-refresh.md)、[接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)、[Android E2E](android-e2e.md)；真机待设备，性能 NOT RUN |
 
 ## 场景
 

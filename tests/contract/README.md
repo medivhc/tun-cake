@@ -38,6 +38,7 @@ go test ./tests/contract -count=1 -v
 | `p62_compat_roadmap_contract_test.go` | P62 兼容回归矩阵与 v0.5 拆解：`testdata/p62_platform_compat_snapshot.json` 与矩阵 §2（19 项）/§2.1+§2.2（23 个 W-S/A-S 场景）逐行比对，固定 W7/A9/A10 状态、V05-01…V05-08、M0–M3 与文档入口 |
 | `p63_docs_contract_test.go` | P63 发布前文档包：README/quickstart/manual 索引/PLATFORMS 的 P59–P62 回归入口、`F_DUPFD_CLOEXEC`、Wintun 空包/短槽语义、19+23 场景矩阵、W7/A10 BLOCKED 与 A9 NOT RUN 口径，以及 0.4.0 版本不变式 |
 | `p64_platform_support_contract_test.go` | P64 Wintun 适配器身份：确定性 v5 GUID/命名空间/大小写折叠、`CreateAdapter` 不再传 `nil`、平台说明与矩阵注记、W-S3/W-S8 仍 BLOCKED、A9/A10 与 0.4.0 版本不变式 |
+| `p65_mainline_refresh_contract_test.go` | P65 主线续段：最新 `main` 的 Windows/Android 验收记录、A8 模拟器 8 阶段与流量计数、0.4.x 发布清单/平台说明/矩阵刷新，以及 W7/A9/A10 与版本不变式 |
 | `desktop_package_contract_test.go` | P47 桌面端打包：`build-desktop.sh` 的 Windows/macOS 目标、PE/Mach-O 校验、`desktop-manifest.txt/.json` 清单、Makefile 入口、RELEASE/PLATFORMS 互链，以及 CHANGELOG 的 P45–P47 条目 |
 | `windows_e2e_contract_test.go` | Windows E2E 指标正则与 daemon `/metrics` 渲染一致（含 `1e+06` 大计数边界） |
 | `tun_fd_contract_test.go` | Android fd 公共契约（linux/android）：`OpenFD` 参数校验、零 MTU 回退、裸 IP 帧边界、短缓冲不消费、dup 所有权与 CLOEXEC、空写拒绝、Close 幂等并解除阻塞 |
