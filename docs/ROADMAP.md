@@ -1,6 +1,6 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p46-android-emulator-preflight`（模拟器启动前置检查）
+> 更新：2026-12-13 · 当前迭代 `p53-android-regression`（Android 预检/E2E 回归汇总）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -38,6 +38,7 @@
 | P45 平台契约/验收 | Android 关键路径契约矩阵、平台验收报告、release 可复现与 emulator boot 超时 | 完成（已合入） |
 | P46 Android 模拟器前置检查 | 启动前校验 APK `x86_64` slice 与 AVD 可用磁盘下限、失败即退出与契约测试 | 完成（已合入） |
 | P47 Android 模拟器实跑 | 小磁盘构建机用 1 GiB data image 实际启动 AVD 并跑通 8 阶段关键路径 | 完成（本分支） |
+| P53 Android 回归汇总 | 复核 P46/P47 预检与模拟器 E2E 证据，补 `--serial` 复用与 `--data-image` 磁盘守卫两条边界用例 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -338,6 +339,27 @@ P46 的 preflight 让磁盘不足在启动前失败，但本机默认 AVD 的 `<
 - [x] 更新 `docs/acceptance/android-e2e.md`、`docs/android-e2e.md`、
       `docs/platform-acceptance.md`、`CHANGELOG.md`。
 - [x] 只推 `p47-android-e2e-run`，不直接修改 `main`。
+
+## 1.17 当前迭代：P53 Android 预检与 E2E 回归汇总
+
+P46/P47 已合入 `main`。本轮只做回归汇总、补边界用例和验收记录，不重跑
+设备、不改变 arm64 真机结论：
+
+- [x] 汇总 P46 预检（双 ABI APK、x86_64 slice、默认 7400 MB 磁盘下限）与
+      P47 模拟器实跑（1 GiB data image、8 阶段 PASS、
+      `traffic_packets=3753`、`reconnect_traffic_packets=1998`）。
+- [x] 修复 `--serial` 复用已连接设备仍要求 emulator 二进制/AVD 的边界：
+      现在复用只要求 adb 与 x86_64 APK。
+- [x] 修复 `--data-image` 磁盘守卫检查默认 AVD home 而非镜像所在文件系统的
+      边界；显式 `--min-free-mb` 优先级与 `partition + 500 MB` 默认值不变。
+- [x] 新增两条可执行边界用例：
+      `TestAndroidEmulatorReuseDoesNotRequireEmulatorBinary`、
+      `TestAndroidEmulatorDataImageUsesItsOwnFilesystemForDiskGuard`；
+      修复前分别报 `emulator not found` 与错误的 `HIGH/avd` 可用空间。
+- [x] 新增 [`docs/acceptance/p53-android-regression.md`](acceptance/p53-android-regression.md)
+      并更新验收索引、`docs/acceptance/android-e2e.md`、`docs/android-e2e.md`。
+- [x] `gofmt`、`bash -n`、`go build/vet/test`、Android arm64 交叉编译全绿。
+- [x] 只推 `p53-android-regression`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

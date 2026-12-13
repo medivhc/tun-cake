@@ -8,6 +8,16 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Fixed
 
+- **P53 Android preflight boundaries**: reusing an attached device with
+  `--serial` no longer requires the emulator binary or an AVD; the script only
+  checks adb and the x86_64 APK before delegating to `scripts/e2e-android.sh`.
+  An explicit `--data-image` now makes the free-disk preflight inspect the
+  image's own filesystem instead of `ANDROID_AVD_HOME`, so a full `/tmp` cannot
+  pass while another disk has room (or fail the wrong path). The P46/P47
+  emulator PASS evidence and arm64 blocker are unchanged.
+  `TestAndroidEmulatorReuseDoesNotRequireEmulatorBinary` and
+  `TestAndroidEmulatorDataImageUsesItsOwnFilesystemForDiskGuard` pin both
+  boundaries; see `docs/acceptance/p53-android-regression.md`.
 - **P45 release artifacts are reproducible again**: two `scripts/release.sh`
   runs over the same tree produced different SHA-256 digests because zip/tar
   recorded the freshly built binaries' mtimes (and zip uid/gid extra fields).

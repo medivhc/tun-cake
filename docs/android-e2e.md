@@ -1,6 +1,6 @@
 # Android x86_64 模拟器关键路径 E2E 现状（issue #11）
 
-> 更新：2026-12-13 · 覆盖清单 P44；入口加固 P45/P46；P47 实跑 · tun-cake `0.3.0`
+> 更新：2026-12-13 · 覆盖清单 P44；入口加固 P45/P46；P47 实跑；P53 回归汇总 · tun-cake `0.3.0`
 > 关联：[Issue #11 W-31 Android 支持：VpnService fd 接入](https://github.com/medivhc/tun-cake/issues/11)
 > 详细 runbook、逐阶段断言与 Evidence 模板：
 > [`docs/acceptance/android-e2e.md`](acceptance/android-e2e.md)
@@ -39,6 +39,12 @@ P47 不再把该环境记为 `BLOCKED`：用 `--data-image` 指定 1 GiB userdat
 P47 第一次脚本内启动时，重连后的第一次流量探测出现一次 `forwarded=false`，
 复跑即恢复；现在对重连后的流量探测做最多 3 次、每次间隔 2 秒的有限重试，
 三次都失败仍然报错。默认 7.4 GB AVD 路径、arm64 真机和 Doze 要求不变。
+
+P53 回归汇总确认上述 preflight/E2E 断言仍有效，并补两条边界：`--serial`
+复用已连接设备时不再要求 emulator 二进制/AVD；指定 `--data-image` 时磁盘
+守卫检查镜像所在文件系统。用例见
+`tests/contract/android_emulator_boundaries_test.go`，结论见
+[`docs/acceptance/p53-android-regression.md`](acceptance/p53-android-regression.md)。
 
 ## 2. 已覆盖（对照 issue #11）
 

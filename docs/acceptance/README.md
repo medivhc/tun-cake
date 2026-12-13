@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41）
+# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P53）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -79,6 +79,7 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
+| 2026-12-13 | P53 / `p53-android-regression` | [p53-android-regression.md](p53-android-regression.md) | P46 预检与 P47 模拟器 8 阶段 PASS 证据复核一致；补 `--serial` 复用与 `--data-image` 磁盘守卫两条边界用例；arm64 真机仍 BLOCKED |
 | 2026-12-13 | P47 / `p47-android-e2e-run` | [android-e2e.md](../android-e2e.md)、[platform-acceptance.md](../platform-acceptance.md) | 小磁盘构建机用 1 GiB data image 实际启动 x86_64 AVD，8 阶段关键路径 PASS；arm64 真机仍 BLOCKED |
 | 2026-12-13 | P45 / `p45-platform-acceptance` | [platform-acceptance.md](../platform-acceptance.md) | Windows 构建/打包、Android AAR/APK 重建 PASS；本机模拟器复跑受磁盘阻塞；真实 Wintun/真机 BLOCKED |
 | 2026-12-13 | P44 / `p44-parallel-android` | [android-e2e.md](../android-e2e.md) | 对照 issue #11 整理已覆盖/未覆盖与下一步；模拟器沿用 P42 PASS，arm64 真机与性能仍 BLOCKED / NOT RUN |
