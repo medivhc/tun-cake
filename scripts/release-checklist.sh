@@ -325,6 +325,8 @@ check_release() {
   required="bin/tun-cake bin/tunbench README.md CHANGELOG.md
 docs/RELEASE.md docs/RUNBOOK.md docs/SOAK.md
 configs/tun-cake.example.json
+examples/README.md examples/edge-100mbit.json examples/low-latency-voice.json
+examples/bufferbloat-aqm-only.json examples/fair-share-hosts.json
 scripts/e2e-tun.sh scripts/bench-tun.sh scripts/soak-tun.sh
 scripts/runbook-drill.sh scripts/release-checklist.sh
 scripts/user-acceptance.sh"

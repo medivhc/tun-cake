@@ -1,13 +1,73 @@
 # tun-cake
-Userspace CAKE qdisc (fq_codel+DRR shaper) implemented at the TUN layer
 
-> 第一次使用？先看 [docs/manual/quickstart.md](docs/manual/quickstart.md)。
+Userspace CAKE qdisc (fq_codel + DRR shaper) implemented at the TUN layer.
 
-## Platforms
+Linux 是 GA（0.2.2）；Windows/Wintun 与 Android VpnService 是 preview；macOS
+目前只提供可构建、可启动的发布包。`-run` 是 **in-place qdisc**：单个 Engine
+goroutine 从 TUN 读包、排队/整形后再写回同一个 TUN，用于 bring-up、联调和
+单机出口整形，还不是完整转发网关。生产转发请先读
+[docs/manual/deployment.md](docs/manual/deployment.md) 与
+[docs/RUNBOOK.md](docs/RUNBOOK.md) 的已知限制。
 
-The shaping/AQM/scheduling code is platform-independent. Platform differences
-live in `internal/tunio` (device backend), `internal/clock` (monotonic clock)
-and the process that creates the TUN interface.
+> **按用户旅程阅读**
+> [1 安装](#install) → [2 首次运行](#first-run) → [3 核心场景与示例](#scenarios)
+> → [4 Windows / Android / macOS 接入](#platforms) → [5 故障排查](#troubleshooting)
+> → [6 长稳、发布与版本](#release) → [7 文档地图](#docs-map)
+>
+> 只想 5 分钟跑起来：[docs/manual/quickstart.md](docs/manual/quickstart.md)。
+
+<a name="install"></a>
+## 1. 安装
+
+### 1.1 预编译包（Linux，推荐）
+
+从 GitHub Releases 下载 `tun-cake-0.2.2-linux-amd64.tar.gz`（arm64 换
+`linux-arm64`）与 `SHA256SUMS`，先校验再安装：
+
+```bash
+VERSION=0.2.2
+sha256sum -c SHA256SUMS --ignore-missing
+tar -xzf tun-cake-$VERSION-linux-amd64.tar.gz
+sudo install -m 0755 tun-cake-$VERSION-linux-amd64/bin/tun-cake /usr/local/bin/tun-cake
+sudo install -m 0755 tun-cake-$VERSION-linux-amd64/bin/tunbench /usr/local/bin/tunbench  # 仅基准脚本需要
+tun-cake version          # 0.2.2
+```
+
+包内已带 `docs/`、`configs/` 和 `scripts/`，不需要 Go 工具链就能运行
+`scripts/e2e-tun.sh`、`scripts/bench-tun.sh` 与 `scripts/user-acceptance.sh`。
+完整打包与校验流程见 [docs/RELEASE.md](docs/RELEASE.md)。
+
+### 1.2 从源码构建
+
+```bash
+git clone https://github.com/medivhc/tun-cake.git
+cd tun-cake
+go build -trimpath -o bin/tun-cake ./cmd/tun-cake
+./bin/tun-cake version
+./bin/tun-cake help        # 子命令与全部 flag
+```
+
+需要 Go 1.23.1+（与 `go.mod` 一致）。要一次产出 Linux/macOS/Windows/Android
+发布件，用 `make dist`，见 [第 6 节](#release)。
+
+### 1.3 Linux 前提
+
+| 项 | 要求 |
+|---|---|
+| 系统 | Linux；`/dev/net/tun` 存在 |
+| 权限 | 打开 TUN 需要 root 或 `CAP_NET_ADMIN`；`scripts/e2e-tun.sh` 自身要求 uid 0 |
+| 工具 | `iproute2`；真实 TUN 脚本需要 Python 3 |
+| 可选 | `iperf3`（吞吐自测）、`jq`（查看 JSON） |
+
+第一次运行前先确认设备与权限：
+
+```bash
+ls -l /dev/net/tun
+sudo true
+ip -V
+```
+
+### 1.4 平台状态
 
 | Platform | Arch | Status | TUN backend | Build / entry point |
 |---|---|---|---|---|
@@ -18,193 +78,85 @@ and the process that creates the TUN interface.
 | Android | armv7 / x86 | unverified | same fd path | cross-compile only |
 | Other | — | unsupported | `tunio.Open` returns `ErrUnsupported` | — |
 
-- **Windows (W-30 preview)**: native Wintun packet session
-  (`internal/tunio/wintun.go`) and a QueryPerformanceCounter-based monotonic
-  clock. Needs an elevated process and a `wintun.dll` matching the binary
-  architecture next to `tun-cake.exe`.
-- **Android (W-31 preview)**: attaches to the fd returned by
-  `VpnService.establish()` through `tunio.OpenFD`; the fd path has no
-  packet-info header and no vnet header. `internal/session` rebuilds the
-  engine when Android replaces the fd.
-- **macOS (W-32 package)**: `make dist` cross-compiles `darwin/amd64` and
-  `darwin/arm64` archives so the CLI and tunbench can be built and started on
-  macOS. There is still no macOS TUN backend (`tunio.Open` returns
-  `ErrUnsupported`), so the daemon cannot pass traffic until a utun backend
-  lands.
+- **Windows (W-30 preview)**：原生 Wintun 会话
+  （`internal/tunio/wintun.go`），需要管理员进程，以及与 `tun-cake.exe`
+  同架构、放在同目录的 `wintun.dll`。
+- **Android (W-31 preview)**：通过 `tunio.OpenFD` 接入
+  `VpnService.establish()` 返回的 fd；fd 路径没有 packet-info 头和 vnet
+  header，`internal/session` 在 fd 被系统替换时重建 engine。
+- **macOS (W-32 package)**：`make dist` 交叉编译 `darwin/amd64` 与
+  `darwin/arm64`，CLI 和 tunbench 可以构建、启动，但尚无 utun 后端，不能承载
+  流量。
 
-See [docs/PLATFORMS.md](docs/PLATFORMS.md) for the support matrix, framing,
-MTU, lifecycle/rebuild, cross-compile CI, Windows installation and the
-fwdstack composition interface. [android/README.md](android/README.md) covers
-the minimal demo app; real Windows/Android acceptance steps and the evidence
-template live in
-[docs/acceptance/platform-acceptance.md](docs/acceptance/platform-acceptance.md).
-The Android critical path (service start → tunnel → traffic forwarding →
-stream loss → reconnect → rebuild → stop), host-side equivalent tests and the
-current device-environment blocker are in
-[docs/acceptance/android-e2e.md](docs/acceptance/android-e2e.md).
+矩阵细节、帧边界、MTU 和 fwdstack 组合接口见
+[docs/PLATFORMS.md](docs/PLATFORMS.md)；最小 Android demo 见
+[android/README.md](android/README.md)；真机验收与证据模板见
+[docs/acceptance/platform-acceptance.md](docs/acceptance/platform-acceptance.md)
+与 [docs/acceptance/android-e2e.md](docs/acceptance/android-e2e.md)。
 
+<a name="first-run"></a>
+## 2. 首次运行
 
-## Status and connection tracking
+下面的顺序是：**先校验配置 → 再用脚本跑真实 TUN → 最后手工观察**。每一步
+都可以单独停下来，不需要一次全部做完。
 
-With `-run`, the daemon publishes an immutable engine snapshot over a Unix
-socket once per second. Query commands read that snapshot, so they never block
-or race the packet path:
+### 2.1 先校验配置（不打开设备）
+
+不加 `-run` 时只打印最终配置，不碰 TUN，也不需要 root：
 
 ```bash
-# terminal 1
-sudo ./tun-cake -run -tun cake0 -rate 100000000 -socket ./out/tun-cake.sock
-
-# terminal 2
-./tun-cake status
-./tun-cake status -json
-./tun-cake flows -active -sort qlen -limit 20
-./tun-cake flows -state bulk -json
-./tun-cake flows -hash 0x89abcdef
+./bin/tun-cake -config examples/edge-100mbit.json
+# 或者直接用 CLI 覆盖一个值
+./bin/tun-cake -rate 100000000 -flow triple -tin besteffort
 ```
 
-Run `./tun-cake help` for the subcommand overview and daemon flags, or
-`./tun-cake status -h` / `./tun-cake flows -h` for query flags.
-`./tun-cake version` prints the version.
+应看到类似输出：
 
-`status` reports global/tin counters, queue drops, ECN marks and the
-classification hit rate. The hit rate is
-`classify_hits / (classify_hits + classify_misses)`, where a hit means a packet
-reused an existing flow-table entry and a miss allocated a new one.
-
-`flows` is the connection-table query. It reuses CAKE's set-associative flow
-table instead of maintaining a second conntrack map. Rows show the flow hash,
-DRR state, queue length/backlog, per-flow drops and ECN marks, packet/byte
-totals, idle time and the most recent five-tuple. Idle rows are retained for
-`-conn-timeout` (default `30s`, `0` disables retention). In host-based flow
-modes several five-tuples can share one hash, so the tuple is descriptive; use
-the hash for exact queue filtering.
-
-Both commands support `-format table|json` and `-json`. The control socket
-defaults to `./out/tun-cake.sock`; an empty `-socket` disables the control
-plane. See [docs/manual/cli.md](docs/manual/cli.md) for all fields, sort keys
-and exit codes.
-
-## Configuration, logging and metrics
-
-The daemon now accepts a JSON config file. Precedence is **built-in defaults <
-file < explicit flags**, so a file can hold the site defaults and a flag can
-override one value for a test:
-
-```bash
-sudo ./tun-cake -run -config configs/tun-cake.example.json
-sudo ./tun-cake -config /etc/tun-cake/config.json -rate 200000000
+```text
+tun-cake configuration: tun=cake0 mtu=1500 rate=95000000bit/s flow=triple tin=diffserv4 interval=100ms target=5ms ...
+internal rate: 11875000 B/s (MIN_RATE clamped at 64 B/s)
+control socket: ./out/tun-cake.sock
+metrics listen:
 ```
 
-Unknown keys, bad types and invalid enums/durations fail at startup instead of
-silently keeping a default. The example file documents every supported key.
+优先级是 **内置默认值 < JSON 文件 < 显式 CLI 开关**。`-rate` 的单位是
+**bit/s**，`0` 表示不限速；完整键表见
+[docs/manual/configuration.md](docs/manual/configuration.md)。
 
-Process logs use `log/slog` and go to stderr:
+### 2.2 一条命令跑真实 TUN 验收（推荐先做）
+
+`scripts/e2e-tun.sh` 在独立 network namespace 里创建 TUN、启动 daemon，默认
+运行发布验收四场景：
+
+- `shape`：UDP 过载时交付速率与 `-rate` 偏差 ±20%，队列建立/排空，入口不溢出；
+- `rtt`：diffserv4 下低速率 tin 得到更大的 target/interval，且 `-interval`
+  改变时整套 per-tin 参数跟着变；
+- `ecn`：ECT(0) 过载时 CE 标记而非尾丢；
+- `buffer`：AQM 关闭 + 小 `-limit` 时产生 buffer drops，队列不超过约 2× 包数
+  限长，并在流量停止后排空。
 
 ```bash
-sudo ./tun-cake -run -log-level debug          # text (default)
-sudo ./tun-cake -run -log-format json          # JSON for log shippers
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh shape       # 只跑一个
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh ackfilter   # 可选
 ```
 
-Set `-metrics-listen` to expose read-only Prometheus metrics and health checks
-(disabled by default):
+成功时最后一行类似：
 
-```bash
-sudo ./tun-cake -run -metrics-listen 127.0.0.1:9090
-curl -s 127.0.0.1:9090/metrics | head
-curl -s 127.0.0.1:9090/healthz
+```text
+e2e-tun: PASS [acceptance]: all scenarios (shape rtt ecn buffer) succeeded
 ```
 
-`/metrics` exports global/per-tin counters, queue depth, drop ratios and RTT
-sojourn histograms; the per-tin `avg`/`peak` delay fields are fed by that
-histogram (they are engine-internal sojourn, not end-to-end TCP RTT).
-`-rtt-auto` additionally feeds a per-tin EWMA of that sojourn back into the
-Cobalt target/interval: when the smoothed RTT proxy exceeds the static target,
-the controller tightens both within `[target/4, target]` and restores them when
-the delay drops. It is off by default so the kernel-parity static behaviour is
-unchanged; `tun_cake_tin_base_delay_seconds` exposes the estimate.
-`/healthz` returns 503 until the first engine snapshot; `/status` returns the
-same JSON as `tun-cake status -json`. Details and a scrape example are in
-[docs/manual/observability.md](docs/manual/observability.md); configuration
-keys are in
-[docs/manual/configuration.md](docs/manual/configuration.md). For metric
-semantics, alert thresholds and the latency/drop/backlog decision trees, see
-[docs/RUNBOOK.md](docs/RUNBOOK.md); for startup failures, log recipes and
-metric interpretation, see
-[docs/manual/troubleshooting.md](docs/manual/troubleshooting.md). The
-day-to-day triage table, key metric caveats and upgrade/rollback steps are
-collected in [docs/ops.md](docs/ops.md); TUN permission/namespace traps,
-buffer-budget math and AQM tuning recipes are in
-[docs/manual/ops-runbook.md](docs/manual/ops-runbook.md).
+脚本不会改宿主机路由，退出时清理 netns、TUN、socket 和临时文件。断言细节和
+可调参数见
+[docs/manual/deployment.md §7.1](docs/manual/deployment.md#71-真实-tun-冒烟--发布验收脚本)。
 
-For file-based collection without Prometheus, `-export-json <path>` appends a
-structured JSON object every `-export-interval` (default: `-stats-interval`):
+### 2.3 手工挂一个临时 TUN（可观察、可清理）
+
+用一个 throw-away netns 看包怎么进出，不碰宿主机路由：
 
 ```bash
-sudo ./tun-cake -run -export-json /var/lib/tun-cake/runtime.jsonl -export-interval 5s
-```
-
-Each line carries cumulative counters plus interval deltas, queue depth,
-enqueue-to-dequeue latency, drop reasons, connection-table size and per-tin DRR
-allocation. Writes happen on a separate goroutine so a stalled disk drops
-samples instead of blocking the packet path. The schema and rotation notes are
-in [docs/manual/observability.md §3](docs/manual/observability.md#3-运行时-jsonl-导出).
-
-## Real TUN smoke test
-
-`scripts/e2e-tun.sh` exercises the real data plane inside throw-away network
-namespaces. The release acceptance set is `shape`, `rtt`, `ecn` and `buffer`:
-
-- `shape` — UDP overload: delivered rate matches `-rate` (±20%), the queue
-  builds and drains, and ingress never overflows;
-- `rtt` — diffserv4 per-tin target/interval derivation: a lower-rate tin gets a
-  larger target/interval, and changing `-interval`/`-rtt` moves the whole set
-  (with `-rtt-auto`, the smoothed RTT proxy tightens the pair under overload);
-- `ecn` — ECT(0) overload with ECN on: CoDel CE-marks packets (`ecn_marks > 0`)
-  instead of tail-dropping them;
-- `buffer` — P11 `-limit` enforcement with AQM off: the queue hits buffer drops
-  instead of growing without bound, stays near the packet limit, and drains;
-- `ackfilter` — optional fifth scenario: crafted pure TCP ACKs are dropped as
-  superseded (`ack_drops > 0`) and fewer ACKs are delivered.
-
-```bash
-go build -o bin/tun-cake ./cmd/tun-cake
-sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance  # shape rtt ecn buffer
-sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh ecn         # one scenario
-sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh ackfilter   # optional
-```
-
-The host routing table is untouched and everything is removed on exit. See
-[docs/manual/deployment.md](docs/manual/deployment.md#71-真实-tun-冒烟--发布验收脚本) for
-the assertion details and tunables.
-
-### User-facing acceptance (P16)
-
-`scripts/user-acceptance.sh` turns the same real-TUN path into three product
-stories and writes `dist/user-acceptance-report.md`:
-
-- `call` — a DSCP-EF voice flow keeps low sojourn while a bulk download
-  saturates the uplink;
-- `fair` — three client hosts sharing one uplink get comparable delivered
-  bytes while all are backlogged;
-- `bloat` — a 1.2× overloaded uplink with CoDel keeps engine sojourn bounded,
-  with all loss attributed to AQM rather than the buffer limit.
-
-```bash
-go build -o bin/tun-cake ./cmd/tun-cake
-sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/user-acceptance.sh
-sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/user-acceptance.sh call bloat
-```
-
-Method, thresholds and measured results live in
-[docs/acceptance/README.md](docs/acceptance/README.md). Latency is the in-engine
-enqueue→dequeue sojourn (the RTT proxy), not end-to-end TCP RTT.
-### Manual Linux TUN walkthrough
-
-To see the same path without the script, create a throw-away network namespace
-and TUN device on Linux:
-
-```bash
-go build -o bin/tun-cake ./cmd/tun-cake
+go build -trimpath -o bin/tun-cake ./cmd/tun-cake
 
 sudo ip netns add cake-lab
 sudo ip netns exec cake-lab ip link set lo up
@@ -212,11 +164,11 @@ sudo ip netns exec cake-lab ip tuntap add dev cake0 mode tun
 sudo ip netns exec cake-lab ip link set cake0 mtu 1500 up
 sudo ip netns exec cake-lab ip addr add 10.10.0.1/24 dev cake0
 
-# terminal 1: daemon reads/writes cake0; the control socket lives on the host
+# 终端 1：daemon 读写 cake0；控制 socket 放在宿主机 /tmp
 sudo ip netns exec cake-lab ./bin/tun-cake -run -tun cake0 \
   -rate 8000000 -socket /tmp/tun-cake-lab.sock -trace-dir ""
 
-# terminal 2: send synthetic UDP into the TUN, then read the counters
+# 终端 2：向 TUN 灌 2000 个 UDP 包，再读计数器
 sudo ip netns exec cake-lab python3 - <<'PY'
 import socket, time
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -228,140 +180,229 @@ PY
 ./bin/tun-cake status -socket /tmp/tun-cake-lab.sock
 ./bin/tun-cake flows -socket /tmp/tun-cake-lab.sock -active
 
-# cleanup: Ctrl-C terminal 1, then
+# 清理：终端 1 按 Ctrl-C，然后
 sudo ip netns del cake-lab
 ```
 
-The daemon is an in-place qdisc: it reads from `cake0` and writes back to the
-same device (bring-up topology), so this example validates classification,
-queueing, shaping and counters, not end-to-end forwarding. The script above
-automates the same setup and adds throughput/RTT/ECN/limit assertions; the
-mixed bulk/sparse integration test is in
-[tests/integration/w15_e2e_test.go](tests/integration/w15_e2e_test.go).
+daemon 是 in-place qdisc：它从 `cake0` 读、写回 `cake0`，所以这个例子验证的是
+分类、排队、整形和计数器，不是端到端转发。若 `status` 的包计数一直是 0，先
+确认确实有流量写进这个 TUN（见 [5 故障排查](#troubleshooting)）。
 
-For throughput, one-way p99 latency and queue-drop measurements on the same
-kind of TUN + veth topology, use the benchmark script:
+### 2.4 用 JSON 配置启动
+
+把站点默认值放进文件，CLI 只做一次性覆盖：
 
 ```bash
-sudo BENCH_REPEATS=3 BENCH_DURATION=6 BENCH_LAT_DURATION=10 \
-  scripts/bench-tun.sh
+sudo ./bin/tun-cake -run -config /etc/tun-cake/config.json \
+  -socket /run/tun-cake.sock \
+  -metrics-listen 127.0.0.1:9090
+
+# 临时把速率改成 200 Mbit/s，其他仍用文件
+sudo ./bin/tun-cake -run -config /etc/tun-cake/config.json -rate 200000000
 ```
 
-It uses iperf3 for throughput and `scripts/tunbench` for timestamped UDP
-latency, and reports medians from the daemon's `/status` counters. Results and
-caveats live in [docs/benchmarks.md](docs/benchmarks.md) §12.
-
-## Long-run stability
-
-`scripts/soak-tun.sh` runs the real TUN data plane inside a throw-away network
-namespace with phased load, restart cycles and periodic RSS / fd / thread /
-flow / backlog sampling. `quick` is the per-merge gate; `full` is the 24-hour
-release gate:
+进程日志默认走 stderr，可切 JSON 便于采集：
 
 ```bash
-sudo scripts/soak-tun.sh                              # ~2 min, quick
-sudo SOAK_PROFILE=full SOAK_DURATION=3600 scripts/soak-tun.sh  # 1 h shortened full
-sudo SOAK_PROFILE=full scripts/soak-tun.sh            # 24 h release gate
+sudo ./bin/tun-cake -run -log-level debug
+sudo ./bin/tun-cake -run -log-format json
 ```
 
-Pass/fail thresholds, leak triage and the release checklist are in
-[docs/SOAK.md](docs/SOAK.md). `KEEP=1` keeps the summary, JSONL samples and
-daemon log.
+`-metrics-listen`、`-export-json` 和 trace 开关属于观测面，下一节的核心场景
+会给出完整示例；键与优先级见
+[docs/manual/configuration.md](docs/manual/configuration.md)。
 
-## One-click release gate
+### 2.5 停止与清理
 
-`scripts/runbook-drill.sh` runs the operational paths from
-[docs/RUNBOOK.md](docs/RUNBOOK.md) in a throw-away namespace and writes a
-markdown report: bad config rejection, `status`/`flows`, HTTP observability,
-overload counters, stale-socket recovery, SIGTERM shutdown and restart with a
-saved config.
+- 前台运行时按 `Ctrl-C`；`SIGTERM` 会走同一套关闭流程。
+- 手工创建 TUN 时，停止 daemon 后再删除设备或 netns。
+- 控制 socket 文件由 daemon 管理；确认进程已退出后再清理残留文件。
 
-`scripts/release-checklist.sh` automates the mechanical release checks: git
-state, version/CHANGELOG/docs consistency, the vendored tracekit pin, shell
-syntax, `gofmt`, build, vet, test, tarball contents/checksums/manifest, and
-optionally real-TUN acceptance, the RUNBOOK drill and the quick soak. The
-`vendored-tracekit` CI job runs the same byte-for-byte comparison against
-upstream, so a drifted `third_party/tracekit` copy fails before merge. Both
-scripts are also shipped in the release tarball.
+<a name="scenarios"></a>
+## 3. 核心场景与示例
+
+每个场景都有可直接运行的 JSON 配置，位于
+[`examples/`](examples/README.md)。先校验、再启动、最后用 `status` 或脚本
+验收。所有命令都假设二进制在 `./bin/tun-cake`，控制 socket 在
+`/run/tun-cake.sock`（没有写权限时换成 `./out/tun-cake.sock`）。
+
+| 场景 | 示例配置 | 推荐验证 |
+|---|---|---|
+| 出口整形：把上行压到签约速率 | [`examples/edge-100mbit.json`](examples/edge-100mbit.json) | `scripts/e2e-tun.sh shape` |
+| 语音/视频优先：低时延 tin | [`examples/low-latency-voice.json`](examples/low-latency-voice.json) | `scripts/user-acceptance.sh call` |
+| 抑制 bufferbloat：纯 AQM | [`examples/bufferbloat-aqm-only.json`](examples/bufferbloat-aqm-only.json) | `scripts/user-acceptance.sh bloat` |
+| 多主机公平：按主机分队列 | [`examples/fair-share-hosts.json`](examples/fair-share-hosts.json) | `scripts/user-acceptance.sh fair` |
+| 观测与追踪：所有场景通用 | 无需单独配置 | `status` / `flows` / `/metrics` / tracekit |
+
+### 3.1 出口整形：把上行压到签约速率
+
+适用：家庭/分支出口、上游已经限速但仍想控制排队；或者需要把一条链路的
+可用带宽稳定在签约速率的 95%。
 
 ```bash
-scripts/release-checklist.sh                 # static + packaging checks
-sudo scripts/release-checklist.sh --full     # acceptance + drill + tarball
-sudo scripts/release-checklist.sh --all      # adds the quick soak
-sudo scripts/runbook-drill.sh                # just the RUNBOOK drill
+sudo ./bin/tun-cake -run -config examples/edge-100mbit.json \
+  -socket /run/tun-cake.sock -metrics-listen 127.0.0.1:9090
+
+# 另一个终端
+./bin/tun-cake status -socket /run/tun-cake.sock
+curl -fsS 127.0.0.1:9090/metrics | grep -E 'tun_cake_(packets_total|drops_total|tin_backlog_bytes)'
 ```
 
-Reports are written to `dist/release-checklist-report.md` and
-`dist/runbook-drill-report.md`.
+关键点：
 
-## Release
+- `rate_bits` 取链路实测上行的约 95%，给突发和二层开销留余量；不要超过真实
+  上行，否则队列会在上游而不是本机堆积。
+- `overhead=-14` / `mpu=64` 是 TUN/以太网计费的常见起点，按实际封装校准。
+- 用 `scripts/e2e-tun.sh shape` 做发布级断言；它使用自己的 netns 和参数，不会
+  读取这个 JSON。
 
-The current release is **0.2.2**; see
-[docs/release-notes/0.2.2.md](docs/release-notes/0.2.2.md) for the release
-notes and upgrade steps, [CHANGELOG.md](CHANGELOG.md) for the feature list and
-known limitations, and [docs/RELEASE.md](docs/RELEASE.md) for the packaging
-and clean-room verification record. Build reproducible Linux, macOS, Windows
-and Android artifacts with one command:
+### 3.2 语音/视频优先：低时延 tin
+
+适用：一条上行同时跑大文件下载和实时通话，希望语音/视频不被 bulk 流量拖慢。
+配置使用 `diffserv4`、`target=2ms`、`interval=50ms`，并缩小队列预算。
 
 ```bash
-make dist
-# dist/tun-cake-0.2.2-linux-amd64.tar.gz
-# dist/tun-cake-0.2.2-linux-arm64.tar.gz
-# dist/tun-cake-0.2.2-darwin-amd64.tar.gz
-# dist/tun-cake-0.2.2-darwin-arm64.tar.gz
-# dist/tun-cake-0.2.2-windows-amd64.zip
-# dist/tun-cake-0.2.2-android-arm64.aar   (when ANDROID_HOME is set)
-# dist/SHA256SUMS, dist/release-manifest.txt
+sudo ./bin/tun-cake -run -config examples/low-latency-voice.json \
+  -socket /run/tun-cake.sock -metrics-listen 127.0.0.1:9090
+
+# 产品级验收：语音流 vs 饱和下载
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/user-acceptance.sh call
 ```
 
-`make dist` wraps `scripts/release.sh`; `make release-check` runs the
-pre-release gate and `make clean` removes `dist/` and `out/`. Linux/macOS
-tarballs and Windows zips contain `bin/tun-cake[.exe]`, `bin/tunbench[.exe]`,
-`README.md`, `CHANGELOG.md`, the full `docs/` tree, example configs, and
-`scripts/{e2e-tun,bench-tun,soak-tun,runbook-drill,release-checklist,user-acceptance}.sh`.
-The Android artifact is the gomobile AAR consumed by the example app. The
-packager starts the host-compatible daemon (`-version`) and validates every
-cross build with `go version -m` before writing the checksums. The version is
-injected at build time (`-ldflags "-X main.version=..."`) and reported by
-`tun-cake -version` and the control-plane `/status`. Set `VERSION`, `TARGETS`,
-`ANDROID=auto|1|0` or `OUT` to override the defaults. Release artifacts are
-not committed; the manifest records the commit, Go version and SHA-256 of
-every artifact. CI (`.github/workflows/release.yml`) uploads the same set on
-`v*` tags and manual dispatch.
-
-Run the packaged acceptance and benchmark scripts without a Go toolchain:
+没有真实语音流时，可以用 EF 标记的 ping 观察 Voice tin：
 
 ```bash
-cd dist && sha256sum -c SHA256SUMS
-tar -xzf tun-cake-0.2.2-linux-amd64.tar.gz
-cd tun-cake-0.2.2-linux-amd64
-sudo install -m 0755 bin/tun-cake /usr/local/bin/tun-cake
-sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance
-sudo TUNCAKE_BIN=$PWD/bin/tun-cake TUNBENCH_BIN=$PWD/bin/tunbench \
-  BENCH_REPEATS=3 scripts/bench-tun.sh
+# 0xB8 = DSCP EF(46) << 2；具体工具支持见发行版
+ping -Q 0xB8 -c 50 10.10.0.2
+./bin/tun-cake status -socket /run/tun-cake.sock
 ```
 
-## Tracing
+看 `status` 的每 tin `AVG DELAY` 和 `ECN`/`DROPS`：Voice tin 应保持低 sojourn，
+bulk/best-effort tin 可以排队。若上游 DSCP 不可信，保持 `besteffort` 或加
+`-wash`，不要仅靠标记做隔离。`target` 越小越激进，先确认业务能接受 ECN
+标记或丢弃。
 
-The daemon wires the fleet-wide [`tracekit`](https://github.com/medivhc/tracekit)
-library into the packet path. With `-run`, events are written as NDJSON under
-`./out` by default:
+### 3.3 抑制 bufferbloat：纯 AQM
+
+适用：上游已经限速（例如光猫/运营商 CPE），本机只想压排队时延，不再做令牌
+整形：
 
 ```bash
-sudo ./tun-cake -run -tun cake0 -rate 100000000
+sudo ./bin/tun-cake -run -config examples/bufferbloat-aqm-only.json \
+  -socket /run/tun-cake.sock -metrics-listen 127.0.0.1:9090
+
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/user-acceptance.sh bloat
+curl -fsS 127.0.0.1:9090/metrics | \
+  grep -E 'tun_cake_(drops_total|drop_reasons_total|tin_avg_delay_seconds|tin_backlog_bytes)'
+```
+
+`rate_bits=0` 表示不做令牌整形，只保留 AQM/DRR；此时不能用 `backlog/rate`
+估算时延。看 `drop_reasons_total{reason="blue"}` 和
+`tin_avg_delay_seconds`：目标是时延有界、丢包归因到 AQM，而不是 `buffer`
+或 `ingress`。`buffer` 表示队列撞到包数/字节预算；`ingress` 表示入口
+channel 满，且不会进入 `drops_total`，排障时要单独看。详见
+[docs/RUNBOOK.md §2.4](docs/RUNBOOK.md#24-丢弃归因)。
+
+### 3.4 多主机公平：按主机分队列
+
+适用：一个出口后面有多台主机/客户端同时 backlog，希望每台主机拿到可比的
+带宽，而不是被少数大流占满。`flow_mode=hosts` 把源/目的主机纳入哈希。
+
+```bash
+sudo ./bin/tun-cake -run -config examples/fair-share-hosts.json \
+  -socket /run/tun-cake.sock -metrics-listen 127.0.0.1:9090
+
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/user-acceptance.sh fair
+./bin/tun-cake flows -socket /run/tun-cake.sock -active -sort backlog -limit 20
+```
+
+`hosts` 模式下多个五元组可能共享同一个 flow hash，`flows` 的 `FLOW` 列只是
+描述性信息；需要精确过滤时用 `-hash`。如果要按连接而不是按主机公平，改用
+`flow_mode=triple`（默认）。真实 TUN 部署里，进入同一个 TUN 的多主机流量才能
+被这台 qdisc 看到；跨接口转发需要外围转发组件配合。
+
+### 3.5 观测、指标与 trace（所有场景通用）
+
+#### 3.5.1 `status` 与 `flows`
+
+daemon 在 `-run` 期间按 `-stats-interval`（默认 1s）把只读快照发布到控制
+socket；查询命令不会进入数据包路径：
+
+```bash
+./bin/tun-cake status
+./bin/tun-cake status -json
+./bin/tun-cake flows -active -sort qlen -limit 20
+./bin/tun-cake flows -state bulk -json
+./bin/tun-cake flows -hash 0x89abcdef
+```
+
+`status` 报告全局/每 tin 计数器、队列丢弃、ECN 标记和分类命中率。命中率是
+`classify_hits / (classify_hits + classify_misses)`：命中表示包复用了已有
+flow-table 项，未命中表示新建了一项。`flows` 复用 CAKE 的 set-associative
+flow table，不额外维护 conntrack；行里显示 hash、DRR 状态、队列长度/backlog、
+每流丢弃/ECN、包/字节总量、空闲时间和最近五元组。空闲行保留
+`-conn-timeout`（默认 30s，`0` 表示不保留）。
+
+两个命令都支持 `-format table|json` 与 `-json`；控制 socket 默认
+`./out/tun-cake.sock`，空 `-socket` 关闭控制面。字段、排序键和退出码见
+[docs/manual/cli.md](docs/manual/cli.md)。
+
+#### 3.5.2 HTTP 指标与健康检查
+
+```bash
+sudo ./bin/tun-cake -run -config examples/edge-100mbit.json \
+  -metrics-listen 127.0.0.1:9090
+curl -fsS 127.0.0.1:9090/metrics | head
+curl -fsS 127.0.0.1:9090/healthz
+curl -fsS 127.0.0.1:9090/status | jq '.config, .global'
+```
+
+`/metrics` 导出全局/每 tin 计数器、队列深度、丢弃比例和 RTT sojourn 直方图；
+`/healthz` 在首份快照发布前返回 503；`/status` 与 `tun-cake status -json`
+同源。`-rtt-auto` 会把每 tin sojourn 的 EWMA 反馈给 Cobalt
+target/interval，在 `[target/4, target]` 内收紧/恢复；默认关闭，保持内核
+静态行为。指标语义和告警阈值见
+[docs/manual/observability.md](docs/manual/observability.md) 与
+[docs/RUNBOOK.md](docs/RUNBOOK.md)。
+
+#### 3.5.3 运行时 JSONL 导出
+
+不接 Prometheus 时，按固定间隔追加结构化样本：
+
+```bash
+sudo ./bin/tun-cake -run -config examples/edge-100mbit.json \
+  -export-json /var/lib/tun-cake/runtime.jsonl -export-interval 5s
+tail -n 1 /var/lib/tun-cake/runtime.jsonl | jq .
+```
+
+每行包含累计计数器、区间增量、队列深度、入队到出队时延、丢弃原因、连接表
+规模和每 tin DRR 分配。写盘在独立 goroutine，磁盘卡住时丢样本而不是阻塞
+数据面；schema 与轮转见
+[docs/manual/observability.md §3](docs/manual/observability.md#3-运行时-jsonl-导出)。
+
+<a name="tracing"></a>
+#### 3.5.4 tracekit 事件
+
+daemon 把 [tracekit](https://github.com/medivhc/tracekit) 接到数据面。`-run`
+时默认把 NDJSON 写到 `./out`：
+
+```bash
+sudo ./bin/tun-cake -run -config examples/edge-100mbit.json
 ls ./out/tracekit-*.ndjson
+
+# 单独用 tracekit CLI 查询（在 tracekit 仓库里构建）
+(cd /path/to/tracekit && go build -o /tmp/tracekit ./cmd/tracekit)
+/tmp/tracekit query --dir ./out --event 'queue.*' --level warn
+/tmp/tracekit stats --dir ./out --by event --top 10
 ```
 
-Flags:
-
-| flag | default | meaning |
+| flag | 默认 | 含义 |
 | --- | --- | --- |
-| `-trace-dir` | `./out` | NDJSON directory; empty string keeps events in memory only |
-| `-trace-level` | `info` | minimum level (`trace`/`debug`/`info`/`warn`/`error`/`fatal`) |
+| `-trace-dir` | `./out` | NDJSON 目录；空字符串表示只留在内存 |
+| `-trace-level` | `info` | 最低级别（`trace`/`debug`/`info`/`warn`/`error`/`fatal`） |
 
-Every line carries `trace`, `span` and `parent` ids. The session root span id is
-logged at startup as `msg="trace session started" trace_id=0x...`. Emitted
-categories:
+每行带 `trace`、`span`、`parent` id；启动日志会打印
+`msg="trace session started" trace_id=0x...`。事件类别：
 
 | event | level | source |
 | --- | --- | --- |
@@ -382,21 +423,246 @@ categories:
 | `metrics.error` | error | metrics listener failed |
 | `runtime.export` | debug/warn/error | runtime JSONL record written, the write failed, or startup failed |
 
-The full per-event field list (including `sojourn`/`age` in nanoseconds and the
-`flow`/`tin` labels) is tabulated in
-[docs/manual/troubleshooting.md §7](docs/manual/troubleshooting.md#7-trace-接入点核对).
-Query the stream with the tracekit CLI. The copy vendored in `third_party/`
-is **library-only** and pinned to tracekit **v0.3.0** (see
-`third_party/tracekit/VERSION`), so build the CLI from a
-[tracekit](https://github.com/medivhc/tracekit) checkout (or install a released
-binary) rather than from this repository:
+字段全集（含纳秒 `sojourn`/`age` 与 `flow`/`tin` 标签）见
+[docs/manual/troubleshooting.md §7](docs/manual/troubleshooting.md#7-trace-接入点核对)。
+仓库内 vendored 的 `third_party/tracekit` 是 **library-only**，固定
+tracekit **v0.3.0**（见 `third_party/tracekit/VERSION`）；查询 CLI 请从
+tracekit 仓库构建。`tracekit.Emit` 使用预分配 ring 和后台 writer，ring 满时
+事件会被丢弃并计入 `Tracer.Stats()`，不会阻塞 engine goroutine。NDJSON
+分段不会自动删除，高 pps 链路请自行做容量/轮转。
 
-```bash
-go build -o /tmp/tracekit ./cmd/tracekit
-/tmp/tracekit query --dir ./out --event 'queue.*' --level warn
-/tmp/tracekit stats --dir ./out --by event --top 10
+<a name="platforms"></a>
+## 4. Windows / Android / macOS 接入
+
+Linux 的安装、首次运行和核心场景见前两节；这一节只讲预览平台的差异。
+
+### 4.1 Windows（W-30 preview）
+
+```powershell
+# 在仓库根目录，管理员 PowerShell
+$env:GOOS = "windows"
+$env:GOARCH = "amd64"
+$env:CGO_ENABLED = "0"
+go build -o bin\tun-cake.exe .\cmd\tun-cake
+
+# 从 https://www.wintun.net/ 下载同架构 wintun.dll，放在 exe 同目录
+Copy-Item .\wintun.dll .\bin\wintun.dll
+
+# 启动 daemon；另一个管理员窗口配置接口地址
+.\bin\tun-cake.exe -run -tun "tun-cake0" -mtu 1500 `
+  -rate 100000000 -metrics-listen 127.0.0.1:9090
+
+$if = Get-NetAdapter -Name "tun-cake0"
+New-NetIPAddress -InterfaceIndex $if.ifIndex -IPAddress 10.99.0.1 -PrefixLength 24
+Set-NetIPInterface -InterfaceIndex $if.ifIndex -NlMtu 1500
+Invoke-RestMethod http://127.0.0.1:9090/status
 ```
 
-`tracekit.Emit` uses a pre-allocated ring and a background writer, so emitting
-an event never blocks the engine goroutine; when the ring is full events are
-dropped and counted by `Tracer.Stats()`.
+先跑构建/打包冒烟，再上真机流量：
+
+```powershell
+.\scripts\smoke-windows.ps1          # 无驱动：build/vet/test/-version + 缺失 dll 的报错
+.\scripts\e2e-windows.ps1            # 真实 Wintun 流量（目标机）
+```
+
+Wintun 适配器、地址和路由由 Windows/运维管理；daemon 只负责包读写、AQM 和
+整形。安装、清理、时钟语义与验收证据见
+[docs/PLATFORMS.md §9](docs/PLATFORMS.md#9-windows--wintunw-30-预览) 与
+[docs/acceptance/platform-acceptance.md](docs/acceptance/platform-acceptance.md)。
+
+### 4.2 Android（W-31 preview）
+
+Android 不能打开 `/dev/net/tun`，必须由 `VpnService.establish()` 创建接口并把
+`ParcelFileDescriptor` 交给 Go。示例工程只路由 `10.8.0.0/24`，避免把手机正常
+流量黑洞掉。
+
+```bash
+export ANDROID_HOME=$HOME/Android/Sdk
+export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/<version>
+
+# 仓库根目录：构建 arm64 AAR 到 app/libs/
+scripts/build-android-aar.sh
+
+# 构建并安装 demo
+(cd android && ./gradlew :app:assembleDebug)
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+App 内的按钮对应 `Tuncake.start(fd, configJSON)`、`rebuild(newFd)`、
+`disconnect()`、`stop()` 与 `statusJSON()`；Kotlin 仍持有并关闭
+`ParcelFileDescriptor`，Go 侧只 `dup(2)` 自己的副本。真机 critical path 是
+**服务启动 → 隧道挂接 → 流量 → 断流 → 重连 → 重建 fd → 停止**：
+
+```bash
+export ANDROID_SERIAL=<adb-serial>   # 多设备时指定
+scripts/e2e-android.sh
+```
+
+脚本通过 logcat token 判定，不依赖屏幕坐标；前置条件、证据模板和当前设备
+阻塞见 [android/README.md](android/README.md) 与
+[docs/acceptance/android-e2e.md](docs/acceptance/android-e2e.md)。主机侧也可以
+不接设备验证同一条 Go 路径：
+
+```bash
+go test ./mobile/tuncake -run 'CriticalPath|Reconnect' -v -count=1
+go test ./tests/integration -run AndroidFD -v -count=1
+```
+
+### 4.3 macOS（W-32 仅打包）
+
+```bash
+make dist TARGETS="darwin/amd64 darwin/arm64"
+```
+
+产物可以启动 `bin/tun-cake -version` 和 CLI，但 `tunio.Open` 返回
+`ErrUnsupported`，没有 utun 后端，不能承载流量。打包路径用于验证发布脚本和
+跨平台构建；数据面支持需要后续 utun 迭代。
+
+<a name="troubleshooting"></a>
+## 5. 故障排查
+
+先按症状定位，再跳到对应手册。多数“没有流量”不是 daemon 坏了，而是 in-place
+qdisc 没有收到写进 TUN 的包。
+
+| 症状 | 先检查 | 继续读 |
+|---|---|---|
+| `operation not permitted` / `no such device` | `/dev/net/tun` 是否存在；是否 root 或 `CAP_NET_ADMIN` | [ops-runbook](docs/manual/ops-runbook.md) |
+| `address already in use` / socket 连接失败 | 是否已有 daemon；socket 是否残留；路径是否和查询命令一致 | [troubleshooting](docs/manual/troubleshooting.md) |
+| `status` 包计数一直为 0 | TUN 是否 up、地址是否配好；是否真有流量写进这个 TUN | [quickstart §4](docs/manual/quickstart.md) |
+| 时延高、队列堆积 | 每 tin `AVG DELAY`/`BACKLOG`、`rate_bits`、`target`/`interval` | [RUNBOOK §5.2](docs/RUNBOOK.md#52-时延高) |
+| 丢包 | `drop_reasons_total`：`blue`/`overlimit`/`ack`/`buffer`/`ingress` | [RUNBOOK §5.3](docs/RUNBOOK.md#53-丢包) |
+| `/healthz` 503 或指标陈旧 | 首份快照是否发布；`stats_interval`；engine 是否卡住 | [RUNBOOK §5.6](docs/RUNBOOK.md#56-指标陈旧--engine-卡住) |
+| 配置启动即失败 | 未知键、类型、枚举或 duration 是否合法 | [configuration](docs/manual/configuration.md) |
+| Windows 找不到 `wintun.dll` / 适配器打不开 | dll 是否与 exe 同架构并同目录；是否管理员 | [PLATFORMS §9](docs/PLATFORMS.md#9-windows--wintunw-30-预览) |
+| Android `invalid fd` / 一直无流量 | VPN 授权；是否被其他 VPN 占用；fd 所有权与重建顺序 | [android/README.md](android/README.md) |
+| trace 文件没生成 | `-trace-dir` 是否为空；目录权限；`-trace-level` 是否过滤 | [troubleshooting §7](docs/manual/troubleshooting.md#7-trace-接入点核对) |
+
+常用日志/追踪命令：
+
+```bash
+# JSON 日志里只看 warn/error
+sudo ./bin/tun-cake -run -config examples/edge-100mbit.json \
+  -log-format json -log-level debug 2>&1 | \
+  jq -c 'select(.level == "WARN" or .level == "ERROR")'
+
+# 看控制面是否在发布快照
+./bin/tun-cake status -json | jq '.snapshot_at, .global'
+
+# 看某类 trace 事件
+/tmp/tracekit query --dir ./out --event 'queue.drop' --level warn
+```
+
+更完整的启动失败、运行期症状、指标判读和 trace 事件核对见
+[docs/manual/troubleshooting.md](docs/manual/troubleshooting.md)；TUN
+权限/命名空间、缓冲预算和 AQM 调参见
+[docs/manual/ops-runbook.md](docs/manual/ops-runbook.md)；值班分诊和决策树见
+[docs/RUNBOOK.md](docs/RUNBOOK.md)。
+
+<a name="release"></a>
+## 6. 长稳、发布与版本
+
+### 6.1 长稳与发布门禁
+
+```bash
+# 2 分钟快速 soak；full 是 24 小时发布门禁
+sudo scripts/soak-tun.sh
+sudo SOAK_PROFILE=full SOAK_DURATION=3600 scripts/soak-tun.sh   # 1 小时缩短版
+sudo SOAK_PROFILE=full scripts/soak-tun.sh
+
+# RUNBOOK 演练：坏配置、status/flows、HTTP、过载、stale socket、SIGTERM/重启
+sudo scripts/runbook-drill.sh
+
+# 机械发布检查；--full 追加真实 TUN 验收、演练和打包
+scripts/release-checklist.sh
+sudo scripts/release-checklist.sh --full
+sudo scripts/release-checklist.sh --all
+```
+
+通过/失败判据、泄漏定位和发布清单见 [docs/SOAK.md](docs/SOAK.md)；报告写到
+`dist/release-checklist-report.md` 与 `dist/runbook-drill-report.md`。
+
+### 6.2 真实 TUN 冒烟与用户验收
+
+```bash
+# 发布验收四场景：shape rtt ecn buffer
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance
+
+# 三个产品故事：call / fair / bloat，报告写到 dist/user-acceptance-report.md
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/user-acceptance.sh
+sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/user-acceptance.sh call bloat
+
+# 吞吐、p99、队列丢弃与内存基准
+sudo BENCH_REPEATS=3 BENCH_DURATION=6 BENCH_LAT_DURATION=10 scripts/bench-tun.sh
+```
+
+方法与阈值见 [docs/acceptance/README.md](docs/acceptance/README.md)；基准数字和
+复现说明见 [docs/benchmarks.md](docs/benchmarks.md)。时延是引擎内
+enqueue→dequeue sojourn（RTT 代理），不是端到端 TCP RTT。
+
+### 6.3 发布与打包
+
+当前版本 **0.2.2**。发布说明和升级步骤见
+[docs/release-notes/0.2.2.md](docs/release-notes/0.2.2.md)，完整变更见
+[CHANGELOG.md](CHANGELOG.md)，打包与 clean-room 记录见
+[docs/RELEASE.md](docs/RELEASE.md)。
+
+```bash
+make dist
+# dist/tun-cake-0.2.2-linux-amd64.tar.gz
+# dist/tun-cake-0.2.2-linux-arm64.tar.gz
+# dist/tun-cake-0.2.2-darwin-amd64.tar.gz
+# dist/tun-cake-0.2.2-darwin-arm64.tar.gz
+# dist/tun-cake-0.2.2-windows-amd64.zip
+# dist/tun-cake-0.2.2-android-arm64.aar   (ANDROID_HOME 可用时)
+# dist/SHA256SUMS, dist/release-manifest.txt
+```
+
+`make dist` 包装 `scripts/release.sh`；`make release-check` 跑预发布门禁，
+`make clean` 删除 `dist/` 和 `out/`。Linux/macOS tarball 和 Windows zip 包含
+`bin/tun-cake[.exe]`、`bin/tunbench[.exe]`、`README.md`、`CHANGELOG.md`、
+完整 `docs/`、示例配置、场景示例和
+`scripts/{e2e-tun,bench-tun,soak-tun,runbook-drill,release-checklist,user-acceptance}.sh`。
+Android 产物是给示例 App 用的 gomobile AAR。打包器会启动宿主机兼容的
+daemon（`-version`），并用 `go version -m` 校验每个交叉构建后再写校验和。
+版本通过 `-ldflags "-X main.version=..."` 注入，由 `tun-cake -version` 和
+控制面 `/status` 报告；`VERSION`、`TARGETS`、`ANDROID=auto|1|0`、`OUT` 可
+覆盖默认值。发布产物不提交，manifest 记录 commit、Go 版本和每个产物的
+SHA-256。CI（`.github/workflows/release.yml`）在 `v*` tag 和手动触发时上传
+同一套产物。
+
+### 6.4 版本与升级
+
+```bash
+tun-cake version
+tun-cake -version
+./bin/tun-cake -config /etc/tun-cake/config.json   # 升级前先校验配置
+```
+
+0.2.2 是 patch release，配置 schema、CLI flag、控制 socket、指标名和
+tracekit NDJSON schema 都不变；Linux 二进制替换后重启即可，Android 重新
+消费 AAR，Windows 替换 exe 和匹配的 `wintun.dll`。完整升级/回滚流程见
+[docs/release-notes/0.2.2.md](docs/release-notes/0.2.2.md) 与
+[docs/ops.md §3](docs/ops.md#3-升级流程)。
+
+<a name="docs-map"></a>
+## 7. 文档地图
+
+| 目标 | 文档 |
+|---|---|
+| 5 分钟构建、配置校验、真实 TUN 冒烟 | [docs/manual/quickstart.md](docs/manual/quickstart.md) |
+| 全部 CLI 开关、退出码、`status`/`flows` 字段 | [docs/manual/cli.md](docs/manual/cli.md) |
+| JSON 配置、优先级、日志与指标 | [docs/manual/configuration.md](docs/manual/configuration.md) |
+| 结构化日志、Prometheus、健康检查、JSONL 导出 | [docs/manual/observability.md](docs/manual/observability.md) |
+| 启动失败、运行期症状、trace 事件核对 | [docs/manual/troubleshooting.md](docs/manual/troubleshooting.md) |
+| 部署模型、systemd、验证与回滚 | [docs/manual/deployment.md](docs/manual/deployment.md) |
+| TUN 权限、缓冲预算、AQM 调参 | [docs/manual/ops-runbook.md](docs/manual/ops-runbook.md) |
+| 指标语义、告警阈值、故障决策树 | [docs/RUNBOOK.md](docs/RUNBOOK.md) |
+| 长稳 24 小时门禁与判据 | [docs/SOAK.md](docs/SOAK.md) |
+| 发布打包、版本注入、clean-room 记录 | [docs/RELEASE.md](docs/RELEASE.md) |
+| 平台矩阵、Windows/Android 细节 | [docs/PLATFORMS.md](docs/PLATFORMS.md) |
+| 产品级用户验收方法、阈值与结果 | [docs/acceptance/README.md](docs/acceptance/README.md) |
+| Windows/Android 真机验收与证据模板 | [docs/acceptance/platform-acceptance.md](docs/acceptance/platform-acceptance.md)、[docs/acceptance/android-e2e.md](docs/acceptance/android-e2e.md) |
+| 性能基线、复现与已知限制 | [docs/benchmarks.md](docs/benchmarks.md) |
+| 运维分诊、升级/回滚 | [docs/ops.md](docs/ops.md) |
+| 集成与契约测试 | [tests/integration/w15_e2e_test.go](tests/integration/w15_e2e_test.go)、[tests/contract/README.md](tests/contract/README.md) |
+| 场景配置与运行示例 | [examples/README.md](examples/README.md) |

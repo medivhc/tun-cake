@@ -1,0 +1,27 @@
+{
+  "tun": "cake0",
+  "mtu": 1500,
+  "rate_bits": 95000000,
+
+  "flow_mode": "triple",
+  "tin_mode": "diffserv4",
+
+  "interval": "50ms",
+  "target": "2ms",
+
+  "ecn": true,
+  "wash": false,
+
+  "overhead": -14,
+  "mpu": 64,
+  "atm_mode": "none",
+  "ack_filter": "none",
+
+  "limit": 4096,
+  "batch_size": 64,
+  "ingress_queue": 2048,
+
+  "seed": 0,
+  "stats_interval": "500ms",
+  "conn_timeout": "10s"
+}

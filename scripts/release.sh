@@ -9,8 +9,9 @@
 #   release-manifest.txt
 #
 # Each Linux/macOS tarball and Windows zip contains the static daemon and
-# tunbench binaries, README/CHANGELOG, the full docs tree, example configs, and
-# the operator scripts (acceptance, benchmark, soak, RUNBOOK drill and release
+# tunbench binaries, README/CHANGELOG, the full docs tree, example configs, the
+# user-journey scenario examples, and the operator scripts (acceptance,
+# benchmark, soak, RUNBOOK drill and release
 # checklist). Windows zips additionally ship WINDOWS.txt plus the
 # smoke-windows.ps1 / e2e-windows.ps1 scripts; wintun.dll is never bundled.
 # The Android artifact is the gomobile AAR consumed by
@@ -72,10 +73,12 @@ mkdir -p "$STAGE" "$OUT"
 
 # Shared payload for every binary target. Ship the full docs tree so the
 # README's RUNBOOK/benchmark links resolve inside the archive.
-mkdir -p "$STAGE/share/docs" "$STAGE/share/configs" "$STAGE/share/scripts"
+mkdir -p "$STAGE/share/docs" "$STAGE/share/configs" "$STAGE/share/examples" \
+  "$STAGE/share/scripts"
 cp "$ROOT/README.md" "$ROOT/CHANGELOG.md" "$STAGE/share/"
 cp -r "$ROOT/docs/." "$STAGE/share/docs/"
 cp -r "$ROOT/configs/." "$STAGE/share/configs/"
+cp -r "$ROOT/examples/." "$STAGE/share/examples/"
 cp "$ROOT/scripts/e2e-tun.sh" "$ROOT/scripts/bench-tun.sh" \
   "$ROOT/scripts/soak-tun.sh" "$ROOT/scripts/runbook-drill.sh" \
   "$ROOT/scripts/release-checklist.sh" "$ROOT/scripts/user-acceptance.sh" \

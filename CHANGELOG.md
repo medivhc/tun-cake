@@ -40,6 +40,13 @@ prepares the tag flow. The packaging contract is unchanged from 0.2.1.
 
 ### Changed
 
+- **P39 user-journey README and scenario examples**: reorganize the README
+  around install → first run → core scenarios → Windows/Android/macOS access →
+  troubleshooting, keep the platform/trace/release contracts intact, and add
+  runnable configs under `examples/` for uplink shaping, low-latency voice,
+  AQM-only bufferbloat control and per-host fairness. The release payload and
+  its checklist now include `examples/`, so the packaged README links resolve.
+  No daemon, CLI, config-schema or wire-format change.
 - **P39 0.2.2 release preparation**: align `cmd/tun-cake`, `mobile/tuncake`,
   the example app (`versionName=0.2.2`, `versionCode=5`), README, release
   notes, runbooks and manual on 0.2.2; add `docs/release-notes/0.2.2.md` and a

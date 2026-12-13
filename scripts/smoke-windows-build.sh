@@ -198,7 +198,8 @@ check_zip() {
   for f in bin/tun-cake.exe bin/tunbench.exe README.md CHANGELOG.md WINDOWS.txt \
     scripts/e2e-windows.ps1 scripts/smoke-windows.ps1 scripts/e2e-tun.sh \
     docs/PLATFORMS.md docs/RELEASE.md docs/acceptance/p29-win-smoke.md \
-    configs/tun-cake.example.json; do
+    configs/tun-cake.example.json examples/README.md \
+    examples/edge-100mbit.json examples/low-latency-voice.json; do
     grep -qx "$name/$f" "$listing" || { echo "zip is missing $f"; return 1; }
   done
   if grep -qE '(^|/)wintun\.dll$' "$listing"; then
