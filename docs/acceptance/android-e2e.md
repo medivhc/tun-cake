@@ -1,7 +1,10 @@
-# Android VpnService E2E 验收（P27 / P29 / P42 / issue #11）
+# Android VpnService E2E 验收（P27 / P29 / P42 / P44 / issue #11）
 
-> 日期：2026-12-13 · 分支 `p42-win-android-progress`（P27 基线，P29 补断流/重连）
+> 日期：2026-12-13 · 分支 `p44-parallel-android`（P27 基线，P29 补断流/重连，
+> P42 增加 x86_64 AVD 一键执行，P44 整理 issue #11 覆盖清单）
 > 关联：[Issue #11 W-31 Android 支持：VpnService fd 接入](https://github.com/medivhc/tun-cake/issues/11)
+> issue #11 的已覆盖/未覆盖清单与下一步：
+> [`docs/android-e2e.md`](../android-e2e.md)
 >
 > 目标：把「VPN service 启动 → 隧道建立 → 流量转发 → 断流 → 重连」固定成
 > 可复现的冒烟，并区分 x86_64 模拟器 PASS 与 arm64 真机待验收。P27 先固定
@@ -184,6 +187,9 @@ TUN 行为。
 
 ### 4.1 critical_path 覆盖矩阵
 
+逐阶段的契约矩阵、状态口径和可执行入口见
+[`android-contract.md`](../android-contract.md)；下表保留 P29/P42 的覆盖对照。
+
 | 关键路径阶段 | 主机侧测试（CI 可执行） | 真机脚本断言 | 主机侧未覆盖 |
 |---|---|---|---|
 | service start | `mobile/tuncake.TestServiceCriticalPath`：`Start` 后 `Running` 为真、`StatusJSON.running=true` | `started engine around fd=...` | 系统 VPN 授权弹窗、前台服务/通知 |
@@ -203,6 +209,11 @@ app-op、`VpnService.establish()`、fd 收发和系统生命周期，但仍不�
 模拟器 PASS 当作 arm64 真机 PASS。
 
 ## 5. 当前执行环境与阻塞点（2026-12-13）
+
+P44（`cl-w08`）只做 issue #11 覆盖清单整理；尝试复用 P42 APK 复跑时，构建机
+可用磁盘约 4.9 GB，低于 AVD 首次创建 userdata 所需的 7.4 GB，模拟器在 boot
+前退出，因此没有形成新的执行轮次。复跑空间要求与 `wait-for-device` 超时
+问题见 [`docs/android-e2e.md`](../android-e2e.md) §1.1 / §4。
 
 P42（`cl-w02`）执行环境已具备 Android SDK/NDK、`/dev/kvm` 与 x86_64 ATD
 模拟器，并跑通了 §3.3 的完整关键路径：

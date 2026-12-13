@@ -24,6 +24,8 @@ go test ./tests/contract -count=1 -v
 | `platform_contract_test.go` | 平台矩阵与验收资产一致：README/PLATFORMS 行、windows/android CI job、`tunio`/`mobile` build tag、`e2e-windows.ps1`/`e2e-android.sh`/平台验收 runbook 存在且含关键断言 |
 | `platform_smoke_contract_test.go` | `docs/platform-smoke.md` 结构、状态词、Windows/Android 行数、W7/A8/A9 阻塞项、`scripts/...` 引用和命名的 Go 测试必须存在 |
 | `platform_install_smoke_contract_test.go` | `docs/platform-install-smoke.md` 结构、当前版本与 Android `versionCode`、安装脚本，以及它与 platform-smoke/release-notes/migration 的互链 |
+| `android_emulator_contract_test.go` | P42 x86_64 模拟器入口：双 ABI 构建、AVD 启动/授权、复用 `e2e-android.sh` 关键路径、报告路径与 Makefile 目标，文档保留模拟器 PASS 证据 |
+| `android_e2e_status_contract_test.go` | `docs/android-e2e.md` 对照 issue #11 的状态台账：结论速览、已覆盖/未覆盖/下一步、PASS（模拟器）/BLOCKED/NOT RUN 口径，以及与 acceptance/PLATFORMS/platform-smoke 的互链 |
 | `acceptance_board_contract_test.go` | `docs/acceptance/README.md` 跨平台看板：Linux/macOS/Windows/Android 行、已知状态、platform-smoke/platform-install-smoke/android-e2e 链接，结果索引含 P41/P40/P38 |
 | `windows_build_contract_test.go` | Windows 构建/打包入口与 zip 产物：`smoke-windows-build.sh`、`smoke-windows.ps1`、PE/`wintun.dll`/`WINDOWS.txt` 检查 |
 | `windows_e2e_contract_test.go` | Windows E2E 指标正则与 daemon `/metrics` 渲染一致（含 `1e+06` 大计数边界） |

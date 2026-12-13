@@ -1,6 +1,7 @@
 # 平台验收报告（P45 · Windows / Android）
 
-> 日期：2026-12-13 · 分支 `p45-platform-acceptance` · 基线 `ccf7fcf`（0.3.0）
+> 日期：2026-12-13 · 分支 `p45-platform-acceptance` · 基线 `ccf7fcf`（合并
+> `bb07782`，0.3.0）
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 > 上游清单：[platform-smoke.md](platform-smoke.md)（接入冒烟）、
@@ -31,7 +32,7 @@
 | W2 | Windows | Windows 测试二进制编译 | PASS（交叉编译） | `test-compile` 编译出 23 个 `windows/amd64` 测试二进制 |
 | W3 | Windows | Windows 原生测试执行 | PASS（主机）+ SKIP（Wine） | `host-tests` 以 `GOHOSTOS/GOHOSTARCH` 跑主机侧 fake-ring/clock/contract；Wine 缺失记为 SKIP；原生执行由 CI `windows-latest` 承担 |
 | W4 | Windows | `tun-cake.exe` / `tunbench.exe` PE 头与版本 | PASS（打包） | `daemon-pe` + `tunbench-pe`：两个 PE32+ amd64，daemon 嵌入版本 `0.3.0` |
-| W5 | Windows | 发布 zip 布局与 SHA-256 | PASS（打包） | `package` + `package-zip` + `artifacts`；zip 见 §3.1 的尺寸和摘要 |
+| W5 | Windows | 发布 zip 布局与 SHA-256 | PASS（打包） | `package` + `package-zip` + `artifacts`；zip 的摘要与校验方式见 §3.1 |
 | W6 | Windows | Wintun 依赖 pin + fake-ring 数据路径 | PASS（主机） | `wintun-module` 校验 `go.mod`/`go.sum` pin；`host-tests` 跑 `internal/tunio` 读写/边界/突发用例 |
 | W7 | Windows | 真实 Wintun 适配器包转发 | BLOCKED | 无 Windows 主机、`wintun.dll`、管理员权限；需执行 `scripts/e2e-windows.ps1` |
 | W8 | Windows | Windows 文档与 PowerShell 操作脚本 | PASS | `windows-scripts` 校验 `smoke-windows.ps1`/`e2e-windows.ps1` 参数与指标断言；zip 内含 `WINDOWS.txt` |

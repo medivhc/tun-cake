@@ -102,6 +102,17 @@ func TestEngineForwardsAcrossRebuild(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = Stop() })
 
+	var started map[string]any
+	if err := json.Unmarshal([]byte(StatusJSON()), &started); err != nil {
+		t.Fatalf("StatusJSON after start: %v", err)
+	}
+	if gotFD, ok := started["fd"].(float64); !ok || int(gotFD) != fd {
+		t.Fatalf("status fd after start = %v, want %d", started["fd"], fd)
+	}
+	if started["tun"] != "android0" || started["mtu"].(float64) != 1500 {
+		t.Fatalf("status after start = %v", started)
+	}
+
 	packet := testgen.BuildIPv4(testgen.FlowSpec{
 		Src:   netip.MustParseAddr("10.0.0.1"),
 		Dst:   netip.MustParseAddr("10.0.0.2"),
@@ -142,10 +153,36 @@ func TestEngineForwardsAcrossRebuild(t *testing.T) {
 	if err := Rebuild(fd2); err != nil {
 		t.Fatal(err)
 	}
+	// The fd rebuild stage must update the descriptor the UI reports while
+	// keeping the configuration from the previous generation.
+	var rebuilt map[string]any
+	if err := json.Unmarshal([]byte(StatusJSON()), &rebuilt); err != nil {
+		t.Fatalf("StatusJSON after rebuild: %v", err)
+	}
+	if rebuilt["running"] != true {
+		t.Fatalf("status running after rebuild = %v, want true", rebuilt["running"])
+	}
+	if gotFD, ok := rebuilt["fd"].(float64); !ok || int(gotFD) != fd2 {
+		t.Fatalf("status fd after rebuild = %v, want %d", rebuilt["fd"], fd2)
+	}
+	if rebuilt["tun"] != "android0" || rebuilt["mtu"].(float64) != 1500 {
+		t.Fatalf("status lost config across rebuild: %v", rebuilt)
+	}
 	roundTrip(peer2)
 	// Closing the old generation surfaces a source.read error; the successful
 	// new engine must clear it so UI does not show a permanent failure.
 	waitFor(t, "rebuild error cleared", func() bool { return LastError() == "" })
+
+	var settled map[string]any
+	if err := json.Unmarshal([]byte(StatusJSON()), &settled); err != nil {
+		t.Fatalf("StatusJSON after rebuild traffic: %v", err)
+	}
+	if errText, _ := settled["last_error"].(string); errText != "" {
+		t.Fatalf("last_error after rebuild = %q, want empty", errText)
+	}
+	if gotFD, ok := settled["fd"].(float64); !ok || int(gotFD) != fd2 {
+		t.Fatalf("status fd after rebuild traffic = %v, want %d", settled["fd"], fd2)
+	}
 }
 
 func waitFor(t *testing.T, what string, cond func() bool) {
