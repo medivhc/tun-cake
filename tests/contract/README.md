@@ -15,6 +15,8 @@ go test ./tests/contract -count=1 -v
 | `aqm_contract_test.go` | `Params.Configure` 目标/间隔自动调节、`ControlLaw`/`InvSqrt` 数值、首个超 target 包仍交付、bulk-flow 门限、拥塞丢弃、ECN 标记、BLUE 随机丢弃与队列空/满状态机、枚举 ABI |
 | `conntrack_contract_test.go` | 新流 miss / 旧流 hit、flow 身份与计数器、各 flow mode 的聚合/隔离行数、TCP/UDP/ICMP/ICMPv6/未知协议行、`FirstSeen`/`LastSeen`/age/idle、`ConnTimeout` 边界与 0 值、活跃行不受保留期隐藏、负超时拒绝、多连接隔离、`Reconfigure` 保留连接表 |
 | `cli_contract_test.go` | 真实构建 `cmd/tun-cake` / `bench/cmd/tun-cake-bench`，验证 dry-run 输出、退出码、错误措辞、bench JSON 字段与 `-repeat` 数组 |
+| `cli_query_contract_test.go` | 配置优先级（文件 < flag）、`-socket ""`、`-metrics-listen` 回显、`version` 双写法、`connections`/`conntrack` 别名、帮助/位置参数、查询失败文案与 flows filter 边界 |
+| `http_routes_contract_test.go` | `/healthz`、`/status`、`/metrics` 的状态码、Content-Type、`Cache-Control: no-store`、`/status` 顶层与嵌套 JSON 字段、405/`Allow`、HEAD 与 404 |
 | `metrics_contract_test.go` | `/metrics` 文本暴露面：必需指标族与其 TYPE/HELP、枚举标签、队列深度/丢包率公式、RTT 直方图累计桶与 `_sum`/`_count`、无快照时 `up=0`、`/status` JSON 新字段；并校验 `observability.md` 列出全部指标族 |
 | `trace_docs_contract_test.go` | trace 事件词汇与文档一致：`internal/trace` 的 16 个事件名必须出现在 `README.md`、`observability.md`、`troubleshooting.md` |
 | `tracekit_vendored_version_test.go` | `third_party/tracekit` 与 `VERSION` 一致：`tracekit.Version == VERSION`、`go.mod` 保留本地 `replace`、vendored README 提到同一版本，并存在 `version.go` |

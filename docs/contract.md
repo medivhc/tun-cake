@@ -1,0 +1,179 @@
+# CLI 与 HTTP 外部契约
+
+> 更新：2026-12-14 · 分支 `p67-contract-tests`
+> 适用代码：`cmd/tun-cake`、`internal/control`
+> 固定用例：[`cli_query_contract_test.go`](../tests/contract/cli_query_contract_test.go)、
+> [`http_routes_contract_test.go`](../tests/contract/http_routes_contract_test.go)
+
+本文只记录**进程边界之外**、运维脚本/探针/终端用户能观察到的行为：CLI 的
+参数、退出码与输出流，以及 `-metrics-listen` HTTP 面的路由、状态码与 JSON
+字段。进程内的 Go API 与错误语义见 [`contracts.md`](contracts.md)；完整
+flag 与枚举拼写见 [`manual/cli.md`](manual/cli.md)。
+
+## 1. 稳定性规则
+
+| 变更 | 兼容性 |
+|---|---|
+| 新增 flag / 子命令 / JSON 字段 / HTTP 路径 | 兼容 |
+| 删除或重命名 flag、子命令、JSON 字段、HTTP 路径 | **不兼容** |
+| 改变退出码、stdout/stderr 归属、dry-run 行前缀 | **不兼容** |
+| 改变 `/metrics` 的 Content-Type、`TYPE`、标签 | **不兼容** |
+| 改变错误文案中的 `tun-cake <cmd>:` 前缀或关键 token | **不兼容** |
+
+契约测试失败即视为破坏性变更；新增行为要同时更新本文与测试。
+
+## 2. CLI 契约
+
+入口：`cmd/tun-cake`。已有
+[`cli_contract_test.go`](../tests/contract/cli_contract_test.go) 固定 dry-run
+摘要、帮助、`-h`/未知 flag 与 bench JSON；本文列出的新增断言只补它未覆盖
+的优先级、子命令别名与查询失败面。
+
+### 2.1 参数与优先级
+
+| 契约 | 行为 |
+|---|---|
+| 配置优先级 | 内置默认值 < `-config` JSON 文件 < 显式 flag（后者覆盖前者） |
+| `-config <path>` | 文件不可读时退出 `1`，stderr 以 `tun-cake: config: read ` 开头 |
+| `-socket ""` | 关闭控制 socket；dry-run 的 `control socket: ` 为空 |
+| `-metrics-listen <addr>` | 仅回显监听地址，dry-run 不绑定端口 |
+| `-ecn=false` | 布尔开关支持显式 `false`，dry-run 回显 `ecn=false` |
+| `-version` | 与 `version` 子命令等价：退出 `0`，stdout 单行 `MAJOR.MINOR.PATCH` |
+| 子命令别名 | `connections`、`conntrack` 等价于 `flows` |
+| `help status\|flows\|version` | 退出 `0`；打印对应子命令 flag/版本说明 |
+| `help <unknown>` | 退出 `2`，stderr 含 `unknown command "<name>"` |
+| 查询位置参数 | `status`/`flows` 不接受额外位置参数，退出 `2` |
+
+### 2.2 退出码与输出流
+
+| 退出码 | 场景 | 输出 |
+|---|---|---|
+| `0` | dry-run、`version`、`help`、查询成功 | 结果写 **stdout** |
+| `1` | 配置读取/校验失败、TUN/控制面启动失败、查询连不上 socket | 诊断写 **stderr**，前缀 `tun-cake: ` 或 `tun-cake <cmd>: ` |
+| `2` | 未知 flag、未知 help 主题、多余位置参数、查询 filter 非法 | 用法/诊断写 **stderr** |
+
+查询失败的两条稳定文案：
+
+```text
+tun-cake status: control: connect <path>: ... (is `tun-cake -run` active?)
+tun-cake flows: -sort must be one of tin|qlen|backlog|drops|bytes|idle|hash
+```
+
+`status`/`flows` 的 `-format` 只接受 `table|json`；非法值退出 `2`，文案含
+`unknown output format "<value>" (want table|json)`。`flows` 的 filter 在
+**拨号之前**校验，因此非法 `-sort/-limit/-tin/-hash` 不会先尝试连接 socket。
+
+### 2.3 测试映射
+
+`cli_query_contract_test.go` 使用 `TestMain` 构建的真实二进制，断言编号：
+
+| 编号 | 契约 | 测试 |
+|---|---|---|
+| C1 | 配置文件成为 flag 默认值（`rate=8000bit/s`、`1000 B/s`） | `TestCLIConfigPrecedenceContract/config_file_becomes_the_flag_default` |
+| C2 | 显式 `-rate` 覆盖文件值（`16000bit/s`、`2000 B/s`） | `TestCLIConfigPrecedenceContract/explicit_flag_overrides_the_file` |
+| C3 | `-ecn=false` 被接受并回显 | `TestCLIConfigPrecedenceContract/explicit_false_boolean` |
+| C4 | `-socket ""` 关闭控制面 | `TestCLIConfigPrecedenceContract/empty_socket_disables_control_plane` |
+| C5 | `-metrics-listen` 原样回显 | `TestCLIConfigPrecedenceContract/metrics_listen_is_echoed` |
+| C6 | 缺失配置文件退出 `1` 且带 `config: read` 前缀 | `TestCLIConfigPrecedenceContract/missing_config_file_is_a_config_error` |
+| C7 | `-version` 与 `version` 输出一致且为语义版本 | `TestCLISubcommandSurfaceContract/version_flag_equals_version_subcommand` |
+| C8 | `connections` 别名等价 `flows` | `TestCLISubcommandSurfaceContract/connections_aliases_flows` |
+| C9 | `conntrack` 别名等价 `flows` | `TestCLISubcommandSurfaceContract/conntrack_aliases_flows` |
+| C10 | `help status` / `help version` 的 flag 与写法说明 | `TestCLISubcommandSurfaceContract/scoped_help_for_status_and_version` |
+| C11 | 未知 help 主题退出 `2` | `TestCLISubcommandSurfaceContract/unknown_help_topic` |
+| C12 | 查询子命令拒绝位置参数，退出 `2` | `TestCLISubcommandSurfaceContract/query_subcommands_reject_positional_arguments` |
+| C13 | 无 daemon 时 `status`/`flows` 退出 `1`、带命令前缀与 `-run` 提示 | `TestCLIQueryErrorContract/<cmd>_reports_a_missing_daemon` |
+| C14 | `status`/`flows` 拒绝未知 `-format`，退出 `2` | `TestCLIQueryErrorContract/<cmd>_rejects_unknown_format` |
+| C15 | 非法 `-sort` 退出 `2` | `TestCLIQueryErrorContract/flows_rejects_sort_key` |
+| C16 | 非法 `-limit`/`-tin`/`-hash` 退出 `2` | `TestCLIQueryErrorContract/flows_rejects_negative_limit`、`flows_rejects_tin_below_all`、`flows_rejects_hash_above_uint32` |
+
+## 3. HTTP 契约
+
+`-metrics-listen <addr>` 启动只读 HTTP 面，实现见
+[`../internal/control/http.go`](../internal/control/http.go)。它读取已发布的
+不可变快照，不进入数据面 goroutine；指标族清单与语义见
+[`manual/observability.md`](manual/observability.md)。
+
+### 3.1 路由矩阵
+
+| 方法 | 路径 | 状态码 | Content-Type | Cache-Control | 响应 |
+|---|---|---|---|---|---|
+| GET/HEAD | `/metrics` | `200`（无快照也 `200`） | `text/plain; version=0.0.4; charset=utf-8` | `no-store` | Prometheus 文本；无快照时 `tun_cake_up 0` |
+| GET/HEAD | `/healthz` | 有快照 `200`，无快照 `503` | `text/plain; charset=utf-8` | `no-store` | `ok\n` / `no snapshot published yet\n` |
+| GET/HEAD | `/status` | 有快照 `200`，无快照 `503` | `application/json` | `no-store` | 与 `tun-cake status -json` 相同的 JSON 对象 |
+| 其他方法 | 上述三条 | `405` | `text/plain; charset=utf-8` | — | `method not allowed\n` + `Allow: GET, HEAD` |
+| GET/HEAD | 其他路径 | `404` | 标准库默认 | — | 标准 `404 page not found` |
+
+补充不变式：
+
+- `/metrics` 在首份快照发布前仍返回 `200`，只暴露 `tun_cake_build_info` 与
+  `tun_cake_up 0`，不暴露计数器族（由 `metrics_contract_test.go` 固定）。
+- `/healthz` 的 `503` 只表示**还没有快照**，不是进程存活探针的替代品。
+- `/status` 的 `503` 是错误信封：`{"ok":false,"error":"no snapshot published yet"}`。
+- `/status` 成功响应不使用 `ok` 信封，顶层直接是 `control.Status` 对象。
+- `HEAD` 与 `GET` 同等放行；真实 `net/http` 服务按协议丢弃 HEAD 响应体。
+
+### 3.2 `/status` JSON 字段
+
+必需顶层字段：
+
+`version`、`pid`、`started_at`、`uptime_ns`、`socket`、`snapshot_at`、
+`config`、`global`、`connections`、`tins`、`active_queues`、
+`queue_depth_packets`、`queue_depth_bytes`、`rtt_histogram`、`tun_frames`、
+`flow_count`、`active_flows`、`classify_hit_rate`。
+
+嵌套字段：
+
+| 对象 | 必需字段 |
+|---|---|
+| `config` | `tun`、`mtu`、`rate_bits`、`flow_mode`、`tin_mode`、`interval_ns`、`target_ns`、`rtt_auto`、`ecn`、`wash`、`limit`、`conn_timeout_ns`、`stats_interval_ns` |
+| `global` | `packets`、`bytes`、`drops`、`ecn_marks`、`overlimits`、`ack_drops`、`ack_drop_bytes`、`blue_drops`、`buffer_drops`、`ingress_drops`、`classify_hits`、`classify_misses` |
+| `connections` | `new`、`closed`、`abnormal` |
+
+`classify_hit_rate` 是**百分比**（0–100），不是 0–1 比例；`/metrics` 的
+`tun_cake_classify_hit_ratio` 才是 0–1 比例，两者不要混用。
+
+### 3.3 测试映射
+
+`http_routes_contract_test.go` 直接驱动 `control.NewHTTPHandler` +
+`httptest.ResponseRecorder`，不监听 TCP、不访问外网：
+
+| 编号 | 契约 | 测试 |
+|---|---|---|
+| H1 | 首份快照前 `/healthz` 503、`text/plain`、`no-store`、固定文案 | `TestHTTPHealthAndStatusContract/healthz_before_first_snapshot` |
+| H2 | 首份快照前 `/status` 503、JSON 错误信封、`no-store` | `TestHTTPHealthAndStatusContract/status_before_first_snapshot` |
+| H3 | 首份快照后 `/healthz` 200、正文严格 `ok\n` | `TestHTTPHealthAndStatusContract/healthz_after_first_snapshot` |
+| H4 | `/status` 200、`application/json`、`no-store` | `TestHTTPHealthAndStatusContract/status_serves_the_documented_JSON_object` |
+| H5 | `/status` 18 个必需顶层字段 | 同上 |
+| H6 | `config`/`global`/`connections` 嵌套字段 | 同上 |
+| H7 | 身份、时间戳、计数器、`classify_hit_rate=90` 来自已发布快照 | 同上 |
+| H8 | `/metrics` 200、精确 Content-Type、`no-store`、`build_info`/`up` | `TestHTTPHealthAndStatusContract/metrics_keeps_its_content_type_and_build_info` |
+| H9 | 未知路径 404 | `TestHTTPHealthAndStatusContract/unknown_route_is_404` |
+| H10 | `/metrics`、`/healthz`、`/status` 对 POST 返回 405 + `Allow: GET, HEAD` | `TestHTTPMethodContract/POST_/metrics` 等 3 个子测试 |
+| H11 | 三个端点均接受 HEAD 且返回 200 | `TestHTTPMethodContract/HEAD_/metrics` 等 3 个子测试 |
+
+## 4. 运行方式
+
+```sh
+# 只跑本次新增的两组契约
+go test ./tests/contract -run 'TestCLI|TestHTTP' -count=1 -v
+
+# 全量契约（含指标、平台矩阵、文档链接）
+go test ./tests/contract -count=1
+
+# 仓库门禁
+go build ./...
+go vet ./...
+go test ./...
+```
+
+CLI 用例由 `TestMain` 一次性构建 `cmd/tun-cake` 与
+`bench/cmd/tun-cake-bench`；HTTP 用例使用内存快照。二者都不依赖 TUN 设备、
+真实证书、外部服务或固定端口。
+
+## 5. 变更流程
+
+1. 先改契约测试，再改实现；测试与本文同一次提交更新。
+2. 新增 flag/端点时补一行文档与至少一条断言；删除或重命名按不兼容变更处理。
+3. 调整错误文案时保留 `tun-cake <cmd>: ` 前缀与可检索 token，例如
+   `config:`、`control: connect`、`-sort must be one of`。
+4. 提交前运行 §4 的全部命令，`go build`、`go vet`、`go test ./...` 必须全绿。
