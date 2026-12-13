@@ -33,6 +33,14 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P46 Android emulator preflight**: `scripts/e2e-android-emulator.sh` now
+  builds the dual-ABI AAR/APK and verifies the `lib/x86_64/libgojni.so` slice,
+  then checks the AVD filesystem against a free-disk floor (default 7400 MB,
+  `--min-free-mb` / `ANDROID_EMULATOR_MIN_FREE_MB`, `0` disables), **before**
+  launching the emulator. A missing ABI or a full disk now fails in seconds
+  with the actual free-space number instead of after a partial boot, building
+  on P45's bounded `--boot-timeout`. `TestAndroidEmulatorPreflightFailsFast`
+  pins the ordering and the guard.
 - **P45 platform acceptance report**: `docs/platform-acceptance.md` rolls the
   Windows/wintun and Android/VpnService checks into one page with per-item
   status and evidence. It keeps real Wintun (W7), the local x86_64 emulator

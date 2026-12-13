@@ -1,6 +1,6 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p44-win-smoke-fix`（修复 Windows 冒烟 CI 的 host-tests 平台泄漏）
+> 更新：2026-12-13 · 当前迭代 `p46-android-emulator-preflight`（模拟器启动前置检查）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -34,7 +34,9 @@
 | P41 0.3.0 发布准备 | 版本对齐、发布说明、安装冒烟契约、破坏性变更迁移说明 | 完成（已合入） |
 | P42 Android 模拟器关键路径 | x86_64 AVD 一键 E2E、双 ABI 产物、平台冒烟复跑与契约 | 完成（已合入） |
 | P43 Windows 自动冒烟 | Wintun 源文件/pin 校验、主机 fake-ring、PE/PS 脚本/zip、JSON 报告 | 完成（已合入） |
-| P44 Windows 冒烟 CI 修复 | `host-tests` 固定宿主 GOOS/GOARCH、失败日志回显、契约回归测试 | 完成（本分支） |
+| P44 Windows 冒烟 CI 修复 | `host-tests` 固定宿主 GOOS/GOARCH、失败日志回显、契约回归测试 | 完成（已合入） |
+| P45 平台契约/验收 | Android 关键路径契约矩阵、平台验收报告、release 可复现与 emulator boot 超时 | 完成（已合入） |
+| P46 Android 模拟器前置检查 | 启动前校验 APK `x86_64` slice 与 AVD 可用磁盘下限、失败即退出与契约测试 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -292,6 +294,27 @@ P43 的 `host-tests` 检查在本地（`GOOS` 未设置）通过，但 CI 的
 - [x] `gofmt`/`go build`/`go vet`/`go test -count=1 ./...` 全绿；
       Windows/Android 交叉 build、`bash -n` 与 release checklist 通过。
 - [x] 只推 `p44-win-smoke-fix`，不直接修改 `main`。
+
+## 1.15 当前迭代：P46 Android 模拟器前置检查
+
+P44/P45 的记录显示，模拟器路径的失败点常在启动之后才暴露：APK 缺
+`x86_64` slice 时仍先花时间 boot AVD，磁盘低于 7.4 GB 时 emulator 在
+userdata 创建阶段退出，只能靠 P45 的 boot 超时兜底。P46 把这两类前置条件
+移到启动之前，失败信息直接给出 ABI 或可用 MB：
+
+- [x] 先构建双 ABI AAR/APK 并校验 `lib/x86_64/libgojni.so`，再启动模拟器；
+      缺 ABI 时立即以非零退出。
+- [x] 启动前检查 AVD 文件系统可用空间，默认下限 `7400 MB`；新增
+      `--min-free-mb` 与 `ANDROID_EMULATOR_MIN_FREE_MB`，传 `0` 可关闭。
+- [x] 复用已连接设备（`--serial`）时不检查磁盘，但仍校验 x86_64 APK，
+      保持 P42 的同一路径语义。
+- [x] 新增 `TestAndroidEmulatorPreflightFailsFast`：固定 APK/磁盘检查发生在
+      emulator 启动之前，并锁定帮助文本与整数校验。
+- [x] 实测失败路径：缺 `x86_64` 的 APK 在 boot 前退出；磁盘下限设为
+      `999999999 MB` 时打印 `only 2910 MB free ...` 并在 boot 前退出。
+- [x] 更新 `docs/acceptance/android-e2e.md`、`docs/android-e2e.md`、
+      `CHANGELOG.md`；`bash -n`、`gofmt`、`go build/vet/test` 全绿。
+- [x] 只推 `p46-android-emulator-preflight`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

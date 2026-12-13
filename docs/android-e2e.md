@@ -1,6 +1,6 @@
 # Android x86_64 模拟器关键路径 E2E 现状（issue #11）
 
-> 更新：2026-12-13 · 分支 `p44-parallel-android` · tun-cake `0.3.0`
+> 更新：2026-12-13 · 覆盖清单 P44；入口加固 P45/P46 · tun-cake `0.3.0`
 > 关联：[Issue #11 W-31 Android 支持：VpnService fd 接入](https://github.com/medivhc/tun-cake/issues/11)
 > 详细 runbook、逐阶段断言与 Evidence 模板：
 > [`docs/acceptance/android-e2e.md`](acceptance/android-e2e.md)
@@ -29,9 +29,11 @@ arm64 真机、厂商 ROM/内核、屏幕授权弹窗、Doze 或绝对性能。
 
 P44 在构建机上尝试复用 P42 的 APK 复跑模拟器，AVD 在创建 userdata 前
 退出：需要 `7372.80 MB`，当轮可用约 `4.9 GB`。因此本文沿用 P42 的 PASS
-证据，不把 P44 记为新的执行轮次。复跑前应先保证至少 `7.4 GB` 可用磁盘；
-模拟器启动失败时 `adb wait-for-device` 还会一直等待（脚本缺超时），已写入
-§4 的 P1。
+证据，不把 P44 记为新的执行轮次。复跑前应先保证至少 `7.4 GB` 可用磁盘。
+P45 已把 `adb wait-for-device` 换成带 `--boot-timeout` 的 `get-state` 轮询，
+P46 又把 APK/ABI 校验和可用磁盘下限前移到启动模拟器之前：缺 `x86_64`
+slice 或磁盘不足会在几秒内失败并给出数字，不再留下半初始化的 AVD。剩余
+缺口只是带 KVM 的常驻 runner，见 §4 的 P1。
 
 ## 2. 已覆盖（对照 issue #11）
 
@@ -78,12 +80,13 @@ P44 在构建机上尝试复用 P42 的 APK 复跑模拟器，AVD 在创建 user
 
 ### P1：让模拟器路径可稳定复跑
 
-3. 加固 `scripts/e2e-android-emulator.sh`：给 `adb wait-for-device` 加超时，
-   启动前检查至少 `7.4 GB` 可用磁盘，boot 失败时打印 emulator log 并以非零
-   退出，避免当前这种无限等待。
-4. 在带 KVM 的 self-hosted runner 上增加 nightly/手动模拟器任务，上传
+3. [x] 加固 `scripts/e2e-android-emulator.sh`：P45 给启动等待加
+   `--boot-timeout` 并在 emulator 提前退出时打印 log 尾部；P46 在启动前
+   校验 APK 的 `x86_64` slice 和 AVD 文件系统可用空间（默认下限
+   `7400 MB`，`--min-free-mb` / `ANDROID_EMULATOR_MIN_FREE_MB` 可调）。
+4. [ ] 在带 KVM 的 self-hosted runner 上增加 nightly/手动模拟器任务，上传
    `dist/android-emulator-report.md` 与 `.e2e.log` 作为 CI artifact。
-5. 扩展关键路径：系统 `onRevoke()`、Always-on VPN、`force-stop` 后重启、
+5. [ ] 扩展关键路径：系统 `onRevoke()`、Always-on VPN、`force-stop` 后重启、
    Doze/省电模式；`appops` 只保留为 CI 快捷方式，不作为真机授权证据。
 
 ### P2：性能与组合路径

@@ -140,6 +140,13 @@ make android-emulator-e2e                # 等价入口
 `--keep-emulator` 或 `--no-wipe` 可保留现场。报告写入
 `dist/android-emulator-report.md`，同目录保留 `.emulator.log` 与 `.e2e.log`。
 
+启动模拟器之前脚本先做两项 preflight：构建/检查 APK 是否含
+`lib/x86_64/libgojni.so`，并检查 AVD 所在文件系统的可用空间。磁盘下限默认
+`7400 MB`（AVD 首次创建 userdata 的实测需求约 `7.4 GB`），可用
+`--min-free-mb <mb>` 或 `ANDROID_EMULATOR_MIN_FREE_MB` 调整，传 `0` 可关闭。
+因此缺 ABI 或磁盘不足会在几秒内失败并打印实际可用 MB，不会留下半初始化的
+AVD；低于下限时仍应把模拟器复跑记录为 `BLOCKED`，而不是 `PASS`。
+
 2026-12-13 在 Google ATD x86_64 / Android 15 / SDK 35 上的实际结果：
 
 ```text
