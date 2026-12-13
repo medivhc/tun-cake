@@ -38,8 +38,8 @@
 | P45 平台契约/验收 | Android 关键路径契约矩阵、平台验收报告、release 可复现与 emulator boot 超时 | 完成（已合入） |
 | P46 Android 模拟器前置检查 | 启动前校验 APK `x86_64` slice 与 AVD 可用磁盘下限、失败即退出与契约测试 | 完成（已合入） |
 | P47 Android 模拟器实跑 | 小磁盘构建机用 1 GiB data image 实际启动 AVD 并跑通 8 阶段关键路径 | 完成（本分支） |
-| P53 Android 回归汇总 | 复核 P46/P47 预检与模拟器 E2E 证据，补 `--serial` 复用与 `--data-image` 磁盘守卫两条边界用例 | 完成（已合入） |
-| P54 性能基准复测 | `main` `d2216df` 上复跑 Go/CLI/RTT/ACK/真实 TUN，对比 §22 并确认无回退 | 完成（本分支） |
+| P48 Windows 冒烟复兴 | 在 `origin/main` 基线上复跑 P43/P44 的 Windows 自动冒烟并记录产物证据 | 完成（本分支） |
+| P53 Android 回归汇总 | 复核 P46/P47 预检与模拟器 E2E 证据，补 `--serial` 复用与 `--data-image` 磁盘守卫两条边界用例 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -362,22 +362,25 @@ P46/P47 已合入 `main`。本轮只做回归汇总、补边界用例和验收�
 - [x] `gofmt`、`bash -n`、`go build/vet/test`、Android arm64 交叉编译全绿。
 - [x] 只推 `p53-android-regression`，不直接修改 `main`。
 
-## 1.18 当前迭代：P54 性能基准复测
+## 1.18 当前迭代：P48 Windows 冒烟复兴
 
-P45–P53 以 Android、打包和文档为主。本轮在 `main` `d2216df` 上按 §22 的
-同一口径复跑基准，确认数据面没有回退，并把结果写入
-[`docs/benchmarks.md`](benchmarks.md) §23：
+P43/P44 的脚本、契约与文档入口已通过合并进入 `main`，但旧分支本身已禁合。
+P48 以 `origin/main`（`d2216df`）为基重做有效内容：保留现有实现，在构建机
+重新执行 Windows 自动冒烟并记录证据，不重复改脚本：
 
-- [x] Go 单包/连接梯度：8 个核心点 -6.6%～+1.6%，12 个连接点 -9.6%～+1.3%，
-      全部 0 B/op、0 allocs/op。
-- [x] CLI 吞吐/AQM：交付/丢弃/ECN/`virtual_pps` 与 §22.3 逐位一致；墙钟
-      pps 波动 -9.8%～+12.5% 且区间重叠。
-- [x] RTT 自适应与 ACK filter：交付、丢弃、p99 和最终 target/interval 与
-      §22.4 逐值相同。
-- [x] 真实 TUN：9 个场景交付差 <0.1%，不限速 1984.10 Mbit/s，backlog/RSS
-      同一量级；`TestPerfRegressionBudget` 通过且预算未调整。
+- [x] 核对 `scripts/smoke-windows-build.sh`、`scripts/smoke-windows.ps1`、
+      `scripts/e2e-windows.ps1`、`TestWindowsSmokeImplContract` 与
+      `TestWindowsSmokeHostTestsUseHostToolchain` 均已在 `origin/main`。
+- [x] 在构建机执行 `scripts/smoke-windows-build.sh`，报告写入
+      `/tmp/opencode/p48-win-smoke-report.{md,json}`：W1–W6/W8 PASS，
+      W7 BLOCKED，Wine SKIP，23 个 Windows 测试二进制。
+- [x] 生成 `tun-cake-0.3.0-windows-amd64.zip`（4,072,394 B，SHA-256
+      `04c840ccce5afbb44e31719765e41e34977deeb6b0f4d05bf577877ebd1a8a7c`，
+      `commit=d2216df8c856`），两个 exe 均为 PE32+ amd64。
+- [x] 更新 `docs/platform-smoke.md` 的复跑环境、结果与产物证据，新增
+      `TestP48WindowsSmokeReviveRecord` 固定分支/提交/摘要/W7 状态。
 - [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿。
-- [x] 只推 `p54-bench-iter`，不直接修改 `main`。
+- [x] 只推 `p48-win-smoke-revive`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
