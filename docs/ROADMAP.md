@@ -1,7 +1,7 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-14 · 当前迭代 `p67-mainline-iter`（在 P66 合入后的最新
-> `main` 补 Wintun 身份边界回归，并核对 README CLI 速查与实际命令）
+> 更新：2026-12-14 · 当前迭代 `deepen-11-platform-release`（在 P67 合入后的
+> 最新 `main` 收尾 Windows/Android 平台验收，并回归 TUN 数据面稳定性）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -732,6 +732,34 @@ P67 在 P66 合入后的 `origin/main` `b3a4f60` 上补 Wintun 适配器身份�
       契约索引。
 - [x] 版本仍为 `0.4.0`；W7/A9/A10 与 W-S/A-S 目标机状态不变。
 - [x] 只推 `p67-mainline-iter`，不直接修改 `main`。
+
+## 1.33 当前迭代：深化-11 平台验收与数据面回归
+
+深化-11 在 P67 合入后的 `origin/main` `cd1cf6e` 上重跑 Windows/Android 平台
+冒烟、真实 TUN 验收与 quick soak，并修复 P67 合入后 `docs/contract.md` 的
+外部契约文档漂移。只改文档、验收记录与契约测试，不改运行时代码、CLI 默认
+值、指标或目标机状态：
+
+- [x] 修复 `docs/contract.md`：补子命令总览、`-min-qlen`/`-sort` 查询规则、
+      `GET /metrics`/`/healthz`/`/status` 与 `HEAD`/`405`/`404`/`no-store`
+      索引，以及 `cli_surface_contract_test.go`/`http_surface_contract_test.go`
+      链接；`TestContractDocCoversSurface`、`TestP67ContractDocumented` PASS。
+- [x] Windows 构建机冒烟 `PASS_WITH_BLOCKED`：W0–W6/W8 PASS，Wine/W5 `SKIP`，
+      W7 `BLOCKED`，23 个 `windows/amd64` 测试二进制，zip 打包 PASS。
+- [x] Android 冒烟 `PASS_WITH_BLOCKED`：A1/A2/A5 PASS（AAR 2,155,631 B，
+      6 成员），A8 x86_64 模拟器 8 阶段 PASS（`traffic_packets=1998`、
+      `reconnect_traffic_packets=1998`），A10 `BLOCKED`。
+- [x] TUN 数据面：`scripts/e2e-tun.sh acceptance` 的 `shape`/`rtt`/`ecn`/
+      `buffer` 全 PASS；quick soak 114 s、4 代际、147 次重连，RSS 增长
+      43,600 KiB（预算 65,536 KiB）、fd 增长 0、无队列异常。
+- [x] 发布门禁：`gofmt -l .`/`bash -n scripts/*.sh` 干净，`go build ./...`、
+      `go vet ./...` 通过，`go test -count=1 ./...` 全绿；契约套件与
+      `make verify-version` 复跑。
+- [x] 新增 [`docs/acceptance/deepen-11-platform-release.md`](acceptance/deepen-11-platform-release.md)
+      与 `TestDeepen11PlatformReleaseContract`，同步 CHANGELOG、RELEASE、
+      验收索引、契约索引与 0.4.0 release notes 复跑附注。
+- [x] 版本仍为 `0.4.0`；W7/A9/A10 与 W-S/A-S 目标机状态不变。
+- [x] 只推 `deepen-11-platform-release`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

@@ -18,6 +18,10 @@ verification records are in [docs/RELEASE.md](../RELEASE.md).
 > `BLOCKED`/`NOT RUN`/`BLOCKED`，因此 0.4.0 是**构建机与模拟器可交付**的
 > release candidate，不是目标平台 GA。tag 与发布后回填仍由
 > [release-checklist.md](../release-checklist.md) 的 Gate 6/7 控制。
+>
+> 深化-11 在 `origin/main` `cd1cf6e` 上复跑 Windows/Android 冒烟与 TUN
+> 数据面（`e2e-tun` acceptance + quick soak），0.4.0 的文件内容与版本不变；
+> 复跑证据见 [`docs/acceptance/deepen-11-platform-release.md`](../acceptance/deepen-11-platform-release.md)。
 
 Add a new row and file when a version is cut. Keep the version string in the
 file name and body identical to `cmd/tun-cake/main.go`; the release checklist

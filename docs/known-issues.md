@@ -1,7 +1,8 @@
 # tun-cake 已知问题清单
 
-> 更新：2026-12-13 · 版本 `0.4.0` · 基线 `main` `7368519`（P61 发布回归）
-> 复核记录：[`docs/acceptance/p61-release-regression.md`](acceptance/p61-release-regression.md)
+> 更新：2026-12-14 · 版本 `0.4.0` · 基线 `main` `cd1cf6e`（深化-11 平台与数据面复跑）
+> 复核记录：[`docs/acceptance/deepen-11-platform-release.md`](acceptance/deepen-11-platform-release.md)
+> P61 首次索引：[`docs/acceptance/p61-release-regression.md`](acceptance/p61-release-regression.md)
 > 状态词与 [`docs/platform-smoke-matrix.md`](platform-smoke-matrix.md) 一致：
 > `PASS` / `BLOCKED` / `NOT RUN` / `SKIP`。
 

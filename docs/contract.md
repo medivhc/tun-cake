@@ -1,9 +1,11 @@
 # CLI 与 HTTP 外部契约
 
-> 更新：2026-12-14 · 分支 `p67-contract-tests`
+> 更新：2026-12-14 · 分支 `deepen-11-platform-release` · 基线 `cd1cf6e`
 > 适用代码：`cmd/tun-cake`、`internal/control`
 > 固定用例：[`cli_query_contract_test.go`](../tests/contract/cli_query_contract_test.go)、
-> [`http_routes_contract_test.go`](../tests/contract/http_routes_contract_test.go)
+> [`http_routes_contract_test.go`](../tests/contract/http_routes_contract_test.go)、
+> [`cli_surface_contract_test.go`](../tests/contract/cli_surface_contract_test.go)、
+> [`http_surface_contract_test.go`](../tests/contract/http_surface_contract_test.go)
 
 本文只记录**进程边界之外**、运维脚本/探针/终端用户能观察到的行为：CLI 的
 参数、退出码与输出流，以及 `-metrics-listen` HTTP 面的路由、状态码与 JSON
@@ -29,6 +31,18 @@ flag 与枚举拼写见 [`manual/cli.md`](manual/cli.md)。
 摘要、帮助、`-h`/未知 flag 与 bench JSON；本文列出的新增断言只补它未覆盖
 的优先级、子命令别名与查询失败面。
 
+对外可观察的子命令：
+
+```text
+tun-cake version
+tun-cake status [flags]
+tun-cake flows [flags]      # connections / conntrack
+tun-cake help [status|flows|version]
+```
+
+`tun-cake help` 打印守护进程全部 flag；`tun-cake help <cmd>` 打印对应子命令
+的 flag。`tun-cake version` 与 `tun-cake -version` 逐字节一致。
+
 ### 2.1 参数与优先级
 
 | 契约 | 行为 |
@@ -40,6 +54,8 @@ flag 与枚举拼写见 [`manual/cli.md`](manual/cli.md)。
 | `-ecn=false` | 布尔开关支持显式 `false`，dry-run 回显 `ecn=false` |
 | `-version` | 与 `version` 子命令等价：退出 `0`，stdout 单行 `MAJOR.MINOR.PATCH` |
 | 子命令别名 | `connections`、`conntrack` 等价于 `flows` |
+| `-min-qlen N` | 只返回排队包数 `>= N` 的流；负数退出 `2` |
+| `-sort <key>` | `tin\|qlen\|backlog\|drops\|bytes\|idle\|hash`；其他值退出 `2` |
 | `help status\|flows\|version` | 退出 `0`；打印对应子命令 flag/版本说明 |
 | `help <unknown>` | 退出 `2`，stderr 含 `unknown command "<name>"` |
 | 查询位置参数 | `status`/`flows` 不接受额外位置参数，退出 `2` |
@@ -92,6 +108,10 @@ tun-cake flows: -sort must be one of tin|qlen|backlog|drops|bytes|idle|hash
 [`../internal/control/http.go`](../internal/control/http.go)。它读取已发布的
 不可变快照，不进入数据面 goroutine；指标族清单与语义见
 [`manual/observability.md`](manual/observability.md)。
+
+快速索引：`GET /metrics`、`GET /healthz`、`GET /status`；三者都支持
+`HEAD`，其他方法返回 `405`，未知路径返回 `404`。三个端点都带
+`Cache-Control: no-store`，且不依赖 TUN 设备或外部服务。
 
 ### 3.1 路由矩阵
 
@@ -168,7 +188,9 @@ go test ./...
 
 CLI 用例由 `TestMain` 一次性构建 `cmd/tun-cake` 与
 `bench/cmd/tun-cake-bench`；HTTP 用例使用内存快照。二者都不依赖 TUN 设备、
-真实证书、外部服务或固定端口。
+真实证书、外部服务或固定端口。更完整的命令/路由表面另由
+`tests/contract/cli_surface_contract_test.go` 和
+`tests/contract/http_surface_contract_test.go` 固定。
 
 ## 5. 变更流程
 
