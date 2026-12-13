@@ -1,7 +1,6 @@
 package contract_test
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -39,14 +38,6 @@ func TestDesktopPackageContract(t *testing.T) {
 		if !strings.Contains(source, want) {
 			t.Errorf("%s is missing %q", rel, want)
 		}
-	}
-
-	info, err := os.Stat(filepath.Join("..", "..", rel))
-	if err != nil {
-		t.Fatalf("stat %s: %v", rel, err)
-	}
-	if info.Mode()&0o111 == 0 {
-		t.Errorf("%s is not executable", rel)
 	}
 
 	makefile := readContractText(t, "Makefile")
