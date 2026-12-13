@@ -94,6 +94,79 @@ tun-cake flows  -socket /run/tun-cake.sock -sort backlog -limit 20
 tun-cake flows  -socket /run/tun-cake.sock -state bulk -json
 ```
 
+### 1.5 控制 socket 协议
+
+CLI 与服务端共用 `internal/control` 的 JSON 结构。客户端建立一条 Unix
+stream 连接，发送**一行 JSON 请求**，读取**一行 JSON 响应**后关闭。
+
+请求：
+
+```json
+{"op":"status"}
+{"op":"flows","filter":{"tin":-1,"state":"sparse","active_only":true,"min_qlen":2},"sort":"backlog","limit":2}
+```
+
+响应：
+
+```json
+{"ok":true,"status":{...}}
+{"ok":true,"flows":{"total":3,"shown":2,"flows":[...]}}
+{"ok":false,"error":"no snapshot published yet"}
+{"ok":false,"error":"unknown op \"bogus\" (want status|flows)"}
+```
+
+- `op` 大小写不敏感，只接受 `status` 和 `flows`；其他值返回 `ok:false`。
+- `filter.tin` 在 JSON 中缺省为 0；CLI 未指定 `-tin` 时显式发送 `-1`。
+- 首份快照发布前，两个 op 都返回
+  `{"ok":false,"error":"no snapshot published yet"}`，CLI 映射为退出码 1。
+- socket 权限为 `0600`；每个连接有 5 秒读写 deadline，请求体上限 1 MiB。
+- 客户端查询超时为 3 秒；连接失败时错误包含
+  `control: connect <path>: ... (is \`tun-cake -run\` active?)`。
+
+该协议由 [`p67_contract_surface_test.go`](../tests/contract/p67_contract_surface_test.go)
+的 live socket 用例和
+[`cli_http_contract_test.go`](../tests/contract/cli_http_contract_test.go)
+的不可达 socket 用例共同固定。
+
+### 1.6 `flows -json` 字段
+
+`flows -json` 返回单个对象，`total` 是过滤后、截断前的行数，`shown` 是实际
+返回行数：
+
+```json
+{
+  "total": 3,
+  "shown": 2,
+  "flows": [
+    {
+      "tin": 0,
+      "hash": 10,
+      "state": "bulk",
+      "active": true,
+      "qlen": 4,
+      "backlog_bytes": 4096,
+      "dropped": 2,
+      "ack_drops": 0,
+      "ecn_marked": 0,
+      "packets": 10,
+      "bytes": 14000,
+      "idle_ns": 2000000,
+      "proto": "tcp",
+      "src": "10.0.0.1",
+      "dst": "10.0.0.2",
+      "sport": 12345,
+      "dport": 443
+    }
+  ]
+}
+```
+
+行对象还包含 `set`、`deficit`、`ack_drop_bytes`、`first_seen_ns`、
+`last_seen_ns`、`age_ns`、`cobalt_count`、`rec_inv_sqrt`、`dropping`、
+`drop_next_ns`、`p_drop`、`ip_version`。`sport`/`dport` 只在非零时出现；
+ICMP 等无端口协议省略。`-sort` 均为降序，`hash` 为升序；计数相同的行按
+hash 升序兜底，保证输出确定。
+
 ## 2. HTTP 契约
 
 HTTP 服务由 `-metrics-listen <addr>` 启用，监听地址由操作者指定（空值关闭）。
@@ -236,3 +309,7 @@ go test ./...
   `200` + `up 0`，三个端点的 `405`/`Allow`/错误 body、未知路由 `404`；发布
   快照后断言 `/status` 顶层键与字段值、`/metrics` 计数/tin/直方图，以及
   `HEAD /status` 的空 body 与 `Content-Type`。
+- **控制 socket / `flows -json`**：live socket 用例固定 `op=status|flows`、
+  `ok/error/status/flows` 响应包装、首快照前 `no snapshot published yet`、
+  `total`/`shown` 语义与行字段；`cli_surface_contract_test.go` 固定别名、
+  过滤与排序参数，二者共同覆盖 §1.5、§1.6。
