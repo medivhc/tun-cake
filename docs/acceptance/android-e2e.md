@@ -1,7 +1,8 @@
 # Android VpnService E2E 验收（P27 / P29 / P42 / P44 / issue #11）
 
-> 日期：2026-12-13 · 分支 `p44-parallel-android`（P27 基线，P29 补断流/重连，
-> P42 增加 x86_64 AVD 一键执行，P44 整理 issue #11 覆盖清单）
+> 日期：2026-12-13 · 分支 `p53-android-regression`（P27 基线，P29 补断流/重连，
+> P42 增加 x86_64 AVD 一键执行，P44 整理 issue #11 覆盖清单，
+> P46/P47 加固模拟器前置检查与小磁盘实跑，P53 做回归汇总）
 > 关联：[Issue #11 W-31 Android 支持：VpnService fd 接入](https://github.com/medivhc/tun-cake/issues/11)
 > issue #11 的已覆盖/未覆盖清单与下一步：
 > [`docs/android-e2e.md`](../android-e2e.md)
@@ -209,6 +210,13 @@ P47 第一次脚本内全新启动时，重连后的第一次流量探测没有�
 settle 误判为回归，`scripts/e2e-android.sh` 对重连后的流量探测做最多 3 次、
 每次间隔 2 秒的有限重试；三次都失败仍然报错。该重试已由
 `TestAndroidEmulatorE2EContract` 固定。
+
+P53（2026-12-13）对上述结果做回归汇总，并补两条 preflight 边界：
+`--serial` 复用已连接设备时不再要求 emulator 二进制/AVD；指定
+`--data-image` 时磁盘守卫改为检查镜像所在文件系统，而不是默认 AVD home。
+两条用例见 `tests/contract/android_emulator_boundaries_test.go`，本轮未重跑
+设备，模拟器 PASS 证据沿用 P47，arm64 真机仍为 `BLOCKED`；完整结论见
+[`p53-android-regression.md`](p53-android-regression.md)。
 
 这是**模拟器 PASS**：它证明 VpnService fd、系统 VPN 授权（app-op）、
 `establish()`、引擎收发、断流/重连和代际重建在 Android 15 上可自动执行；
