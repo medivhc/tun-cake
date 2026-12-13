@@ -40,6 +40,8 @@
 | P47 Android 模拟器实跑 | 小磁盘构建机用 1 GiB data image 实际启动 AVD 并跑通 8 阶段关键路径 | 完成（本分支） |
 | P53 Android 回归汇总 | 复核 P46/P47 预检与模拟器 E2E 证据，补 `--serial` 复用与 `--data-image` 磁盘守卫两条边界用例 | 完成（已合入） |
 | P54 性能基准复测 | `main` `d2216df` 上复跑 Go/CLI/RTT/ACK/真实 TUN，对比 §22 并确认无回退 | 完成（本分支） |
+| P48 Windows 冒烟复兴 | 在 `origin/main` 基线上复跑 P43/P44 的 Windows 自动冒烟并记录产物证据 | 完成（P55 补录） |
+| P55 0.4.0 发布准备 | 统一 Windows/Android 冒烟入口、对照 issue #10/#11 更新验收状态、落成发布前清单 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -362,7 +364,7 @@ P46/P47 已合入 `main`。本轮只做回归汇总、补边界用例和验收�
 - [x] `gofmt`、`bash -n`、`go build/vet/test`、Android arm64 交叉编译全绿。
 - [x] 只推 `p53-android-regression`，不直接修改 `main`。
 
-## 1.18 当前迭代：P54 性能基准复测
+## 1.18 P54 性能基准复测
 
 P45–P53 以 Android、打包和文档为主。本轮在 `main` `d2216df` 上按 §22 的
 同一口径复跑基准，确认数据面没有回退，并把结果写入
@@ -378,6 +380,42 @@ P45–P53 以 Android、打包和文档为主。本轮在 `main` `d2216df` 上�
       同一量级；`TestPerfRegressionBudget` 通过且预算未调整。
 - [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿。
 - [x] 只推 `p54-bench-iter`，不直接修改 `main`。
+
+## 1.18.1 P48 Windows 冒烟复兴（P55 补录）
+
+P48 的脚本、`docs/platform-smoke.md` 证据和契约测试已合入 `main`，但
+`CHANGELOG.md` / `docs/ROADMAP.md` 的 P48 记录在后续合并中丢失，导致
+`TestP48WindowsSmokeReviveRecord` 在 `origin/main` 上失败。P55 发布准备先补回
+记录，保持平台证据可追溯：
+
+- [x] 恢复 P48 的 Windows 冒烟条目、路标行与本段说明（原分支
+      `p48-win-smoke-revive`）。
+- [x] 不修改 P48 的脚本或产物摘要：W1–W6/W8 PASS、W7 BLOCKED、Wine SKIP。
+- [x] `go test ./tests/contract` 恢复全绿。
+
+## 1.19 当前迭代：P55 0.4.0 发布准备
+
+P45–P54 已把平台验收、打包、Android 回归和性能基线推进到可用状态。P55 不改
+数据面，只把 0.4.0 发布前的可执行门禁和证据固定下来：
+
+- [x] 新增 `scripts/smoke-platforms.sh`（`make smoke-platforms`）：统一执行
+      Windows 构建机冒烟、Android `arm64` build/vet/test 编译和 AAR 检查，
+      写 `dist/platform-smoke-report.{md,json}`；设备项保持
+      `BLOCKED`/`SKIP`。
+- [x] 实测 `PASS_WITH_BLOCKED`：Windows W1–W6/W8 PASS、W7 BLOCKED、Wine SKIP；
+      Android A1/A2/A5 PASS、A8 SKIP（未要求模拟器）、A10 BLOCKED。
+- [x] 对照 issue #10/#11 更新 `docs/platform-smoke.md`、
+      `docs/platform-acceptance.md`、`docs/android-e2e.md` 和验收索引：W7/A10
+      仍为 BLOCKED，A8 继续引用 P47 模拟器 PASS，A9 仍 NOT RUN。
+- [x] 新增 [`docs/release-checklist.md`](release-checklist.md)：0.4.0 的
+      分支/版本、代码质量、平台冒烟、产物/可复现、安装升级回滚、文档、
+      tag 与发布后门禁；当前版本仍为 `0.3.0`，版本对齐/release notes/tag
+      明确标为 NOT RUN。
+- [x] 补回 P48 在 `CHANGELOG.md` / `docs/ROADMAP.md` 丢失的记录，
+      `TestP48WindowsSmokeReviveRecord` 恢复通过。
+- [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；新增
+      `TestP55ReleasePrepContract` 固定脚本、Makefile、清单和 issue 状态。
+- [x] 只推 `p55-release-prep`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

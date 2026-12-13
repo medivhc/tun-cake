@@ -30,6 +30,7 @@ go test ./tests/contract -count=1 -v
 | `acceptance_board_contract_test.go` | `docs/acceptance/README.md` 跨平台看板：Linux/macOS/Windows/Android 行、已知状态、platform-smoke/platform-install-smoke/android-e2e 链接，结果索引含 P41/P40/P38 |
 | `windows_build_contract_test.go` | Windows 构建/打包入口与 zip 产物：`smoke-windows-build.sh`、`smoke-windows.ps1`、PE/`wintun.dll`/`WINDOWS.txt` 检查 |
 | `p48_win_smoke_revive_contract_test.go` | P48 Windows 冒烟复兴：`platform-smoke.md` 的分支/提交/检查状态/产物摘要、P43/P44 资产存在性，以及 CHANGELOG/ROADMAP/验收索引记录 |
+| `p55_release_prep_contract_test.go` | P55 0.4.0 发布准备：`smoke-platforms.sh` 的 Windows/Android 入口与报告、Makefile 目标、`release-checklist.md` 各门禁、issue #10/#11 状态词与文档互链 |
 | `desktop_package_contract_test.go` | P47 桌面端打包：`build-desktop.sh` 的 Windows/macOS 目标、PE/Mach-O 校验、`desktop-manifest.txt/.json` 清单、Makefile 入口、RELEASE/PLATFORMS 互链，以及 CHANGELOG 的 P45–P47 条目 |
 | `windows_e2e_contract_test.go` | Windows E2E 指标正则与 daemon `/metrics` 渲染一致（含 `1e+06` 大计数边界） |
 | `tun_fd_contract_test.go` | Android fd 公共契约（linux/android）：`OpenFD` 参数校验、零 MTU 回退、裸 IP 帧边界、短缓冲不消费、dup 所有权、Close 幂等并解除阻塞 |

@@ -1,10 +1,11 @@
-# Windows / Android 接入冒烟清单（P38 / P39 / P42 / P43 / P44 / P48 复跑）
+# Windows / Android 接入冒烟清单（P38 / P39 / P42 / P43 / P44 / P48 / P55 复跑）
 
-> 日期：2026-12-13 · 分支 `p48-win-smoke-revive`（P43 复跑于
-> `p43-win-smoke-impl`，P44 修复于 `p44-win-smoke-fix`；P38 清单建立于
-> `p38-win-android-smoke`，基线 `a26a823`；P39 复跑于 `p39-release-prep`）
-> 版本：`0.3.0`（P48 复跑，基线 `origin/main` `d2216df`）；P39 基线为
-> `0.2.2`，P38 基线为 `0.2.1`
+> 日期：2026-12-13 · 分支 `p55-release-prep`（P48 复跑于
+> `p48-win-smoke-revive`；P43 复跑于 `p43-win-smoke-impl`，P44 修复于
+> `p44-win-smoke-fix`；P38 清单建立于 `p38-win-android-smoke`，基线
+> `a26a823`；P39 复跑于 `p39-release-prep`）
+> 版本：`0.3.0`（P55 复跑，基线 `origin/main` `0ac5ecd`；P48 基线
+> `d2216df`）；P39 基线为 `0.2.2`，P38 基线为 `0.2.1`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -32,6 +33,13 @@ P48 以 `origin/main`（`d2216df`）为基重做 P43/P44。两者的脚本、契
 `scripts/smoke-windows-build.sh`，把新的检查结果与产物摘要写回本页。这样即使
 旧的 `p43-win-smoke-impl` / `p44-win-smoke-fix` 分支被禁合，Windows 自动冒烟
 仍有一条可复现、可核对的最新证据。
+
+P55 为 0.4.0 发布准备增加统一入口 `scripts/smoke-platforms.sh`（`make
+smoke-platforms`）：它串起本页的 Windows 构建机检查与 Android `arm64`
+build/vet、测试编译、AAR 检查，写出 `dist/platform-smoke-report.md` /
+`dist/platform-smoke-report.json`。设备项仍按本页口径记录：W7 与 A10 为
+`BLOCKED`，模拟器仅在被显式要求时启动；交叉编译和打包不会升级为目标平台
+PASS。发布门禁见 [`release-checklist.md`](release-checklist.md)。
 
 ## 1. 状态口径
 
@@ -205,6 +213,28 @@ win-smoke: PASS
 
 与 P43/P44 一致，`wine-tests` 为 SKIP，W7 保持 BLOCKED；P48 没有把交叉编译或
 打包结果升级为真实 Wintun PASS。
+
+#### 3.2.2 P55 统一入口复跑
+
+P55 增加 `scripts/smoke-platforms.sh`，把 Windows 构建机检查与 Android
+build/vet、测试编译、AAR 检查串成一条命令，并写
+`dist/platform-smoke-report.md` / `.json`。默认结果：
+
+```text
+platform-smoke: PASS     windows-host             win-smoke: PASS
+platform-smoke: BLOCKED  windows-real-wintun      needs Windows 10/11 + administrator + matching wintun.dll
+platform-smoke: PASS     android-cross-build      ok
+platform-smoke: PASS     android-cross-vet        ok
+platform-smoke: PASS     android-test-compile     ok
+platform-smoke: PASS     android-aar              <bytes>; <entries> entries
+platform-smoke: SKIP     android-emulator         not requested
+platform-smoke: BLOCKED  android-real-device      no ANDROID_SERIAL/--android-serial
+platform-smoke: result: PASS_WITH_BLOCKED
+```
+
+具体产物大小与 SHA-256 见 `dist/platform-smoke-report.json` 和
+`dist/windows-smoke/release-manifest.txt`；它们随源码树和构建时间变化，不在
+本页固定。W7/A10 的解除条件不变，A8 仍引用 P47 的模拟器证据。
 
 ### 3.3 Windows 待执行项
 
@@ -419,6 +449,7 @@ stopped engine running=false
 |---|---|
 | 主机 | Linux 5.15.0-139-generic x86_64 |
 | 本轮复跑 | `p48-win-smoke-revive` @ `d2216df`；`scripts/smoke-windows-build.sh`，报告写入 `/tmp/opencode/p48-win-smoke-report.{md,json}` |
+| P55 统一入口 | `p55-release-prep` @ `0ac5ecd`；`scripts/smoke-platforms.sh`，报告写入 `dist/platform-smoke-report.{md,json}` |
 | Go | `go1.23.1 linux/amd64` |
 | JDK | OpenJDK 17.0.15 |
 | Android SDK | `/home/appen/android-sdk`（platforms 34/35，build-tools 34.0.0/35.0.0） |
@@ -446,6 +477,11 @@ go test ./... -count=1           # 24 packages ok, 0 FAIL
 scripts/smoke-windows-build.sh
 # 或只跑编译/PE/主机侧测试：scripts/smoke-windows-build.sh --no-release   # PASS
 
+# P55 统一入口：Windows 构建机 + Android build/vet/测试编译/AAR
+scripts/smoke-platforms.sh
+# 只跑一侧：scripts/smoke-platforms.sh --windows / --android
+# 需要模拟器/真机时显式选择：--android-emulator / --android-serial <serial>
+
 # Android 交叉编译与测试编译
 GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build ./...
 GOOS=android GOARCH=arm64 CGO_ENABLED=0 go vet ./...
@@ -468,6 +504,7 @@ scripts/e2e-android-emulator.sh --timeout 120 --traffic-timeout 60
 | `go vet ./...` | PASS |
 | `go test ./... -count=1` | PASS（24 包，0 FAIL） |
 | `scripts/smoke-windows-build.sh` | PASS（P48 复跑：W1–W6/W8；W7 BLOCKED；Wine SKIP；zip 4,072,394 B） |
+| `scripts/smoke-platforms.sh`（P55） | PASS_WITH_BLOCKED（Windows W1–W6/W8；W7 BLOCKED；Android A1/A2/A5；A8 SKIP；A10 BLOCKED） |
 | `GOOS=android GOARCH=arm64 go build ./...` | PASS |
 | `GOOS=android GOARCH=arm64 go vet ./...` | PASS |
 | `GOOS=android GOARCH=arm64 go test -exec=true ./...` | PASS（24 包测试编译） |
@@ -489,6 +526,10 @@ scripts/e2e-android-emulator.sh --timeout 120 --traffic-timeout 60
   W7 仍 BLOCKED、Wine 仍 SKIP；新 zip 为 4,072,394 B、SHA-256
   `04c840ccce5afbb44e31719765e41e34977deeb6b0f4d05bf577877ebd1a8a7c`，
   证明 P43/P44 的自动冒烟在主干基线上仍可复现。
+- P55 用 `scripts/smoke-platforms.sh` 把 Windows 与 Android 构建机检查收敛到
+  一个可执行入口：Windows W1–W6/W8 PASS、W7 BLOCKED，Android `arm64`
+  build/vet、测试编译和 AAR PASS，A8 未重跑、A10 仍 BLOCKED。0.4.0 门禁见
+  [`release-checklist.md`](release-checklist.md)。
 - Android 的 `arm64` 构建、静态检查、测试编译、双 ABI AAR、demo APK 和主机侧
   fd/断流/重连关键路径通过；APK 版本与 ABI 符合预期。
 - Android x86_64 模拟器（Android 15 / SDK 35）上的安装、VPN app-op、

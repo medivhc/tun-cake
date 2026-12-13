@@ -6,6 +6,7 @@
 > Release notes and upgrade steps: [release-notes/0.3.0.md](release-notes/0.3.0.md).
 > Breaking-change migration: [migration-0.3.0.md](migration-0.3.0.md).
 > Feature list and known limitations: [../CHANGELOG.md](../CHANGELOG.md).
+> 0.4.0 pre-release gate: [release-checklist.md](release-checklist.md).
 > 24-hour soak plan, leak triage and the release checklist:
 > [SOAK.md](SOAK.md).
 
@@ -606,6 +607,31 @@ packaging run produced
 `dist/windows-smoke/tun-cake-0.3.0-windows-amd64.zip` (4,046,546 B,
 SHA-256 `259964d7d624c535c3c211eb926a95bbc4d357725154864a9746b11a9f7fc37d`)
 with the same W1–W6/W8 PASS, Wine SKIP and W7 BLOCKED status.
+
+### 3.16 P55 0.4.0 release checklist and scripted platform smoke (2026-12-13)
+
+P55 adds two release-prep entry points:
+
+- `scripts/smoke-platforms.sh` (also `make smoke-platforms`) runs the
+  Windows build-host smoke and the Android build-host/AAR checks from one
+  command, then writes `dist/platform-smoke-report.md` and
+  `dist/platform-smoke-report.json`. Device items stay explicit:
+  `windows-real-wintun` and `android-real-device` are `BLOCKED`,
+  `android-emulator` is `SKIP` unless `--android-emulator` is supplied.
+  `--android-serial <serial>` delegates to `scripts/e2e-android.sh`.
+- `docs/release-checklist.md` is the 0.4.0 gate: branch/version, code
+  quality, W1–W8/A1–A11 platform status, artifact/reproducibility checks,
+  install/upgrade/rollback, documentation, tag and post-release steps. It
+  records the current code version (`0.3.0`) and leaves the version bump,
+  `docs/release-notes/0.4.0.md` and the tag as NOT RUN until a release-cut
+  branch executes them.
+
+On this build host the combined smoke records Windows W1–W6/W8 PASS, W7
+BLOCKED, Wine SKIP; Android arm64 build/vet, test compile and AAR PASS;
+A8 remains the P47 emulator PASS (P55 did not reboot the AVD) and A10 stays
+BLOCKED. The P48 CHANGELOG/ROADMAP records that were dropped during an
+earlier merge are restored so `TestP48WindowsSmokeReviveRecord` passes
+again.
 
 ## 4. Problems found during clean-room testing (and fixes)
 

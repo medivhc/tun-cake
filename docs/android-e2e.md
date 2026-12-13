@@ -1,6 +1,6 @@
 # Android x86_64 模拟器关键路径 E2E 现状（issue #11）
 
-> 更新：2026-12-13 · 覆盖清单 P44；入口加固 P45/P46；P47 实跑；P53 回归汇总；P49 `main` 复跑与断流探测修复 · tun-cake `0.3.0`
+> 更新：2026-12-13 · 覆盖清单 P44；入口加固 P45/P46；P47 实跑；P53 回归汇总；P55 发布前复核 · tun-cake `0.3.0`
 > 关联：[Issue #11 W-31 Android 支持：VpnService fd 接入](https://github.com/medivhc/tun-cake/issues/11)
 > 详细 runbook、逐阶段断言与 Evidence 模板：
 > [`docs/acceptance/android-e2e.md`](acceptance/android-e2e.md)
@@ -46,16 +46,12 @@ P53 回归汇总确认上述 preflight/E2E 断言仍有效，并补两条边界�
 `tests/contract/android_emulator_boundaries_test.go`，结论见
 [`docs/acceptance/p53-android-regression.md`](acceptance/p53-android-regression.md)。
 
-P49 在 `main` `d2216df` 上用同一小磁盘路径复跑，第一次运行在断流阶段复现
-`sendto failed: ENETUNREACH`：`Disconnect()` 关闭 fd 后 Android 有时会移除
-demo 路由，旧 demo 只记录 `traffic probe failed`，脚本等不到
-`traffic probe complete ... forwarded=false` 而超时。修复后 demo 统计每个
-datagram 的发送错误，仍读取全局计数并输出
-`traffic probe complete ... send_errors=N ... forwarded=...`；断流断言保持
-`forwarded=false`。修复后两次复跑均 PASS（`traffic_packets=1494`/`1998`、
-`reconnect_traffic_packets=1998`），证明这是探测口径问题而非数据面回退。
-`TestAndroidStreamLossProbeReportsUnreachableRoute` 固定日志契约；默认
-7.4 GB AVD、arm64 真机和 Doze 要求不变。
+P55 为 0.4.0 发布准备增加了统一入口 `scripts/smoke-platforms.sh --android`
+（以及 `make smoke-platforms`）：它执行 `android/arm64` build/vet、测试编译和
+arm64 AAR 内容检查，并把模拟器/真机项分别记为 `SKIP`/`BLOCKED`，除非显式传
+`--android-emulator` 或 `--android-serial`。P55 没有重跑 AVD，因此本页 A8 的
+结论仍引用 P47 的模拟器 PASS；A9、A10 不变。发布门禁见
+[`release-checklist.md`](release-checklist.md)。
 
 ## 2. 已覆盖（对照 issue #11）
 
