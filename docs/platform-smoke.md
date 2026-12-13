@@ -62,6 +62,13 @@ Android `OpenFD` 改用 `F_DUPFD_CLOEXEC` 原子复制并对空写返回
 执行，Android 主机 fd/断流/重连用例与 AAR/APK 打包保持 PASS；W7/A9/A10 状态
 不变，逐项证据见 [`acceptance/p60-win-android-compat.md`](acceptance/p60-win-android-compat.md)。
 
+P62 在 0.4.0 基线上扩展 [`platform-smoke-matrix.md`](platform-smoke-matrix.md)：
+保留下面的 19 项 W/A 接入冒烟，另加 §2.1/§2.2 的 23 个 issue #10/#11 场景
+（W-S1…W-S9、A-S1…A-S14），覆盖 DLL 缺失、提权、适配器生命周期、包边界/
+MTU、QPC 时钟、控制面、升级回滚、fd 所有权/CLOEXEC、断流重连、系统撤销、
+Doze、arm64 真机与 AAR/APK。W7/A9/A10 的状态不变，场景证据与 v0.5 拆解见
+[`acceptance/p62-compat-roadmap.md`](acceptance/p62-compat-roadmap.md)。
+
 ## 1. 状态口径
 
 | 标记 | 含义 |

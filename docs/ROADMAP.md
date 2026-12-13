@@ -1,7 +1,7 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p60-win-android-compat`（Windows/wintun 与
-> Android VpnService fd 兼容性收尾、平台边界测试与构建机证据）
+> 更新：2026-12-13 · 当前迭代 `p62-compat-roadmap`（Windows/Android 兼容回归
+> 矩阵扩展、v0.5 工作包拆解与契约快照）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -567,7 +567,7 @@ P60 在 0.4.0 基线（`origin/main` `8c3e1c1`）上只处理 issue #10/#11 的
 - [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
       `p60-win-android-compat`，不直接修改 `main`。
 
-## 1.26 当前迭代：P61 0.4.0 发布回归
+## 1.26 P61 0.4.0 发布回归（已合入）
 
 P61 在 P58/P59/P60 全部合入后的 `origin/main` `7368519` 上做发布回归，
 只验证和记录，不改数据面、CLI 默认值或版本号：
@@ -592,6 +592,29 @@ P61 在 P58/P59/P60 全部合入后的 `origin/main` `7368519` 上做发布回�
       `TestP61ReleaseRegressionContract` 固定记录与索引入口。
 - [x] `gofmt`、`go build/vet/test` 全绿；只推
       `p61-release-regression`，不直接修改 `main`。
+
+## 1.27 当前迭代：P62 兼容回归矩阵与 v0.5 拆解
+
+P62 在 0.4.0 基线（`origin/main` `63b42be`）上做文档与契约扩展，不改数据面、
+CLI 默认值或版本号；目标机状态保持 W7 `BLOCKED`、A9 `NOT RUN`、A10
+`BLOCKED`：
+
+- [x] 扩展 [`docs/platform-smoke-matrix.md`](platform-smoke-matrix.md)
+      §2.1/§2.2：保留 19 项 W/A 接入冒烟，新增 23 个 issue #10/#11 场景行
+      （W-S1…W-S9、A-S1…A-S14），逐行给出断言、状态和复跑入口。
+- [x] 把 §3.1 的 v0.5 草案拆成 7 个交付工作包（V05-01…V05-07）加 1 个
+      平台闭环平行轨道（V05-08），给出依赖、交付物、验收门禁与
+      M0/M1/M2/M3 里程碑；仅规划，不实现、不升版本。
+- [x] 新增契约快照
+      [`tests/contract/testdata/p62_platform_compat_snapshot.json`](../tests/contract/testdata/p62_platform_compat_snapshot.json)
+      与 `TestP62CompatRoadmapContract`，固定 19+23 行场景集合、目标机状态、
+      v0.5 工作包和文档入口。
+- [x] 更新 P56 矩阵解析边界（只统计 19 项主表）与 P61 当前迭代标题，
+      避免旧契约把新增场景行计入 W1–A11。
+- [x] 新增 [`docs/acceptance/p62-compat-roadmap.md`](acceptance/p62-compat-roadmap.md)
+      记录本轮扩展、拆解和验证命令。
+- [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
+      `p62-compat-roadmap`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
@@ -646,9 +669,9 @@ Cobalt target/interval，并交付 ACK filter；本迭代补上**运行期平滑
 - **P19 运维闭环**：配置热更新/回滚、Prometheus 告警规则演练、长期 soak
   的 CI 化。
 
-### 3.1 v0.5 规划草案：trace SDK 缓存与批量导出（P59 起草）
+### 3.1 v0.5 规划草案：trace SDK 缓存与批量导出（P59 起草 / P62 拆解）
 
-> 状态：**草案**，仅规划，不在 P59 实现。0.4.0 已发布的 trace 行为、CLI
+> 状态：**草案**，仅规划，不在 P59/P62 实现。0.4.0 已发布的 trace 行为、CLI
 > flag 和事件词汇保持不变；本节的未勾选条目进入 v0.5 候选。
 
 **背景**
@@ -700,24 +723,48 @@ Cobalt target/interval，并交付 ACK filter；本迭代补上**运行期平滑
 - 不强制依赖 Python SDK；vendored 副本是否继续仅库由 tracekit 版本同步
   策略决定。
 
-**任务清单（v0.5 候选）**
+**工作包拆解（P62 定稿，2026-12-13）**
 
-- [ ] 定稿缓存配置面：flag 名称/默认值/校验、仅内存与落盘组合、分段轮转
-      和磁盘预算；补 `config` 契约测试。
-- [ ] 暴露 trace 缓存统计：`status` JSON 与 `/metrics` 增加 ring 容量、
-      已用、丢弃、flush 错误、分段文件数/字节数；补指标契约测试。
-- [ ] 更新 `docs/manual/observability.md`、`README.md`、troubleshooting，
-      写清缓存/丢弃/回放语义和与 tracekit SDK 的对应关系。
-- [ ] 定稿导出入口与兼容策略（子命令或脚本），复用 tracekit
-      `Query`/`Scan`；聚合/CSV 语义以 tracekit CLI 为基准。
-- [ ] 增加 golden 用例：同一份 NDJSON 的 `json-array`、CSV、logfmt 与
-      `count/sum/avg/p95 + group-by/top` 输出与 tracekit 参考结果一致。
-- [ ] 支持运行时 JSONL 批量导出，并与 trace 事件按 `trace_id` 对齐；
-      补重置/序号断档场景。
-- [ ] 对 32768/65536 等容量做一次热路径开销复测，确认
-      `TestPerfRegressionBudget` 和 trace 开关前后基准无 >10% 回退。
-- [ ] 若 flag 或默认值变化，补 `docs/migration-0.5.0.md` 与 0.5.0 release
-      notes；`scripts/check-vendored-tracekit.sh` 升级到新 tag 后重新固定。
+> 只拆解，不实现；下表中的工作包进入 v0.5 执行清单，`P0` 为 v0.5 必做，
+> `P1` 为同一版本内的收尾项。依赖关系按“→”顺序执行，`V05-08` 是平行
+> 平台轨道，不阻塞代码工作包，但阻塞“真机 GA”声明。
+
+| ID | 优先级 | 工作包 | 依赖 | 交付物 | 验收门禁 |
+|---|---|---|---|---|---|
+| V05-01 | P0 | 缓存配置面 | 0.4.0 基线 | `-trace-capacity`、`-trace-flush`（名称/默认值待 M0 定稿）、校验、仅内存/落盘组合、分段轮转与磁盘预算；`config` 契约测试 | 默认值对齐 tracekit SDK；非法值启动即失败；0.4.0 默认行为不变 |
+| V05-02 | P0 | 缓存可观测 | V05-01 | `status` JSON 与 `/metrics` 暴露 ring 容量/已用/丢弃/flush 错误/分段文件数与字节数；指标契约测试 | 计数与 tracekit `Stats()` 对账；`-trace-dir=""` 时磁盘计数恒为 0 |
+| V05-03 | P0 | 导出入口与流式扫描 | 0.4.0 基线 | 子命令或脚本的 ADR 与实现骨架；复用 tracekit `Query`/`Scan`；过滤器 `--event/--level/--last/--from/--to/--trace/--span/--kv` | 大目录流式导出内存有上限；入口只读，不改 trace 文件 |
+| V05-04 | P0 | 格式/聚合 golden | V05-03 | `json-array`/`csv`/`logfmt`；`count/sum/avg/p95` + `--agg-field/--group-by/--top`；golden 文件与归一化规则 | 与固定版本 tracekit CLI 输出逐字节一致（或按显式规则归一化） |
+| V05-05 | P1 | 运行时 JSONL 对齐 | V05-03、V05-04 | `-export-json` 快照批量导出；按 `trace_id`/时间窗与 trace 事件对齐；重置与序号断档用例 | 流式处理；导出字段顺序与 CSV 表头由 golden 固定 |
+| V05-06 | P1 | 性能与容量守卫 | V05-01…V05-05 | 32768/65536 容量热路径复测；trace 开关前后基准；容量/内存上限说明 | `TestPerfRegressionBudget` 通过，无 >10% 回退；热路径 0 allocs/op |
+| V05-07 | P1 | 文档、迁移与发布 | V05-01…V05-06 | `observability.md`、README、troubleshooting、`migration-0.5.0.md`、0.5.0 release notes、vendored tracekit 重新固定 | README/手册/CHANGELOG/迁移四处口径一致；发布门禁全绿 |
+| V05-08 | P0（平行） | 平台闭环证据 | W7/A9/A10 设备 | Windows 真实 Wintun、Android arm64 真机、Doze/性能 Evidence 与回填 | 只有目标机原始日志可把 W7/A9/A10 改为 PASS；构建机 PASS 不解除 |
+
+**里程碑与退出准则**
+
+| 里程碑 | 包含工作包 | 退出准则 |
+|---|---|---|
+| M0 设计定稿 | V05-01 的 flag/默认值表、V05-03 的入口 ADR、V05-04 的归一化规则 | 三项评审通过；明确 0.4.0 兼容边界，未定稿前不写热路径代码 |
+| M1 alpha | V05-01 → V05-02 → V05-03 | 缓存配置/指标/导出骨架可运行；全量测试与契约测试绿；默认输出不变 |
+| M2 beta | V05-04 → V05-05 → V05-06 | golden、运行时 JSONL、流式导出与性能守卫全部通过；无 >10% 回退 |
+| M3 RC / 发布 | V05-07；V05-08 视设备证据 | 文档/迁移/发布门禁完成；若 W7/A9/A10 仍阻塞，只能发“平台预览”，不得声明真机 GA |
+
+**执行顺序**
+
+1. 先做 V05-01 与 V05-03 的 M0 设计定稿，避免 flag 与导出入口返工。
+2. 缓存链路按 V05-01 → V05-02 推进；导出链路按 V05-03 → V05-04 →
+   V05-05 推进；两条链路在 V05-06 汇合做容量/性能复测。
+3. V05-07 在功能冻结后统一改文档与迁移说明；V05-08 与代码并行，不因
+   缺设备阻塞 v0.5 软件发布，但阻塞“真机 GA”声明。
+
+**不纳入 v0.5**
+
+- 不新增私有导出格式，不改 tracekit 事件词汇或现有 NDJSON 字段。
+- 不改数据面分类、队列、整形、ACK 过滤和 RTT 行为。
+- 不强制依赖 Python SDK；vendored 副本是否继续仅库由 tracekit 版本同步
+  策略决定。
+- 不把 macOS TUN、fwdstack 组合转发、Windows/Android 真机性能承诺纳入
+  v0.5 代码范围；这些仍按 `platform-closure.md` 的独立门禁处理。
 
 **验收口径**
 

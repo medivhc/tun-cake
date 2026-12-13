@@ -8,6 +8,23 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P62 compatibility regression matrix + v0.5 breakdown**: expanded
+  `docs/platform-smoke-matrix.md` from the 19 canonical W1–W8 / A1–A11 rows
+  to also cover 23 issue #10/#11 scenarios (W-S1…W-S9, A-S1…A-S14): DLL
+  absence, elevation, adapter lifecycle, close/wake, packet boundary and MTU,
+  QPC monotonic clock, control plane, upgrade/rollback, real forwarding,
+  fd ownership/CLOEXEC, buffer edges, start/stop, stream loss, reconnect,
+  fd generation, appops, system revoke, Doze, arm64 device, upgrade/rollback,
+  AAR/APK and the x86_64 8-stage run. W7 stays `BLOCKED`, A9 `NOT RUN`,
+  A10 `BLOCKED`; host, packaging and emulator PASS rows keep their evidence
+  labels. Split the v0.5 trace draft in `docs/ROADMAP.md` §3.1 into work
+  packages V05-01…V05-08 with M0–M3 milestones, dependencies, exit criteria
+  and explicit non-goals; planning only, `VERSION` stays `0.4.0`. Added the
+  checked-in matrix/roadmap snapshot
+  `tests/contract/testdata/p62_platform_compat_snapshot.json` and
+  `TestP62CompatRoadmapContract`, and narrowed the P56 matrix parser to the
+  19 canonical rows so scenario tables are additive. See
+  `docs/acceptance/p62-compat-roadmap.md`.
 - **P61 0.4.0 release regression + known-issues index**: reran the full release
   gate on `main` `7368519` after the P58/P59/P60 merges. `go build ./...`,
   `go vet ./...` and `gofmt -l .` are clean; `go test -count=1 ./...` passes
