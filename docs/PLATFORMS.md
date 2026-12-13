@@ -386,8 +386,7 @@ scripts/smoke-windows-build.sh --json /tmp/w.json  # 覆盖机器可读报告路
 断言构建确实选中 `open_windows.go` 与 `system_windows.go`、链接了
 `golang.zx2c4.com/wintun`；`wintun-module` 校验 `go.mod`/`go.sum` 的 pin。
 随后为每个包编译测试二进制（有 Wine 时还会执行 clock/tunio/contract），并在
-构建机上运行 `host-tests`（fake-ring + clock + contract，GOOS/GOARCH 固定为
-`go env GOHOSTOS/GOHOSTARCH`，不会继承 CI 的 `GOOS=windows`）；检查
+构建机上运行 `host-tests`（fake-ring + clock + contract）；检查
 `tun-cake.exe`/`tunbench.exe` 的 PE32+/amd64 头与 daemon 内嵌版本；用
 `windows-scripts` 静态校验 PowerShell 操作脚本的参数和
 `tun_cake_packets_total` 断言；最后调用 `scripts/release.sh` 生成 Windows

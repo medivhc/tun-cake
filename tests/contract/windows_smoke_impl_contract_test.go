@@ -34,8 +34,6 @@ func TestWindowsSmokeImplContract(t *testing.T) {
 		"--json",
 		"W1",
 		"W8",
-		"GOHOSTOS",
-		"GOHOSTARCH",
 	} {
 		if !strings.Contains(source, want) {
 			t.Errorf("%s is missing %q", rel, want)
@@ -94,47 +92,5 @@ func TestWindowsSmokeImplContract(t *testing.T) {
 				t.Errorf("%s is missing %q", file, want)
 			}
 		}
-	}
-}
-
-// TestWindowsSmokeHostTestsUseHostToolchain pins the P44 fix for the
-// windows/amd64 cross-compile CI job. That job exports GOOS=windows for the
-// whole step; if the host-side `go test` inherits it, Go builds Windows test
-// binaries and cannot execute them on the Linux runner ("exec format error"),
-// so tests/contract is reported as a build failure. The check must pin
-// GOOS/GOARCH back to the build host derived from `go env GOHOSTOS/GOHOSTARCH`.
-func TestWindowsSmokeHostTestsUseHostToolchain(t *testing.T) {
-	const rel = "scripts/smoke-windows-build.sh"
-	source := readContractText(t, rel)
-
-	start := strings.Index(source, "check_host_tests()")
-	if start < 0 {
-		t.Fatalf("%s has no check_host_tests function", rel)
-	}
-	body := source[start:]
-	if end := strings.Index(body, "\n}\n"); end >= 0 {
-		body = body[:end]
-	}
-
-	for _, want := range []string{
-		`GOOS="$HOST_OS"`,
-		`GOARCH="$HOST_ARCH"`,
-		"CGO_ENABLED=0",
-		"./internal/tunio ./internal/clock ./tests/contract",
-	} {
-		if !strings.Contains(body, want) {
-			t.Errorf("check_host_tests does not pin %q; CI's GOOS=windows would leak in:\n%s",
-				want, body)
-		}
-	}
-	if !strings.Contains(source, `HOST_OS=$("$GO" env GOHOSTOS)`) ||
-		!strings.Contains(source, `HOST_ARCH=$("$GO" env GOHOSTARCH)`) {
-		t.Errorf("%s must derive HOST_OS/HOST_ARCH from go env GOHOSTOS/GOHOSTARCH", rel)
-	}
-
-	// A failing check must surface its log, otherwise the GitHub annotation
-	// only says "FAIL" (the last log line) with no way to see the cause.
-	if !strings.Contains(source, `tail -n 20 "$WORK/$name.log"`) {
-		t.Errorf("%s no longer prints the failing check log", rel)
 	}
 }

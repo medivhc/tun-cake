@@ -33,7 +33,7 @@
 
 | # | 平台 | 安装检查项 | 状态 | 证据 / 解除条件 |
 |---|---|---|---|---|
-| W-I1 | Windows | 发布 zip 可下载且 SHA-256 匹配 | **PASS（打包）** | `tun-cake-0.3.0-windows-amd64.zip` 4,046,546 B；`SHA256SUMS` 校验通过 |
+| W-I1 | Windows | 发布 zip 可下载且 SHA-256 匹配 | **PASS（打包）** | `tun-cake-0.3.0-windows-amd64.zip` 4,045,007 B；`SHA256SUMS` 校验通过 |
 | W-I2 | Windows | zip 布局含 `bin/`、`docs/`、`scripts/`、`WINDOWS.txt` | **PASS（打包）** | `scripts/release.sh` 布局检查；两个 exe 为 PE32+ amd64 |
 | W-I3 | Windows | `WINDOWS.txt` 说明 `wintun.dll` 放置与提权 | **PASS（打包）** | zip 内 `WINDOWS.txt`；与 `docs/PLATFORMS.md` §9.1 一致 |
 | W-I4 | Windows | `tun-cake.exe -version` 报告 0.3.0 | **PASS（打包）** | PE 嵌入版本 `0.3.0`；目标机仍应执行 `-version` |
@@ -91,9 +91,9 @@ win-smoke: BLOCKED real-wintun     needs Windows 10/11 + administrator + matchin
 | 字段 | 值 |
 |---|---|
 | 文件 | `dist/windows-smoke/tun-cake-0.3.0-windows-amd64.zip` |
-| 大小 | 4,046,546 B |
-| SHA-256 | `259964d7d624c535c3c211eb926a95bbc4d357725154864a9746b11a9f7fc37d` |
-| manifest | `version=0.3.0`、`commit=71608d7ddd4d+dirty`、`go=go1.23.1` |
+| 大小 | 4,045,007 B |
+| SHA-256 | `6459f2f298f53d574d442448657ec599765c00e3ee5d7e4a82e67d4c89317a6b` |
+| manifest | `version=0.3.0`、`commit=d3285caff286+dirty`、`go=go1.23.1` |
 | 机器报告 | `dist/windows-smoke-report.md` + `dist/windows-smoke-report.json` |
 | `wintun.dll` | 不在 zip 内；按 `WINDOWS.txt` 由操作者放入同架构 DLL |
 
