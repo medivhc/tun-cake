@@ -61,9 +61,29 @@ metric names and tracekit NDJSON schema remain compatible with 0.3.0.
   `HOST_OS`/`HOST_ARCH` from `go env GOHOSTOS/GOHOSTARCH` and pins them for the
   host-side test run, and prints the failing check log instead of only its last
   line. `TestWindowsSmokeHostTestsUseHostToolchain` pins both behaviours.
+- **P58 intermittent `make dist` AAR failure**: the Android post-build check
+  piped `unzip -l` into `grep -q`. Under `set -o pipefail`, `grep -q` exits on
+  the first match, `unzip` takes `SIGPIPE`, and the pipeline intermittently
+  returned 141 even though `classes.jar` was present. The check now reads the
+  full listing, so repeated 0.4.0 packaging runs are deterministic.
 
 ### Added
 
+- **P56 Windows/Android platform closure**: `docs/platform-closure.md` defines
+  D1–D8 as the Definition of Done for issue #10/#11 and keeps W7, A9 and A10
+  at `BLOCKED` / `NOT RUN` / `BLOCKED`. `docs/platform-smoke-matrix.md` is the
+  19-row W1–W8/A1–A11 matrix with one re-run entry per row, and
+  `docs/install.md` is the unified Linux/Windows/Android/macOS install,
+  verify, upgrade, rollback and uninstall guide.
+  `scripts/verify-release-artifacts.sh` (also `make verify-release`) verifies
+  published archives independently of the build that produced them — layout,
+  `SHA256SUMS`, ELF/Mach-O/PE headers, embedded `GOOS/GOARCH`, host-runnable
+  `-version`, Windows zip rules and Android AAR members — and remains
+  version-agnostic so the legacy 1.2.0 packages stay auditable after the
+  release-train reset. The release workflow runs it with `--strict`.
+  `TestP56PlatformClosureContract` pins the script, docs, 1.x status and the
+  blocked/target-device vocabulary; see
+  `docs/acceptance/p56-platform-closure.md`.
 - **P56 Windows/Android acceptance records**: `scripts/acceptance-windows.sh`,
   `scripts/acceptance-android.sh` and `scripts/acceptance-platforms.sh`
   (also `make acceptance-platforms`) reuse the P55 smoke entry points and
@@ -200,6 +220,15 @@ metric names and tracekit NDJSON schema remain compatible with 0.3.0.
   CLI, metric or wire break is introduced; W7 (real Wintun), A9
   (performance/Doze) and A10 (arm64 device) remain `BLOCKED`/`NOT RUN`/
   `BLOCKED`.
+- **P58 0.4.0 formal release verification**: `scripts/verify-release-version.sh`
+  (`make verify-version`) proves the source tree, `CHANGELOG.md` and release
+  artifacts agree on `0.4.0`, then delegates layout/SHA/PE/ABI checks to
+  `scripts/verify-release-artifacts.sh`. The Windows acceptance record was
+  regenerated on 0.4.0 (`PASS_WITH_BLOCKED`, W7 `BLOCKED`, Wine `SKIP`), the
+  Windows checklist/matrix received fresh build-host statuses, and the run is
+  recorded in `docs/acceptance/p58-release-040.md`.
+  `TestP58ReleaseVerificationContract` pins the script and record. Device
+  items W7/A9/A10 keep their `BLOCKED`/`NOT RUN`/`BLOCKED` status.
 
 ## [0.3.0] - 2026-12-13
 

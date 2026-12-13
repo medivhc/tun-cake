@@ -12,8 +12,9 @@ verification records are in [docs/RELEASE.md](../RELEASE.md).
 | [0.2.1](0.2.1.md) | 2026-12-13 | patch | Android reconnect, Windows smoke, P30 baseline, tracekit v0.3.0 | [RELEASE.md §3.9](../RELEASE.md#39-p32-021-patch-release-drill-2026-12-13) |
 
 > 当前代码版本仍是 **0.4.0**。0.4.0 已在 `p57-rc-finalize` 完成版本对齐、
-> CHANGELOG、release notes 和发布物核对清单；W7（Windows 真实 Wintun）、
-> A9（Android 性能/Doze）、A10（Android arm64 真机）仍为
+> CHANGELOG 和 release notes，并在 `p58-release-040` 完成正式发布核对
+> （源码/CHANGELOG/产物三处一致、Windows 冒烟复跑）；W7（Windows 真实
+> Wintun）、A9（Android 性能/Doze）、A10（Android arm64 真机）仍为
 > `BLOCKED`/`NOT RUN`/`BLOCKED`，因此 0.4.0 是**构建机与模拟器可交付**的
 > release candidate，不是目标平台 GA。tag 与发布后回填仍由
 > [release-checklist.md](../release-checklist.md) 的 Gate 6/7 控制。

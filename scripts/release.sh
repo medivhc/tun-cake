@@ -196,7 +196,11 @@ if [ "$ANDROID" != "0" ]; then
         ./scripts/build-android-aar.sh )
     [ -f "$ROOT/android/app/libs/tuncake.aar" ] || die "android: missing built AAR"
     if command -v unzip >/dev/null 2>&1; then
-      unzip -l "$ROOT/android/app/libs/tuncake.aar" | grep -q 'classes.jar' || \
+      # Deliberately not `grep -q`: with `set -o pipefail`, grep -q exits as
+      # soon as it matches, unzip can take SIGPIPE, and the pipeline reports
+      # 141 even though classes.jar is present (observed intermittently on the
+      # AAR step). Reading the full listing keeps the check deterministic.
+      unzip -l "$ROOT/android/app/libs/tuncake.aar" | grep 'classes.jar' >/dev/null || \
         die "android: AAR has no classes.jar"
     fi
     cp "$ROOT/android/app/libs/tuncake.aar" "$aar"

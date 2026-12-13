@@ -1,11 +1,12 @@
-# Windows / Android 接入冒烟清单（P38 / P39 / P42 / P43 / P44 / P48 / P55 / P56 复跑）
+# Windows / Android 接入冒烟清单（P38 / P39 / P42 / P43 / P44 / P48 / P55 / P56 / P58 复跑）
 
-> 日期：2026-12-13 · 分支 `p56-platform-closure`（P55 复跑于
-> `p55-release-prep`；P48 复跑于 `p48-win-smoke-revive`；P43 复跑于
-> `p43-win-smoke-impl`，P44 修复于 `p44-win-smoke-fix`；P38 清单建立于
-> `p38-win-android-smoke`，基线 `a26a823`；P39 复跑于 `p39-release-prep`）
-> 版本：`0.3.0`（P55 复跑，基线 `origin/main` `0ac5ecd`；P48 基线
-> `d2216df`）；P39 基线为 `0.2.2`，P38 基线为 `0.2.1`
+> 日期：2026-12-13 · 分支 `p58-release-040`（P56 收敛于
+> `p56-platform-closure`；P55 复跑于 `p55-release-prep`；P48 复跑于
+> `p48-win-smoke-revive`；P43 复跑于 `p43-win-smoke-impl`，P44 修复于
+> `p44-win-smoke-fix`；P38 清单建立于 `p38-win-android-smoke`，基线
+> `a26a823`；P39 复跑于 `p39-release-prep`）
+> 版本：`0.4.0`（P58 复跑，基线 `origin/main` `082203b`；P56/P55 复跑时为
+> `0.3.0`）；P39 基线为 `0.2.2`，P38 基线为 `0.2.1`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -48,6 +49,12 @@ W7、A9、A10 仍分别为 `BLOCKED`、`NOT RUN`、`BLOCKED`，构建机与模�
 PASS 不被写成真机 PASS。发布包另由
 `scripts/verify-release-artifacts.sh` 独立复核（含 legacy 1.x）。
 
+P58 在正式发布前复跑同一套 Windows 检查，并把版本对齐到 `0.4.0`：
+`docs/acceptance-windows.md` 由 `scripts/acceptance-windows.sh` 重新生成，
+W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，总结果 `PASS_WITH_BLOCKED`；
+`scripts/verify-release-artifacts.sh --version 0.4.0` 独立复核发布包。
+本轮只补构建机可执行项，W7 仍未在真实 Windows/Wintun 上运行。
+
 ## 1. 状态口径
 
 | 标记 | 含义 |
@@ -72,8 +79,8 @@ PASS 不被写成真机 PASS。发布包另由
 | W1 | Windows | `windows/amd64` 全量 build / vet，且选中 Wintun 源文件 | **PASS（交叉编译）** | `scripts/smoke-windows-build.sh` 的 `platform-sources` + cross-build / cross-vet |
 | W2 | Windows | Windows 测试二进制编译 | **PASS（交叉编译）** | 23 个 `windows/amd64` 测试二进制 |
 | W3 | Windows | Windows 原生测试执行 | **CI（`p*` 触发）** | `.github/workflows/ci.yml` 的 `windows-latest` job；本机 `host-tests` 固定用 `GOHOSTOS/GOHOSTARCH` 跑 Linux 主机侧 fake-ring/clock/contract，Wine 缺失记为 SKIP |
-| W4 | Windows | `tun-cake.exe` / `tunbench.exe` PE 头与版本 | **PASS（打包）** | 两个 PE32+ amd64；daemon 嵌入版本 `0.3.0` |
-| W5 | Windows | 发布 zip 布局与 SHA-256 | **PASS（打包）** | `tun-cake-0.3.0-windows-amd64.zip`，4,072,394 B（P48 复跑） |
+| W4 | Windows | `tun-cake.exe` / `tunbench.exe` PE 头与版本 | **PASS（打包）** | 两个 PE32+ amd64；daemon 嵌入版本 `0.4.0`（P58 复跑） |
+| W5 | Windows | 发布 zip 布局与 SHA-256 | **PASS（打包）** | `tun-cake-0.4.0-windows-amd64.zip`（P58 复跑；大小/摘要见 `dist/windows-smoke/release-manifest.txt`） |
 | W6 | Windows | Wintun 依赖 pin + fake-ring 数据路径 | **PASS（主机）** | `wintun-module` 校验 go.mod/go.sum pin；`host-tests` 跑 `internal/tunio` 读写/边界/突发用例 |
 | W7 | Windows | 真实 Wintun 适配器包转发 | **BLOCKED** | 无 Windows 主机、`wintun.dll`、管理员权限；报告写为 `real-wintun: BLOCKED` |
 | W8 | Windows | Windows 文档与 PowerShell 操作脚本 | **PASS** | `windows-scripts` 校验 `smoke-windows.ps1`/`e2e-windows.ps1` 参数与断言；zip 内含 `WINDOWS.txt` |
@@ -257,6 +264,27 @@ Copy-Item .\wintun.dll .\bin\wintun.dll
 通过判据：脚本退出码 0，且输出 `e2e-windows: PASS adapter=... packets=.../... mtu=...`，
 `tun_cake_packets_total` 在发送流量后增长。Evidence 模板见
 [`acceptance/platform-acceptance.md` §5](acceptance/platform-acceptance.md#5-evidence-模板)。
+
+### 3.4 P58 0.4.0 正式发布复跑
+
+入口：`scripts/acceptance-windows.sh`（内部调用
+`scripts/smoke-windows-build.sh --release`），记录写入
+[`acceptance-windows.md`](acceptance-windows.md) 与
+`dist/windows-smoke-report.{md,json}`。
+
+| ID | 检查 | P58 状态 | 证据 |
+|---|---|---|---|
+| W0 | 构建工具 | **PASS** | `go version go1.23.1 linux/amd64`；`wines=no` |
+| W1 | 源文件选择 + `windows/amd64` build/vet | **PASS（交叉编译）** | `platform-sources` 选中 `open_windows.go` + `system_windows.go`；cross-build/cross-vet 退出码 0 |
+| W2 | Windows 测试二进制编译 | **PASS（交叉编译）** | 23 个 `windows/amd64` 测试二进制 |
+| W3 | 原生 Windows 测试 | **CI / 主机 PASS / Wine SKIP** | 本机 `host-tests` PASS；原生执行由 `windows-latest` 覆盖；Wine 未安装 |
+| W4 | PE 头与内嵌版本 | **PASS（打包）** | 两个 PE32+ amd64；daemon 嵌入 `0.4.0` |
+| W5 | zip 布局与 SHA-256 | **PASS（打包）** | 两个 exe + `WINDOWS.txt`，无 `wintun.dll`；`verify-release-artifacts.sh` 复核 |
+| W6 | Wintun pin + fake-ring | **PASS（主机）** | `wintun-module` pin 与 `host-tests` 通过 |
+| W7 | 真实 Wintun 包转发 | **BLOCKED** | 缺 Windows 10/11、管理员与匹配 `wintun.dll`；入口 `scripts/e2e-windows.ps1` |
+| W8 | 文档与 PowerShell 脚本 | **PASS** | `windows-scripts` 静态检查通过；zip 内 `WINDOWS.txt` |
+
+可本机执行项已全部复跑；W7 需要目标机，不能由本轮交叉编译/打包升级。
 
 ## 4. Android / VpnService（对照 issue #11）
 

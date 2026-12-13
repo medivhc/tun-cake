@@ -1,8 +1,8 @@
 # Release and verification
 
-> Current release: **0.4.0** (P57 release-candidate finalize: version
-> alignment, CHANGELOG/release notes, platform smoke summary and the artifact
-> verification checklist; packaging unchanged from 0.3.0).
+> Current release: **0.4.0** (P58 formal release verification: source,
+> CHANGELOG and artifacts agree on 0.4.0; Windows build-host smoke re-run and
+> artifact verification recorded; packaging unchanged from 0.3.0).
 > Release notes and upgrade steps: [release-notes/0.4.0.md](release-notes/0.4.0.md).
 > Version-ordering migration: [migration-0.3.0.md](migration-0.3.0.md).
 > Feature list and known limitations: [../CHANGELOG.md](../CHANGELOG.md).
@@ -719,6 +719,32 @@ layout and ABI because its archive metadata is not byte-stable. The concrete
 byte sizes and SHA-256 values from a run belong to the release PR /
 `dist/release-checklist-report.md`, not this document, because the archive
 embeds the docs and therefore changes with the release commit.
+
+### 3.19 P58 0.4.0 formal release verification (2026-12-13)
+
+P58 runs the formal 0.4.0 gate on `p58-release-040` (base `082203b`) without
+changing the data plane:
+
+- `scripts/verify-release-version.sh` (also `make verify-version`) checks the
+  daemon/mobile/Android versions, README/RELEASE/release-notes/checklist
+  links, the `## [0.4.0] - 2026-12-13` CHANGELOG heading and — when `--dir`
+  is supplied — `release-manifest.txt`, the packaged `bin/tun-cake -version`
+  and `scripts/verify-release-artifacts.sh`.
+- `make dist VERSION=0.4.0` rebuilt the six archives. The version check —
+  including the strict independent artifact verifier — reports `0.4.0`; the
+  Windows PE daemon embeds `0.4.0` and `SHA256SUMS` passes for all archives.
+- `scripts/acceptance-windows.sh` regenerated
+  [acceptance-windows.md](acceptance-windows.md): W0–W6/W8 PASS, W7 `BLOCKED`,
+  Wine `SKIP`, result `PASS_WITH_BLOCKED`. Every build-host Windows check was
+  re-run; W7 still needs a real Windows 10/11 host, administrator rights and a
+  matching `wintun.dll`.
+- The Windows checklist and the 19-row matrix now carry the 0.4.0 status in
+  [platform-smoke.md](platform-smoke.md) and
+  [platform-smoke-matrix.md](platform-smoke-matrix.md). A9 remains `NOT RUN`
+  and A10 remains `BLOCKED`; P58 does not claim target-device GA.
+- The run record is [acceptance/p58-release-040.md](acceptance/p58-release-040.md).
+  `TestP58ReleaseVerificationContract` pins the script, record and status
+  vocabulary.
 
 ## 4. Problems found during clean-room testing (and fixes)
 
