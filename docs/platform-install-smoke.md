@@ -19,6 +19,7 @@
 |---|---|
 | **PASS（构建机）** | 在当前 Linux 构建机上实际执行并通过；不涉及目标平台运行 |
 | **PASS（打包）** | 产物已生成，并通过内容/PE/版本/SHA-256 等静态检查 |
+| **PASS（模拟器）** | 在 x86_64 Android AVD 上实际安装并执行安装/启动路径；不覆盖 arm64 真机与授权弹窗 |
 | **CI** | 仓库 workflow 覆盖，本轮未在本机等待结果 |
 | **NOT RUN** | 需要 Windows 或 Android 目标环境，本轮未执行 |
 | **BLOCKED** | 当前环境缺少必要设备/驱动/权限，无法执行；已注明解除条件 |
@@ -40,14 +41,15 @@
 | W-I6 | Windows | 管理员启动并创建 Wintun 适配器 | **BLOCKED** | 需要管理员权限和匹配的 `wintun.dll` |
 | W-I7 | Windows | `/status`、`/metrics` 与 `tun_cake_build_info` 可读 | **BLOCKED** | 依赖 W-I6；解除后按 §3.3 执行 |
 | W-I8 | Windows | 0.2.2 → 0.3.0 升级与回滚 | **BLOCKED** | 需要一台已安装 0.2.2 的 Windows 主机 |
-| A-I1 | Android | AAR 生成且版本/ABI 正确 | **PASS（打包）** | 2,149,411 B；`classes.jar` + `jni/arm64-v8a/libgojni.so` |
-| A-I2 | Android | demo APK 的 `versionName`/`versionCode` | **PASS（打包）** | `versionName=0.3.0`、`versionCode=6`、`native-code=arm64-v8a` |
-| A-I3 | Android | `adb install -r` 安装成功 | **BLOCKED** | `adb devices` 为空；需要 arm64 真机或 arm64 AVD |
-| A-I4 | Android | 首次启动的 VPN 授权流程 | **BLOCKED** | 依赖 A-I3；`VpnService.prepare()` 只能人工确认 |
-| A-I5 | Android | Start → 隧道 → Traffic → Stop | **BLOCKED** | 依赖 A-I3/A-I4；判据见 `scripts/e2e-android.sh` |
+| A-I1 | Android | AAR 生成且版本/ABI 正确 | **PASS（打包）** | 4,379,914 B；`classes.jar` + arm64/x86_64 两个 `libgojni.so` |
+| A-I2 | Android | demo APK 的 `versionName`/`versionCode` | **PASS（打包）** | `versionName=0.3.0`、`versionCode=6`、`native-code=arm64-v8a,x86_64` |
+| A-I3 | Android | `adb install -r` 安装成功 | **PASS（模拟器）** | x86_64 AVD 安装成功；arm64 真机仍需回填 |
+| A-I4 | Android | 首次启动的 VPN 授权流程 | **BLOCKED** | 模拟器用 app-op 授权；`VpnService.prepare()` 弹窗只能人工确认 |
+| A-I5 | Android | Start → 隧道 → Traffic → Stop | **PASS（模拟器）** | 判据见 `scripts/e2e-android.sh`；x86_64 AVD 全阶段 PASS |
 | A-I6 | Android | 0.2.2 → 0.3.0 升级（versionCode 5 → 6） | **BLOCKED** | 需要已安装 0.2.2 的 arm64 设备 |
 | A-I7 | Android | 0.3.0 → 0.2.2 回滚（`adb install -d`） | **BLOCKED** | 需要目标设备；文档步骤见 §4.4 |
 | A-I8 | Android | 卸载/清数据后重新授权 | **BLOCKED** | 需要目标设备；用于验证 VPN 状态清理 |
+| A-I9 | Android | 模拟器一键复跑安装关键路径 | **PASS（模拟器）** | `scripts/e2e-android-emulator.sh`；报告 `dist/android-emulator-report.md` |
 
 ## 3. Windows 安装冒烟（issue #10）
 
@@ -129,33 +131,52 @@ Blockers: <none / exact missing item>
 
 | 步骤 | 检查 | 命令 / 入口 | 状态 | 证据/说明 |
 |---|---|---|---|---|
-| 1. 构建 AAR | `scripts/build-android-aar.sh` 产出 arm64 AAR | `scripts/build-android-aar.sh` | **PASS（打包）** | 2,149,411 B；含 `classes.jar` 与 `libgojni.so` |
-| 2. 构建 APK | demo `assembleDebug` 成功 | `(cd android && ./gradlew :app:assembleDebug)` | **PASS（打包）** | `versionName=0.3.0`、`versionCode=6` |
-| 3. 设备可见 | `adb devices` 至少一台 arm64 设备 | `adb devices -l` | **BLOCKED** | 当前 `adb devices` 为空；x86_64 AVD 不匹配 arm64 APK |
-| 4. 安装 | `adb install -r` 成功 | `adb install -r android/app/build/outputs/apk/debug/app-debug.apk` | **BLOCKED** | 依赖步骤 3 |
-| 5. 首次授权 | VPN consent 对话框确认 | `VpnService.prepare()`（App 首次 Start） | **BLOCKED** | 只能人工确认一次；`adb` 无法替代 |
-| 6. 启动/隧道 | 日志出现 `started engine` / `tunnel ready` | `scripts/e2e-android.sh` | **BLOCKED** | 依赖步骤 3–5 |
-| 7. 转发/停止 | Traffic `forwarded=true`，Stop 后 `running=false` | `scripts/e2e-android.sh` | **BLOCKED** | 依赖步骤 6 |
+| 1. 构建 AAR | `scripts/build-android-aar.sh` 产出 arm64+amd64 AAR | `scripts/build-android-aar.sh` | **PASS（打包）** | 4,379,914 B；含 `classes.jar` 与两个 ABI 的 `libgojni.so` |
+| 2. 构建 APK | demo `assembleDebug` 成功 | `(cd android && ./gradlew :app:assembleDebug)` | **PASS（打包）** | 8,587,153 B；`versionName=0.3.0`、`versionCode=6`；`arm64-v8a`+`x86_64` |
+| 3. 设备可见 | 至少一台 ABI 匹配的设备 | `adb devices -l` | **PASS（模拟器）** | `adb devices` 可见 `emulator-5554`（x86_64）；arm64 设备仍缺 |
+| 4. 安装 | `adb install -r` 成功 | `adb install -r android/app/build/outputs/apk/debug/app-debug.apk` | **PASS（模拟器）** | 通用 APK 在 x86_64 AVD 安装成功 |
+| 5. 首次授权 | VPN consent 对话框确认 | `VpnService.prepare()`（App 首次 Start） | **BLOCKED** | 模拟器用 `appops set ... ACTIVATE_VPN allow` 绕过；弹窗仍需人工确认 |
+| 6. 启动/隧道 | 日志出现 `started engine` / `tunnel ready` | `scripts/e2e-android.sh` | **PASS（模拟器）** | `started engine around fd=110`、`tunnel ready ... running=true` |
+| 7. 转发/停止 | Traffic `forwarded=true`，Stop 后 `running=false` | `scripts/e2e-android.sh` | **PASS（模拟器）** | `traffic_packets=3980`；`stopped engine running=false` |
 | 8. 升级 | 0.2.2 → 0.3.0 正常覆盖安装 | `adb install -r app-debug.apk` | **BLOCKED** | 需要已装 0.2.2 的设备；versionCode 5 → 6 |
 | 9. 回滚 | 0.3.0 → 0.2.2 允许降级安装 | `adb install -d tun-cake-0.2.2.apk` | **BLOCKED** | 需要目标设备；降级后重新授权 VPN |
 | 10. 清理 | 卸载/清数据后状态不残留 | `adb uninstall com.medivhc.tuncake.demo` | **BLOCKED** | 需要目标设备；确认下次启动重新弹授权 |
 
 ### 4.2 0.3.0 本轮证据
 
-Android `arm64` 交叉编译与产物检查在当前 Linux 构建机通过：
+Android `arm64` 交叉编译、双 ABI 产物与 x86_64 模拟器安装关键路径在
+当前 Linux 构建机通过：
 
 ```text
 GOOS=android GOARCH=arm64 go build ./...        # PASS
 GOOS=android GOARCH=arm64 go vet ./...          # PASS
 GOOS=android GOARCH=arm64 go test -exec=true    # 24 packages compiled
-scripts/build-android-aar.sh                    # PASS
+ANDROID_TARGETS=android/arm64,android/amd64 \
+  scripts/build-android-aar.sh                  # PASS（双 ABI）
 (cd android && ./gradlew :app:assembleDebug)    # BUILD SUCCESSFUL
+scripts/e2e-android-emulator.sh                 # PASS（8 阶段）
 ```
 
 | 产物 | 大小 | SHA-256 | 关键字段 |
 |---|---|---|---|
-| `android/app/libs/tuncake.aar` | 2,149,411 B | `6f10f3ec40c7f1b7b78bba7f8624b2adf7314a0a80f0403e5bddd6cbbaefdbc7` | `classes.jar` 10,102 B；`libgojni.so` 3,844,904 B |
-| `android/app/build/outputs/apk/debug/app-debug.apk` | 4,665,213 B | `751b8c04b67ddb4f5ff6b64232569a0358130ca7a09ae7739e42381fe039cc2f` | `versionName=0.3.0`、`versionCode=6`、`arm64-v8a` |
+| `android/app/libs/tuncake.aar` | 4,379,914 B | `80749844cb45021656c4b668a43e2d69f1cfc11fbe2dda5af02231f6d8e3cf72` | `classes.jar` 10,102 B；arm64 `libgojni.so` 3,845,320 B + x86_64 3,916,536 B |
+| `android/app/build/outputs/apk/debug/app-debug.apk` | 8,587,153 B | `851129db5988695137dbb23ac4f968d1c8cbc60ee89ade9d3ba72f129a638e39` | `versionName=0.3.0`、`versionCode=6`、`arm64-v8a`+`x86_64` |
+
+模拟器安装/启动路径（Google ATD x86_64 / Android 15 / SDK 35）：
+
+```text
+==> installing android/app/build/outputs/apk/debug/app-debug.apk
+==> best-effort VPN appop grant
+PASS start: started engine around fd=110
+PASS tunnel: tunnel ready ... running=true mtu=1500
+PASS traffic: traffic probe complete ... packets=3980 ... forwarded=true
+PASS stop: stopped engine running=false
+e2e-android: PASS model=Google ATD built for x86_64 android=15 sdk=35
+```
+
+该 PASS 覆盖“能装上并启动”，包括通用 APK 的 x86_64 安装、app-op 授权、
+VpnService fd、引擎收发与停止；**不**覆盖人工授权弹窗、arm64 真机升级/
+回滚（A-I6/A-I7）和 Doze 行为。
 
 ### 4.3 目标机执行步骤
 
@@ -214,7 +235,8 @@ adb install tun-cake-0.2.2.apk
 | JDK | OpenJDK 17.0.15 |
 | Android SDK | `/home/appen/android-sdk`（build-tools 35.0.0） |
 | Android NDK | `/home/appen/android-sdk/ndk/29.0.14206865` |
-| adb | `/home/appen/android-sdk/platform-tools/adb`；`adb devices` 为空 |
+| adb | `/home/appen/android-sdk/platform-tools/adb`；`adb devices` 可见 `emulator-5554`（Google ATD x86_64，Android 15 / SDK 35） |
+| 模拟器 | `~/.android/avd/ci35.avd`（x86_64，`/dev/kvm` 可用）；`scripts/e2e-android-emulator.sh` 一键启动/复用 |
 | 缺失 | Windows 主机、Wine、PowerShell、`wintun.dll`、管理员权限、arm64 设备/模拟器 |
 
 ## 7. 相关文档

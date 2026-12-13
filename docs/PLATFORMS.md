@@ -169,6 +169,12 @@ tun-cake 的依赖图。
 [`docs/acceptance/android-e2e.md`](acceptance/android-e2e.md)（入口清单也保留在
 [`platform-acceptance.md`](acceptance/platform-acceptance.md)）。
 
+没有 arm64 真机时，`scripts/e2e-android-emulator.sh` 在 x86_64 AVD 上执行
+同一条关键路径：默认构建 `android/arm64,android/amd64` 双 ABI、启动或复用
+headless 模拟器、授予 VPN app-op，然后调用 `scripts/e2e-android.sh`。报告写入
+`dist/android-emulator-report.md`。P42 已在 Google ATD Android 15 / SDK 35 上
+跑通全部 8 个阶段，但这只覆盖模拟器，不替代 arm64 真机、授权弹窗和 Doze。
+
 ## 6. 性能基线与省电评估
 
 Android 单核 pps 不能直接沿用 Linux 服务器数字：CPU 大小核调度、Doze、
@@ -424,6 +430,7 @@ CI 只覆盖 Linux 主机测试、windows/amd64 和 android/arm64 的构建/测�
 | Windows | `scripts/e2e-windows.ps1` | 管理员 PowerShell、`wintun.dll`、网段 | daemon 日志、`tun_cake_packets_total`、适配器清理 |
 | Windows 构建机 | `scripts/smoke-windows-build.sh` | 无（Linux/macOS 构建机） | 报告、zip 布局、PE32+/amd64、SHA256SUMS |
 | Android | `scripts/e2e-android.sh` | 首次安装授权 VPN（其余由脚本驱动 Start/Traffic/Disconnect/Reconnect/Rebuild/Stop） | logcat、`statusJSON`、状态面板截图 |
+| Android 模拟器 | `scripts/e2e-android-emulator.sh` | 无屏幕操作（app-op 授权；需 `/dev/kvm` 与 x86_64 AVD） | `dist/android-emulator-report.md`、`.e2e.log`、`.emulator.log` |
 
 完整前置条件、判定标准和 Evidence 模板见
 [`docs/acceptance/platform-acceptance.md`](acceptance/platform-acceptance.md)；
