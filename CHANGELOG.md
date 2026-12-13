@@ -8,6 +8,19 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P61 0.4.0 release regression + known-issues index**: reran the full release
+  gate on `main` `7368519` after the P58/P59/P60 merges. `go build ./...`,
+  `go vet ./...` and `gofmt -l .` are clean; `go test -count=1 ./...` passes
+  all 24 test packages with 0 FAIL; `go test ./tests/contract` is 115/115 PASS
+  (116/116 with this change); `make verify-version` reports `0 failed of 15
+  checks`; `scripts/smoke-windows-build.sh --no-release` is PASS (W7
+  `BLOCKED`, Wine/W5 `SKIP`) and `scripts/smoke-platforms.sh
+  --no-android-aar --no-release` is `PASS_WITH_BLOCKED` (A1/A2 PASS, A5/A8
+  `SKIP`, A9 `NOT RUN`, A10 `BLOCKED`). No target-device status was upgraded.
+  Adds `docs/known-issues.md` (KI-01…KI-14 with close rules and re-run
+  entries) and `docs/acceptance/p61-release-regression.md`;
+  `TestP61ReleaseRegressionContract` pins both records and the
+  CHANGELOG/RELEASE/ROADMAP/acceptance-index links.
 - **P60 Windows/Android compatibility hardening**: the Wintun backend now
   rejects a zero-length receive-ring packet with `io.ErrNoProgress` (releasing
   the slot and counting `rx_errors`) and refuses a short

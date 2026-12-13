@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60）
+# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -13,6 +13,8 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - Windows/Android 接入冒烟：[platform-smoke.md](../platform-smoke.md)
 - 0.4.0 发布后回归（P59）：[p59-post-release.md](p59-post-release.md)
 - Windows/Android 兼容性收尾（P60）：[p60-win-android-compat.md](p60-win-android-compat.md)
+- 0.4.0 发布回归（P61）：[p61-release-regression.md](p61-release-regression.md)
+- 当前已知问题汇总（KI-01…KI-14）：[../known-issues.md](../known-issues.md)
 - Windows 冒烟验收记录（P56）：[../acceptance-windows.md](../acceptance-windows.md)
 - Android 冒烟验收记录（P56）：[../acceptance-android.md](../acceptance-android.md)
 - Windows/Android 平台验收汇总：[platform-acceptance.md](../platform-acceptance.md)

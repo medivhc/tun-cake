@@ -542,7 +542,7 @@ P59 在 0.4.0 正式发布后只做回归与规划，不改数据面、不改版
 - [x] `gofmt`、`go build/vet/test` 全绿；只推 `p59-post-release`，不直接
       修改 `main`。
 
-## 1.25 当前迭代：P60 Windows / Android 兼容性收尾
+## 1.25 P60 Windows / Android 兼容性收尾（已合入）
 
 P60 在 0.4.0 基线（`origin/main` `8c3e1c1`）上只处理 issue #10/#11 的
 平台边界，不改数据面、不改版本号，也不升级目标设备状态：
@@ -566,6 +566,32 @@ P60 在 0.4.0 基线（`origin/main` `8c3e1c1`）上只处理 issue #10/#11 的
       与 `TestP60PlatformCompatContract` 固定本轮平台边界与状态口径。
 - [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
       `p60-win-android-compat`，不直接修改 `main`。
+
+## 1.26 当前迭代：P61 0.4.0 发布回归
+
+P61 在 P58/P59/P60 全部合入后的 `origin/main` `7368519` 上做发布回归，
+只验证和记录，不改数据面、CLI 默认值或版本号：
+
+- [x] 构建与静态检查：`go build ./...`、`go vet ./...`、`gofmt -l .` 全绿。
+- [x] 全量测试：`go test -count=1 ./...` 24 个包 `ok`、0 FAIL（仓库 439 个
+      `func Test`，含 Windows/Android build-tag 用例）。
+- [x] 契约测试：`go test ./tests/contract -count=1 -v` 115/115 PASS、0 SKIP；
+      提交本轮用例后 116/116。P58/P59/P60（契约 API + Win/Android 兼容）
+      用例全部通过。
+- [x] 版本一致性：`make verify-version` 为 `0 failed of 15 checks`
+      （14 PASS、产物检查因未重打 `dist/` 记 SKIP）；`-version` 与 PE 内嵌
+      版本均为 `0.4.0`。
+- [x] Windows 构建机：`scripts/smoke-windows-build.sh --no-release` PASS，
+      W0–W6/W8 PASS、Wine/W5 SKIP、W7 `BLOCKED`。
+- [x] Android 构建机：`scripts/smoke-platforms.sh --no-android-aar
+      --no-release` 为 `PASS_WITH_BLOCKED`；A1/A2 PASS、A5/A8 SKIP、
+      A9 `NOT RUN`、A10 `BLOCKED`。
+- [x] 新增 [`docs/known-issues.md`](known-issues.md)（KI-01…KI-14，含关闭
+      规则与复跑入口）和
+      [`docs/acceptance/p61-release-regression.md`](acceptance/p61-release-regression.md)；
+      `TestP61ReleaseRegressionContract` 固定记录与索引入口。
+- [x] `gofmt`、`go build/vet/test` 全绿；只推
+      `p61-release-regression`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
