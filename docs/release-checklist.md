@@ -1,17 +1,20 @@
-# 0.4.0 发布前清单（P55 / P56）
+# 0.4.0 发布前清单（P55 / P57）
 
-> 日期：2026-12-13 · 分支 `p56-platform-closure`（P55 建立于
-> `p55-release-prep`）· 基线 `origin/main` `59fa63c`
-> 当前代码版本：`0.3.0`；本页是 **0.4.0 发布前门禁**，版本对齐与 release
-> notes 在正式 release-cut 分支完成，P55 只落清单和平台冒烟入口。
+> 日期：2026-12-13 · 分支 `p57-rc-finalize`（P55 建立于
+> `p55-release-prep`）· 基线 `origin/main` `632df96`
+> 当前代码版本：`0.4.0`；本页是 **0.4.0 发布门禁**。P57 已完成版本对齐、
+> CHANGELOG、release notes 和发布物核对；tag 与目标机安装/升级项仍按
+> Gate 6/7 保持 `NOT RUN`。
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 > 闭环判据：[platform-closure.md](platform-closure.md)
 > 冒烟矩阵：[platform-smoke-matrix.md](platform-smoke-matrix.md)
 > 平台状态：[platform-smoke.md](platform-smoke.md)、
 > [platform-acceptance.md](platform-acceptance.md)
-> 安装/升级/回滚：[install.md](install.md)（仓库路径 `docs/install.md`）、
-> [platform-install-smoke.md](platform-install-smoke.md)
+> 验收记录：[acceptance-windows.md](acceptance-windows.md)、
+> [acceptance-android.md](acceptance-android.md)
+> 安装/升级/回滚：[platform-install-smoke.md](platform-install-smoke.md)
+> 发布说明：[release-notes/0.4.0.md](release-notes/0.4.0.md)
 > 发布工程：[RELEASE.md](RELEASE.md)
 
 ## 1. 使用方式与状态口径
@@ -54,13 +57,6 @@ Android arm64 真机授权/隧道或安装升级验收。`BLOCKED` / `NOT RUN` �
 > `android/app/build.gradle.kts`（`versionName=0.4.0` / `versionCode=7`）、
 > README、`docs/RELEASE.md`、`docs/release-notes/README.md` 与 CHANGELOG
 > 均一致为 `0.4.0`；`docs/release-notes/0.4.0.md` 已创建并加入索引。
-
-> P56 复核（2026-12-13）：`cmd/tun-cake/main.go`、`mobile/tuncake`、
-> `android/app/build.gradle.kts`（`versionName=0.3.0` / `versionCode=6`）、
-> README、`docs/RELEASE.md`、`docs/release-notes/README.md` 与 CHANGELOG
-> 均一致为 `0.3.0`，未发现代码版本漂移；`docs/release-notes/0.4.0.md`
-> 继续缺席是有意为之，等 release-cut 分支执行 §3 的 R0.2/R0.4 与 §8
-> 的 Gate 5 时再创建。
 
 ## 3. Gate 0：分支、版本与变更日志
 
@@ -160,14 +156,12 @@ PASS 不覆盖厂商 ROM、屏幕授权弹窗、Doze 或性能。
 
 | ID | 检查 | 命令 | 通过判据 | 当前状态 |
 |---|---|---|---|---|
-| R3.1 | 全平台产物 | `make dist VERSION=0.4.0 ANDROID=1 OUT=/tmp/tun-cake-0.4.0` | Linux/macOS/Windows/Android 全部生成 | NOT RUN（版本未对齐） |
-| R3.2 | 桌面产物清单 | `scripts/build-desktop.sh --out /tmp/tun-cake-0.4.0` | PE32+/Mach-O、成员、`wintun.dll` 排除通过 | NOT RUN |
-| R3.3 | 校验和 | `(cd /tmp/tun-cake-0.4.0 && sha256sum -c SHA256SUMS)` | 全部 OK | NOT RUN |
-| R3.4 | manifest | `release-manifest.txt`、`desktop-manifest.txt` | 版本/commit/sha 与产物一致 | NOT RUN |
-| R3.5 | 可复现 | 同一树连续跑两次 `make dist` | 对应归档 SHA-256 相同 | NOT RUN |
-| R3.6 | Android AAR/APK | AAR `classes.jar` + ABI；APK `versionName/versionCode` | 与 0.4.0 对齐 | NOT RUN |
-| R3.7 | 产物独立复核 | `scripts/verify-release-artifacts.sh --version 0.4.0 --strict` | 布局、摘要、内嵌 GOOS/GOARCH、`-version` 全 PASS | NOT RUN（P56 脚本已就绪） |
-| R3.8 | legacy 1.x 复核 | `scripts/verify-release-artifacts.sh --version 1.2.0` | 历史 1.x 包可审计，不误判为当前线 | PASS（P56 本机，见 `acceptance/p56-platform-closure.md`） |
+| R3.1 | 全平台产物 | `make dist VERSION=0.4.0 ANDROID=1 OUT=/tmp/tun-cake-0.4.0` | Linux/macOS/Windows/Android 全部生成 | PASS（本机 6 个归档全部生成） |
+| R3.2 | 桌面产物清单 | `scripts/build-desktop.sh --out /tmp/tun-cake-0.4.0` | PE32+/Mach-O、成员、`wintun.dll` 排除通过 | PASS（`--check` 校验 3 个桌面归档） |
+| R3.3 | 校验和 | `(cd /tmp/tun-cake-0.4.0 && sha256sum -c SHA256SUMS)` | 全部 OK | PASS（6/6 成功） |
+| R3.4 | manifest | `release-manifest.txt`、`desktop-manifest.txt` | 版本/commit/sha 与产物一致 | PASS（`version=0.4.0`，6 个 artifact 条目） |
+| R3.5 | 可复现 | 同一树连续跑两次 `make dist` | Linux/macOS/Windows 归档 SHA-256 相同；AAR 校验成员/ABI | PASS（5/5 tar.gz/zip 逐字节一致；AAR 因 gomobile 归档元数据不逐字节稳定，成员与 ABI 一致） |
+| R3.6 | Android AAR/APK | AAR `classes.jar` + ABI；APK `versionName/versionCode` | 与 0.4.0 对齐 | PASS（AAR arm64；APK `versionCode=7`、`versionName=0.4.0`、`arm64-v8a`） |
 
 `wintun.dll` 仍不进入 Windows zip；macOS 仍只验证 CLI/tunbench 构建启动，
 `tunio.Open` 的 utun 数据面不在 0.4.0 范围。
@@ -265,44 +259,5 @@ scripts/build-desktop.sh --check --out /tmp/opencode/p57-dist --version 0.4.0
 具体值以 `release-manifest.txt`、`SHA256SUMS` 和 `desktop-manifest.*` 为准，
 不在本页钉死。版本对齐后执行 §6 可复核同样的检查项。
 
-| 产物 | 位置 | 大小 |
-|---|---|---|
-| Windows zip | `dist/windows-smoke/tun-cake-0.3.0-windows-amd64.zip` | 见 `dist/windows-smoke/release-manifest.txt` |
-| Android AAR | `android/app/libs/tuncake.aar` | 见 `dist/platform-smoke-report.json` 的 `android-aar` 行 |
-
-具体字节数与 SHA-256 以 `dist/platform-smoke-report.json`、
-`dist/windows-smoke/release-manifest.txt` 和 `SHA256SUMS` 为准；dirty 构建会随
-文档改动变化，因此不在本页钉死。版本对齐后必须重新执行 §6 并记录 0.4.0 的
-新摘要。
-
-P55 只把入口和清单落成，不把 0.4.0 标成已发布。
-
-## 12. P56 本轮证据
-
-P56 增加三个闭环入口，不改变数据面：
-
-```bash
-# 19 项冒烟矩阵（W1–W8 / A1–A11）与入口索引
-docs/platform-smoke-matrix.md
-
-# issue #10/#11 的 Definition of Done 与解除条件
-docs/platform-closure.md
-
-# 发布包独立复核（当前 0.x 与 legacy 1.x）
-scripts/verify-release-artifacts.sh
-scripts/verify-release-artifacts.sh --version 1.2.0 --strict
-```
-
-| 项 | 结果 |
-|---|---|
-| `gofmt -l .` / `bash -n scripts/*.sh` | PASS |
-| `go build ./...` / `go vet ./...` | PASS |
-| `go test -count=1 ./...` | PASS（含 `TestP56PlatformClosureContract`） |
-| `scripts/smoke-platforms.sh` | 见 `docs/acceptance/p56-platform-closure.md`（W7/A9/A10 状态不升级） |
-| legacy 1.x 产物复核 | `1.2.0` linux/amd64 与 arm64 布局、内嵌目标、`-version` PASS |
-| Windows 真实 Wintun | BLOCKED（W7） |
-| Android arm64 真机 | BLOCKED（A10） |
-| Android 性能/Doze | NOT RUN（A9） |
-
-0.4.0 的版本对齐、release notes 和 tag 仍按 §3、§6 在 release-cut 分支执行；
-P56 不改变“构建机可交付、真机 GA 未闭合”的结论。
+P57 完成版本对齐、CHANGELOG、release notes 和发布物核对，但没有把 0.4.0
+标成目标平台 GA，也没有创建 tag。

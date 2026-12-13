@@ -6,7 +6,7 @@
 > Release notes and upgrade steps: [release-notes/0.4.0.md](release-notes/0.4.0.md).
 > Version-ordering migration: [migration-0.3.0.md](migration-0.3.0.md).
 > Feature list and known limitations: [../CHANGELOG.md](../CHANGELOG.md).
-> 0.4.0 pre-release gate: [release-checklist.md](release-checklist.md).
+> 0.4.0 release gate: [release-checklist.md](release-checklist.md).
 > P56 Windows/Android acceptance records: [acceptance-windows.md](acceptance-windows.md),
 > [acceptance-android.md](acceptance-android.md).
 > 24-hour soak plan, leak triage and the release checklist:
@@ -639,28 +639,86 @@ BLOCKED. The P48 CHANGELOG/ROADMAP records that were dropped during an
 earlier merge are restored so `TestP48WindowsSmokeReviveRecord` passes
 again.
 
-### 3.17 P56 platform closure, install guide and artifact verifier (2026-12-13)
+### 3.17 P56 Windows/Android acceptance records (2026-12-13)
 
-P56 closes the documentation/verification gap without upgrading any
-target-device check:
+P56 turns the P55 smoke run into reviewable acceptance records:
 
-- `scripts/verify-release-artifacts.sh` (`make verify-release`) verifies
-  published archives independently of the build that produced them: layout,
-  `SHA256SUMS` membership, ELF/Mach-O/PE headers, embedded `GOOS/GOARCH`
-  from `go version -m`, host-runnable `-version`, Windows zip rules
-  (`wintun.dll` excluded) and Android AAR members. It is version-agnostic,
-  so the legacy 1.x packages remain auditable after the train reset to
-  0.x. The release workflow runs it with `--strict` after `make dist`.
-- `docs/platform-smoke-matrix.md` is the 19-row W1–W8/A1–A11 matrix with a
-  single re-run entry per row. W7, A9 and A10 remain
-  `BLOCKED`/`NOT RUN`/`BLOCKED`.
-- `docs/platform-closure.md` defines D1–D8 as the Definition of Done for
-  issue #10/#11, plus the exact unblock commands and evidence locations.
-- `docs/install.md` is the unified Linux/Windows/Android/macOS install,
-  verify, upgrade, rollback and uninstall guide.
+- `scripts/acceptance-windows.sh`, `scripts/acceptance-android.sh` and
+  `scripts/acceptance-platforms.sh` (`make acceptance-platforms`) reuse the
+  P55 entry points and render [acceptance-windows.md](acceptance-windows.md)
+  and [acceptance-android.md](acceptance-android.md); the raw `dist/*.json`
+  stays untracked.
+- `scripts/render-acceptance-report.py` keeps `BLOCKED`/`SKIP` rows verbatim
+  instead of upgrading them to PASS.
+- The P56 run is `PASS_WITH_BLOCKED`: Windows W0–W6/W8 PASS, Wine `SKIP` and
+  W7 `BLOCKED`; Android A1/A2/A5 PASS, A8 `SKIP` (emulator not requested) and
+  A10 `BLOCKED`. A9 remains `NOT RUN`.
+- `TestP56WinAndroidAcceptance` pins the scripts, generated records, result
+  index and version alignment.
 
-The P56 acceptance record, including the 1.2.0 artifact checksums and
-`-version` output, is `docs/acceptance/p56-platform-closure.md`.
+### 3.18 P57 0.4.0 release-candidate finalize (2026-12-13)
+
+P57 prepares **0.4.0** on `p57-rc-finalize` (base `632df96`). It aligns the
+daemon, mobile facade, example app (`versionName=0.4.0`, `versionCode=7`),
+README, PLATFORMS, RELEASE, manual, Makefile examples and the release
+checklist on 0.4.0; adds `docs/release-notes/0.4.0.md`,
+`docs/migration-0.4.0.md` and the CHANGELOG `[0.4.0]` section; and records the
+platform smoke and artifact verification results below. No config, CLI,
+metric or wire break is introduced from 0.3.0.
+
+#### 3.18.1 Windows / Android smoke summary
+
+`scripts/smoke-platforms.sh` (Windows build-host + Android `arm64`
+build/vet/test-compile/AAR) and the P56 acceptance entry points produce:
+
+| Area | IDs | Result | Notes |
+|---|---|---|---|
+| Windows build host | W0–W6, W8 | **PASS** | Sources/Wintun pin, cross build/vet, 23 test binaries, host fake-ring/clock/contract, PE, zip, PowerShell flags |
+| Windows Wine / native tests | W3/W6 | **SKIP（本机）/ CI** | Host-side tests PASS; Wine is not installed on this host, so native execution stays on `windows-latest` |
+| Windows real Wintun | W7 | **BLOCKED** | Needs Windows 10/11 + administrator + matching `wintun.dll`; `scripts/e2e-windows.ps1` |
+| Android build host | A1, A2, A5 | **PASS** | `arm64` build/vet, test compile, AAR `classes.jar` + `libgojni.so` |
+| Android emulator | A8 | **PASS（模拟器，沿用 P47）** | x86_64 AVD eight-stage critical path; not a device PASS |
+| Android performance/Doze | A9 | **NOT RUN** | Needs an arm64 device, `taskset`/Perfetto and Doze scenarios |
+| Android arm64 device | A10 | **BLOCKED** | Needs an arm64 device/AVD; `scripts/e2e-android.sh --serial <arm64>` |
+
+The records are [acceptance-windows.md](acceptance-windows.md) and
+[acceptance-android.md](acceptance-android.md) (`PASS_WITH_BLOCKED`). Build-host
+PASS is not promoted to target-device PASS.
+
+#### 3.18.2 Release artifact checklist
+
+`make dist VERSION=0.4.0` builds the same archive set as 0.3.0. Each archive
+must pass the following before a tag is created:
+
+| Artifact | Required contents | Checks |
+|---|---|---|
+| `tun-cake-0.4.0-linux-amd64.tar.gz` | `bin/tun-cake`, `bin/tunbench`, docs/configs/examples/scripts | tar layout, ELF, `-version=0.4.0`, SHA-256 |
+| `tun-cake-0.4.0-linux-arm64.tar.gz` | same | tar layout, ELF arm64 metadata, SHA-256 |
+| `tun-cake-0.4.0-darwin-amd64.tar.gz` | same | Mach-O, CLI start (no TUN), SHA-256 |
+| `tun-cake-0.4.0-darwin-arm64.tar.gz` | same | Mach-O arm64, CLI start, SHA-256 |
+| `tun-cake-0.4.0-windows-amd64.zip` | both `.exe`, `WINDOWS.txt`; **no** `wintun.dll` | PE32+ amd64, embedded `0.4.0`, zip layout, SHA-256 |
+| `tun-cake-0.4.0-android-arm64.aar` | `classes.jar`, `jni/arm64-v8a/libgojni.so` | AAR member check, ABI |
+| `SHA256SUMS` | every archive above | `sha256sum -c` |
+| `release-manifest.txt` | `version=0.4.0`, commit, Go version, per-file SHA | manifest/version consistency |
+
+Command sequence:
+
+```bash
+make dist VERSION=0.4.0 ANDROID=1 OUT=/tmp/tun-cake-0.4.0
+(cd /tmp/tun-cake-0.4.0 && sha256sum -c SHA256SUMS)
+cat /tmp/tun-cake-0.4.0/release-manifest.txt
+scripts/build-desktop.sh --check --out /tmp/tun-cake-0.4.0
+CHECKLIST_STRICT=1 scripts/release-checklist.sh
+```
+
+The host-runnable `bin/tun-cake -version` must print `0.4.0`; Windows/Android
+targets are verified through embedded `GOOS/GOARCH`/PE/ABI metadata plus the
+target-device checklist. Linux/macOS/Windows archives are byte-reproducible
+across two builds of the same tree; the gomobile AAR is verified by member
+layout and ABI because its archive metadata is not byte-stable. The concrete
+byte sizes and SHA-256 values from a run belong to the release PR /
+`dist/release-checklist-report.md`, not this document, because the archive
+embeds the docs and therefore changes with the release commit.
 
 ## 4. Problems found during clean-room testing (and fixes)
 

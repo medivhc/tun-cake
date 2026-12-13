@@ -6,19 +6,6 @@ All notable changes to tun-cake are documented here. The format follows
 
 ## [Unreleased]
 
-### Added
-
-- **P57 data-plane throughput recheck**: reran `scripts/tunbench` + iperf3 and
-  the Go packet-path benchmarks on `main` `632df96` (after P56) and rebased
-  onto the 0.4.0 release cut `d9aeffb`. Shaped TUN delivery (10/100/500/1000
-  Mbit) is within 0.4% of the `d2216df` baseline in `docs/benchmarks.md` §23.5
-  and unshaped delivery is 1976.51 Mbit/s (-0.38%); all eight Go core points
-  stay within -7.6%…+4.2% with 0 B/op / 0 allocs/op, and
-  `TestPerfRegressionBudget` still passes. A shared-host `iperf-unshaped` dip
-  was reproduced as scheduling noise and rechecked with P-core + SCHED_FIFO
-  isolation; no data-plane code changed and no >10% regression was found. See
-  `docs/benchmarks.md` §24.
-
 ## [0.4.0] - 2026-12-13
 
 0.4.0 is the minor release after 0.3.0. It turns the Windows/Android platform

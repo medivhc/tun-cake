@@ -1,8 +1,8 @@
 # Windows / Android 安装冒烟清单（P41 契约 · P56 复核）
 
-> 日期：2026-12-13 · 分支 `p56-platform-closure`（P41 建立于
-> `p41-release-030`，基线 `ba5ad17`；P56 复核安装入口与闭环状态）
-> 版本：`0.3.0`
+> 日期：2026-12-13 · 分支 `p41-release-030` · 基线 `ba5ad17`（`origin/main`）
+> 版本：`0.4.0`（本页 §3.2 / §4.2 的安装证据是 0.3.0 本轮实测；0.4.0 的版本
+> 对齐与冒烟复跑见 §0）
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
