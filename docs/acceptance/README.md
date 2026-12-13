@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63 / P64 / P65）
+# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63 / P64 / P65 / P66）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -18,6 +18,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - 发布前文档包（P63）：[p63-docs.md](p63-docs.md)
 - Wintun 适配器身份稳定性（P64）：[p64-platform-support.md](p64-platform-support.md)
 - 主线续段回归（P65）：[p65-mainline-refresh.md](p65-mainline-refresh.md)
+- 发布迭代与 README 旅程/CLI 速查（P66）：[p66-release-iter.md](p66-release-iter.md)
 - 当前已知问题汇总（KI-01…KI-14）：[../known-issues.md](../known-issues.md)
 - Windows 冒烟验收记录（P56）：[../acceptance-windows.md](../acceptance-windows.md)
 - Android 冒烟验收记录（P56）：[../acceptance-android.md](../acceptance-android.md)

@@ -772,6 +772,34 @@ defaults or version:
   [acceptance/p61-release-regression.md](acceptance/p61-release-regression.md);
   `TestP61ReleaseRegressionContract` pins the records and index links.
 
+### 3.21 P66 release iteration (2026-12-14)
+
+P66 re-ran the 0.4.0 release gate on `p66-release-iter` (base `9a58bd9`,
+after P65 merged) and reworked the README entry without changing the data
+plane, CLI defaults, metrics or version:
+
+- `gofmt -l .` and `bash -n scripts/*.sh` are clean; `go build ./...` and
+  `go vet ./...` PASS; `go test -count=1 ./...` passes all 24 test packages
+  with 0 FAIL.
+- `go test ./tests/contract -count=1 -v` is 120/120 PASS before the new
+  record test; after adding `TestP66ReleaseIterContract` it is 121/121 PASS.
+- `make verify-version` reports `PASS (0 failed of 15 checks)`; the artifact
+  check stays the expected `SKIP` because P66 does not rebuild `dist/`.
+- `scripts/smoke-windows-build.sh --no-release` is PASS (W0–W4/W6/W8 PASS,
+  Wine/W5 `SKIP`, W7 `BLOCKED`); `scripts/smoke-platforms.sh
+  --no-android-aar --no-release` is `PASS_WITH_BLOCKED` (A1/A2 PASS, A5/A8
+  `SKIP`, A9 `NOT RUN`, A10 `BLOCKED`). Target-device status is unchanged.
+- README keeps the P63 install → first-run → scenarios → platforms →
+  troubleshooting → release → docs-map order and adds `### 2.1 命令速查`
+  with copy-paste commands for version, config dry-run, daemon start,
+  `status`/`flows`, HTTP metrics/health, and the acceptance/soak/release
+  scripts. Former 2.1–2.5 sub-sections move to 2.2–2.6; all anchors stay.
+- The version remains `0.4.0` in `cmd/tun-cake/main.go`, `mobile/tuncake`
+  and the Android manifest. The run record is
+  [acceptance/p66-release-iter.md](acceptance/p66-release-iter.md);
+  `TestP66ReleaseIterContract` pins the record, README journey order and
+  quick reference.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to
