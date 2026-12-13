@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   package:
-    name: package linux/windows/android
+    name: package linux/macos/windows/android
     runs-on: ubuntu-latest
     env:
       ANDROID: "1"
@@ -48,8 +48,14 @@ jobs:
       - name: Build release artifacts
         run: make dist
 
+      - name: Verify desktop artifacts and write the desktop manifest
+        run: scripts/build-desktop.sh --check --out dist
+
       - name: Show release manifest
         run: cat dist/release-manifest.txt
+
+      - name: Show desktop manifest
+        run: cat dist/desktop-manifest.txt
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4
@@ -61,5 +67,7 @@ jobs:
             dist/*.aar
             dist/SHA256SUMS
             dist/release-manifest.txt
+            dist/desktop-manifest.txt
+            dist/desktop-manifest.json
           if-no-files-found: error
           retention-days: 30

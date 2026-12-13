@@ -80,6 +80,46 @@ over the same source tree therefore produce identical archive SHA-256 digests.
 `release-manifest.txt` still records `built_at_utc` and is not itself expected
 to be identical across runs.
 
+### 2.1 Desktop-only packaging (P47)
+
+When only the Windows/macOS artifacts matter, `make desktop` (wrapping
+`scripts/build-desktop.sh`) builds and verifies just those targets and writes a
+desktop-specific artifact list:
+
+```bash
+make desktop
+# windows/amd64, darwin/amd64, darwin/arm64 -> dist/desktop/
+scripts/build-desktop.sh --os windows
+scripts/build-desktop.sh --os macos
+scripts/build-desktop.sh --check      # verify existing archives, rewrite manifests
+```
+
+Output in `dist/desktop/`:
+
+```text
+tun-cake-<version>-windows-amd64.zip
+tun-cake-<version>-darwin-amd64.tar.gz
+tun-cake-<version>-darwin-arm64.tar.gz
+SHA256SUMS
+release-manifest.txt
+desktop-manifest.txt
+desktop-manifest.json
+```
+
+The desktop packager reuses the same `release.sh` build/staging path, so the
+archives stay reproducible. It additionally checks archive members, the PE32+
+amd64 headers on both Windows binaries, the Mach-O CPU type on both macOS
+binaries, `go version -m` readability, the `WINDOWS.txt` DLL guidance and the
+absence of `wintun.dll`. `desktop-manifest.txt` uses `key=value` entries
+(`artifact_os`, `artifact_arch`, `artifact_sha256`, `artifact_verify`, …);
+`desktop-manifest.json` carries the same `artifacts[]` data for tooling.
+See [desktop-packaging.md](desktop-packaging.md) for the schema and status
+table. Real Wintun traffic and the macOS data plane remain BLOCKED; the
+desktop PASS is packaging-only. `.github/workflows/release.yml` runs
+`make dist`, then `scripts/build-desktop.sh --check --out dist` to verify the
+same archives and upload `desktop-manifest.txt`/`.json` next to
+`SHA256SUMS`/`release-manifest.txt`.
+
 Linux/macOS tarballs and Windows zips contain:
 
 ```text

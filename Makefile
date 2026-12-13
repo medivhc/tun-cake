@@ -9,6 +9,8 @@
 #   make dist TARGETS="linux/amd64 darwin/arm64"
 #   make dist ANDROID=0
 #   make dist OUT=/tmp/tun-cake-dist
+#   make desktop                     # Windows/macOS archives + desktop manifest
+#   make desktop OUT=/tmp/desktop
 #
 # The release script discovers Go via $GO or /usr/local/go/bin/go, so `make`
 # does not need a pre-configured PATH.
@@ -16,13 +18,15 @@
 SHELL := /bin/bash
 GO ?= $(shell command -v go 2>/dev/null || echo /usr/local/go/bin/go)
 
-.PHONY: all help dist release-check test fmt-check vendor-check windows-smoke android-contract android-emulator-e2e clean
+.PHONY: all help dist desktop desktop-check release-check test fmt-check vendor-check windows-smoke android-contract android-emulator-e2e clean
 
 all: help
 
 help:
 	@printf 'tun-cake targets:\n'
 	@printf '  make dist            build linux/macOS/windows/android artifacts\n'
+	@printf '  make desktop         build + verify Windows/macOS archives and desktop-manifest\n'
+	@printf '  make desktop-check   verify existing desktop archives and regenerate the manifest\n'
 	@printf '  make release-check   run scripts/release-checklist.sh\n'
 	@printf '  make vendor-check    compare third_party/tracekit with its pinned upstream ref\n'
 	@printf '  make test            go test -count=1 ./...\n'
@@ -34,6 +38,12 @@ help:
 
 dist:
 	GO="$(GO)" ./scripts/release.sh
+
+desktop:
+	GO="$(GO)" ./scripts/build-desktop.sh
+
+desktop-check:
+	GO="$(GO)" ./scripts/build-desktop.sh --check
 
 release-check:
 	GO="$(GO)" ./scripts/release-checklist.sh

@@ -33,6 +33,20 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P47 desktop packaging (Windows/macOS)**: `scripts/build-desktop.sh` wraps
+  the reproducible `scripts/release.sh` staging path for the desktop targets
+  only (`windows/amd64`, `darwin/amd64`, `darwin/arm64`) and verifies the
+  resulting archives before writing `dist/desktop/desktop-manifest.txt` and
+  `desktop-manifest.json`. Checks cover required members, PE32+/amd64 headers,
+  Mach-O CPU type, `go version -m` readability, `WINDOWS.txt` DLL guidance,
+  the absence of `wintun.dll`, and `SHA256SUMS`. `make desktop` and
+  `make desktop-check` expose the same entry point; `--os windows|macos`,
+  `--check`, `--out`, `--version` and `--targets` keep it usable on a build
+  host without an Android SDK. Real Wintun traffic and the macOS data plane
+  remain BLOCKED. `.github/workflows/release.yml` verifies the same archives
+  with `--check --out dist` and uploads both manifests.
+  `TestDesktopPackageContract` pins the script, Makefile, manifest keys and
+  documentation.
 - **P47 Android emulator E2E on a small disk**: `scripts/e2e-android-emulator.sh`
   gained `--data-image`, `--partition-size` and `--sdcard-size` (plus
   `ANDROID_EMULATOR_DATA_IMAGE`, `ANDROID_EMULATOR_PARTITION_MB`,
@@ -54,6 +68,11 @@ All notable changes to tun-cake are documented here. The format follows
   with the actual free-space number instead of after a partial boot, building
   on P45's bounded `--boot-timeout`. `TestAndroidEmulatorPreflightFailsFast`
   pins the ordering and the guard.
+- **P45 Android critical-path contract matrix**: `docs/android-contract.md` and
+  `tests/contract/android_contract_matrix_test.go` pin the 8-stage Android
+  critical path (SMOKE action → stable logcat token → host-side Go test →
+  emulator/real-device status), the four status labels and every referenced
+  asset, so script, test and documentation cannot drift independently.
 - **P45 platform acceptance report**: `docs/platform-acceptance.md` rolls the
   Windows/wintun and Android/VpnService checks into one page with per-item
   status and evidence. It keeps real Wintun (W7), Doze (A9) and arm64 devices

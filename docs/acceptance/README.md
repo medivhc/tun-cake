@@ -12,6 +12,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - Windows/Android 接入冒烟：[platform-smoke.md](../platform-smoke.md)
 - Windows/Android 平台验收汇总：[platform-acceptance.md](../platform-acceptance.md)
 - Windows/Android 安装与升级冒烟：[platform-install-smoke.md](../platform-install-smoke.md)
+- Windows/macOS 桌面端打包与产物清单：[desktop-packaging.md](../desktop-packaging.md)
 - Android issue #11 已覆盖/未覆盖清单：[android-e2e.md](../android-e2e.md)
 - 生成物（不提交）：`dist/user-acceptance-report.md`
 
@@ -79,6 +80,7 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
+| 2026-12-13 | P47 / `p47-desktop-package` | [desktop-packaging.md](../desktop-packaging.md)、[RELEASE.md](../RELEASE.md) | Windows/macOS 桌面归档、PE/Mach-O 校验与 `desktop-manifest` 清单 PASS；真实 Wintun 与 macOS 数据面仍 BLOCKED |
 | 2026-12-13 | P47 / `p47-android-e2e-run` | [android-e2e.md](../android-e2e.md)、[platform-acceptance.md](../platform-acceptance.md) | 小磁盘构建机用 1 GiB data image 实际启动 x86_64 AVD，8 阶段关键路径 PASS；arm64 真机仍 BLOCKED |
 | 2026-12-13 | P45 / `p45-platform-acceptance` | [platform-acceptance.md](../platform-acceptance.md) | Windows 构建/打包、Android AAR/APK 重建 PASS；本机模拟器复跑受磁盘阻塞；真实 Wintun/真机 BLOCKED |
 | 2026-12-13 | P44 / `p44-parallel-android` | [android-e2e.md](../android-e2e.md) | 对照 issue #11 整理已覆盖/未覆盖与下一步；模拟器沿用 P42 PASS，arm64 真机与性能仍 BLOCKED / NOT RUN |

@@ -38,6 +38,7 @@
 | P45 平台契约/验收 | Android 关键路径契约矩阵、平台验收报告、release 可复现与 emulator boot 超时 | 完成（已合入） |
 | P46 Android 模拟器前置检查 | 启动前校验 APK `x86_64` slice 与 AVD 可用磁盘下限、失败即退出与契约测试 | 完成（已合入） |
 | P47 Android 模拟器实跑 | 小磁盘构建机用 1 GiB data image 实际启动 AVD 并跑通 8 阶段关键路径 | 完成（本分支） |
+| P47 桌面端打包 | Windows/macOS 桌面构建脚本、PE/Mach-O 校验与 `desktop-manifest` 产物清单 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -317,7 +318,7 @@ userdata 创建阶段退出，只能靠 P45 的 boot 超时兜底。P46 把这�
       `CHANGELOG.md`；`bash -n`、`gofmt`、`go build/vet/test` 全绿。
 - [x] 只推 `p46-android-emulator-preflight`，不直接修改 `main`。
 
-## 1.16 当前迭代：P47 Android 模拟器实跑
+## 1.16 P47 Android 模拟器实跑
 
 P46 的 preflight 让磁盘不足在启动前失败，但本机默认 AVD 的 `<temp>` userdata
 仍需要约 7.4 GB，而构建机只有约 4 GB。P47 用显式 data image 绕过该环境限制，
@@ -338,6 +339,33 @@ P46 的 preflight 让磁盘不足在启动前失败，但本机默认 AVD 的 `<
 - [x] 更新 `docs/acceptance/android-e2e.md`、`docs/android-e2e.md`、
       `docs/platform-acceptance.md`、`CHANGELOG.md`。
 - [x] 只推 `p47-android-e2e-run`，不直接修改 `main`。
+
+## 1.17 当前迭代：P47 桌面端打包
+
+在 P45–P47 的 Android/平台验收进展之上，把桌面端（Windows/macOS）从
+`make dist` 的一个子集提升为可单独执行、可复核的打包入口，并补齐
+P45–P47 的 CHANGELOG 记录：
+
+- [x] 新增 `scripts/build-desktop.sh`：默认构建 `windows/amd64`、
+      `darwin/amd64`、`darwin/arm64`，复用 `scripts/release.sh` 的可复现
+      归档逻辑；支持 `--os windows|macos`、`--targets`、`--check`、
+      `--out`、`--version`、`--manifest`。
+- [x] 归档后校验必需成员、Windows PE32+/amd64、macOS Mach-O CPU 类型、
+      `go version -m` 可读性、`WINDOWS.txt` 的 DLL 说明和 `wintun.dll`
+      排除，并验证 `SHA256SUMS`。
+- [x] 生成 `dist/desktop/desktop-manifest.txt` 与
+      `desktop-manifest.json`：逐归档记录 OS/架构/格式/大小/SHA-256、
+      可执行文件、伴随文件、校验结果和阻塞说明。
+- [x] `make desktop` / `make desktop-check` 暴露同一入口；新增
+      `TestDesktopPackageContract` 固定脚本、Makefile、清单字段、
+      RELEASE/PLATFORMS 互链和 P45–P47 CHANGELOG 条目。
+- [x] 更新 `docs/desktop-packaging.md`、`docs/RELEASE.md`、
+      `docs/PLATFORMS.md`、`docs/platform-smoke.md`、
+      `docs/acceptance/README.md`、`docs/ROADMAP.md` 与 `CHANGELOG.md`。
+- [x] 实测三平台归档：Windows PE32+/amd64、macOS amd64/arm64 Mach-O、
+      `SHA256SUMS` 和桌面清单全部通过；真实 Wintun 与 macOS 数据面仍
+      保持 `BLOCKED`。
+- [x] 只推 `p47-desktop-package`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
