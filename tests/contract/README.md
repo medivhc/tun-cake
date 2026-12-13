@@ -16,6 +16,9 @@ go test ./tests/contract -count=1 -v
 | `conntrack_contract_test.go` | 新流 miss / 旧流 hit、flow 身份与计数器、各 flow mode 的聚合/隔离行数、TCP/UDP/ICMP/ICMPv6/未知协议行、`FirstSeen`/`LastSeen`/age/idle、`ConnTimeout` 边界与 0 值、活跃行不受保留期隐藏、负超时拒绝、多连接隔离、`Reconfigure` 保留连接表 |
 | `cli_contract_test.go` | 真实构建 `cmd/tun-cake` / `bench/cmd/tun-cake-bench`，验证 dry-run 输出、退出码、错误措辞、bench JSON 字段与 `-repeat` 数组 |
 | `p67_contract_surface_test.go` | P67 CLI 与 HTTP 对外契约：dry-run/version/help 输出与退出码、配置文件优先级、非法查询参数、无 daemon 的连接错误、临时 Unix socket 上的 `status`/`flows` table+JSON、`/metrics`/`/healthz`/`/status` 的 200/503/405/404 与 JSON 字段、关键指标值，并校验 `docs/contract.md` 覆盖这些表面 |
+| `cli_surface_contract_test.go` | P67 CLI 补充面：`version`/`-version` 一致、`flows` 别名、`-h`/`help` 输出通道、`-json` 覆盖 `-format`、flows 过滤边界、`-state` 大小写、socket 失败 exit 1、缺失配置文件 |
+| `http_surface_contract_test.go` | P67 HTTP 补充面：精确路由 404、四写方法 405 + `Allow`、`/healthz`/`/status`/`/metrics` 生命周期与头、`/status` JSON 字段、查询串、HEAD 无正文、服务端超时 |
+| `contract_doc_surface_test.go` | `docs/contract.md` 覆盖 CLI 命令、HTTP 端点、状态码与 P67 测试文件名 |
 | `metrics_contract_test.go` | `/metrics` 文本暴露面：必需指标族与其 TYPE/HELP、枚举标签、队列深度/丢包率公式、RTT 直方图累计桶与 `_sum`/`_count`、无快照时 `up=0`、`/status` JSON 新字段；并校验 `observability.md` 列出全部指标族 |
 | `trace_docs_contract_test.go` | trace 事件词汇与文档一致：`internal/trace` 的 16 个事件名必须出现在 `README.md`、`observability.md`、`troubleshooting.md` |
 | `tracekit_vendored_version_test.go` | `third_party/tracekit` 与 `VERSION` 一致：`tracekit.Version == VERSION`、`go.mod` 保留本地 `replace`、vendored README 提到同一版本，并存在 `version.go` |

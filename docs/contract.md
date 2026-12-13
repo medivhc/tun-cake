@@ -2,7 +2,9 @@
 
 > 更新：2026-12-14 · 分支 `p67-contract-tests` · 版本 `0.4.0`
 > 固定用例：[`tests/contract/p67_contract_surface_test.go`](../tests/contract/p67_contract_surface_test.go)、
-> [`tests/contract/cli_http_contract_test.go`](../tests/contract/cli_http_contract_test.go)
+> [`tests/contract/cli_http_contract_test.go`](../tests/contract/cli_http_contract_test.go)、
+> [`tests/contract/cli_surface_contract_test.go`](../tests/contract/cli_surface_contract_test.go)、
+> [`tests/contract/http_surface_contract_test.go`](../tests/contract/http_surface_contract_test.go)
 > 相关文档：[`manual/cli.md`](manual/cli.md)、[`manual/observability.md`](manual/observability.md)、[`contracts.md`](contracts.md)
 
 本文固定 `tun-cake` 进程对**操作者与外部监控**暴露的接口：命令行参数、退出码、
@@ -211,3 +213,11 @@ go test ./...
   查询退出 1；HTTP 侧用 `httptest.NewServer` 随机端口验证
   `/healthz`/`/status`/`/metrics`、`HEAD`、`405 Allow`、`404`、
   `Cache-Control` 与 JSON 顶层字段。
+- **CLI 补充面**（`cli_surface_contract_test.go`）：`version`/`-version` 输出
+  完全一致、`connections`/`conntrack` 别名、`-h` 走 stderr 而 `help` 走
+  stdout、`-json` 覆盖非法 `-format`、`flows` 各过滤 flag 的边界与错误前缀、
+  `-state` 大小写不敏感、`-socket` 反映在 dry-run 输出、缺失配置文件 exit 1。
+- **HTTP 补充面**（`http_surface_contract_test.go`）：三个端点精确匹配
+  （带尾斜杠也 404）、四个写方法统一 `405` + `Allow: GET, HEAD`、`/status`
+  顶层字段逐项校验、`/metrics` 首快照前后族差异、查询串被忽略、真实
+  `httptest.Server` 下 `HEAD` 无正文，以及服务端超时与 16 KiB 头上限。
