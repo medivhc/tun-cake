@@ -64,21 +64,19 @@ metric names and tracekit NDJSON schema remain compatible with 0.3.0.
 
 ### Added
 
-- **P56 Windows/Android platform closure**: `docs/platform-closure.md` defines
-  D1–D8 as the Definition of Done for issue #10/#11 and keeps W7, A9 and A10
-  at `BLOCKED` / `NOT RUN` / `BLOCKED`. `docs/platform-smoke-matrix.md` is the
-  19-row W1–W8/A1–A11 matrix with one re-run entry per row, and
-  `docs/install.md` is the unified Linux/Windows/Android/macOS install,
-  verify, upgrade, rollback and uninstall guide.
-  `scripts/verify-release-artifacts.sh` (also `make verify-release`) verifies
-  published archives independently of the build that produced them — layout,
-  `SHA256SUMS`, ELF/Mach-O/PE headers, embedded `GOOS/GOARCH`, host-runnable
-  `-version`, Windows zip rules and Android AAR members — and remains
-  version-agnostic so the legacy 1.2.0 packages stay auditable after the
-  release-train reset. The release workflow runs it with `--strict`.
-  `TestP56PlatformClosureContract` pins the script, docs, 1.x status and the
-  blocked/target-device vocabulary; see
-  `docs/acceptance/p56-platform-closure.md`.
+- **P56 Windows/Android acceptance records**: `scripts/acceptance-windows.sh`,
+  `scripts/acceptance-android.sh` and `scripts/acceptance-platforms.sh`
+  (also `make acceptance-platforms`) reuse the P55 smoke entry points and
+  render reviewable records at `docs/acceptance-windows.md` and
+  `docs/acceptance-android.md`; the raw `dist/*.json` stays untracked.
+  The current run is `PASS_WITH_BLOCKED`: Windows W0–W6/W8 PASS with Wine
+  SKIP and W7 BLOCKED, Android A1/A2/A5 PASS with A8 SKIP and A10 BLOCKED.
+  `scripts/render-acceptance-report.py` keeps `BLOCKED`/`SKIP` rows verbatim
+  instead of upgrading them to PASS. The P56 version check confirms the
+  daemon/mobile/Android/README/RELEASE/release-notes index still agree on
+  `0.3.0`; `0.4.0` remains the release-checklist target and no `0.4.0`
+  notes file is invented before a release cut. `TestP56WinAndroidAcceptance`
+  pins the scripts, generated records, result index and version alignment.
 - **P55 0.4.0 release prep**: `scripts/smoke-platforms.sh` (also
   `make smoke-platforms`) scripts the Windows/wintun build-host smoke and the
   Android `arm64` build/vet/test-compile/AAR checks from one entry point and

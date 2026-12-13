@@ -11,12 +11,12 @@ verification records are in [docs/RELEASE.md](../RELEASE.md).
 | [0.2.2](0.2.2.md) (draft) | 2026-12-13 | patch | P38 platform smoke checklist, 0.2.2 prep and local re-run, tag rehearsal | [RELEASE.md §3.12](../RELEASE.md#312-p39-022-release-prep-and-tag-flow-rehearsal-2026-12-13) |
 | [0.2.1](0.2.1.md) | 2026-12-13 | patch | Android reconnect, Windows smoke, P30 baseline, tracekit v0.3.0 | [RELEASE.md §3.9](../RELEASE.md#39-p32-021-patch-release-drill-2026-12-13) |
 
-> 当前代码版本仍是 **0.4.0**。0.4.0 已在 `p57-rc-finalize` 完成版本对齐、
-> CHANGELOG、release notes 和发布物核对清单；W7（Windows 真实 Wintun）、
-> A9（Android 性能/Doze）、A10（Android arm64 真机）仍为
-> `BLOCKED`/`NOT RUN`/`BLOCKED`，因此 0.4.0 是**构建机与模拟器可交付**的
-> release candidate，不是目标平台 GA。tag 与发布后回填仍由
-> [release-checklist.md](../release-checklist.md) 的 Gate 6/7 控制。
+> 当前代码版本仍是 **0.3.0**。`0.4.0` 只是
+> [release-checklist.md](../release-checklist.md) 的发布前门禁：版本对齐、
+> release notes 和 tag 都要在正式 release-cut 分支执行，因此本索引暂不添加
+> `0.4.0.md` 行，避免把“计划版本”写成“已发布版本”。P56 已复核 daemon、
+> mobile facade、Android `versionName`、README、RELEASE 与本索引，均一致为
+> `0.3.0`。
 
 Add a new row and file when a version is cut. Keep the version string in the
 file name and body identical to `cmd/tun-cake/main.go`; the release checklist

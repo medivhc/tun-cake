@@ -6,7 +6,7 @@
 > Release notes and upgrade steps: [release-notes/0.4.0.md](release-notes/0.4.0.md).
 > Version-ordering migration: [migration-0.3.0.md](migration-0.3.0.md).
 > Feature list and known limitations: [../CHANGELOG.md](../CHANGELOG.md).
-> 0.4.0 release gate: [release-checklist.md](release-checklist.md).
+> 0.4.0 pre-release gate: [release-checklist.md](release-checklist.md).
 > P56 Windows/Android acceptance records: [acceptance-windows.md](acceptance-windows.md),
 > [acceptance-android.md](acceptance-android.md).
 > 24-hour soak plan, leak triage and the release checklist:

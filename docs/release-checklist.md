@@ -55,6 +55,13 @@ Android arm64 真机授权/隧道或安装升级验收。`BLOCKED` / `NOT RUN` �
 > README、`docs/RELEASE.md`、`docs/release-notes/README.md` 与 CHANGELOG
 > 均一致为 `0.4.0`；`docs/release-notes/0.4.0.md` 已创建并加入索引。
 
+> P56 复核（2026-12-13）：`cmd/tun-cake/main.go`、`mobile/tuncake`、
+> `android/app/build.gradle.kts`（`versionName=0.3.0` / `versionCode=6`）、
+> README、`docs/RELEASE.md`、`docs/release-notes/README.md` 与 CHANGELOG
+> 均一致为 `0.3.0`，未发现代码版本漂移；`docs/release-notes/0.4.0.md`
+> 继续缺席是有意为之，等 release-cut 分支执行 §3 的 R0.2/R0.4 与 §8
+> 的 Gate 5 时再创建。
+
 ## 3. Gate 0：分支、版本与变更日志
 
 | ID | 检查 | 命令 / 文件 | 通过判据 | 当前状态 |
