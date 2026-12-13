@@ -1,7 +1,7 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p62-compat-roadmap`（Windows/Android 兼容回归
-> 矩阵扩展、v0.5 工作包拆解与契约快照）
+> 更新：2026-12-14 · 当前迭代 `p63-docs`（发布前 README/快速上手/平台兼容
+> 说明同步到 `main`，P59–P62 回归入口与已知问题集中收口）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -50,6 +50,7 @@
 | P58 0.4.0 正式发布核对 | 源码/CHANGELOG/产物三处版本一致、Windows 冒烟逐项状态、独立产物复核 | 完成（本分支） |
 | P59 0.4.0 发布后回归 | 契约测试与构建机冒烟复跑、v0.5 trace 缓存/批量导出规划草案 | 完成（已合入） |
 | P60 Win/Android 兼容性收尾 | Wintun 空包/短 send-ring 防御、Android fd CLOEXEC/空写保护与逐项平台验证 | 完成（本分支） |
+| P63 发布前文档包 | README、快速上手、平台兼容说明同步最新 `main`（P59–P62），集中已知问题与回归入口 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -615,6 +616,27 @@ CLI 默认值或版本号；目标机状态保持 W7 `BLOCKED`、A9 `NOT RUN`、
       记录本轮扩展、拆解和验证命令。
 - [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
       `p62-compat-roadmap`，不直接修改 `main`。
+
+## 1.28 当前迭代：P63 发布前文档包
+
+P63 在 0.4.0 基线（`origin/main` `09faafc`）上只更新用户入口文档，不改数据面、
+CLI、配置、指标或版本号。目标是把 P59–P62 的回归记录、兼容矩阵和已知问题
+接到 README、快速上手与平台说明，避免发布前仍指向旧状态：
+
+- [x] `README.md`：平台状态补充 `known-issues.md` 入口与 W7/A10 `BLOCKED`、
+      A9 `NOT RUN` 口径；Android fd 说明改为 `F_DUPFD_CLOEXEC`；文档地图
+      标注平台矩阵已含 W-S/A-S 场景；发布章节说明 P59–P62 未升版本。
+- [x] `docs/manual/quickstart.md`：更新适用版本/回归入口，补 `contracts.md`、
+      `known-issues.md`、`platform-smoke-matrix.md` 链接，明确构建机 PASS
+      不等于目标机 PASS。
+- [x] `docs/PLATFORMS.md`：同步 P60 的 fd CLOEXEC、零长度写保护、Wintun
+      空接收包 `io.ErrNoProgress` 与短发送槽 `errWintunShortRing` 语义；
+      标注 P62 的 19+23 场景矩阵与目标机状态。
+- [x] `docs/manual/README.md`：手册状态行与快速索引补 P59–P63 入口。
+- [x] 新增 [`docs/acceptance/p63-docs.md`](acceptance/p63-docs.md) 与
+      `TestP63DocsContract`，固定文档入口、状态词与版本不变式。
+- [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推 `p63-docs`，
+      不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

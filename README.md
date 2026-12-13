@@ -88,6 +88,10 @@ ip -V
   `darwin/arm64`，CLI 和 tunbench 可以构建、启动，但尚无 utun 后端，不能承载
   流量。
 
+目标机状态与已知阻塞以 [docs/known-issues.md](docs/known-issues.md) 为准：
+Windows W7、Android A10 仍 `BLOCKED`，Android A9 `NOT RUN`。构建机 PASS
+只代表交叉编译/打包/主机侧测试通过，不会被升级成目标机 PASS。
+
 矩阵细节、帧边界、MTU 和 fwdstack 组合接口见
 [docs/PLATFORMS.md](docs/PLATFORMS.md)；最小 Android demo 见
 [android/README.md](android/README.md)；真机验收与证据模板见
@@ -494,7 +498,8 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 
 App 内的按钮对应 `Tuncake.start(fd, configJSON)`、`rebuild(newFd)`、
 `disconnect()`、`stop()` 与 `statusJSON()`；Kotlin 仍持有并关闭
-`ParcelFileDescriptor`，Go 侧只 `dup(2)` 自己的副本。真机 critical path 是
+`ParcelFileDescriptor`，Go 侧只对副本设置 `F_DUPFD_CLOEXEC` 并接管该副本，
+不会把 fd 继承给宿主的 `exec`。真机 critical path 是
 **服务启动 → 隧道挂接 → 流量 → 断流 → 重连 → 重建 fd → 停止**：
 
 ```bash
@@ -608,7 +613,9 @@ enqueue→dequeue sojourn（RTT 代理），不是端到端 TCP RTT。
 当前版本 **0.4.0**。发布说明和升级步骤见
 [docs/release-notes/0.4.0.md](docs/release-notes/0.4.0.md)，完整变更见
 [CHANGELOG.md](CHANGELOG.md)，打包与 clean-room 记录见
-[docs/RELEASE.md](docs/RELEASE.md)。
+[docs/RELEASE.md](docs/RELEASE.md)。0.4.0 发布后的 P59–P62 只增加回归记录、
+兼容矩阵、已知问题与 v0.5 规划，未改变版本、配置、CLI 默认值、指标名或
+tracekit wire schema；P63 文档包同步 README、快速上手与平台说明的入口。
 
 ```bash
 make dist
@@ -670,7 +677,7 @@ Android 降级安装仍按 [docs/migration-0.3.0.md](docs/migration-0.3.0.md)
 | 平台矩阵、Windows/Android 细节 | [docs/PLATFORMS.md](docs/PLATFORMS.md) |
 | 跨平台安装、升级、回滚与卸载 | [docs/install.md](docs/install.md) |
 | Windows/Android 安装、升级与回滚冒烟 | [docs/platform-install-smoke.md](docs/platform-install-smoke.md) |
-| Windows/Android 冒烟测试矩阵（W1–W8 / A1–A11） | [docs/platform-smoke-matrix.md](docs/platform-smoke-matrix.md) |
+| Windows/Android 冒烟测试矩阵（W1–W8 / A1–A11 + W-S/A-S 场景） | [docs/platform-smoke-matrix.md](docs/platform-smoke-matrix.md) |
 | issue #10/#11 闭环判据与剩余阻塞 | [docs/platform-closure.md](docs/platform-closure.md) |
 | 当前已知问题、阻塞项与关闭规则（KI-01…KI-14） | [docs/known-issues.md](docs/known-issues.md) |
 | 0.3.0 破坏性变更与迁移步骤 | [docs/migration-0.3.0.md](docs/migration-0.3.0.md) |

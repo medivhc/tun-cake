@@ -1,6 +1,6 @@
 # tun-cake 用户手册
 
-> 状态：与 `main` 0.4.0 同步（含 P27/P29 Android E2E、P29 Windows 冒烟、P31 tracekit v0.3.0、P38/P40 平台冒烟清单、P41 安装冒烟契约、P56 平台验收记录与 P57 发布收尾）；W-15 端到端门禁已合入，发布验收用
+> 状态：与 `main` 0.4.0 同步（含 P27/P29 Android E2E、P29 Windows 冒烟、P31 tracekit v0.3.0、P38/P40 平台冒烟清单、P41 安装冒烟契约、P56 平台验收记录、P57 发布收尾，以及 P59–P62 的发布后回归、兼容矩阵与已知问题；P63 文档包同步入口）；W-15 端到端门禁已合入，发布验收用
 > `scripts/e2e-tun.sh acceptance`（shape/rtt/ecn/buffer），完整门禁用
 > `scripts/release-checklist.sh --full`；出包用 `make dist`。
 > Linux 为 GA；Windows/wintun 与 Android VpnService 为 preview，真机验收
@@ -67,6 +67,8 @@
 - 性能基线（吞吐/时延/抖动）与基准脚手架：见 [../benchmarks.md](../benchmarks.md)。
 - 指标语义、告警阈值、JSON 样例与故障排查决策树：见 [../RUNBOOK.md](../RUNBOOK.md)。
 - 集成/契约测试覆盖：见 `tests/integration/README.md`、`tests/contract/README.md`。
+- 核心模块 Go API 与错误语义：见 [../contracts.md](../contracts.md)。
+- 当前已知问题、目标机阻塞与关闭规则：见 [../known-issues.md](../known-issues.md)。
 - Windows/Android 平台验收、critical_path 与证据模板：见
   [../acceptance/platform-acceptance.md](../acceptance/platform-acceptance.md)、
   [../acceptance/android-e2e.md](../acceptance/android-e2e.md)。
