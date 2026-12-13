@@ -33,6 +33,19 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P47 Android emulator E2E on a small disk**: `scripts/e2e-android-emulator.sh`
+  gained `--data-image`, `--partition-size` and `--sdcard-size` (plus
+  `ANDROID_EMULATOR_DATA_IMAGE`, `ANDROID_EMULATOR_PARTITION_MB`,
+  `ANDROID_EMULATOR_SDCARD_MB`). An explicit data image is passed to the
+  emulator as `-data`/`-partition-size`/`-sdcard`, and the default free-disk
+  floor drops to `partition + 500 MB`; an explicit `--min-free-mb` still wins.
+  This let a build host with ~4 GB free boot `ci35` and run the full 8-stage
+  critical path (Google ATD x86_64 / Android 15 / SDK 35,
+  `traffic_packets=3753`, `reconnect_traffic_packets=1998`). The post-reconnect
+  traffic probe in `scripts/e2e-android.sh` now retries up to three times,
+  2 s apart, so a transient `VpnService.establish()` settle is not reported as
+  a regression; three failures still fail. `TestAndroidEmulatorPreflightFailsFast`
+  and `TestAndroidEmulatorE2EContract` pin the options and the retry.
 - **P46 Android emulator preflight**: `scripts/e2e-android-emulator.sh` now
   builds the dual-ABI AAR/APK and verifies the `lib/x86_64/libgojni.so` slice,
   then checks the AVD filesystem against a free-disk floor (default 7400 MB,
@@ -43,10 +56,10 @@ All notable changes to tun-cake are documented here. The format follows
   pins the ordering and the guard.
 - **P45 platform acceptance report**: `docs/platform-acceptance.md` rolls the
   Windows/wintun and Android/VpnService checks into one page with per-item
-  status and evidence. It keeps real Wintun (W7), the local x86_64 emulator
-  re-run (A8, blocked by disk in this environment), Doze (A9) and arm64 devices
-  (A10) explicit as BLOCKED/NOT RUN, and links the detailed checklists.
-  `TestPlatformAcceptanceReportContract` pins the board and the links.
+  status and evidence. It keeps real Wintun (W7), Doze (A9) and arm64 devices
+  (A10) explicit as BLOCKED/NOT RUN; P47 later re-ran the x86_64 emulator (A8)
+  with an explicit data image. `TestPlatformAcceptanceReportContract` pins the
+  board and the links.
 - **P44 Android issue #11 coverage ledger**: `docs/android-e2e.md` records what
   the x86_64 emulator critical path actually covers against issue #11, what is
   still blocked on arm64 hardware/consent/Doze/performance, and the next steps

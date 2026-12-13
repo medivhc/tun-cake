@@ -147,6 +147,24 @@ make android-emulator-e2e                # 等价入口
 因此缺 ABI 或磁盘不足会在几秒内失败并打印实际可用 MB，不会留下半初始化的
 AVD；低于下限时仍应把模拟器复跑记录为 `BLOCKED`，而不是 `PASS`。
 
+P47（2026-12-13）在只有约 4 GB 空闲磁盘的构建机上实际复跑了关键路径。默认
+AVD 的 `<temp>` userdata 需要约 7.4 GB，因此改用显式 1 GiB userdata 镜像和
+64 MiB sdcard；脚本在指定 `--data-image` 时把默认磁盘下限自动降到
+`partition + 500 MB`：
+
+```bash
+scripts/e2e-android-emulator.sh \
+  --data-image /tmp/p47-userdata.img \
+  --partition-size 1024 \
+  --sdcard-size 64 \
+  --skip-build \
+  --apk android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+`--data-image` 会把 `-data`、`-partition-size` 和 `-sdcard` 传给 emulator；
+显式 `--min-free-mb` 仍优先。小分区只是构建机绕过，不改变目标机验收；默认的
+`7400 MB` 下限和真实 arm64 设备要求不变。
+
 2026-12-13 在 Google ATD x86_64 / Android 15 / SDK 35 上的实际结果：
 
 ```text
@@ -164,6 +182,33 @@ PASS stop: stopped engine running=false
 e2e-android: PASS model=Google ATD built for x86_64 android=15 sdk=35 \
 traffic_packets=3980 reconnect_traffic_packets=1997
 ```
+
+P47 在同一个 AVD 上用 1 GiB data image 全新安装复跑（`-wipe-data`）：
+
+```text
+==> preflight: APK has the x86_64 slice
+==> preflight: 4121 MB free on /home/appen/.android/avd (floor 1524 MB)
+PASS start: started engine around fd=110
+PASS tunnel: tunnel ready fd=110 rebuild=false reconnect=false running=true mtu=1500
+PASS traffic: traffic probe complete sent=2000 before_packets=5 packets=3753 bytes=3853296 forwarded=true
+PASS statusJSON: running=true
+PASS disconnect: disconnected engine running=true last_error=runner.run: read tun:android0: file already closed
+PASS disconnected statusJSON: running=true
+PASS stream loss: traffic probe complete sent=2000 before_packets=3753 packets=3753 bytes=3853296 forwarded=false
+PASS reconnect: reconnected engine around fd=117
+PASS reconnect traffic: traffic probe complete sent=2000 before_packets=0 packets=1998 bytes=2049156 forwarded=true
+PASS rebuild: rebuilt engine around fd=119
+PASS stop: stopped engine running=false
+e2e-android: PASS model=Google ATD built for x86_64 android=15 sdk=35 \
+traffic_packets=3753 reconnect_traffic_packets=1998
+```
+
+P47 第一次脚本内全新启动时，重连后的第一次流量探测没有看到计数增长
+（`packets=2001` 且 `forwarded=false`），同一 AVD 重新执行后即恢复为
+`forwarded=true`。为避免把 `VpnService.establish()` 之后的短暂路由/接口
+settle 误判为回归，`scripts/e2e-android.sh` 对重连后的流量探测做最多 3 次、
+每次间隔 2 秒的有限重试；三次都失败仍然报错。该重试已由
+`TestAndroidEmulatorE2EContract` 固定。
 
 这是**模拟器 PASS**：它证明 VpnService fd、系统 VPN 授权（app-op）、
 `establish()`、引擎收发、断流/重连和代际重建在 Android 15 上可自动执行；

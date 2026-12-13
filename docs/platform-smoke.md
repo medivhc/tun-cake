@@ -62,7 +62,7 @@ P44 修复了该脚本在 CI `windows/amd64 cross-compile` job 中的失败：�
 | A5 | Android | AAR 产物（gomobile，arm64+amd64） | **PASS（打包）** | 4,379,914 B，含 `classes.jar` 与两个 ABI 的 `libgojni.so` |
 | A6 | Android | demo APK 构建（通用 ABI） | **PASS（打包）** | 8,587,153 B；`0.3.0` / `versionCode=6`；`arm64-v8a`+`x86_64` |
 | A7 | Android | 契约测试（平台矩阵 / OpenFD / E2E 资产） | **PASS（主机）** | `tests/contract` 相关用例全部通过（含新增模拟器契约） |
-| A8 | Android | x86_64 模拟器 VpnService 关键路径 | **PASS（模拟器）** | Google ATD Android 15 / SDK 35；`adb devices` 可见；`traffic_packets=3980`、`reconnect_traffic_packets=1997` |
+| A8 | Android | x86_64 模拟器 VpnService 关键路径 | **PASS（模拟器）** | P47：Google ATD Android 15 / SDK 35，1 GiB data image 全新安装；`adb devices` 可见；`traffic_packets=3753`、`reconnect_traffic_packets=1998`（P42 为 `3980` / `1997`） |
 | A9 | Android | 单核 pps / Doze 省电基线 | **NOT RUN** | 需要目标 arm64 设备；测量口径见 `PLATFORMS.md` §6 |
 | A10 | Android | arm64 真机授权与隧道转发 | **BLOCKED** | 需要 arm64 设备或 arm64 AVD；`adb devices` 当前只有 x86_64 模拟器 |
 | A11 | Android | Android 文档与真机脚本 | **PASS** | `PLATFORMS.md` §2–8、`acceptance/android-e2e.md`、`android-e2e.md`（issue #11 覆盖清单）、`scripts/e2e-android.sh`、`scripts/e2e-android-emulator.sh` |
@@ -184,7 +184,7 @@ Issue #11 的范围是 VpnService fd 接入、包边界/MTU、生命周期重建
 | 4. 性能基线 | 单核 pps、Doze/省电影响 | `PLATFORMS.md` §6 的测量口径 | **NOT RUN** | 需要 arm64 真机、`taskset`/Perfetto、Doze 场景 |
 | 5. 示例工程 | AAR + demo APK 构建（arm64+amd64） | `scripts/build-android-aar.sh`；`(cd android && ./gradlew :app:assembleDebug)` | **PASS（打包）** | AAR 4,379,914 B；APK 8,587,153 B；`versionName=0.3.0`、`versionCode=6`、`native-code=arm64-v8a,x86_64` |
 | 5. CI 交叉编译 | `android/arm64` build/vet/test 编译 | `GOOS=android GOARCH=arm64 CGO_ENABLED=0 ...` | **PASS（交叉编译）** | build/vet PASS；24 包测试编译通过 |
-| 5. 模拟器关键路径 | 授权、VpnService、隧道收发、断流/重连/重建/停止 | `scripts/e2e-android-emulator.sh`（复用 `scripts/e2e-android.sh`） | **PASS（模拟器）** | Google ATD x86_64 / Android 15 / SDK 35；8 个阶段全部 PASS，报告 `dist/android-emulator-report.md` |
+| 5. 模拟器关键路径 | 授权、VpnService、隧道收发、断流/重连/重建/停止 | `scripts/e2e-android-emulator.sh`（复用 `scripts/e2e-android.sh`） | **PASS（模拟器）** | P47：Google ATD x86_64 / Android 15 / SDK 35；1 GiB data image，8 个阶段全部 PASS，报告 `dist/android-emulator-report.md` |
 | 5. 真机安装/转发 | arm64 授权、VpnService、隧道收发、logcat | `scripts/e2e-android.sh --serial <arm64>` | **BLOCKED** | `adb devices` 只有 x86_64 模拟器；需要 arm64 真机或 arm64 AVD |
 | 6. 文档 | Android 章节、E2E 判据、Evidence、覆盖清单 | `docs/PLATFORMS.md` §2–8；`acceptance/android-e2e.md`；`android-e2e.md` | **PASS** | 启动/转发/断流/重连/重建/停止判据与 issue #11 已覆盖/未覆盖清单齐全 |
 | fwdstack 组合 | `session.Options.Source/Sink` 注入点 | `PLATFORMS.md` §7 | **N/A（接口预留）** | 跨仓库上游转发未实现，示例只做 in-place qdisc |
@@ -298,6 +298,28 @@ PASS reconnect traffic: traffic probe complete sent=2000 before_packets=0 packet
 PASS rebuild: rebuilt engine around fd=119
 PASS stop: stopped engine running=false
 e2e-android: PASS model=Google ATD built for x86_64 android=15 sdk=35 traffic_packets=3980 reconnect_traffic_packets=1997
+```
+
+小磁盘构建机复跑（P47，同一 AVD，1 GiB data image）：
+
+```text
+$ scripts/e2e-android-emulator.sh --skip-build \
+    --apk android/app/build/outputs/apk/debug/app-debug.apk \
+    --data-image /tmp/p47-userdata.img --partition-size 1024 --sdcard-size 64
+==> preflight: APK has the x86_64 slice
+==> preflight: 4121 MB free on /home/appen/.android/avd (floor 1524 MB)
+PASS start: started engine around fd=110
+PASS tunnel: tunnel ready fd=110 rebuild=false reconnect=false running=true mtu=1500
+PASS traffic: traffic probe complete sent=2000 before_packets=5 packets=3753 bytes=3853296 forwarded=true
+PASS statusJSON: running=true
+PASS disconnect: disconnected engine running=true last_error=runner.run: read tun:android0: file already closed
+PASS disconnected statusJSON: running=true
+PASS stream loss: traffic probe complete sent=2000 before_packets=3753 packets=3753 bytes=3853296 forwarded=false
+PASS reconnect: reconnected engine around fd=117
+PASS reconnect traffic: traffic probe complete sent=2000 before_packets=0 packets=1998 bytes=2049156 forwarded=true
+PASS rebuild: rebuilt engine around fd=119
+PASS stop: stopped engine running=false
+e2e-android: PASS model=Google ATD built for x86_64 android=15 sdk=35 traffic_packets=3753 reconnect_traffic_packets=1998
 ```
 
 这是模拟器 PASS：覆盖 Android 15 上的 VPN app-op、`establish()`、fd 收发、

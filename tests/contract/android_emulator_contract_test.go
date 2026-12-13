@@ -60,6 +60,8 @@ func TestAndroidEmulatorE2EContract(t *testing.T) {
 		"SMOKE_DISCONNECT",
 		"SMOKE_RECONNECT",
 		"SMOKE_REBUILD",
+		"post-reconnect traffic attempt",
+		"for attempt in 1 2 3",
 	} {
 		if !strings.Contains(device, want) {
 			t.Errorf("scripts/e2e-android.sh is missing critical-path token %q", want)

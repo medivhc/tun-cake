@@ -29,6 +29,8 @@ func TestAndroidE2EStatusLedgerContract(t *testing.T) {
 		"scripts/e2e-android-emulator.sh",
 		"scripts/e2e-android.sh",
 		"traffic_packets=3980",
+		"traffic_packets=3753",
+		"reconnect_traffic_packets=1998",
 		"arm64 真机",
 		"Doze",
 		"fwdstack",

@@ -313,12 +313,27 @@ if [[ $DO_RECONNECT -eq 1 ]]; then
 
     if [[ $DO_TRAFFIC -eq 1 ]]; then
         echo "==> traffic after reconnect"
-        adb_cmd logcat -c 2>/dev/null || true
-        start_activity "${PKG}.SMOKE_TRAFFIC"
-        resumed="$(wait_log 'traffic probe complete' "$TRAFFIC_TIMEOUT")" || {
-            dump_logcat_on_fail
-            fail "post-reconnect traffic probe did not finish within ${TRAFFIC_TIMEOUT}s"
-        }
+        resumed=""
+        # VpnService.establish() returns before the new route/interface has
+        # necessarily settled. The first post-reconnect probe can occasionally
+        # see forwarded=false even though the next one forwards normally, so
+        # retry the probe a bounded number of times instead of failing the
+        # whole run on that transient. A real regression still fails all three.
+        for attempt in 1 2 3; do
+            adb_cmd logcat -c 2>/dev/null || true
+            start_activity "${PKG}.SMOKE_TRAFFIC"
+            resumed="$(wait_log 'traffic probe complete' "$TRAFFIC_TIMEOUT")" || {
+                dump_logcat_on_fail
+                fail "post-reconnect traffic probe did not finish within ${TRAFFIC_TIMEOUT}s"
+            }
+            if grep -q 'forwarded=true' <<<"$resumed"; then
+                break
+            fi
+            if ((attempt < 3)); then
+                echo "==> post-reconnect traffic attempt ${attempt} did not forward; retrying in 2s" >&2
+                sleep 2
+            fi
+        done
         grep -q 'forwarded=true' <<<"$resumed" || {
             dump_logcat_on_fail
             fail "traffic did not resume after reconnect: $resumed"

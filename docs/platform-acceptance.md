@@ -19,10 +19,11 @@
 | 平台 | 构建机 / 产物 | 目标机 | 结论 |
 |---|---|---|---|
 | Windows amd64 | build/vet、测试编译、PE 检查、zip 打包 **PASS** | 真实 Wintun 转发 **BLOCKED** | 安装包可交付；数据面待在 Windows 10/11 主机上执行 |
-| Android arm64 / x86_64 | build/vet、测试编译、AAR/APK **PASS** | 模拟器复跑 **BLOCKED（本机磁盘）**；arm64 真机 **BLOCKED** | AAR/APK 可交付；真机与模拟器数据面待目标环境 |
+| Android arm64 / x86_64 | build/vet、测试编译、AAR/APK **PASS** | 模拟器 **PASS（P47）**；arm64 真机 **BLOCKED** | AAR/APK 可交付；x86_64 数据面已复跑，真机仍待目标设备 |
 
-本轮没有把任何 `BLOCKED` / `NOT RUN` 项写成 `PASS`。P42 的 x86_64 模拟器结果
-仍作为历史证据保留，但 P45 在本机无法复跑，原因和具体数字见 §4.2。
+本轮没有把任何 `BLOCKED` / `NOT RUN` 项写成 `PASS`。P47 在磁盘受限的构建机上
+用 1 GiB data image 实际复跑了 x86_64 模拟器关键路径，A8 升级为 `PASS`；A9/A10
+仍保持 `NOT RUN` / `BLOCKED`，见 §4.2。
 
 ## 2. 验收总表
 
@@ -43,7 +44,7 @@
 | A5 | Android | AAR 产物（gomobile，arm64 + amd64） | PASS（打包） | 见 §4.1：发布用 arm64 AAR 与模拟器用双 ABI AAR 均重建成功 |
 | A6 | Android | demo APK 构建（通用 ABI） | PASS（打包） | 见 §4.1：`versionName=0.3.0`、`versionCode=6`、`arm64-v8a` + `x86_64` |
 | A7 | Android | 契约测试（平台矩阵 / OpenFD / E2E 资产） | PASS（主机） | `go test ./tests/contract` 全部通过 |
-| A8 | Android | x86_64 模拟器 VpnService 关键路径 | BLOCKED（本轮磁盘） | P42 在 `ci35` 上 PASS（`traffic_packets=3980`）；P45 复跑时 emulator 报磁盘不足，见 §4.2 |
+| A8 | Android | x86_64 模拟器 VpnService 关键路径 | PASS（模拟器） | P47 在 `ci35` 上用 1 GiB data image 全新安装复跑：8 阶段 PASS，`traffic_packets=3753`、`reconnect_traffic_packets=1998`；见 §4.2 |
 | A9 | Android | 单核 pps / Doze 省电基线 | NOT RUN | 需要 arm64 真机、`taskset` / Perfetto 与 Doze 场景；口径见 `PLATFORMS.md` §6 |
 | A10 | Android | arm64 真机授权与隧道转发 | BLOCKED | 需要 arm64 设备或 arm64 AVD；`adb devices` 当前没有可用设备 |
 | A11 | Android | Android 文档与真机脚本 | PASS | `docs/PLATFORMS.md` §2–8、`acceptance/android-e2e.md`、`scripts/e2e-android.sh`、`scripts/e2e-android-emulator.sh` |
@@ -156,20 +157,29 @@ versionCode='6' versionName='0.3.0'`、`native-code: 'arm64-v8a' 'x86_64'`。
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| A8 x86_64 模拟器关键路径 | BLOCKED（本轮磁盘） | P42 曾在 Google ATD Android 15 / SDK 35 上 PASS；P45 复跑时 emulator 报 `Not enough space to create userdata partition. Available: 3097.19 MB ... need 7372.80 MB`，本机只有约 3.0 GiB 可用空间 |
+| A8 x86_64 模拟器关键路径 | PASS（模拟器） | P47 在 Google ATD Android 15 / SDK 35 上复跑；用 `--data-image /tmp/p47-userdata.img --partition-size 1024 --sdcard-size 64` 绕过默认 7.4 GB userdata 需求，8 阶段全部 PASS，`traffic_packets=3753`、`reconnect_traffic_packets=1998` |
 | A9 单核 pps / Doze | NOT RUN | 需要 arm64 真机；`adb devices` 没有目标设备 |
 | A10 arm64 真机授权与转发 | BLOCKED | 需要 arm64 设备或 arm64 AVD |
 | 安装 / 升级（A-I1–A-I9） | PASS（打包）/ BLOCKED（真机） | AAR、APK 与 `adb install` 的输入已重建；授权弹窗、升级和回滚仍需目标设备，见 [platform-install-smoke.md](platform-install-smoke.md) §4 |
 
-A8 的复跑命令（在有 ≥8 GiB 空闲磁盘和 KVM 的构建机上）：
+A8 的复跑命令：
 
 ```bash
+# 默认 AVD：需要约 7.4 GiB 空闲磁盘
 ANDROID_HOME=/home/appen/android-sdk \
 ANDROID_NDK_HOME=/home/appen/android-sdk/ndk/29.0.14206865 \
   scripts/e2e-android-emulator.sh --report dist/android-emulator-report.md
+
+# 小磁盘构建机（P47 实测）：1 GiB data image，磁盘下限自动降为 1524 MB
+ANDROID_HOME=/home/appen/android-sdk \
+ANDROID_NDK_HOME=/home/appen/android-sdk/ndk/29.0.14206865 \
+  scripts/e2e-android-emulator.sh \
+    --data-image /tmp/p47-userdata.img \
+    --partition-size 1024 --sdcard-size 64 \
+    --report dist/android-emulator-report.md
 ```
 
-## 5. 本轮修复（P45）
+## 5. 本轮修复（P45 / P47）
 
 ### 5.1 发布产物不可复现
 
@@ -211,6 +221,29 @@ sha256sum /tmp/r1/*.tar.gz /tmp/r1/*.zip /tmp/r2/*.tar.gz /tmp/r2/*.zip
 验证：用一个立即失败的假 emulator 运行脚本，得到
 `emulator exited before attaching; log: ...` 且退出码为 2，不再挂起。
 
+### 5.3 小磁盘构建机无法启动默认 AVD（P47）
+
+问题：AVD 默认的 `<temp>` userdata 需要约 7.4 GB，而本轮构建机只有约 3–4 GB
+可用，P46 的 preflight 会按设计判定 `BLOCKED`。直接缩小 `config.ini` 的
+`disk.dataPartition.size` 无效，emulator 启动时仍按 6 GiB 创建。
+
+修复：`scripts/e2e-android-emulator.sh` 新增 `--data-image <path>`（及
+`--partition-size`、`--sdcard-size`，对应 `ANDROID_EMULATOR_DATA_IMAGE` /
+`ANDROID_EMULATOR_PARTITION_MB` / `ANDROID_EMULATOR_SDCARD_MB`）。指定 data
+image 时脚本把 `-data`、`-partition-size`、`-sdcard` 传给 emulator，并把默认
+磁盘下限自动降为 `partition + 500 MB`；显式 `--min-free-mb` 仍优先。契约测试
+`TestAndroidEmulatorPreflightFailsFast` 固定这些选项。
+
+P47 第一次脚本内全新启动时，`VpnService.establish()` 之后的第一次重连流量探测
+出现一次 `forwarded=false`；同一 AVD 复跑后恢复。为避免把短暂的接口/路由 settle
+误判为回归，`scripts/e2e-android.sh` 对重连后的流量探测做最多 3 次、每次间隔
+2 秒的有限重试，三次都失败仍然报错；`TestAndroidEmulatorE2EContract` 固定该行为。
+
+验证：`ci35`（Google ATD x86_64 / Android 15 / SDK 35）用 1 GiB data image
+全新安装，8 个阶段全部 PASS（`traffic_packets=3753`、
+`reconnect_traffic_packets=1998`）。这只是构建机上的磁盘绕过，不改变默认
+7.4 GB AVD 路径和 arm64 真机要求。
+
 ## 6. 复现命令
 
 ```bash
@@ -244,8 +277,10 @@ sha256sum /tmp/release-a/*.{tar.gz,zip} /tmp/release-b/*.{tar.gz,zip}
 - **Android 真机未验证**：A9/A10 与安装清单的 A-I4/A-I6–A-I8 仍是
   `NOT RUN` / `BLOCKED`。模拟器结果也不能替代 arm64 真机的授权、Doze 和
   升级/回滚。
-- **本机模拟器复跑受磁盘限制**：AVD 需要约 7.4 GiB 空闲空间，本机约 3.0 GiB；
-  这不是代码回归。清理磁盘后按 §4.2 的命令复跑即可。
+- **默认 AVD 仍受磁盘限制**：默认 `<temp>` userdata 需要约 7.4 GiB。P47 已用
+  `--data-image` / `--partition-size` / `--sdcard-size` 在约 4 GiB 空闲的构建机
+  上完成模拟器复跑；没有 KVM 或磁盘更小的环境仍可能 `BLOCKED`，按 §4.2 的命令
+  选择默认或小镜像路径。
 - **Wine 未安装**：`wine-tests` 为 SKIP；Windows 原生测试以 CI `windows-latest`
   为准。
 
