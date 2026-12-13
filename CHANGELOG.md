@@ -8,6 +8,22 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P66 release iteration**: reran the 0.4.0 release gate on `origin/main`
+  `9a58bd9` after P65 merged. `gofmt -l .` and `bash -n scripts/*.sh` are
+  clean; `go build ./...` and `go vet ./...` PASS; `go test -count=1 ./...`
+  passes all 24 test packages with 0 FAIL; `go test ./tests/contract` is
+  120/120 PASS (121/121 with this change); `make verify-version` reports
+  `0 failed of 15 checks`; `scripts/smoke-windows-build.sh --no-release` is
+  PASS (W7 `BLOCKED`, Wine/W5 `SKIP`) and `scripts/smoke-platforms.sh
+  --no-android-aar --no-release` is `PASS_WITH_BLOCKED` (A1/A2 PASS, A5/A8
+  `SKIP`, A9 `NOT RUN`, A10 `BLOCKED`). README keeps the P63 journey order
+  and adds a copy-paste CLI quick reference (`### 2.1 命令速查`) from install
+  through first run, scenarios, acceptance and release gates; the previous
+  2.1–2.5 sub-sections become 2.2–2.6 and every anchor is unchanged. No
+  data-plane, config, CLI-default, metric or tracekit change; the version
+  stays `0.4.0` and no target-device status moves. See
+  `docs/acceptance/p66-release-iter.md`; `TestP66ReleaseIterContract` pins
+  the record, journey order and quick reference.
 - **P65 mainline refresh**: after P64 (Wintun adapter identity) merged,
   reran the Windows build-host/package smoke and Android x86_64 emulator E2E
   on `origin/main` `6b02bff`. Windows acceptance is `PASS_WITH_BLOCKED`

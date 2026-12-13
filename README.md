@@ -104,7 +104,26 @@ Windows W7、Android A10 仍 `BLOCKED`，Android A9 `NOT RUN`。构建机 PASS
 下面的顺序是：**先校验配置 → 再用脚本跑真实 TUN → 最后手工观察**。每一步
 都可以单独停下来，不需要一次全部做完。
 
-### 2.1 先校验配置（不打开设备）
+### 2.1 命令速查（先跑这几条）
+
+守护进程用 flag 启动，运行期查询用 `status`/`flows` 子命令。下表按用户旅程
+排列，完整开关、字段和退出码见 [docs/manual/cli.md](docs/manual/cli.md)。
+
+| 想做什么 | 命令 | 说明 |
+|---|---|---|
+| 看版本 | `tun-cake version` | 等价 `tun-cake -version` |
+| 校验配置（不碰设备、不用 root） | `./bin/tun-cake -config examples/edge-100mbit.json` | 只打印最终配置 |
+| 临时覆盖一个值 | `./bin/tun-cake -config examples/edge-100mbit.json -rate 200000000` | 优先级：默认值 < 文件 < 显式开关 |
+| 启动数据面 | `sudo ./bin/tun-cake -run -config examples/edge-100mbit.json -socket /run/tun-cake.sock -metrics-listen 127.0.0.1:9090` | 读写已存在的 TUN |
+| 查运行快照 | `./bin/tun-cake status -socket /run/tun-cake.sock` | 加 `-json` 输出机器可读 |
+| 查连接表 | `./bin/tun-cake flows -active -sort qlen -limit 20` | 支持 `-state`/`-hash`/`-json` |
+| 抓指标/健康检查 | `curl -fsS 127.0.0.1:9090/metrics`、`curl -fsS 127.0.0.1:9090/healthz` | 需 `-metrics-listen` |
+| 真机 TUN 验收 | `sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance` | 独立 netns，退出自动清理 |
+| 用户故事验收 | `sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/user-acceptance.sh call bloat` | 报告写到 `dist/` |
+| 长稳/发布门禁 | `sudo scripts/soak-tun.sh`、`scripts/release-checklist.sh` | `full` soak 为 24 小时门禁 |
+| 查帮助 | `tun-cake help`、`tun-cake help status` | 守护进程不接受位置参数 |
+
+### 2.2 先校验配置（不打开设备）
 
 不加 `-run` 时只打印最终配置，不碰 TUN，也不需要 root：
 
@@ -127,7 +146,7 @@ metrics listen:
 **bit/s**，`0` 表示不限速；完整键表见
 [docs/manual/configuration.md](docs/manual/configuration.md)。
 
-### 2.2 一条命令跑真实 TUN 验收（推荐先做）
+### 2.3 一条命令跑真实 TUN 验收（推荐先做）
 
 `scripts/e2e-tun.sh` 在独立 network namespace 里创建 TUN、启动 daemon，默认
 运行发布验收四场景：
@@ -155,7 +174,7 @@ e2e-tun: PASS [acceptance]: all scenarios (shape rtt ecn buffer) succeeded
 可调参数见
 [docs/manual/deployment.md §7.1](docs/manual/deployment.md#71-真实-tun-冒烟--发布验收脚本)。
 
-### 2.3 手工挂一个临时 TUN（可观察、可清理）
+### 2.4 手工挂一个临时 TUN（可观察、可清理）
 
 用一个 throw-away netns 看包怎么进出，不碰宿主机路由：
 
@@ -192,7 +211,7 @@ daemon 是 in-place qdisc：它从 `cake0` 读、写回 `cake0`，所以这个�
 分类、排队、整形和计数器，不是端到端转发。若 `status` 的包计数一直是 0，先
 确认确实有流量写进这个 TUN（见 [5 故障排查](#troubleshooting)）。
 
-### 2.4 用 JSON 配置启动
+### 2.5 用 JSON 配置启动
 
 把站点默认值放进文件，CLI 只做一次性覆盖：
 
@@ -216,7 +235,7 @@ sudo ./bin/tun-cake -run -log-format json
 会给出完整示例；键与优先级见
 [docs/manual/configuration.md](docs/manual/configuration.md)。
 
-### 2.5 停止与清理
+### 2.6 停止与清理
 
 - 前台运行时按 `Ctrl-C`；`SIGTERM` 会走同一套关闭流程。
 - 手工创建 TUN 时，停止 daemon 后再删除设备或 netns。
@@ -618,7 +637,8 @@ enqueue→dequeue sojourn（RTT 代理），不是端到端 TCP RTT。
 tracekit wire schema；P63 文档包同步 README、快速上手与平台说明的入口；
 P64 为 Windows Wintun 适配器补确定性 GUID，使重启/升级/回滚复用同一网络
 配置文件；P65 在 P64 合入后的 `main` 复跑 Windows 冒烟与 Android x86_64
-模拟器 E2E，刷新发布核对和验收记录。两者都不改变版本或目标机状态。
+模拟器 E2E，刷新发布核对和验收记录；P66 在 P65 合入后的 `main` 复跑发布
+回归，并按用户旅程补 CLI 速查。这些迭代都不改变版本或目标机状态。
 
 ```bash
 make dist

@@ -683,6 +683,30 @@ P65 在 P64（Wintun 确定性适配器 GUID）合入后的 `origin/main` `6b02b
 - [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
       `p65-mainline-refresh`，不直接修改 `main`。
 
+## 1.31 当前迭代：P66 发布迭代
+
+P66 在 P65 合入后的 `origin/main` `9a58bd9` 上复跑 0.4.0 发布回归，并把
+README 的旅程入口补成可直接复制的 CLI 速查。只做回归、文档与契约测试，
+不改运行时代码、CLI 默认值、指标或目标机状态：
+
+- [x] 发布门禁：`gofmt -l .`/`bash -n scripts/*.sh` 干净，`go build ./...`、
+      `go vet ./...` 通过，`go test -count=1 ./...` 24 个测试包 `ok`、0 FAIL。
+- [x] 契约套件：`go test ./tests/contract -count=1 -v` 120/120 PASS，
+      新增 `TestP66ReleaseIterContract` 后 121/121 PASS。
+- [x] `make verify-version`：`PASS (0 failed of 15 checks)`，artifact 检查按
+      预期 `SKIP`。
+- [x] 构建机冒烟：Windows `PASS`（W7 BLOCKED，Wine/W5 SKIP）；
+      `scripts/smoke-platforms.sh --no-android-aar --no-release` 为
+      `PASS_WITH_BLOCKED`（A1/A2 PASS，A5/A8 SKIP，A9 NOT RUN，A10 BLOCKED）。
+- [x] README：保留 P63 的 1–7 旅程顺序；新增 `### 2.1 命令速查`（版本、
+      配置 dry-run、启动、`status`/`flows`、HTTP 指标、验收/长稳/发布脚本）；
+      原 2.1–2.5 顺延为 2.2–2.6，锚点不变；§6.3 补 P66 说明。
+- [x] 新增 [`docs/acceptance/p66-release-iter.md`](acceptance/p66-release-iter.md)
+      与 `TestP66ReleaseIterContract`，并同步 CHANGELOG、RELEASE、验收索引、
+      契约索引。
+- [x] 版本仍为 `0.4.0`；W7/A9/A10 与 W-S/A-S 目标机状态不变。
+- [x] 只推 `p66-release-iter`，不直接修改 `main`。
+
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin
