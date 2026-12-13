@@ -8,6 +8,20 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P59 post-release regression + v0.5 plan draft**: reran the Windows/Android
+  platform contract checks on the published 0.4.0 baseline (`main` `5a0628d`).
+  `go test ./tests/contract` is 109/109 PASS (110/110 with the new P59 test),
+  including all 27 Windows/Android-facing cases; `scripts/smoke-windows-build.sh --no-release`
+  is PASS (W0–W4/W6/W8 PASS, Wine/W5 SKIP, W7 BLOCKED) and
+  `scripts/smoke-platforms.sh --no-android-aar --no-release` is
+  PASS_WITH_BLOCKED (A1/A2 PASS, A5/A8 SKIP, A10 BLOCKED, A9 NOT RUN). No
+  target-device item was upgraded; see `docs/acceptance/p59-post-release.md`.
+  Also drafted the v0.5 increment in `docs/ROADMAP.md` §3.1: align trace cache
+  configuration and stats with tracekit's SDK two-level cache, and add
+  tracekit-compatible batch export (`json-array`/CSV/logfmt, aggregation and
+  group-by) for trace NDJSON plus runtime JSONL. Planning only; no data-plane,
+  CLI-default or version change. `TestP59PostReleaseContract` pins the record,
+  roadmap draft and index entries.
 - **P57 data-plane throughput recheck**: reran `scripts/tunbench` + iperf3 and
   the Go packet-path benchmarks on `main` `632df96` (after P56) and rebased
   onto the 0.4.0 release cut `d9aeffb`. Shaped TUN delivery (10/100/500/1000
