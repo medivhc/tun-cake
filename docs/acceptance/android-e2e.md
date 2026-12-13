@@ -2,7 +2,8 @@
 
 > 日期：2026-12-13 · 分支 `p53-android-regression`（P27 基线，P29 补断流/重连，
 > P42 增加 x86_64 AVD 一键执行，P44 整理 issue #11 覆盖清单，
-> P46/P47 加固模拟器前置检查与小磁盘实跑，P53 做回归汇总）
+> P46/P47 加固模拟器前置检查与小磁盘实跑，P53 做回归汇总，P49 在 `main`
+> 复跑并修复断流探测的路由失效边界）
 > 关联：[Issue #11 W-31 Android 支持：VpnService fd 接入](https://github.com/medivhc/tun-cake/issues/11)
 > issue #11 的已覆盖/未覆盖清单与下一步：
 > [`docs/android-e2e.md`](../android-e2e.md)
@@ -217,6 +218,44 @@ P53（2026-12-13）对上述结果做回归汇总，并补两条 preflight 边�
 两条用例见 `tests/contract/android_emulator_boundaries_test.go`，本轮未重跑
 设备，模拟器 PASS 证据沿用 P47，arm64 真机仍为 `BLOCKED`；完整结论见
 [`p53-android-regression.md`](p53-android-regression.md)。
+
+P49（2026-12-13）在 `main` `d2216df` 上按同一小磁盘路径复跑。第一次运行时
+断流后的负向流量探测复现了一个新边界：`Disconnect()` 关闭 fd 后，Android
+有时会同时移除 demo 的 `10.8.0.0/24` 路由，`sendto` 直接返回
+`ENETUNREACH`，旧 demo 只记录 `traffic probe failed`，脚本等不到
+`traffic probe complete ... forwarded=false` 而超时。修复后 demo 对每个
+datagram 的发送错误计数，失败也继续读取全局计数并输出
+`traffic probe complete ... send_errors=N ... forwarded=...`；脚本仍要求
+`forwarded=false`，所以“路由已拆、计数未增长”能被判定为断流成功，而不是
+把发送失败误报成数据面回归。修复后的两次复跑均 PASS：
+
+```text
+PASS start: started engine around fd=110
+PASS tunnel: tunnel ready fd=110 rebuild=false reconnect=false running=true mtu=1500
+PASS traffic: traffic probe complete sent=2000 send_errors=0 before_packets=0 packets=1998 bytes=2049156 forwarded=true
+PASS statusJSON: running=true
+PASS disconnect: disconnected engine running=true last_error=device.open: tuncake: disconnected, waiting for Rebuild
+PASS disconnected statusJSON: running=true
+PASS stream loss: traffic probe complete sent=2000 send_errors=0 before_packets=1998 packets=1998 bytes=2049156 forwarded=false
+PASS reconnect: reconnected engine around fd=115
+PASS reconnect traffic: traffic probe complete sent=2000 send_errors=0 before_packets=0 packets=1998 bytes=2049156 forwarded=true
+PASS rebuild: rebuilt engine around fd=119
+PASS stop: stopped engine running=false
+e2e-android: PASS model=Google ATD built for x86_64 android=15 sdk=35 \
+traffic_packets=1998 reconnect_traffic_packets=1998
+```
+
+修复前失败轮次的 logcat 关键行（`fd=110`、`before_packets=2020`）：
+
+```text
+E/TunCakeDemo: traffic probe failed
+E/TunCakeDemo: java.io.IOException: sendto failed: ENETUNREACH (Network is unreachable)
+e2e-android: stream-loss traffic probe did not finish within 60s
+```
+
+这说明失败不是 VPN 数据面回退，而是负向探测把“路由已消失”当成了未完成；
+修复后用 `send_errors` 保留这一证据。`TestAndroidStreamLossProbeReportsUnreachableRoute`
+固定了日志契约。断流阶段其余断言、默认 7.4 GB AVD 路径和 arm64 真机要求不变。
 
 这是**模拟器 PASS**：它证明 VpnService fd、系统 VPN 授权（app-op）、
 `establish()`、引擎收发、断流/重连和代际重建在 Android 15 上可自动执行；

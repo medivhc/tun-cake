@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53）
+# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P49 / P53）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -9,6 +9,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - Linux 运行入口：[`scripts/user-acceptance.sh`](../../scripts/user-acceptance.sh)
 - Linux 最近一次报告：[2026-12-12-p16.md](2026-12-12-p16.md)
 - Android 最近一次验收：[android-e2e.md](android-e2e.md)（主机侧 PASS、真机 BLOCKED）
+- Android 模拟器 E2E 复跑（P49）：[p49-android-e2e-refresh.md](p49-android-e2e-refresh.md)
 - Windows/Android 接入冒烟：[platform-smoke.md](../platform-smoke.md)
 - Windows/Android 平台验收汇总：[platform-acceptance.md](../platform-acceptance.md)
 - Windows/Android 安装与升级冒烟：[platform-install-smoke.md](../platform-install-smoke.md)

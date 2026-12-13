@@ -8,6 +8,19 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Fixed
 
+- **P49 Android stream-loss probe survives a removed route**: rerunning the
+  x86_64 emulator critical path on `main` `d2216df` reproduced a timeout after
+  `Disconnect()`. Closing the VpnService fd sometimes removes the demo
+  `10.8.0.0/24` route, so the negative traffic probe's `sendto` returns
+  `ENETUNREACH`; the old demo logged only `traffic probe failed` and the host
+  script waited forever for `traffic probe complete ... forwarded=false`. The
+  demo now counts per-datagram send errors, still reads the global counters and
+  always emits `traffic probe complete ... send_errors=N ... forwarded=...`;
+  the script still requires `forwarded=false`. Two post-fix runs pass all
+  eight stages (`traffic_packets=1494`/`1998`,
+  `reconnect_traffic_packets=1998`).
+  `TestAndroidStreamLossProbeReportsUnreachableRoute` pins the log contract;
+  see `docs/acceptance/p49-android-e2e-refresh.md`.
 - **P53 Android preflight boundaries**: reusing an attached device with
   `--serial` no longer requires the emulator binary or an AVD; the script only
   checks adb and the x86_64 APK before delegating to `scripts/e2e-android.sh`.
@@ -43,6 +56,17 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P48 Windows smoke revive**: re-ran `scripts/smoke-windows-build.sh` on
+  `origin/main` (`d2216df`) after the standalone `p43-win-smoke-impl` /
+  `p44-win-smoke-fix` branches were banned from merging. The script, contract
+  tests and documentation entry points were already in main, so P48 rebuilt
+  the evidence instead of duplicating code: W1–W6/W8 PASS, W7 (real Wintun)
+  BLOCKED, Wine SKIP, 23 Windows test binaries, PE32+ amd64 daemon/tunbench,
+  and a 4,072,394-byte `tun-cake-0.3.0-windows-amd64.zip`
+  (`04c840ccce5afbb44e31719765e41e34977deeb6b0f4d05bf577877ebd1a8a7c`).
+  The run and artifact are recorded in `docs/platform-smoke.md`;
+  `TestP48WindowsSmokeReviveRecord` pins the branch/commit, report keys,
+  artifact digest and the explicit W7 BLOCKED / Wine SKIP status.
 - **P54 performance baseline refresh**: `docs/benchmarks.md` §23 re-runs the
   Go packet-path matrix, the CLI throughput/RTT/AQM scenarios and the real-TUN
   benchmark on `main` `d2216df` (after P45–P53). The deterministic CLI columns
