@@ -1,6 +1,6 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p56-win-android-acceptance`（Windows/Android 冒烟验收记录与版本一致性复核）
+> 更新：2026-12-13 · 当前迭代 `p57-rc-finalize`（0.4.0 收尾）与 `p57-perf-bench`（数据面吞吐复测）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -44,6 +44,7 @@
 | P48 Windows 冒烟复兴 | 在 `origin/main` 基线上复跑 P43/P44 的 Windows 自动冒烟并记录产物证据 | 完成（P55 补录） |
 | P55 0.4.0 发布准备 | 统一 Windows/Android 冒烟入口、对照 issue #10/#11 更新验收状态、落成发布前清单 | 完成（本分支） |
 | P56 Windows/Android 验收 | 一键生成 `docs/acceptance-windows.md` / `docs/acceptance-android.md`，复核版本/发布说明一致性 | 完成（本分支） |
+| P57 数据面吞吐复测 | `main` `632df96` 上复跑 `scripts/tunbench` 与 Go 单包路径，对比 §23.5 并确认无 >10% 回退 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -442,6 +443,46 @@ P56 在 P55 的统一冒烟入口之上补**可提交的验收记录**，不改�
 - [x] 新增 P56 契约测试固定验收脚本、生成文档结构、P56 记录与版本一致性。
 - [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
       `p56-win-android-acceptance`，不直接修改 `main`。
+
+## 1.21 当前迭代：P57 0.4.0 发布收尾
+
+P57 在 P56 的验收记录之上完成 0.4.0 release candidate：只做版本、文档和
+发布物门禁，不改数据面。
+
+- [x] 版本对齐到 `0.4.0`：`cmd/tun-cake`、`mobile/tuncake`、Android
+      `versionName=0.4.0` / `versionCode=7`、README、PLATFORMS、RELEASE、
+      runbook、手册与 Makefile 示例。
+- [x] 新增 [`docs/release-notes/0.4.0.md`](release-notes/0.4.0.md)、
+      [`docs/migration-0.4.0.md`](migration-0.4.0.md)、索引行和
+      `CHANGELOG.md` 的 `## [0.4.0] - 2026-12-13` 段落。
+- [x] `docs/release-checklist.md` 标记 0.4.0 版本对齐、release notes 与
+      构建机产物 PASS；目标机安装/升级/回滚和 tag 保持 `NOT RUN`/`BLOCKED`。
+- [x] `docs/RELEASE.md` §3.18 汇总 Windows/Android 冒烟：W1–W6/W8 PASS、
+      W7 BLOCKED、Wine SKIP；A1/A2/A5 PASS、A8 SKIP、A9 NOT RUN、A10
+      BLOCKED，总结果 `PASS_WITH_BLOCKED`。
+- [x] 记录发布物核对清单：Linux/macOS/Windows/Android 归档内容、PE/Mach-O/
+      ABI、`-version=0.4.0`、`SHA256SUMS` 与 `release-manifest.txt`。
+- [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
+      `p57-rc-finalize`，不直接修改 `main`。
+
+## 1.22 当前迭代：P57 数据面吞吐复测
+
+P57 在 P56 合入后的 `main` `632df96` 上复跑真实 TUN 吞吐与 Go 单包路径，
+确认没有 >10% 回退。测量后已 rebase 到 `d9aeffb`（0.4.0 收尾）；该提交只改
+版本字符串和发布文档，`internal/`、`bench/`、`scripts/tunbench` 仍无差异：
+
+- [x] 真实 TUN（`scripts/tunbench` + iperf3，UDP 1200 B，3 次中位数）：10/100/
+      500/1000 Mbit 交付分别 9.69 / 96.81 / 484.59 / 967.77 Mbit，较 §23.5
+      差 -0.10% / -0.18% / -0.07% / -0.17%；不限速 1976.51 Mbit/s（-0.38%），
+      仍约 1.98 Gbit/s。
+- [x] 过载 p50/p99 与 §23.5 差 <1.5%，backlog 与 RSS 有界；500 Mbit backlog
+      的瞬时偏高未改变交付/丢弃率。
+- [x] Go 单包路径 8 个核心点 -7.6%～+4.2%，12 个连接梯度点 -6.9%～+3.7%，
+      全部 0 B/op、0 allocs/op；`TestPerfRegressionBudget` 通过。
+- [x] 共享宿主上 `iperf-unshaped` 的单次 0.71–1.99 Gbit/s 波动定位为调度噪声，
+      用 P-core + SCHED_FIFO 隔离复测确认；未修改数据面代码。
+- [x] 结果写入 [`docs/benchmarks.md`](benchmarks.md) §24，更新 CHANGELOG 与
+      性能基线索引；只推 `p57-perf-bench`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
