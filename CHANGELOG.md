@@ -8,6 +8,18 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P64 Wintun adapter identity**: Wintun now receives a deterministic
+  RFC 4122 version-5 GUID derived from the adapter name (case-insensitive,
+  fixed tun-cake namespace) instead of `nil`. Windows therefore reuses the
+  same NLA/network profile across daemon restarts, overwrite upgrades and
+  rollbacks; a name change intentionally creates a new profile. Host tests
+  pin determinism, the known GUID value, GUID version/variant bits and the
+  Windows field layout. This only supplies the host-side precondition for
+  issue #10 `W-S3`/`W-S8`: both rows remain `BLOCKED` on a real Windows
+  10/11 administrator host, W7 stays `BLOCKED`, and Android A9/A10 remain
+  `NOT RUN`/`BLOCKED`. `VERSION` remains `0.4.0`. See
+  `docs/acceptance/p64-platform-support.md`; `TestP64PlatformSupportContract`
+  pins the code, record and status vocabulary.
 - **P62 compatibility regression matrix + v0.5 breakdown**: expanded
   `docs/platform-smoke-matrix.md` from the 19 canonical W1–W8 / A1–A11 rows
   to also cover 23 issue #10/#11 scenarios (W-S1…W-S9, A-S1…A-S14): DLL

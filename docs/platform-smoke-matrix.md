@@ -78,6 +78,12 @@
 > `tests/contract/testdata/p62_platform_compat_snapshot.json` 与
 > `TestP62CompatRoadmapContract`。
 
+> P64 适配器身份（`p64-next`，基线 `5cf0e9b`）：Windows 后端把适配器名派生
+> 成确定性 RFC 4122 v5 GUID 传给 `wintun.CreateAdapter`，使重启/升级/回滚
+> 复用同一 NLA 网络配置文件。该改动只补 W-S3/W-S8 的主机侧前置条件，行状态
+> 仍是 **BLOCKED（目标机）**；真实创建/复用/清理必须由 Windows 10/11 管理员
+> 主机日志解除。
+
 ### 2.1 issue #10 Windows/wintun 回归场景
 
 | ID | 平台 / 范围 | 场景与断言 | 状态 | 证据 / 复跑入口 |

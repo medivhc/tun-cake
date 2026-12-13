@@ -54,7 +54,11 @@ func Open(cfg Config) (Device, error) {
 		return nil, fmt.Errorf("%w: %d (wintun maximum is %d)", ErrInvalidMTU, mtu, wintunPacketSizeMax)
 	}
 
-	adapter, err := wintun.CreateAdapter(name, wintunTunnelType, nil)
+	// Wintun treats requestedGUID as the adapter's NLA identity. A deterministic
+	// GUID keeps the same Windows network profile across daemon restarts,
+	// upgrades and rollbacks; nil would let Windows choose a random GUID and
+	// create a new profile each time (issue #10 W-S3/W-S8).
+	adapter, err := wintun.CreateAdapter(name, wintunTunnelType, wintunRequestedGUID(name))
 	if err != nil {
 		return nil, fmt.Errorf("tunio: create wintun adapter %q (wintun.dll next to the executable, elevated process): %w", name, err)
 	}

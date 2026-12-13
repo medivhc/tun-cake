@@ -615,7 +615,9 @@ enqueue→dequeue sojourn（RTT 代理），不是端到端 TCP RTT。
 [CHANGELOG.md](CHANGELOG.md)，打包与 clean-room 记录见
 [docs/RELEASE.md](docs/RELEASE.md)。0.4.0 发布后的 P59–P62 只增加回归记录、
 兼容矩阵、已知问题与 v0.5 规划，未改变版本、配置、CLI 默认值、指标名或
-tracekit wire schema；P63 文档包同步 README、快速上手与平台说明的入口。
+tracekit wire schema；P63 文档包同步 README、快速上手与平台说明的入口；
+P64 为 Windows Wintun 适配器补确定性 GUID，使重启/升级/回滚复用同一网络
+配置文件，仍不改变版本或目标机状态。
 
 ```bash
 make dist

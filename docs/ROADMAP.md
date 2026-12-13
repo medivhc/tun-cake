@@ -1,7 +1,7 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-14 · 当前迭代 `p63-docs`（发布前 README/快速上手/平台兼容
-> 说明同步到 `main`，P59–P62 回归入口与已知问题集中收口）
+> 更新：2026-12-14 · 当前迭代 `p64-next`（Windows Wintun 适配器身份稳定，
+> 支撑 issue #10 W-S3/W-S8 的主机侧前置条件）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -50,7 +50,8 @@
 | P58 0.4.0 正式发布核对 | 源码/CHANGELOG/产物三处版本一致、Windows 冒烟逐项状态、独立产物复核 | 完成（本分支） |
 | P59 0.4.0 发布后回归 | 契约测试与构建机冒烟复跑、v0.5 trace 缓存/批量导出规划草案 | 完成（已合入） |
 | P60 Win/Android 兼容性收尾 | Wintun 空包/短 send-ring 防御、Android fd CLOEXEC/空写保护与逐项平台验证 | 完成（本分支） |
-| P63 发布前文档包 | README、快速上手、平台兼容说明同步最新 `main`（P59–P62），集中已知问题与回归入口 | 完成（本分支） |
+| P63 发布前文档包 | README、快速上手、平台兼容说明同步最新 `main`（P59–P62），集中已知问题与回归入口 | 完成（已合入） |
+| P64 Wintun 适配器身份 | 确定性 RFC 4122 v5 GUID，重启/升级/回滚复用同一 NLA 网络配置；固定 W-S3/W-S8 主机侧前置条件 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -636,6 +637,28 @@ CLI、配置、指标或版本号。目标是把 P59–P62 的回归记录、兼
 - [x] 新增 [`docs/acceptance/p63-docs.md`](acceptance/p63-docs.md) 与
       `TestP63DocsContract`，固定文档入口、状态词与版本不变式。
 - [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推 `p63-docs`，
+      不直接修改 `main`。
+
+## 1.29 当前迭代：P64 Wintun 适配器身份稳定性
+
+P64 在 `origin/main` `5cf0e9b` 上实现 issue #10 的支持工作：Windows Wintun
+适配器改用确定性 GUID，使同一适配器名在重启、覆盖升级和回滚后复用同一
+NLA/网络配置身份。只改适配器身份生成、主机测试与文档，不改版本、配置
+schema、CLI、数据面或 Android 路径：
+
+- [x] `internal/tunio/wintun_guid.go`：固定 tun-cake 命名空间 + 域分隔符 +
+      名称（大小写折叠）派生 RFC 4122 v5 UUID。
+- [x] `internal/tunio/wintun_guid_windows.go`：转换为 Windows `GUID` 的
+      小端字段布局。
+- [x] `internal/tunio/open_windows.go`：`wintun.CreateAdapter` 传入确定性
+      GUID，不再传 `nil`。
+- [x] 主机测试固定确定性、大小写不敏感、版本/变体位、已知 GUID 值与
+      Windows 字段布局。
+- [x] `docs/PLATFORMS.md`、`docs/platform-smoke-matrix.md` 记录身份保证；
+      W-S3/W-S8 仍保持 **BLOCKED（目标机）**，W7/A9/A10 状态不变。
+- [x] 新增 [`docs/acceptance/p64-platform-support.md`](acceptance/p64-platform-support.md)
+      与 `TestP64PlatformSupportContract`。
+- [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推 `p64-next`，
       不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）

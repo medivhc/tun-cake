@@ -329,7 +329,13 @@ Remove-NetIPAddress -IPAddress 10.99.0.1 -Confirm:$false
 Remove-NetAdapter -Name "tun-cake0" -Confirm:$false   # 或设备管理器卸载
 ```
 
-Wintun 适配器是持久设备，重复启动同名 daemon 会复用已有适配器。
+Wintun 适配器是持久设备，重复启动同名 daemon 会复用已有适配器。P64 起
+`tunio` 用固定的 tun-cake 命名空间把适配器名派生成确定性 UUID（RFC 4122
+v5，名称大小写不敏感）并传给 `wintun.CreateAdapter`，因此重启、覆盖升级或
+回滚后 Windows 仍复用同一个 NLA/网络配置文件；传入 `nil` 会让系统每次随机
+生成 GUID，从而留下重复的网络配置。该身份保证由
+`TestWintunAdapterGUIDDeterministic` / `TestWintunAdapterGUIDKnownValue`
+在主机侧固定，真实适配器创建仍以 W7/W-S3/W-S8 目标机证据为准。
 
 ### 9.2 包边界与时钟语义
 
@@ -448,7 +454,8 @@ zip，校验 `SHA256SUMS`、`release-manifest.txt`、`bin/*.exe` 的 PE 头、Wi
 ### 9.4 已知限制
 
 - Windows 只验证 `windows/amd64`；`windows/arm64` 未纳入发布矩阵。
-- 适配器名称最长 128 个字符；重名会复用已有 Wintun 适配器。
+- 适配器名称最长 128 个字符；重名会复用已有 Wintun 适配器，同名（大小写
+  不敏感）始终得到同一个网络配置 GUID；改名会创建新的网络配置文件。
 - 没有 Wintun 链接状态回调，`tunio` 在会话启动时发布一次 `EventUp`；
   MTU 变化不会自动上报。
 - 接口地址/路由/防火墙需外部配置；daemon 不修改 Windows 网络配置。
