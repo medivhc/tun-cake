@@ -1,6 +1,6 @@
 # tun-cake 用户手册
 
-> 状态：与 `main` 0.4.0 同步（含 P27/P29 Android E2E、P29 Windows 冒烟、P31 tracekit v0.3.0、P38/P40 平台冒烟清单、P41 安装冒烟契约、P56 平台验收记录、P57 发布收尾，以及 P59–P62 的发布后回归、兼容矩阵与已知问题；P63 文档包同步入口）；W-15 端到端门禁已合入，发布验收用
+> 状态：与 `main` 0.4.0 同步（含 P27/P29 Android E2E、P29 Windows 冒烟、P31 tracekit v0.3.0、P38/P40 平台冒烟清单、P41 安装冒烟契约、P56 平台验收记录、P57 发布收尾，以及 P59–P62 的发布后回归、兼容矩阵与已知问题；P63 文档包同步入口；P64–P67 补齐 Wintun 身份、主线回归与 CLI/HTTP 契约；P68 走查新用户上手路径并修正安装与 CLI 文档漂移）；W-15 端到端门禁已合入，发布验收用
 > `scripts/e2e-tun.sh acceptance`（shape/rtt/ecn/buffer），完整门禁用
 > `scripts/release-checklist.sh --full`；出包用 `make dist`。
 > Linux 为 GA；Windows/wintun 与 Android VpnService 为 preview，真机验收

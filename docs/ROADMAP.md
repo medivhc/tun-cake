@@ -733,6 +733,36 @@ P67 在 P66 合入后的 `origin/main` `b3a4f60` 上补 Wintun 适配器身份�
 - [x] 版本仍为 `0.4.0`；W7/A9/A10 与 W-S/A-S 目标机状态不变。
 - [x] 只推 `p67-mainline-iter`，不直接修改 `main`。
 
+## 1.33 当前迭代：P68 新用户上手走查
+
+P68 在 P67 合入后的 `origin/main` `cd1cf6e` 上以新用户路径重走
+README → quickstart → install → CLI，实际构建、跑验收、解包发布产物并修正
+文档漂移。只改文档与契约测试，不改运行时代码、CLI 默认值、指标或版本：
+
+- [x] `docs/install.md`：版本示例统一 `0.4.0`；`release-manifest.txt` 从
+      `dist/` 顶层读取；Windows 启动补 `-metrics-listen`；Android demo APK
+      改为 `./gradlew :app:assembleDebug` +
+      `android/app/build/outputs/apk/debug/app-debug.apk`，包名改为
+      `com.medivhc.tuncake.demo`；回滚示例不再引用不存在的 0.2.2 APK。
+- [x] `docs/manual/cli.md`：`status` 文本样例补 `snapshot`/`cobalt`/
+      `conn timeout`/`ecn marks`，JSON 顶层字段补 `queue_depth_packets`/
+      `queue_depth_bytes`/`rtt_histogram`/`tun_frames`，链接
+      `docs/contract.md` §3.2。
+- [x] quickstart/manual 状态行更新到 P58–P67 + P68 走查；README §6.3 与
+      文档地图补 P67/P68 与 `docs/contract.md`；known-issues §4 指向当前
+      基线记录。
+- [x] `docs/contract.md`：补 `GET /status`、`tun-cake help`/`version`、
+      `-min-qlen`、`Cache-Control: no-store` 与 surface 测试映射，修复
+      `cd1cf6e` 上两个契约文档用例的失败；只改文档。
+- [x] 走查证据：干净 worktree 构建、配置 dry-run、`e2e-tun.sh acceptance`
+      PASS、手工 TUN 查询、`TARGETS=linux/amd64 scripts/release.sh` 解包
+      校验与 `-version`。
+- [x] 新增 [`docs/acceptance/p68-docs-onboarding.md`](acceptance/p68-docs-onboarding.md)
+      与 `TestP68DocsOnboardingContract`，并同步 CHANGELOG、RELEASE、验收
+      索引与契约索引。
+- [x] 版本仍为 `0.4.0`；W7/A9/A10 与 W-S/A-S 目标机状态不变。
+- [x] 只推 `p68-docs`，不直接修改 `main`。
+
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin

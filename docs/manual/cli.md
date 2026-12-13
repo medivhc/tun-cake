@@ -155,14 +155,18 @@ tun-cake status
   version       0.4.0
   pid           4242
   uptime        1m30s
+  snapshot      2026-12-13T10:01:30.000000000+08:00
   socket        ./out/tun-cake.sock
   tun           tun-cake0 (mtu=1500)
   rate          100.0 Mbit/s
   flow mode     triple
   tin mode      besteffort
+  cobalt        interval=100ms target=5ms
+  conn timeout  30s
   classify      98.43% hit (hits=1000 misses=16)
   packets       1016 (bytes=1.2 MiB)
   drops         3 (blue=1 overlimit=0 ack=0 buffer=0 ingress=0)
+  ecn marks     7
   queues        active=2 flows=5 active_flows=2
   connections   new=5 closed=3 abnormal=0
 
@@ -171,12 +175,14 @@ TIN  BACKLOG  SENT  BYTES    DROPS  ACKDROPS  ECN  HIT%    ACTIVE(S/B/D)  AVG DE
 0    640 B    1016  1.2 MiB  3      0         7    98.43%  2/0/0          0s
 ```
 
-`status` JSON 顶层字段包括：`version`、`pid`、`started_at`、`uptime_ns`、
+`status` JSON 顶层字段：`version`、`pid`、`started_at`、`uptime_ns`、
 `socket`、`snapshot_at`、`config`、`global`（全局计数器）、`tins`、
-`active_queues`、`flow_count`、`active_flows`、`classify_hit_rate`、
+`active_queues`、`queue_depth_packets`、`queue_depth_bytes`、`rtt_histogram`、
+`tun_frames`、`flow_count`、`active_flows`、`classify_hit_rate`、
 `connections`（`new`/`closed`/`abnormal` 连接生命周期计数）。分类命中率定义为
 `classify_hits / (classify_hits + classify_misses) * 100`；命中表示包复用了
-已有 flow-table 项，未命中表示新建了一项。
+已有 flow-table 项，未命中表示新建了一项。嵌套字段与 `/status` HTTP 响应
+完全一致，逐字段契约见 [CLI 与 HTTP 外部契约](../contract.md) §3.2。
 
 ### 3.2 `flows`（连接表）
 

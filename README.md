@@ -638,7 +638,9 @@ tracekit wire schema；P63 文档包同步 README、快速上手与平台说明�
 P64 为 Windows Wintun 适配器补确定性 GUID，使重启/升级/回滚复用同一网络
 配置文件；P65 在 P64 合入后的 `main` 复跑 Windows 冒烟与 Android x86_64
 模拟器 E2E，刷新发布核对和验收记录；P66 在 P65 合入后的 `main` 复跑发布
-回归，并按用户旅程补 CLI 速查。这些迭代都不改变版本或目标机状态。
+回归，并按用户旅程补 CLI 速查；P67 固定 CLI/HTTP 外部契约并回归 Wintun
+适配器身份边界；P68 按新用户上手路径走查安装与 CLI 文档，修正版本号、
+APK 路径、包名和 `status` 字段漂移。这些迭代都不改变版本或目标机状态。
 
 ```bash
 make dist
@@ -690,6 +692,7 @@ Android 降级安装仍按 [docs/migration-0.3.0.md](docs/migration-0.3.0.md)
 | 全部 CLI 开关、退出码、`status`/`flows` 字段 | [docs/manual/cli.md](docs/manual/cli.md) |
 | JSON 配置、优先级、日志与指标 | [docs/manual/configuration.md](docs/manual/configuration.md) |
 | 核心模块 Go API 与错误语义 | [docs/contracts.md](docs/contracts.md) |
+| CLI/HTTP 外部契约（flag、退出码、路由、JSON 字段） | [docs/contract.md](docs/contract.md) |
 | CLI 退出码、查询输出与 HTTP 端点契约 | [docs/contract.md](docs/contract.md) |
 | 结构化日志、Prometheus、健康检查、JSONL 导出 | [docs/manual/observability.md](docs/manual/observability.md) |
 | 启动失败、运行期症状、trace 事件核对 | [docs/manual/troubleshooting.md](docs/manual/troubleshooting.md) |
