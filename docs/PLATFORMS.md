@@ -18,6 +18,10 @@ Android 只支持 **fd 路径**：应用不能打开 `/dev/net/tun`，必须由
 `tunio.Open(name, mtu)` 在 Android 上会返回
 `tunio: unsupported: Android uses VpnService.establish() + OpenFD`。
 
+> 从发布产物安装/升级/回滚见 [install.md](install.md)；issue #10/#11 的
+> 闭环判据与剩余阻塞见 [platform-closure.md](platform-closure.md)，逐项冒烟
+> 状态见 [platform-smoke-matrix.md](platform-smoke-matrix.md)。
+
 macOS 目前**只提供发布产物**：`make dist` 交叉编译 `darwin/amd64` 与
 `darwin/arm64` 包，`bin/tun-cake -version` 可在 macOS 启动，但
 `tunio.Open` 仍返回 `ErrUnsupported`（尚无 utun 后端），因此不能承载流量。

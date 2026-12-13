@@ -48,6 +48,9 @@ jobs:
       - name: Build release artifacts
         run: make dist
 
+      - name: Verify release artifacts
+        run: ./scripts/verify-release-artifacts.sh --strict
+
       - name: Verify desktop artifacts and write the desktop manifest
         run: scripts/build-desktop.sh --check --out dist
 

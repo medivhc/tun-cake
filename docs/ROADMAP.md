@@ -43,7 +43,7 @@
 | P54 性能基准复测 | `main` `d2216df` 上复跑 Go/CLI/RTT/ACK/真实 TUN，对比 §22 并确认无回退 | 完成（本分支） |
 | P48 Windows 冒烟复兴 | 在 `origin/main` 基线上复跑 P43/P44 的 Windows 自动冒烟并记录产物证据 | 完成（P55 补录） |
 | P55 0.4.0 发布准备 | 统一 Windows/Android 冒烟入口、对照 issue #10/#11 更新验收状态、落成发布前清单 | 完成（本分支） |
-| P56 Windows/Android 验收 | 一键生成 `docs/acceptance-windows.md` / `docs/acceptance-android.md`，复核版本/发布说明一致性 | 完成（本分支） |
+| P56 平台支持闭环 | 定义 issue #10/#11 的 DoD 与解除条件、落成 19 项冒烟矩阵与统一安装指南、独立复核 0.x/legacy 1.x 发布包 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -419,50 +419,34 @@ P45–P54 已把平台验收、打包、Android 回归和性能基线推进到�
       `TestP55ReleasePrepContract` 固定脚本、Makefile、清单和 issue 状态。
 - [x] 只推 `p55-release-prep`，不直接修改 `main`。
 
-## 1.20 当前迭代：P56 Windows/Android 冒烟验收
+## 1.20 当前迭代：P56 平台支持闭环
 
-P56 在 P55 的统一冒烟入口之上补**可提交的验收记录**，不改数据面、不把
-构建机/模拟器结果升级成目标机 PASS：
+P55 已把 0.4.0 的冒烟入口和发布清单落成，但 issue #10/#11 的关闭条件仍散落在
+多处文档，发布包也缺少独立于构建脚本的复核入口。P56 只做收敛与验证，不改
+数据面，也不升级任何设备项：
 
-- [x] 新增 `scripts/acceptance-windows.sh`、`scripts/acceptance-android.sh`
-      和 `scripts/acceptance-platforms.sh`（`make acceptance-platforms`）：
-      复用 `scripts/smoke-windows-build.sh` 与 `scripts/smoke-platforms.sh`，
-      把结果渲染为 [`docs/acceptance-windows.md`](acceptance-windows.md) 和
-      [`docs/acceptance-android.md`](acceptance-android.md)，原始 JSON 只写
-      `dist/` 不提交。
-- [x] Windows 实测 `PASS_WITH_BLOCKED`：W0/W1/W2/W3/W4/W5/W6/W8 PASS、
-      W3/W6 Wine SKIP、W7 BLOCKED；zip 打包与 PE32+ 检查通过。
-- [x] Android 实测 `PASS_WITH_BLOCKED`：A1/A2/A5 PASS、A8 SKIP（未要求
-      模拟器）、A10 BLOCKED；arm64 AAR 2,149,822 B。
-- [x] 复核版本与发布说明：`cmd/tun-cake/main.go`、`mobile/tuncake`、
-      `android/app/build.gradle.kts`、README、RELEASE、release-notes 索引
-      仍一致为 `0.3.0`；`0.4.0` 继续只是 `release-checklist.md` 的发布前
-      门禁，版本对齐/release notes/tag 保持 NOT RUN，未伪造 0.4.0 文件。
-- [x] 修正 `docs/ROADMAP.md` 顶部当前迭代与验收索引/版本说明的陈旧口径。
-- [x] 新增 P56 契约测试固定验收脚本、生成文档结构、P56 记录与版本一致性。
-- [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
-      `p56-win-android-acceptance`，不直接修改 `main`。
-
-## 1.21 当前迭代：P57 0.4.0 发布收尾
-
-P57 在 P56 的验收记录之上完成 0.4.0 release candidate：只做版本、文档和
-发布物门禁，不改数据面。
-
-- [x] 版本对齐到 `0.4.0`：`cmd/tun-cake`、`mobile/tuncake`、Android
-      `versionName=0.4.0` / `versionCode=7`、README、PLATFORMS、RELEASE、
-      runbook、手册与 Makefile 示例。
-- [x] 新增 [`docs/release-notes/0.4.0.md`](release-notes/0.4.0.md)、
-      [`docs/migration-0.4.0.md`](migration-0.4.0.md)、索引行和
-      `CHANGELOG.md` 的 `## [0.4.0] - 2026-12-13` 段落。
-- [x] `docs/release-checklist.md` 标记 0.4.0 版本对齐、release notes 与
-      构建机产物 PASS；目标机安装/升级/回滚和 tag 保持 `NOT RUN`/`BLOCKED`。
-- [x] `docs/RELEASE.md` §3.18 汇总 Windows/Android 冒烟：W1–W6/W8 PASS、
-      W7 BLOCKED、Wine SKIP；A1/A2/A5 PASS、A8 SKIP、A9 NOT RUN、A10
-      BLOCKED，总结果 `PASS_WITH_BLOCKED`。
-- [x] 记录发布物核对清单：Linux/macOS/Windows/Android 归档内容、PE/Mach-O/
-      ABI、`-version=0.4.0`、`SHA256SUMS` 与 `release-manifest.txt`。
-- [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
-      `p57-rc-finalize`，不直接修改 `main`。
+- [x] 新增 [`docs/platform-smoke-matrix.md`](platform-smoke-matrix.md)：W1–W8 /
+      A1–A11 共 19 行，每行给出平台、检查、真实状态和唯一复跑入口；
+      W7/A9/A10 固定为 `BLOCKED`/`NOT RUN`/`BLOCKED`。
+- [x] 新增 [`docs/platform-closure.md`](platform-closure.md)：D1–D8
+      Definition of Done、issue #10/#11 当前结论、解除条件与 Evidence 回填
+      位置。
+- [x] 新增 [`docs/install.md`](install.md)：Linux/Windows/Android/macOS 的
+      校验、安装、升级、回滚、卸载与最小验收清单。
+- [x] 新增 `scripts/verify-release-artifacts.sh`（`make verify-release`）：
+      独立复核布局、`SHA256SUMS`、ELF/Mach-O/PE、内嵌 `GOOS/GOARCH`、
+      `-version`、Windows zip 规则和 Android AAR 成员；支持当前 0.x 与
+      legacy 1.x。
+- [x] 实测 legacy `1.2.0` linux/amd64 与 arm64：布局与内嵌目标 PASS，
+      amd64 宿主 `-version` 输出 `1.2.0`，两个包 SHA-256 记录在
+      [`acceptance/p56-platform-closure.md`](acceptance/p56-platform-closure.md)。
+- [x] `scripts/smoke-platforms.sh` 复跑：Windows W1–W6/W8 PASS、W7 BLOCKED；
+      Android A1/A2/A5 PASS、A8 SKIP（未要求模拟器）、A10 BLOCKED；A9 仍
+      `NOT RUN`。
+- [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；新增
+      `TestP56PlatformClosureContract` 固定脚本、文档、矩阵状态和 1.x 复核
+      记录。
+- [x] 只推 `p56-platform-closure`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

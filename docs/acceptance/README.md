@@ -131,7 +131,7 @@ CI 额外执行 `GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build ./...` 与
 连接/断流/重连 PASS、真机 BLOCKED**，不写成设备 PASS。解除阻塞后按
 [android-e2e.md §6](android-e2e.md#6-evidence-模板) 回填证据。
 
-## 平台验收（W-30 / W-31 / P27 / P29 / P38 / P41）
+## 平台验收（W-30 / W-31 / P27 / P29 / P38 / P41 / P55 / P56）
 
 Windows/wintun 与 Android VpnService 的真实设备验收入口、判定标准和
 Evidence 模板见 [platform-acceptance.md](platform-acceptance.md)。构建机侧
@@ -142,6 +142,12 @@ Evidence 模板见 [platform-acceptance.md](platform-acceptance.md)。构建机�
 Windows 的 critical_path、离线用例和指标脚本修复见
 [p29-windows-e2e.md](p29-windows-e2e.md)，构建/打包冒烟与产物清单见
 [p29-win-smoke.md](p29-win-smoke.md)。
+
+P56 的收敛记录见 [p56-platform-closure.md](p56-platform-closure.md)：19 项
+冒烟矩阵是 [platform-smoke-matrix.md](../platform-smoke-matrix.md)，issue
+#10/#11 的关闭判据是 [platform-closure.md](../platform-closure.md)，统一安装
+步骤是 [install.md](../install.md)。W7、A9、A10 仍为
+`BLOCKED`/`NOT RUN`/`BLOCKED`。
 
 ## 限制
 
