@@ -1,6 +1,7 @@
 # Windows / Android 平台支持闭环
 
-> 日期：2026-12-13 · 分支 `p56-platform-closure` · 基线 `origin/main` `59fa63c`
+> 日期：2026-12-13 · 分支 `p60-win-android-compat`（P56 建立于
+> `p56-platform-closure`）· 基线 `origin/main` `8c3e1c1`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -27,6 +28,12 @@
 | issue #11 能否关闭？ | **不能。** arm64 build/vet、AAR/APK、主机 fd 路径和 x86_64 模拟器关键路径已 PASS；A10 arm64 真机授权/转发仍 BLOCKED，A9 性能基线 NOT RUN。 |
 | 0.4.0 能否进入 release-cut？ | **构建机可交付，真机 GA 不可声明。** 版本对齐、release notes、tag 仍需在 release-cut 分支完成；W7/A9/A10 未闭合。 |
 | v1.x 发布物是否仍可验证？ | **可以。** `scripts/verify-release-artifacts.sh --version 1.2.0` 会对 legacy 1.x 包做布局、摘要、内嵌 GOOS/GOARCH 与 `-version` 复核；1.x 是历史发布线，不再是当前线。 |
+
+> P60 兼容性收尾（2026-12-13）：Wintun 后端新增空包与短 send-ring 防御，
+> Android `OpenFD` 改用原子 `F_DUPFD_CLOEXEC` 并拒绝空写；Windows 构建机
+> 冒烟、Android 主机 fd/断流/重连和 AAR/APK 打包均已在本轮复跑。W7、A9、
+> A10 的状态没有变化，仍分别为 `BLOCKED`、`NOT RUN`、`BLOCKED`。逐项证据见
+> [`acceptance/p60-win-android-compat.md`](acceptance/p60-win-android-compat.md)。
 
 ## 3. Definition of Done
 

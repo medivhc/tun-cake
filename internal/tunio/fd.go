@@ -39,14 +39,23 @@ var (
 	_ StatsDevice = (*fdDevice)(nil)
 )
 
+// dupCloseOnExec duplicates fd and marks the duplicate close-on-exec in one
+// fcntl call. Doing Dup followed by CloseOnExec leaves a window where a
+// concurrent exec (for example Android Runtime.exec in the host app) could
+// inherit the TUN descriptor; F_DUPFD_CLOEXEC closes that window.
+func dupCloseOnExec(fd int) (int, error) {
+	return unix.FcntlInt(uintptr(fd), unix.F_DUPFD_CLOEXEC, 0)
+}
+
 // OpenFD wraps an already-open TUN file descriptor, such as the one returned by
 // Android VpnService.establish().
 //
-// OpenFD duplicates fd, sets the duplicate non-blocking so Close can interrupt
-// a pending Read through the Go poller, and takes ownership of the duplicate
-// only. The caller keeps ownership of fd and must close it (on Android, close
-// the ParcelFileDescriptor). Passing an fd that is not a TUN descriptor is
-// allowed but produces whatever read/write semantics that descriptor has.
+// OpenFD duplicates fd with close-on-exec set, sets the duplicate non-blocking
+// so Close can interrupt a pending Read through the Go poller, and takes
+// ownership of the duplicate only. The caller keeps ownership of fd and must
+// close it (on Android, close the ParcelFileDescriptor). Passing an fd that is
+// not a TUN descriptor is allowed but produces whatever read/write semantics
+// that descriptor has.
 //
 // cfg.MTU is required for correct framing: Android exposes no MTU ioctl on this
 // path, so a zero MTU falls back to 1500. Reads with a buffer smaller than the
@@ -72,7 +81,7 @@ func OpenFD(fd int, cfg Config) (Device, error) {
 		return nil, fmt.Errorf("%w: %d (IPv4 minimum is 68)", ErrInvalidMTU, mtu)
 	}
 
-	dup, err := unix.Dup(fd)
+	dup, err := dupCloseOnExec(fd)
 	if err != nil {
 		return nil, fmt.Errorf("tunio: dup fd %d: %w", fd, err)
 	}
@@ -82,7 +91,6 @@ func OpenFD(fd int, cfg Config) (Device, error) {
 		_ = unix.Close(dup)
 		return nil, fmt.Errorf("tunio: set non-blocking fd %d: %w", fd, err)
 	}
-	unix.CloseOnExec(dup)
 
 	file := os.NewFile(uintptr(dup), "tun:"+name)
 	if file == nil {
@@ -121,8 +129,14 @@ func (d *fdDevice) Read(p []byte) (int, error) {
 }
 
 // Write implements Device. The frame is written as-is, without a packet-info
-// prefix or vnet header.
+// prefix or vnet header. A zero-length frame is rejected instead of reporting
+// a successful no-op, matching the Wintun backend and the engine's invariant
+// that every write carries one complete IP packet.
 func (d *fdDevice) Write(p []byte) (int, error) {
+	if len(p) == 0 {
+		d.frames.recordTxError()
+		return 0, io.ErrShortBuffer
+	}
 	n, err := d.file.Write(p)
 	if err != nil {
 		d.frames.recordTxError()

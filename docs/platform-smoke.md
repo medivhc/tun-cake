@@ -1,12 +1,12 @@
-# Windows / Android 接入冒烟清单（P38 / P39 / P42 / P43 / P44 / P48 / P55 / P56 / P58 复跑）
+# Windows / Android 接入冒烟清单（P38 / P39 / P42 / P43 / P44 / P48 / P55 / P56 / P58 / P60 复跑）
 
-> 日期：2026-12-13 · 分支 `p58-release-040`（P56 收敛于
-> `p56-platform-closure`；P55 复跑于 `p55-release-prep`；P48 复跑于
-> `p48-win-smoke-revive`；P43 复跑于 `p43-win-smoke-impl`，P44 修复于
-> `p44-win-smoke-fix`；P38 清单建立于 `p38-win-android-smoke`，基线
-> `a26a823`；P39 复跑于 `p39-release-prep`）
-> 版本：`0.4.0`（P58 复跑，基线 `origin/main` `082203b`；P56/P55 复跑时为
-> `0.3.0`）；P39 基线为 `0.2.2`，P38 基线为 `0.2.1`
+> 日期：2026-12-13 · 分支 `p60-win-android-compat`（P58 复跑于
+> `p58-release-040`；P56 收敛于 `p56-platform-closure`；P55 复跑于
+> `p55-release-prep`；P48 复跑于 `p48-win-smoke-revive`；P43 复跑于
+> `p43-win-smoke-impl`，P44 修复于 `p44-win-smoke-fix`；P38 清单建立于
+> `p38-win-android-smoke`，基线 `a26a823`；P39 复跑于 `p39-release-prep`）
+> 版本：`0.4.0`（P60/P58 复跑，P60 基线 `origin/main` `8c3e1c1`；P56/P55
+> 复跑时为 `0.3.0`）；P39 基线为 `0.2.2`，P38 基线为 `0.2.1`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -55,6 +55,13 @@ W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，总结果 `PASS_WITH_BLOCKED`；
 `scripts/verify-release-artifacts.sh --version 0.4.0` 独立复核发布包。
 本轮只补构建机可执行项，W7 仍未在真实 Windows/Wintun 上运行。
 
+P60 在 0.4.0 基线上继续收尾 issue #10/#11 的边界行为：Wintun 后端拒绝零长度
+receive packet（`io.ErrNoProgress`）和短 send-ring buffer（`errWintunShortRing`），
+Android `OpenFD` 改用 `F_DUPFD_CLOEXEC` 原子复制并对空写返回
+`io.ErrShortBuffer`。Windows 构建机与 PE/zip 重新通过 `scripts/acceptance-windows.sh`
+执行，Android 主机 fd/断流/重连用例与 AAR/APK 打包保持 PASS；W7/A9/A10 状态
+不变，逐项证据见 [`acceptance/p60-win-android-compat.md`](acceptance/p60-win-android-compat.md)。
+
 ## 1. 状态口径
 
 | 标记 | 含义 |
@@ -81,15 +88,15 @@ W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，总结果 `PASS_WITH_BLOCKED`；
 | W3 | Windows | Windows 原生测试执行 | **CI（`p*` 触发）** | `.github/workflows/ci.yml` 的 `windows-latest` job；本机 `host-tests` 固定用 `GOHOSTOS/GOHOSTARCH` 跑 Linux 主机侧 fake-ring/clock/contract，Wine 缺失记为 SKIP |
 | W4 | Windows | `tun-cake.exe` / `tunbench.exe` PE 头与版本 | **PASS（打包）** | 两个 PE32+ amd64；daemon 嵌入版本 `0.4.0`（P58 复跑） |
 | W5 | Windows | 发布 zip 布局与 SHA-256 | **PASS（打包）** | `tun-cake-0.4.0-windows-amd64.zip`（P58 复跑；大小/摘要见 `dist/windows-smoke/release-manifest.txt`） |
-| W6 | Windows | Wintun 依赖 pin + fake-ring 数据路径 | **PASS（主机）** | `wintun-module` 校验 go.mod/go.sum pin；`host-tests` 跑 `internal/tunio` 读写/边界/突发用例 |
+| W6 | Windows | Wintun 依赖 pin + fake-ring 数据路径 | **PASS（主机）** | `wintun-module` 校验 go.mod/go.sum pin；`host-tests` 跑 `internal/tunio` 读写/边界/突发用例（P60 新增空包与短 send-ring） |
 | W7 | Windows | 真实 Wintun 适配器包转发 | **BLOCKED** | 无 Windows 主机、`wintun.dll`、管理员权限；报告写为 `real-wintun: BLOCKED` |
 | W8 | Windows | Windows 文档与 PowerShell 操作脚本 | **PASS** | `windows-scripts` 校验 `smoke-windows.ps1`/`e2e-windows.ps1` 参数与断言；zip 内含 `WINDOWS.txt` |
 | A1 | Android | `android/arm64` 全量 build / vet | **PASS（交叉编译）** | `GOOS=android GOARCH=arm64` build/vet |
 | A2 | Android | Android 测试二进制编译 | **PASS（交叉编译）** | `go test -exec=true`：24 包编译通过 |
-| A3 | Android | 主机侧 fd → engine → fd 关键路径 | **PASS（主机）** | `TestServiceCriticalPath`、`TestAndroidFDEngineSmoke`、OpenFD 用例 |
+| A3 | Android | 主机侧 fd → engine → fd 关键路径 | **PASS（主机）** | `TestServiceCriticalPath`、`TestAndroidFDEngineSmoke`、OpenFD 用例（P60：CLOEXEC + 空写） |
 | A4 | Android | 断流 / 重连 / fd 代际重建 | **PASS（主机）** | `TestReconnectAfterStreamLoss`、`TestDisconnectReconnectLifecycle`、`TestEngineForwardsAcrossRebuild` |
-| A5 | Android | AAR 产物（gomobile，arm64+amd64） | **PASS（打包）** | 4,379,914 B，含 `classes.jar` 与两个 ABI 的 `libgojni.so` |
-| A6 | Android | demo APK 构建（通用 ABI） | **PASS（打包）** | 8,587,153 B；`0.3.0` / `versionCode=6`；`arm64-v8a`+`x86_64` |
+| A5 | Android | AAR 产物（gomobile，arm64+amd64） | **PASS（打包）** | 4,379,529 B，含 `classes.jar` 与 `arm64-v8a`/`x86_64` 的 `libgojni.so`（P60 复跑） |
+| A6 | Android | demo APK 构建（通用 ABI） | **PASS（打包）** | 12,506,689 B；`versionName=0.4.0` / `versionCode=7`；`arm64-v8a`+`x86_64`（P60 复跑，native libs 未压缩） |
 | A7 | Android | 契约测试（平台矩阵 / OpenFD / E2E 资产） | **PASS（主机）** | `tests/contract` 相关用例全部通过（含新增模拟器契约） |
 | A8 | Android | x86_64 模拟器 VpnService 关键路径 | **PASS（模拟器）** | P47：Google ATD Android 15 / SDK 35，1 GiB data image 全新安装；`adb devices` 可见；`traffic_packets=3753`、`reconnect_traffic_packets=1998`（P42 为 `3980` / `1997`） |
 | A9 | Android | 单核 pps / Doze 省电基线 | **NOT RUN** | 需要目标 arm64 设备；测量口径见 `PLATFORMS.md` §6 |

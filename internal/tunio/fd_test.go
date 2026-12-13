@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -155,6 +156,95 @@ func TestOpenFDDuplicatesDescriptor(t *testing.T) {
 	// OpenFD must not close the caller's descriptor.
 	if _, err := unix.FcntlInt(uintptr(fd), unix.F_GETFD, 0); err != nil {
 		t.Fatalf("caller fd was closed: %v", err)
+	}
+}
+
+func TestDupCloseOnExecSetsCloseOnExec(t *testing.T) {
+	fd, _ := socketPair(t)
+	dup, err := dupCloseOnExec(fd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(dup)
+
+	flags, err := unix.FcntlInt(uintptr(dup), unix.F_GETFD, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if flags&unix.FD_CLOEXEC == 0 {
+		t.Fatalf("duplicate fd %d does not have FD_CLOEXEC (flags %#x)", dup, flags)
+	}
+}
+
+func TestOpenFDDuplicateIsCloseOnExec(t *testing.T) {
+	fd, _ := socketPair(t)
+	var want unix.Stat_t
+	if err := unix.Fstat(fd, &want); err != nil {
+		t.Fatal(err)
+	}
+
+	d, err := OpenFD(fd, Config{MTU: 1500})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+
+	duplicates := 0
+	for n := range openFileDescriptors(t) {
+		if n == fd {
+			continue
+		}
+		var got unix.Stat_t
+		if err := unix.Fstat(n, &got); err != nil {
+			continue
+		}
+		if got.Dev != want.Dev || got.Ino != want.Ino {
+			continue
+		}
+		flags, err := unix.FcntlInt(uintptr(n), unix.F_GETFD, 0)
+		if err != nil {
+			continue
+		}
+		if flags&unix.FD_CLOEXEC == 0 {
+			t.Fatalf("OpenFD duplicate fd %d is inheritable (flags %#x)", n, flags)
+		}
+		duplicates++
+	}
+	if duplicates == 0 {
+		t.Fatal("OpenFD did not create a duplicate descriptor")
+	}
+}
+
+func openFileDescriptors(t *testing.T) map[int]struct{} {
+	t.Helper()
+	entries, err := os.ReadDir("/proc/self/fd")
+	if err != nil {
+		t.Skipf("/proc/self/fd unavailable: %v", err)
+	}
+	fds := make(map[int]struct{}, len(entries))
+	for _, entry := range entries {
+		n, err := strconv.Atoi(entry.Name())
+		if err != nil {
+			continue
+		}
+		fds[n] = struct{}{}
+	}
+	return fds
+}
+
+func TestOpenFDRejectsEmptyWrite(t *testing.T) {
+	fd, _ := socketPair(t)
+	d, err := OpenFD(fd, Config{MTU: 1500})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+
+	if n, err := d.Write(nil); !errors.Is(err, io.ErrShortBuffer) {
+		t.Fatalf("Write(nil) = %d, %v; want io.ErrShortBuffer", n, err)
+	}
+	if got := StatsOf(d); got.TxErrors != 1 {
+		t.Fatalf("TxErrors = %d, want 1", got.TxErrors)
 	}
 }
 

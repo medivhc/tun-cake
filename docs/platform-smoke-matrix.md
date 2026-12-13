@@ -1,7 +1,7 @@
-# Windows / Android 冒烟测试矩阵（P56 / P58）
+# Windows / Android 冒烟测试矩阵（P56 / P58 / P60）
 
-> 日期：2026-12-13 · 分支 `p58-release-040`（P56 建立于
-> `p56-platform-closure`）· 基线 `origin/main` `082203b`
+> 日期：2026-12-13 · 分支 `p60-win-android-compat`（P56 建立于
+> `p56-platform-closure`，P58 复跑于 `p58-release-040`）· 基线 `origin/main` `8c3e1c1`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -40,12 +40,12 @@
 | W3 | Windows | Windows 原生测试执行 | **CI（`p*` 触发）** | `.github/workflows/ci.yml` 的 `windows-latest` job；P58 本机 `host-tests` PASS，Wine 缺失记为 SKIP |
 | W4 | Windows | `tun-cake.exe` / `tunbench.exe` PE 头与版本 | **PASS（打包）** | `daemon-pe` + `tunbench-pe`；P58 复跑确认 daemon 嵌入 `0.4.0` |
 | W5 | Windows | 发布 zip 布局与 SHA-256 | **PASS（打包）** | `package` + `package-zip` + `artifacts`；P58 用 `scripts/verify-release-artifacts.sh` 复核 0.4.0 zip |
-| W6 | Windows | Wintun 依赖 pin + fake-ring 数据路径 | **PASS（主机）** | `wintun-module` + `host-tests`；`internal/tunio` 读写/边界/突发用例 |
+| W6 | Windows | Wintun 依赖 pin + fake-ring 数据路径 | **PASS（主机）** | `wintun-module` + `host-tests`；`internal/tunio` 读写/边界/突发用例；P60 新增空包与短 send-ring 防御 |
 | W7 | Windows | 真实 Wintun 适配器包转发 | **BLOCKED** | 需要 Windows 10/11 + 管理员 + 匹配 `wintun.dll`；入口 `scripts/e2e-windows.ps1` |
 | W8 | Windows | Windows 文档与 PowerShell 操作脚本 | **PASS** | `windows-scripts` 校验参数/断言；zip 内 `WINDOWS.txt` 说明 DLL 与提权 |
 | A1 | Android | `android/arm64` 全量 build / vet | **PASS（交叉编译）** | `GOOS=android GOARCH=arm64 go build/vet ./...`；由 `smoke-platforms.sh --android` 串联 |
 | A2 | Android | Android 测试二进制编译 | **PASS（交叉编译）** | `go test -exec=true -count=1 ./...`：24 包编译通过 |
-| A3 | Android | 主机侧 fd → engine → fd 关键路径 | **PASS（主机）** | `TestServiceCriticalPath`、`TestAndroidFDEngineSmoke`、`TestOpenFD*` |
+| A3 | Android | 主机侧 fd → engine → fd 关键路径 | **PASS（主机）** | `TestServiceCriticalPath`、`TestAndroidFDEngineSmoke`、`TestOpenFD*`；P60 新增 CLOEXEC 与空写用例 |
 | A4 | Android | 断流 / 重连 / fd 代际重建 | **PASS（主机）** | `TestReconnectAfterStreamLoss`、`TestDisconnectReconnectLifecycle`、`TestEngineForwardsAcrossRebuild` |
 | A5 | Android | AAR 产物（gomobile，arm64 + amd64） | **PASS（打包）** | `scripts/build-android-aar.sh`；AAR 含 `classes.jar` 与对应 ABI 的 `libgojni.so` |
 | A6 | Android | demo APK 构建（通用 ABI） | **PASS（打包）** | `(cd android && ./gradlew :app:assembleDebug)`；检查 `versionName`/`versionCode`/ABI |
@@ -60,6 +60,13 @@
 > W7 保持 **BLOCKED**。A9/A10 本轮未重跑，仍为 **NOT RUN** / **BLOCKED**。
 > 记录见 [`acceptance-windows.md`](acceptance-windows.md)、
 > [`acceptance/p58-release-040.md`](acceptance/p58-release-040.md)。
+
+> P60 兼容性收尾（`p60-win-android-compat`，基线 `8c3e1c1`）：新增 Wintun
+> 空包/短 send-ring 防御与 Android fd CLOEXEC/空写保护；Windows
+> `acceptance-windows.sh` 为 `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 BLOCKED、
+> Wine SKIP），A1/A2 与 AAR/APK 打包 PASS。A8 本轮未重跑（沿用 P47/P49
+> 模拟器证据），A9/A10 仍为 **NOT RUN** / **BLOCKED**。记录见
+> [`acceptance/p60-win-android-compat.md`](acceptance/p60-win-android-compat.md)。
 
 ## 3. 一键复跑与证据落点
 

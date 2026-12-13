@@ -33,11 +33,10 @@ go test ./tests/contract -count=1 -v
 | `p55_release_prep_contract_test.go` | P55 0.4.0 发布准备：`smoke-platforms.sh` 的 Windows/Android 入口与报告、Makefile 目标、`release-checklist.md` 各门禁、issue #10/#11 状态词与文档互链 |
 | `p56_win_android_acceptance_contract_test.go` | P56 Windows/Android 验收：验收脚本与 Makefile 目标、`docs/acceptance-windows.md`/`acceptance-android.md` 结构、W7/A10 BLOCKED 与 A8 SKIP 口径、验收索引/CHANGELOG/ROADMAP 记录，以及版本引用一致性 |
 | `p59_post_release_contract_test.go` | P59 发布后回归：`docs/acceptance/p59-post-release.md` 的契约/冒烟结果与 W7/A10 BLOCKED、A5/A8 SKIP 口径，ROADMAP §3.1 的 v0.5 缓存/批量导出草案，以及 CHANGELOG/验收索引记录 |
-| `api_error_semantics_test.go` | P60 核心模块 API 与错误语义：`config` 校验/解析/加载、`pkt` 畸形包、`engine` 入队与 `Reconfigure` 原子性、`session`/`tunio`/`linkio`/`control`/`runtimeexport` 的错误与 nil 行为，以及 `docs/contracts.md` token 覆盖 |
-| `tunio_fd_error_contract_test.go` | P60 `OpenFD`（linux/android）：非法 fd/多队列/MTU 哨兵、关闭 fd 的 `EBADF` 包装、dup 所有权、短缓冲不消费、`Close` 幂等 |
+| `p60_platform_compat_contract_test.go` | P60 Win/Android 兼容性收尾：Wintun 空包/短 send-ring 防御、Android fd CLOEXEC/空写保护、主机测试名称、Windows/Android 构建机结果，以及 W7/A9/A10 状态口径 |
 | `desktop_package_contract_test.go` | P47 桌面端打包：`build-desktop.sh` 的 Windows/macOS 目标、PE/Mach-O 校验、`desktop-manifest.txt/.json` 清单、Makefile 入口、RELEASE/PLATFORMS 互链，以及 CHANGELOG 的 P45–P47 条目 |
 | `windows_e2e_contract_test.go` | Windows E2E 指标正则与 daemon `/metrics` 渲染一致（含 `1e+06` 大计数边界） |
-| `tun_fd_contract_test.go` | Android fd 公共契约（linux/android）：`OpenFD` 参数校验、零 MTU 回退、裸 IP 帧边界、短缓冲不消费、dup 所有权、Close 幂等并解除阻塞 |
+| `tun_fd_contract_test.go` | Android fd 公共契约（linux/android）：`OpenFD` 参数校验、零 MTU 回退、裸 IP 帧边界、短缓冲不消费、dup 所有权与 CLOEXEC、空写拒绝、Close 幂等并解除阻塞 |
 | `tun_windows_contract_test.go` | Wintun 公共契约（windows）：适配器名长度在加载驱动前被拒绝 |
 | `tun_android_contract_test.go` | Android 公共契约（android 编译）：`Open` 返回 `ErrUnsupported` 并提示 `VpnService.establish() + OpenFD` |
 | `session_contract_test.go` | `Supervisor` 注入契约：Source/Sink 工厂收到当前代际 device、重建保留配置并重新创建工厂、取消关闭当前 device |

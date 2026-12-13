@@ -8,16 +8,23 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
-- **P60 core API and error-semantics contracts**: added `docs/contracts.md` as
-  the cross-package API/error index for `config`, `pkt`, `classify`, `engine`,
-  `flowset`, `drr`, `shaper`, `aqm`, `session`, `tunio`, `linkio`, `control`
-  and `runtimeexport`, plus the stability table, sentinel/`errors.Is` rules,
-  buffer-ownership rules and the change process. New
-  `TestAPIErrorSemanticsContract`, `TestContractsDocumented` and
-  `TestTunioOpenFDErrorContract` pin validation wording, sentinel wrapping,
-  nil-receiver behavior, `Reconfigure` atomicity, control-sort errors,
-  runtime-export errors and `OpenFD` ownership/`EBADF` semantics. No runtime
-  behavior, configuration schema, CLI flag or version changed.
+- **P60 Windows/Android compatibility hardening**: the Wintun backend now
+  rejects a zero-length receive-ring packet with `io.ErrNoProgress` (releasing
+  the slot and counting `rx_errors`) and refuses a short
+  `AllocateSendPacket` slot with `errWintunShortRing` instead of sending a
+  truncated frame. Android `OpenFD` now duplicates the VpnService descriptor
+  with `F_DUPFD_CLOEXEC`, so the engine's fd cannot leak into a host-app
+  `exec`, and a zero-length write is rejected with `io.ErrShortBuffer` like
+  the Wintun path. New host tests (`TestWintunReadRejectsEmptyRingPacket`,
+  `TestWintunWriteRejectsShortSendRing`,
+  `TestDupCloseOnExecSetsCloseOnExec`,
+  `TestOpenFDDuplicateIsCloseOnExec`,
+  `TestOpenFDDuplicateIsCloseOnExecContract`, `TestOpenFDRejectsEmptyWrite`)
+  cover both platforms without a Windows driver or Android device. Windows
+  build/test-compile/PE/zip and Android build/test-compile/AAR/APK were
+  re-run; W7 stays `BLOCKED`, A9 `NOT RUN`, A10 `BLOCKED`. See
+  `docs/acceptance/p60-win-android-compat.md`; `TestP60PlatformCompatContract`
+  pins the guards, records and status vocabulary.
 - **P59 post-release regression + v0.5 plan draft**: reran the Windows/Android
   platform contract checks on the published 0.4.0 baseline (`main` `5a0628d`).
   `go test ./tests/contract` is 109/109 PASS (110/110 with the new P59 test),
@@ -42,6 +49,19 @@ All notable changes to tun-cake are documented here. The format follows
   was reproduced as scheduling noise and rechecked with P-core + SCHED_FIFO
   isolation; no data-plane code changed and no >10% regression was found. See
   `docs/benchmarks.md` §24.
+
+### Fixed
+
+- **P60 Wintun corrupt-ring responses**: `wintunDevice.Read` returned
+  `(0, nil)` for an empty receive packet and `Write` could report success
+  after a short send-ring allocation. Empty packets now return
+  `io.ErrNoProgress`; short slots return `errWintunShortRing` and never reach
+  `SendPacket`. Both paths increment the corresponding frame error counter.
+- **P60 Android descriptor inheritance**: `OpenFD` used `dup` followed by
+  `CloseOnExec`, leaving a short window in which a concurrent `exec` could
+  inherit the VpnService fd; it now uses `F_DUPFD_CLOEXEC` atomically. Empty
+  writes are rejected with `io.ErrShortBuffer` instead of reporting a
+  successful no-op.
 
 ## [0.4.0] - 2026-12-13
 

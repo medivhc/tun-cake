@@ -1,7 +1,7 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p59-post-release`（0.4.0 发布后 Windows/Android
-> 契约测试回归与 v0.5 规划草案）
+> 更新：2026-12-13 · 当前迭代 `p60-win-android-compat`（Windows/wintun 与
+> Android VpnService fd 兼容性收尾、平台边界测试与构建机证据）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -48,6 +48,8 @@
 | P56 Windows/Android 验收 | 一键生成 `docs/acceptance-windows.md` / `docs/acceptance-android.md`，复核版本/发布说明一致性 | 完成（本分支） |
 | P57 数据面吞吐复测 | `main` `632df96` 上复跑 `scripts/tunbench` 与 Go 单包路径，对比 §23.5 并确认无 >10% 回退 | 完成（本分支） |
 | P58 0.4.0 正式发布核对 | 源码/CHANGELOG/产物三处版本一致、Windows 冒烟逐项状态、独立产物复核 | 完成（本分支） |
+| P59 0.4.0 发布后回归 | 契约测试与构建机冒烟复跑、v0.5 trace 缓存/批量导出规划草案 | 完成（已合入） |
+| P60 Win/Android 兼容性收尾 | Wintun 空包/短 send-ring 防御、Android fd CLOEXEC/空写保护与逐项平台验证 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -520,7 +522,7 @@ P58 在 P57 的 release candidate 上做正式发布核对，不改数据面，�
 - [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
       `p58-release-040`，不直接修改 `main`。
 
-## 1.24 当前迭代：P59 0.4.0 发布后回归与 v0.5 规划
+## 1.24 P59 0.4.0 发布后回归与 v0.5 规划（已合入）
 
 P59 在 0.4.0 正式发布后只做回归与规划，不改数据面、不改版本号，也不把
 构建机结果升级为目标机 PASS：
@@ -539,6 +541,31 @@ P59 在 0.4.0 正式发布后只做回归与规划，不改数据面、不改版
       聚合语义对齐 tracekit，仅规划不实现。
 - [x] `gofmt`、`go build/vet/test` 全绿；只推 `p59-post-release`，不直接
       修改 `main`。
+
+## 1.25 当前迭代：P60 Windows / Android 兼容性收尾
+
+P60 在 0.4.0 基线（`origin/main` `8c3e1c1`）上只处理 issue #10/#11 的
+平台边界，不改数据面、不改版本号，也不升级目标设备状态：
+
+- [x] Windows/wintun：`wintunDevice.Read` 对零长度 ring 包返回
+      `io.ErrNoProgress` 并释放 slot；`Write` 拒绝短 `AllocateSendPacket`
+      并返回 `errWintunShortRing`，不再发送截断帧。
+- [x] Android/VpnService：`OpenFD` 使用 `F_DUPFD_CLOEXEC` 原子复制 fd，
+      避免被宿主 `exec` 继承；空写返回 `io.ErrShortBuffer`，与 Wintun 对齐。
+- [x] 新增主机测试：`TestWintunReadRejectsEmptyRingPacket`、
+      `TestWintunWriteRejectsShortSendRing`、
+      `TestDupCloseOnExecSetsCloseOnExec`、
+      `TestOpenFDDuplicateIsCloseOnExec`、
+      `TestOpenFDDuplicateIsCloseOnExecContract`、`TestOpenFDRejectsEmptyWrite`。
+- [x] Windows 构建机复跑：`scripts/acceptance-windows.sh` 为
+      `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 BLOCKED、Wine SKIP）。
+- [x] Android 构建机复跑：`smoke-platforms.sh` A1/A2 PASS；AAR
+      （4,379,529 B，双 ABI）与 demo APK（12,506,689 B、`0.4.0`/`7`）打包
+      PASS；A8 沿用 P47/P49 模拟器证据，A9 `NOT RUN`、A10 `BLOCKED`。
+- [x] 新增 [`docs/acceptance/p60-win-android-compat.md`](acceptance/p60-win-android-compat.md)
+      与 `TestP60PlatformCompatContract` 固定本轮平台边界与状态口径。
+- [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
+      `p60-win-android-compat`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -146,5 +147,51 @@ func TestOpenFDLifecycleContract(t *testing.T) {
 	// OpenFD must not close the caller's descriptor.
 	if _, err := unix.FcntlInt(uintptr(fd), unix.F_GETFD, 0); err != nil {
 		t.Fatalf("caller fd was closed by OpenFD.Close: %v", err)
+	}
+}
+
+// TestOpenFDDuplicateIsCloseOnExecContract pins the Android descriptor
+// inheritance rule: the descriptor owned by the Go engine must not leak into a
+// child process spawned by the host app (Runtime.exec, WebView, etc.).
+func TestOpenFDDuplicateIsCloseOnExecContract(t *testing.T) {
+	fd, _ := fdContractPair(t)
+	var want unix.Stat_t
+	if err := unix.Fstat(fd, &want); err != nil {
+		t.Fatal(err)
+	}
+	dev, err := tunio.OpenFD(fd, tunio.Config{MTU: 1500})
+	if err != nil {
+		t.Fatalf("OpenFD: %v", err)
+	}
+	defer dev.Close()
+
+	entries, err := os.ReadDir("/proc/self/fd")
+	if err != nil {
+		t.Skipf("/proc/self/fd unavailable: %v", err)
+	}
+	duplicates := 0
+	for _, entry := range entries {
+		n, err := strconv.Atoi(entry.Name())
+		if err != nil || n == fd {
+			continue
+		}
+		var got unix.Stat_t
+		if err := unix.Fstat(n, &got); err != nil {
+			continue
+		}
+		if got.Dev != want.Dev || got.Ino != want.Ino {
+			continue
+		}
+		flags, err := unix.FcntlInt(uintptr(n), unix.F_GETFD, 0)
+		if err != nil {
+			continue
+		}
+		if flags&unix.FD_CLOEXEC == 0 {
+			t.Fatalf("OpenFD duplicate fd %d is inheritable (flags %#x)", n, flags)
+		}
+		duplicates++
+	}
+	if duplicates == 0 {
+		t.Fatal("OpenFD did not create a duplicate descriptor")
 	}
 }

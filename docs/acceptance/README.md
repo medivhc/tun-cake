@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59）
+# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -12,6 +12,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - Android 模拟器 E2E 复跑（P49）：[p49-android-e2e-refresh.md](p49-android-e2e-refresh.md)
 - Windows/Android 接入冒烟：[platform-smoke.md](../platform-smoke.md)
 - 0.4.0 发布后回归（P59）：[p59-post-release.md](p59-post-release.md)
+- Windows/Android 兼容性收尾（P60）：[p60-win-android-compat.md](p60-win-android-compat.md)
 - Windows 冒烟验收记录（P56）：[../acceptance-windows.md](../acceptance-windows.md)
 - Android 冒烟验收记录（P56）：[../acceptance-android.md](../acceptance-android.md)
 - Windows/Android 平台验收汇总：[platform-acceptance.md](../platform-acceptance.md)
@@ -84,6 +85,7 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
+| 2026-12-13 | P60 / `p60-win-android-compat` | [p60-win-android-compat.md](p60-win-android-compat.md)、[acceptance-windows.md](../acceptance-windows.md)、[acceptance-android.md](../acceptance-android.md) | Win/Android 兼容性收尾：Wintun 空包/短 send-ring 防御、Android fd CLOEXEC/空写保护；Windows `PASS_WITH_BLOCKED`（W7 BLOCKED、Wine SKIP），A1/A2/A5/A6 PASS、A8 沿用模拟器证据、A9 NOT RUN、A10 BLOCKED |
 | 2026-12-13 | P59 / `p59-post-release` | [p59-post-release.md](p59-post-release.md) | 0.4.0 发布后回归：契约测试 109/109 PASS；Windows 构建机 PASS（W0–W4/W6/W8 PASS、Wine/W5 SKIP、W7 BLOCKED）；Android `PASS_WITH_BLOCKED`（A1/A2 PASS、A5/A8 SKIP、A10 BLOCKED、A9 NOT RUN）；v0.5 规划草案见 ROADMAP §3.1 |
 | 2026-12-13 | P58 / `p58-release-040` | [p58-release-040.md](p58-release-040.md)、[acceptance-windows.md](../acceptance-windows.md) | 0.4.0 正式发布核对：源码/CHANGELOG/产物三处一致；Windows 冒烟 W0–W6/W8 PASS、W7 BLOCKED、Wine SKIP，总结果 `PASS_WITH_BLOCKED`；A9/A10 未重跑，保持 NOT RUN/BLOCKED |
 | 2026-12-13 | P57 / `p57-rc-finalize` | [release-notes/0.4.0.md](../release-notes/0.4.0.md)、[RELEASE.md §3.18](../RELEASE.md#318-p57-040-release-candidate-finalize-2026-12-13) | 0.4.0 版本对齐与发布收尾；复跑 `scripts/smoke-platforms.sh` 得 `PASS_WITH_BLOCKED`（W1–W6/W8 PASS、W7 BLOCKED、Wine SKIP；A1/A2/A5 PASS、A8 SKIP、A9 NOT RUN、A10 BLOCKED）；目标机安装/升级/回滚与 tag 保持 NOT RUN/BLOCKED |

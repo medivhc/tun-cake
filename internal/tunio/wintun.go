@@ -14,6 +14,7 @@ var (
 	errWintunRingEmpty = errors.New("tunio: wintun receive ring empty")
 	errWintunRingFull  = errors.New("tunio: wintun send ring full")
 	errWintunTooLarge  = errors.New("tunio: packet exceeds wintun limit")
+	errWintunShortRing = errors.New("tunio: wintun send ring returned a short buffer")
 )
 
 // wintunPacketSizeMax is WINTUN_MAX_IP_PACKET_SIZE.
@@ -109,6 +110,15 @@ func (d *wintunDevice) Read(p []byte) (int, error) {
 		switch {
 		case err == nil:
 			n := len(packet)
+			if n == 0 {
+				// A Wintun ring never yields an empty packet. Treat a corrupt
+				// or truncated driver response as an error instead of returning
+				// (0, nil), which would violate the Device contract and feed an
+				// empty frame to the engine.
+				d.session.ReleaseReceivePacket(packet)
+				d.frames.recordRxError()
+				return 0, io.ErrNoProgress
+			}
 			if n > len(p) {
 				d.session.ReleaseReceivePacket(packet)
 				d.frames.recordRxError()
@@ -162,6 +172,12 @@ func (d *wintunDevice) Write(p []byte) (int, error) {
 	if err != nil {
 		d.frames.recordTxError()
 		return 0, err
+	}
+	if len(packet) != len(p) {
+		// The driver must hand back a buffer of exactly the requested size.
+		// Never send a truncated frame or report success for a short slot.
+		d.frames.recordTxError()
+		return 0, errWintunShortRing
 	}
 	copy(packet, p)
 	d.session.SendPacket(packet)

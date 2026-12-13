@@ -1,6 +1,6 @@
 # Windows / wintun 冒烟验收（P56）
 
-> 生成：2026-12-13T12:47:44Z · 分支 `p58-release-040` · 基线提交 `082203bffb21` · 版本 `0.4.0`
+> 生成：2026-12-13T14:01:43Z · 分支 `p60-win-android-compat` · 基线提交 `8c3e1c1cf2eb` · 版本 `0.4.0`
 > 入口：`scripts/acceptance-windows.sh`（内部调用 `scripts/smoke-windows-build.sh`）
 > 关联：https://github.com/medivhc/tun-cake/issues/10
 > 上游：[platform-smoke.md](platform-smoke.md)、[platform-acceptance.md](platform-acceptance.md)、[release-checklist.md](release-checklist.md)
@@ -12,8 +12,8 @@
 |---|---|
 | 宿主 | Linux 5.15.0-139-generic x86_64 |
 | Go | go1.23.1 |
-| 分支 | `p58-release-040` |
-| 基线提交 | `082203bffb21` |
+| 分支 | `p60-win-android-compat` |
+| 基线提交 | `8c3e1c1cf2eb` |
 | 版本 | `0.4.0` |
 | 原始报告 | `dist/acceptance-windows-smoke.json` |
 | 复现命令 | `scripts/acceptance-windows.sh` |

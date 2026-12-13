@@ -14,17 +14,20 @@ import (
 // It records copy/release activity so the packet-boundary contract can assert
 // that no header bytes are added or removed.
 type fakeWintunSession struct {
-	mu        sync.Mutex
-	packets   [][]byte
-	released  int
-	sent      [][]byte
-	allocErr  error
-	recvErr   error
-	wake      chan struct{}
-	waiting   chan struct{}
-	ended     bool
-	endErr    error
-	closeOnce sync.Once
+	mu       sync.Mutex
+	packets  [][]byte
+	released int
+	sent     [][]byte
+	allocErr error
+	recvErr  error
+	// shortAlloc, when non-zero, makes AllocateSendPacket return a buffer of
+	// that size instead of the requested size (corrupt-driver simulation).
+	shortAlloc int
+	wake       chan struct{}
+	waiting    chan struct{}
+	ended      bool
+	endErr     error
+	closeOnce  sync.Once
 }
 
 func newFakeWintunSession(packets ...[]byte) *fakeWintunSession {
@@ -60,6 +63,9 @@ func (f *fakeWintunSession) AllocateSendPacket(size int) ([]byte, error) {
 	defer f.mu.Unlock()
 	if f.allocErr != nil {
 		return nil, f.allocErr
+	}
+	if f.shortAlloc > 0 {
+		return make([]byte, f.shortAlloc), nil
 	}
 	return make([]byte, size), nil
 }
@@ -127,6 +133,22 @@ func TestWintunReadShortBufferReleasesPacket(t *testing.T) {
 	}
 	if session.released != 1 {
 		t.Fatalf("released packets = %d, want 1", session.released)
+	}
+}
+
+func TestWintunReadRejectsEmptyRingPacket(t *testing.T) {
+	session := newFakeWintunSession([]byte{})
+	d := newWintunDevice(session, "tun-cake-test", 1500)
+	defer d.Close()
+
+	if _, err := d.Read(make([]byte, 64)); !errors.Is(err, io.ErrNoProgress) {
+		t.Fatalf("Read error = %v, want io.ErrNoProgress", err)
+	}
+	if session.released != 1 {
+		t.Fatalf("released packets = %d, want 1", session.released)
+	}
+	if got := d.FrameStats(); got.RxErrors != 1 {
+		t.Fatalf("RxErrors = %d, want 1", got.RxErrors)
 	}
 }
 
@@ -198,6 +220,28 @@ func TestWintunWriteRejectsBadLengths(t *testing.T) {
 	}
 	if _, err := d.Write(make([]byte, wintunPacketSizeMax+1)); !errors.Is(err, errWintunTooLarge) {
 		t.Fatalf("oversize Write error = %v, want errWintunTooLarge", err)
+	}
+}
+
+func TestWintunWriteRejectsShortSendRing(t *testing.T) {
+	session := newFakeWintunSession()
+	session.shortAlloc = 4
+	d := newWintunDevice(session, "tun-cake-test", 1500)
+	defer d.Close()
+
+	packet := make([]byte, 10)
+	n, err := d.Write(packet)
+	if !errors.Is(err, errWintunShortRing) {
+		t.Fatalf("short-ring Write error = %v, want errWintunShortRing", err)
+	}
+	if n != 0 {
+		t.Fatalf("short-ring Write = %d bytes, want 0", n)
+	}
+	if len(session.sent) != 0 {
+		t.Fatalf("short ring sent %d packets, want 0", len(session.sent))
+	}
+	if got := d.FrameStats(); got.TxErrors != 1 {
+		t.Fatalf("TxErrors = %d, want 1", got.TxErrors)
 	}
 }
 
