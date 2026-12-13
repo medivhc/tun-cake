@@ -211,7 +211,6 @@ if [[ -n "$DATA_IMAGE" ]]; then
 fi
 
 [[ -d "$SDK" ]] || fail "Android SDK not found: $SDK (set ANDROID_HOME or ANDROID_SDK_ROOT)"
-[[ -x "$EMULATOR" ]] || fail "emulator not found: $EMULATOR"
 [[ -x "$ADB" ]] || fail "adb not found: $ADB"
 
 REPORT="${REPORT:-$ROOT/dist/android-emulator-report.md}"
@@ -265,6 +264,7 @@ if "$ADB" -s "$SERIAL" get-state >/dev/null 2>&1; then
     REUSE=1
     echo "==> reusing attached device $SERIAL"
 else
+    [[ -x "$EMULATOR" ]] || fail "emulator not found: $EMULATOR"
     if ! "$EMULATOR" -list-avds 2>/dev/null | grep -qx "$AVD"; then
         fail "AVD '$AVD' not found; create it with:
   avdmanager create avd -n $AVD -k 'system-images;android-35;google_atd;x86_64' --device pixel_6"
@@ -272,13 +272,19 @@ else
     # A full disk makes the emulator exit before boot; fail before launching so
     # the operator gets the free-space number instead of an emulator log tail.
     avd_home="${ANDROID_AVD_HOME:-${ANDROID_USER_HOME:-$HOME/.android}/avd}"
-    disk_path="$avd_home"
+    if [[ -n "$DATA_IMAGE" ]]; then
+        # The explicit image lives next to this path; that is the filesystem
+        # that must hold it, not the default AVD home.
+        disk_path="$(dirname "$DATA_IMAGE")"
+    else
+        disk_path="$avd_home"
+    fi
     [[ -d "$disk_path" ]] || disk_path="${HOME:-$ROOT}"
     avail_mb="$(df -Pm "$disk_path" 2>/dev/null | awk 'NR==2 {print $4}')"
     if [[ ! "$avail_mb" =~ ^[0-9]+$ ]]; then
         echo "==> WARNING: cannot read free space on $disk_path; skipping disk preflight" >&2
     elif ((avail_mb < MIN_FREE_MB)); then
-        fail "only ${avail_mb} MB free on $disk_path, below the ${MIN_FREE_MB} MB floor; the AVD needs about 7.4 GB for its user-data partition. Free disk or lower --min-free-mb."
+        fail "only ${avail_mb} MB free on $disk_path, below the ${MIN_FREE_MB} MB floor; the AVD/data image needs about 7.4 GB for its user-data partition. Free disk or lower --min-free-mb."
     else
         echo "==> preflight: ${avail_mb} MB free on $disk_path (floor ${MIN_FREE_MB} MB)"
     fi
