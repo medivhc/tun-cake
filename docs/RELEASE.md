@@ -921,6 +921,35 @@ median in `docs/benchmarks.md` §25. No runtime code changed:
   `TestP68DocsOnboardingContract` and
   `TestDeepen11PlatformReleaseContract` both pass. Version stays `0.4.0`.
 
+### 3.26 P69 benchmark iteration (2026-12-14)
+
+P69 re-ran the data-plane benchmark on `main` `371def4` (P67/P68/deepen-11/
+tc-next merged) with five repeats per scenario and refreshed the v0.5
+known-issues index. The data-plane diff versus §24 (`632df96`) is empty for
+`internal/engine internal/queue internal/shaper scripts/tunbench
+scripts/bench-tun.sh`; `internal/tunio` only changed the Android fd and
+Windows Wintun identity paths. No runtime code changed:
+
+- Real TUN, UDP 1200 B, 6 s, mean of five runs (8 P-core `taskset` +
+  `chrt -f 10`): 9.700 / 96.948 / 484.288 / 965.274 Mbit for the
+  10/100/500/1000 Mbit shaper and 1962.798 Mbit unshaped — **-0.69% to
+  +0.14%** versus §24.3. Drop rates stay within 0.06 pp; backlog ≤6.20 MB;
+  peak RSS 18.8–39.6 MiB.
+- Latency: overload p50/p99 1492.1/1607.9 ms (10 Mbit) and 6.36/276.7 ms
+  (100 Mbit), within 1.5% of §24.4. Only the light-load p99 moves
+  (0.05–14.11 ms, mean 6.20 ms) while p50/delivery/drops are unchanged; it
+  is the documented SCHED_FIFO tail, now called out in `known-issues.md` §4.
+- `scripts/e2e-tun.sh` `shape`/`rtt`/`ecn` × 5: `shape` mean
+  **1,003,394 B/s (+0.34%)**, `rtt` bit-identical (tin1 36 ms; 131→72 ms),
+  `ecn` 124 CE marks / 0 drops. `TestPerfRegressionBudget` passes all six
+  cases at 12.9–305.5 ns/op (2–8% faster than §25.4), still 0 allocs/op.
+- `docs/known-issues.md` keeps KI-01…KI-14 and every status; it now pins the
+  `371def4` baseline, adds the benchmark re-run commands/caveats, and maps
+  KI-01…KI-14 to V05-01…V05-08 in a new §5. W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED`, version stays `0.4.0`.
+- Record: `docs/acceptance/p69-bench-iter.md`, pinned by
+  `TestP69BenchIterContract`.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to

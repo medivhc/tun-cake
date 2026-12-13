@@ -1,7 +1,8 @@
 # tun-cake 已知问题清单
 
-> 更新：2026-12-14 · 版本 `0.4.0` · 基线 `main` `d3abb86`（tc-next-platform 覆盖复核）
-> 复核记录：[`docs/acceptance/tc-next-platform.md`](acceptance/tc-next-platform.md)、
+> 更新：2026-12-14 · 版本 `0.4.0` · 基线 `main` `371def4`（P67/P68/tc-next 合入后）
+> 本轮复核：[`docs/acceptance/p69-bench-iter.md`](acceptance/p69-bench-iter.md)（基准与索引整理）
+> 平台复核：[`docs/acceptance/tc-next-platform.md`](acceptance/tc-next-platform.md)、
 > [`docs/acceptance/platform-coverage-ledger.md`](acceptance/platform-coverage-ledger.md)
 > 上一轮记录（基线 `cd1cf6e`）：[`docs/acceptance/deepen-11-platform-release.md`](acceptance/deepen-11-platform-release.md)
 > P61 首次索引：[`docs/acceptance/p61-release-regression.md`](acceptance/p61-release-regression.md)
@@ -24,6 +25,9 @@ PASS。发布回归（P61 起）每次复核本表，状态变化必须同时更
 
 关闭规则：必须有目标设备上的原始报告（脚本、时间、设备/ROM/SoC、关键
 计数），并把本表状态、平台矩阵和验收记录一起更新；只改本文件不算关闭。
+
+P69 复核（基线 `371def4`）：KI-01…KI-04 仍无目标机证据，状态保持
+`BLOCKED`/`NOT RUN`，不静默升级。
 
 ## 2. 运行期 / 数据面限制（设计如此，不是缺陷）
 
@@ -58,9 +62,47 @@ scripts/smoke-windows-build.sh --no-release
 scripts/smoke-platforms.sh --no-android-aar --no-release
 ```
 
+数据面/性能发布门禁（P69 起每轮基准迭代至少跑一次）：
+
+```bash
+taskset -c 0,2,4,6,8,10,12,14 chrt -f 10 \
+  env KEEP=1 BENCH_REPEATS=5 BENCH_DURATION=6 BENCH_LAT_DURATION=10 \
+  TUNCAKE_BIN=$PWD/bin/tun-cake TUNBENCH_BIN=$PWD/bin/tunbench \
+  scripts/bench-tun.sh
+sudo E2E_SCENARIOS="shape rtt ecn" TUNCAKE_BIN=$PWD/bin/tun-cake \
+  scripts/e2e-tun.sh
+go test ./bench -run TestPerfRegressionBudget -count=1 -v
+```
+
+基准注意事项（不是缺陷，汇报时必须一起写）：
+
+- **KI-08 的测量面**：吞吐/RSS 随 CPU、包长、方向和共享宿主负载变化，
+  §26 的数字只代表这台 i7-12700 + 8 P-core + `chrt -f 10` 的窗口。
+- **轻载 p99 尾延迟**：SCHED_FIFO 下 10/100 Mbit 轻载 p99 可在 0.05–14 ms
+  间跳动（§24.4、§26.3）；判断回退看同场景 p50、交付速率和丢弃率是否同时
+  变化，不要用单次 p99 触发修复。
+- **不限速吞吐**：默认调度会受宿主其它基准影响出现双峰，需隔离后再比较。
+
 结论写入 `docs/acceptance/p61-release-regression.md`（或同编号的后续记录，
-当前基线的上手走查见 `docs/acceptance/p68-docs-onboarding.md`），
+当前基线的上手走查见 `docs/acceptance/p68-docs-onboarding.md`，本轮基准与
+索引整理见 `docs/acceptance/p69-bench-iter.md`），
 并检查本表每一条是否仍然成立。状态从 `BLOCKED`/`NOT RUN`/`SKIP` 变成
 `PASS` 时，必须附目标环境证据；反方向（例如新发现的回归）也应新增条目而
 不是静默删除。历史发布说明中的 `Known limitations` 段落保留原文，本文件是
 当前基线的唯一汇总入口。
+
+## 5. v0.5 索引：已知问题与工作包的对应
+
+v0.5 的执行清单见 [`docs/ROADMAP.md`](ROADMAP.md) §3.1（V05-01…V05-08）。
+本表只做对应关系，不改变上面任何状态：
+
+| v0.5 工作包 | 关联 KI | 说明 |
+|---|---|---|
+| V05-01 / V05-02（trace 缓存配置与可观测） | KI-09 | 缓存容量/flush/丢弃计数进 `status` 与 `/metrics` 后，KI-09 的“轮转不自动删除”仍是运维限制，需在文档里给出磁盘预算 |
+| V05-03 / V05-04 / V05-05（导出入口与格式） | KI-06、KI-08 | 导出只读、流式扫描；不得改变队列预算或吞吐口径 |
+| V05-06（性能与容量守卫） | KI-08 | 以 `TestPerfRegressionBudget` + §26 的 5 次均值为回归基线，>10% 回退必须显式归因 |
+| V05-07（文档、迁移与发布） | KI-05、KI-14 | 迁移页需延续单向整形与 `0.x` 版本序列说明；不得把 0.5.0 写成 1.x |
+| V05-08（平台闭环证据） | KI-01、KI-02、KI-03、KI-04、KI-10、KI-11、KI-12、KI-13 | 只有目标机原始日志能把 W7/A9/A10 改为 PASS；AAR 逐字节复现仍按 KI-13 的成员布局校验 |
+
+维护规则：新增 KI 时同时决定它是否进入上表；状态升级只按 §1 的关闭规则
+执行，并在 `docs/acceptance/` 下留原始证据链接。

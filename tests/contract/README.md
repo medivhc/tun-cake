@@ -44,6 +44,7 @@ go test ./tests/contract -count=1 -v
 | `p66_release_iter_contract_test.go` | P66 发布迭代：`docs/acceptance/p66-release-iter.md` 的回归结果，README 的 1–7 旅程顺序、`2.1 命令速查` 与锚点，CHANGELOG/RELEASE/ROADMAP/验收索引入口，以及 0.4.0 版本不变式 |
 | `p67_mainline_iter_contract_test.go` | P67 主线迭代：`docs/acceptance/p67-mainline-iter.md` 的边界测试与验证结果，Wintun 大小写/近似名/版本位/规范 UUID/Windows 字段布局用例，README 长稳门禁命令修正，以及 CHANGELOG/RELEASE/ROADMAP/验收索引与 0.4.0/W7/A9/A10 不变式 |
 | `p68_docs_onboarding_contract_test.go` | P68 新用户上手走查：`docs/install.md` 的 0.4.0 版本、manifest 位置、Windows `-metrics-listen`、demo APK 路径与 `com.medivhc.tuncake.demo` 包名；`docs/manual/cli.md` 的 `status` 文本/JSON 字段；README/索引记录与版本不变式 |
+| `p69_bench_iter_contract_test.go` | P69 基准迭代：`docs/acceptance/p69-bench-iter.md` 的 5 次均值与对比锚点，`docs/benchmarks.md` §26 的同组数字，`docs/known-issues.md` 的 KI-01…KI-14/基准注意事项/v0.5 工作包映射，以及 CHANGELOG/RELEASE/ROADMAP/索引与 0.4.0 版本不变式 |
 | `deepen_11_platform_release_contract_test.go` | 深化-11 平台收尾：`docs/acceptance/deepen-11-platform-release.md` 的 Windows/Android 冒烟、TUN `e2e-tun` 与 quick soak 证据，`docs/contract.md` 的 CLI/HTTP 表面修复，以及 CHANGELOG/RELEASE/ROADMAP/release notes/验收索引与 0.4.0/W7/A9/A10 不变式 |
 | `tc_next_platform_contract_test.go` | issue #10/#11 覆盖台账：19 个 canonical、23 个场景、17 个 W-I/A-I 安装行的 ID/状态/证据 token，目标机行保持 `BLOCKED`/`NOT RUN` 与解除条件，矩阵/安装清单/D5/验收索引/生成记录链接 |
 | `desktop_package_contract_test.go` | P47 桌面端打包：`build-desktop.sh` 的 Windows/macOS 目标、PE/Mach-O 校验、`desktop-manifest.txt/.json` 清单、Makefile 入口、RELEASE/PLATFORMS 互链，以及 CHANGELOG 的 P45–P47 条目 |
