@@ -1,8 +1,8 @@
 # Windows / Android 接入冒烟清单（P38 / P39 / P42 复跑）
 
-> 日期：2026-12-13 · 分支 `p42-win-android-progress`（P38 清单建立于
-> `p38-win-android-smoke`，基线 `a26a823`；P39 复跑于 `p39-release-prep`）
-> 版本：`0.3.0`（P42 复跑）；P39 基线为 `0.2.2`，P38 基线为 `0.2.1`
+> 日期：2026-12-13 · 分支 `p39-release-prep`（P38 清单建立于
+> `p38-win-android-smoke`，基线 `a26a823`）
+> 版本：`0.3.0`（P41 复跑）；P39 基线为 `0.2.2`，P38 基线为 `0.2.1`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -12,11 +12,11 @@
 > Evidence 模板。从发布产物安装、升级和回滚的门禁见
 > [`platform-install-smoke.md`](platform-install-smoke.md)（P41 契约）。
 
-P42 在 P41 的主机门禁之外补了一条 **x86_64 模拟器**路径：用
-`scripts/e2e-android-emulator.sh` 构建 `arm64 + amd64` 双 ABI、启动 headless
-AVD，并复用 `scripts/e2e-android.sh` 跑通安装 → 启动 → 隧道 → 转发 → 断流 →
-重连 → fd 重建 → 停止。Windows 侧本轮只复跑交叉编译/打包与 fake-ring 数据
-路径，真实 Wintun 转发仍为 `BLOCKED`。
+P41 在 **0.3.0** 上复跑了所有可在 Linux 构建机验证的项目（主机门禁、
+Windows 交叉编译/打包、Android 交叉编译/AAR/APK），并更新下表的产物大小与
+SHA-256。需要 Windows/Wintun 或 arm64 真机的项目仍保持 `BLOCKED` /
+`NOT RUN`。P39 的 0.2.2 与 P38 的 0.2.1 原始数值作为基线保留在 §3.2 与
+§4.2 的说明中。
 
 ## 1. 状态口径
 
@@ -51,10 +51,10 @@ AVD，并复用 `scripts/e2e-android.sh` 跑通安装 → 启动 → 隧道 → 
 | A2 | Android | Android 测试二进制编译 | **PASS（交叉编译）** | `go test -exec=true`：24 包编译通过 |
 | A3 | Android | 主机侧 fd → engine → fd 关键路径 | **PASS（主机）** | `TestServiceCriticalPath`、`TestAndroidFDEngineSmoke`、OpenFD 用例 |
 | A4 | Android | 断流 / 重连 / fd 代际重建 | **PASS（主机）** | `TestReconnectAfterStreamLoss`、`TestDisconnectReconnectLifecycle`、`TestEngineForwardsAcrossRebuild` |
-| A5 | Android | AAR 产物（gomobile，arm64+amd64） | **PASS（打包）** | 4,379,914 B，含 `classes.jar` 与两个 ABI 的 `libgojni.so` |
-| A6 | Android | demo APK 构建（通用 ABI） | **PASS（打包）** | 8,587,153 B；`0.3.0` / `versionCode=6`；`arm64-v8a`+`x86_64` |
-| A7 | Android | 契约测试（平台矩阵 / OpenFD / E2E 资产） | **PASS（主机）** | `tests/contract` 相关用例全部通过（含新增模拟器契约） |
-| A8 | Android | x86_64 模拟器 VpnService 关键路径 | **PASS（模拟器）** | Google ATD Android 15 / SDK 35；`adb devices` 可见；`traffic_packets=3980`、`reconnect_traffic_packets=1997` |
+| A5 | Android | AAR 产物（gomobile） | **PASS（打包）** | 2,149,411 B，含 `classes.jar` 与 `libgojni.so` |
+| A6 | Android | demo APK 构建 | **PASS（打包）** | `BUILD SUCCESSFUL`；4,665,213 B；`0.3.0` / `versionCode=6` |
+| A7 | Android | 契约测试（平台矩阵 / OpenFD / E2E 资产） | **PASS（主机）** | `tests/contract` 相关用例全部通过 |
+| A8 | Android | 真实 VpnService 授权与隧道转发 | **BLOCKED** | `adb devices` 为空；仅有 x86_64 AVD，APK 为 arm64-v8a |
 | A9 | Android | 单核 pps / Doze 省电基线 | **NOT RUN** | 需要目标 arm64 设备；测量口径见 `PLATFORMS.md` §6 |
 | A10 | Android | arm64 真机授权与隧道转发 | **BLOCKED** | 需要 arm64 设备或 arm64 AVD；`adb devices` 当前只有 x86_64 模拟器 |
 | A11 | Android | Android 文档与真机脚本 | **PASS** | `PLATFORMS.md` §2–8、`acceptance/android-e2e.md`、`scripts/e2e-android.sh`、`scripts/e2e-android-emulator.sh` |
@@ -147,7 +147,7 @@ Issue #11 的范围是 VpnService fd 接入、包边界/MTU、生命周期重建
 | 2. 包边界 / MTU | 无 PI 头、每次读写一个 IP 包、短缓冲保护 | `TestOpenFDReadsRawFrameWithoutPacketInfo`、`TestOpenFDWritesRawFrame`、`TestOpenFDShortBufferDoesNotConsumePacket` | **PASS（主机）** | 真实 VpnService MTU/分片行为仍需真机确认 |
 | 3. 生命周期 | VPN 挂起/恢复、fd 重建、配置不丢 | `TestServiceCriticalPath`、`TestReconnectAfterStreamLoss`、`TestEngineForwardsAcrossRebuild` | **PASS（主机）** | socketpair 替身覆盖断流/重连/代际切换；系统 `onRevoke()` 未执行 |
 | 4. 性能基线 | 单核 pps、Doze/省电影响 | `PLATFORMS.md` §6 的测量口径 | **NOT RUN** | 需要 arm64 真机、`taskset`/Perfetto、Doze 场景 |
-| 5. 示例工程 | AAR + demo APK 构建（arm64+amd64） | `scripts/build-android-aar.sh`；`(cd android && ./gradlew :app:assembleDebug)` | **PASS（打包）** | AAR 4,379,914 B；APK 8,587,153 B；`versionName=0.3.0`、`versionCode=6`、`native-code=arm64-v8a,x86_64` |
+| 5. 示例工程 | AAR + demo APK 构建 | `scripts/build-android-aar.sh`；`(cd android && ./gradlew :app:assembleDebug)` | **PASS（打包）** | APK 构建成功；`versionName=0.3.0`、`versionCode=6`、`native-code=arm64-v8a` |
 | 5. CI 交叉编译 | `android/arm64` build/vet/test 编译 | `GOOS=android GOARCH=arm64 CGO_ENABLED=0 ...` | **PASS（交叉编译）** | build/vet PASS；24 包测试编译通过 |
 | 5. 模拟器关键路径 | 授权、VpnService、隧道收发、断流/重连/重建/停止 | `scripts/e2e-android-emulator.sh`（复用 `scripts/e2e-android.sh`） | **PASS（模拟器）** | Google ATD x86_64 / Android 15 / SDK 35；8 个阶段全部 PASS，报告 `dist/android-emulator-report.md` |
 | 5. 真机安装/转发 | arm64 授权、VpnService、隧道收发、logcat | `scripts/e2e-android.sh --serial <arm64>` | **BLOCKED** | `adb devices` 只有 x86_64 模拟器；需要 arm64 真机或 arm64 AVD |
@@ -175,12 +175,10 @@ AAR：
 | 字段 | 值 |
 |---|---|
 | 文件 | `android/app/libs/tuncake.aar` |
-| 大小 | 4,379,914 B |
-| SHA-256 | `80749844cb45021656c4b668a43e2d69f1cfc11fbe2dda5af02231f6d8e3cf72` |
-| 内容 | `AndroidManifest.xml`、`classes.jar`（10,102 B）、`jni/arm64-v8a/libgojni.so`（3,845,320 B）、`jni/x86_64/libgojni.so`（3,916,536 B） |
+| 大小 | 2,149,411 B |
+| SHA-256 | `6f10f3ec40c7f1b7b78bba7f8624b2adf7314a0a80f0403e5bddd6cbbaefdbc7` |
+| 内容 | `AndroidManifest.xml`、`classes.jar`（10,102 B）、`jni/arm64-v8a/libgojni.so`（3,844,904 B） |
 
-P41 baseline（0.3.0，仅 arm64）：2,149,411 B，SHA-256
-`6f10f3ec40c7f1b7b78bba7f8624b2adf7314a0a80f0403e5bddd6cbbaefdbc7`。
 P39 baseline（0.2.2）：2,149,599 B，SHA-256
 `402a85a22c0a5e01fd99a67739ab4d2b1e3e43a0774361970ad9a44013a30253`。
 P38 baseline（0.2.1）：2,149,470 B，SHA-256
@@ -207,15 +205,12 @@ APK：
 | 字段 | 值 |
 |---|---|
 | 文件 | `android/app/build/outputs/apk/debug/app-debug.apk` |
-| 大小 | 8,587,153 B |
-| SHA-256 | `851129db5988695137dbb23ac4f968d1c8cbc60ee89ade9d3ba72f129a638e39` |
+| 大小 | 4,665,213 B |
+| SHA-256 | `751b8c04b67ddb4f5ff6b64232569a0358130ca7a09ae7739e42381fe039cc2f` |
 | package | `com.medivhc.tuncake.demo` |
 | 版本 | `versionName=0.3.0`、`versionCode=6` |
 | SDK | `minSdk=26`、`targetSdk=34`、`compileSdk=34` |
 | ABI | `arm64-v8a` + `x86_64`（两个 `libgojni.so`） |
-
-P41 baseline（0.3.0，仅 arm64）：4,665,213 B，SHA-256
-`751b8c04b67ddb4f5ff6b64232569a0358130ca7a09ae7739e42381fe039cc2f`。
 
 P39 baseline（0.2.2）：4,665,277 B，SHA-256
 `06cebda58f89f16932f33fa393b589bf57e8e2c7593adf631b123cd8689b99b6`。

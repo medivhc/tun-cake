@@ -1,6 +1,6 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p42-win-android-progress`（Android x86_64 模拟器关键路径与平台冒烟复跑）
+> 更新：2026-12-13 · 当前迭代 `p41-release-030`（0.3.0 发布准备、安装冒烟契约与迁移说明）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -31,8 +31,7 @@
 | P38 平台冒烟清单 | Windows/Android 接入检查逐项状态、证据与解除阻塞条件（`docs/platform-smoke.md`） | 完成 |
 | P39 0.2.2 发布准备 | 版本对齐、发布说明草稿、tag 流程演练、平台冒烟本机复跑 | 完成 |
 | P40 平台冒烟契约 | 用契约测试固定 `platform-smoke.md` 的结构、状态词、阻塞项和引用资产 | 完成 |
-| P41 0.3.0 发布准备 | 版本对齐、发布说明、安装冒烟契约、破坏性变更迁移说明 | 完成（已合入） |
-| P42 Android 模拟器关键路径 | x86_64 AVD 一键 E2E、双 ABI 产物、平台冒烟复跑与契约 | 完成（本分支） |
+| P41 0.3.0 发布准备 | 版本对齐、发布说明、安装冒烟契约、破坏性变更迁移说明 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -215,35 +214,6 @@ Windows/Android **安装**冒烟清单契约化。
       交叉编译、AAR 与 demo APK；更新 `docs/platform-smoke.md` 状态和产物
       版本/大小/SHA-256。
 - [x] 只推 `p41-release-030`，不直接修改 `main`，不在分支上创建发布标签。
-
-## 1.12 当前迭代：P42 Android 模拟器关键路径
-
-P42 对应 issue #11 的“可自动复跑”缺口：arm64 真机仍不可用，但构建机有
-x86_64 ATD 模拟器。本轮不改数据面协议，而是把 Android 集成路径从“只有
-arm64 真机脚本”扩展为“arm64 真机 + x86_64 模拟器”两条可执行入口。
-
-- [x] 新增 `scripts/e2e-android-emulator.sh`：默认构建
-      `ANDROID_TARGETS=android/arm64,android/amd64` 双 ABI AAR/APK，启动或
-      复用 headless AVD，授予 VPN app-op，再复用 `scripts/e2e-android.sh`
-      的安装 → 启动 → 隧道 → 转发 → 断流 → 重连 → fd 重建 → 停止断言。
-- [x] 报告写入 `dist/android-emulator-report.md`（含 `.emulator.log` /
-      `.e2e.log`），并支持 `--serial`、`--apk`、`--skip-build`、
-      `--keep-emulator`、`--no-wipe` 与超时参数。
-- [x] `make android-emulator-e2e` 与 `android/README.md` 提供同一入口。
-- [x] 实测 PASS：Google ATD x86_64 / Android 15 / SDK 35，
-      `traffic_packets=3980`、`reconnect_traffic_packets=1997`，报告与文档
-      已回填。
-- [x] 新增 `tests/contract/android_emulator_contract_test.go`：固定脚本
-      参数、双 ABI、关键路径 token、Makefile 入口与文档引用。
-- [x] 复跑平台冒烟：双 ABI AAR 4,379,914 B / APK 8,587,153 B，更新
-      `docs/platform-smoke.md`、`docs/platform-install-smoke.md` 与
-      `docs/acceptance/android-e2e.md` 的状态/哈希。
-- [x] Windows 路径不回归：交叉编译/打包与 Wintun fake-ring 测试照常通过；
-      真实 Wintun 仍为 BLOCKED。
-- [ ] arm64 真机/arm64 AVD 执行同一脚本并回填 Evidence；当前环境仍缺
-      目标设备，模拟器 PASS 不替代该项。
-- [x] 只推 `p42-win-android-progress`，不直接修改 `main`，不在分支上创建
-      发布标签。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

@@ -6,20 +6,6 @@ All notable changes to tun-cake are documented here. The format follows
 
 ## [Unreleased]
 
-### Added
-
-- **P42 Android emulator critical path**: `scripts/e2e-android-emulator.sh`
-  builds a dual-ABI (`android/arm64,android/amd64`) AAR/APK, boots or reuses a
-  headless x86_64 AVD, grants the VPN app-op and delegates to
-  `scripts/e2e-android.sh` for install → start → tunnel → traffic →
-  disconnect → reconnect → fd rebuild → stop. It writes
-  `dist/android-emulator-report.md` and is exposed as
-  `make android-emulator-e2e`. Verified PASS on Google ATD x86_64 / Android 15
-  (SDK 35) with `traffic_packets=3980` and `reconnect_traffic_packets=1997`.
-  `tests/contract/android_emulator_contract_test.go` pins the script, Makefile
-  entry, shared critical-path tokens and documentation references. arm64
-  physical devices, the consent dialog and Doze remain BLOCKED.
-
 ## [0.3.0] - 2026-12-13
 
 0.3.0 is the first minor release after the 0.2.x patch train. It turns the
