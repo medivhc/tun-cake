@@ -1,6 +1,6 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p57-rc-finalize`（0.4.0 收尾）与 `p57-perf-bench`（数据面吞吐复测）
+> 更新：2026-12-13 · 当前迭代 `p58-release-040`（0.4.0 正式发布核对、Windows/wintun 冒烟补齐与三处版本一致性验证）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -43,8 +43,10 @@
 | P54 性能基准复测 | `main` `d2216df` 上复跑 Go/CLI/RTT/ACK/真实 TUN，对比 §22 并确认无回退 | 完成（本分支） |
 | P48 Windows 冒烟复兴 | 在 `origin/main` 基线上复跑 P43/P44 的 Windows 自动冒烟并记录产物证据 | 完成（P55 补录） |
 | P55 0.4.0 发布准备 | 统一 Windows/Android 冒烟入口、对照 issue #10/#11 更新验收状态、落成发布前清单 | 完成（本分支） |
+| P56 平台支持闭环 | `platform-closure.md` D1–D8、19 行冒烟矩阵、统一安装指南与独立产物复核脚本 | 完成（已合入） |
 | P56 Windows/Android 验收 | 一键生成 `docs/acceptance-windows.md` / `docs/acceptance-android.md`，复核版本/发布说明一致性 | 完成（本分支） |
 | P57 数据面吞吐复测 | `main` `632df96` 上复跑 `scripts/tunbench` 与 Go 单包路径，对比 §23.5 并确认无 >10% 回退 | 完成（本分支） |
+| P58 0.4.0 正式发布核对 | 源码/CHANGELOG/产物三处版本一致、Windows 冒烟逐项状态、独立产物复核 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -420,7 +422,36 @@ P45–P54 已把平台验收、打包、Android 回归和性能基线推进到�
       `TestP55ReleasePrepContract` 固定脚本、Makefile、清单和 issue 状态。
 - [x] 只推 `p55-release-prep`，不直接修改 `main`。
 
-## 1.20 当前迭代：P56 Windows/Android 冒烟验收
+## 1.20 P56 平台支持闭环（已合入）
+
+P55 已把 0.4.0 的冒烟入口和发布清单落成，但 issue #10/#11 的关闭条件仍散落在
+多处文档，发布包也缺少独立于构建脚本的复核入口。P56 只做收敛与验证，不改
+数据面，也不升级任何设备项：
+
+- [x] 新增 [`docs/platform-smoke-matrix.md`](platform-smoke-matrix.md)：W1–W8 /
+      A1–A11 共 19 行，每行给出平台、检查、真实状态和唯一复跑入口；
+      W7/A9/A10 固定为 `BLOCKED`/`NOT RUN`/`BLOCKED`。
+- [x] 新增 [`docs/platform-closure.md`](platform-closure.md)：D1–D8
+      Definition of Done、issue #10/#11 当前结论、解除条件与 Evidence 回填
+      位置。
+- [x] 新增 [`docs/install.md`](install.md)：Linux/Windows/Android/macOS 的
+      校验、安装、升级、回滚、卸载与最小验收清单。
+- [x] 新增 `scripts/verify-release-artifacts.sh`（`make verify-release`）：
+      独立复核布局、`SHA256SUMS`、ELF/Mach-O/PE、内嵌 `GOOS/GOARCH`、
+      `-version`、Windows zip 规则和 Android AAR 成员；支持当前 0.x 与
+      legacy 1.x。
+- [x] 实测 legacy `1.2.0` linux/amd64 与 arm64：布局与内嵌目标 PASS，
+      amd64 宿主 `-version` 输出 `1.2.0`，两个包 SHA-256 记录在
+      [`acceptance/p56-platform-closure.md`](acceptance/p56-platform-closure.md)。
+- [x] `scripts/smoke-platforms.sh` 复跑：Windows W1–W6/W8 PASS、W7 BLOCKED；
+      Android A1/A2/A5 PASS、A8 SKIP（未要求模拟器）、A10 BLOCKED；A9 仍
+      `NOT RUN`。
+- [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；新增
+      `TestP56PlatformClosureContract` 固定脚本、文档、矩阵状态和 1.x 复核
+      记录。
+- [x] 只推 `p56-platform-closure`，不直接修改 `main`。
+
+## 1.21 当前迭代：P56 Windows/Android 冒烟验收
 
 P56 在 P55 的统一冒烟入口之上补**可提交的验收记录**，不改数据面、不把
 构建机/模拟器结果升级成目标机 PASS：
@@ -444,7 +475,7 @@ P56 在 P55 的统一冒烟入口之上补**可提交的验收记录**，不改�
 - [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
       `p56-win-android-acceptance`，不直接修改 `main`。
 
-## 1.21 当前迭代：P57 0.4.0 发布收尾
+## 1.22 当前迭代：P57 0.4.0 发布收尾
 
 P57 在 P56 的验收记录之上完成 0.4.0 release candidate：只做版本、文档和
 发布物门禁，不改数据面。
@@ -465,24 +496,28 @@ P57 在 P56 的验收记录之上完成 0.4.0 release candidate：只做版本�
 - [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
       `p57-rc-finalize`，不直接修改 `main`。
 
-## 1.22 当前迭代：P57 数据面吞吐复测
+## 1.23 当前迭代：P58 0.4.0 正式发布核对
 
-P57 在 P56 合入后的 `main` `632df96` 上复跑真实 TUN 吞吐与 Go 单包路径，
-确认没有 >10% 回退。测量后已 rebase 到 `d9aeffb`（0.4.0 收尾）；该提交只改
-版本字符串和发布文档，`internal/`、`bench/`、`scripts/tunbench` 仍无差异：
+P58 在 P57 的 release candidate 上做正式发布核对，不改数据面，也不把
+目标设备项升级为 PASS：
 
-- [x] 真实 TUN（`scripts/tunbench` + iperf3，UDP 1200 B，3 次中位数）：10/100/
-      500/1000 Mbit 交付分别 9.69 / 96.81 / 484.59 / 967.77 Mbit，较 §23.5
-      差 -0.10% / -0.18% / -0.07% / -0.17%；不限速 1976.51 Mbit/s（-0.38%），
-      仍约 1.98 Gbit/s。
-- [x] 过载 p50/p99 与 §23.5 差 <1.5%，backlog 与 RSS 有界；500 Mbit backlog
-      的瞬时偏高未改变交付/丢弃率。
-- [x] Go 单包路径 8 个核心点 -7.6%～+4.2%，12 个连接梯度点 -6.9%～+3.7%，
-      全部 0 B/op、0 allocs/op；`TestPerfRegressionBudget` 通过。
-- [x] 共享宿主上 `iperf-unshaped` 的单次 0.71–1.99 Gbit/s 波动定位为调度噪声，
-      用 P-core + SCHED_FIFO 隔离复测确认；未修改数据面代码。
-- [x] 结果写入 [`docs/benchmarks.md`](benchmarks.md) §24，更新 CHANGELOG 与
-      性能基线索引；只推 `p57-perf-bench`。
+- [x] 新增 `scripts/verify-release-version.sh`（`make verify-version`）：
+      同时核对源码版本、CHANGELOG/release notes、产物 `release-manifest.txt`
+      与打包后 `-version`，任何一处漂移即 FAIL。
+- [x] 源码/CHANGELOG/产物三处一致：daemon、mobile、Android
+      `versionName=0.4.0` / `versionCode=7`、`## [0.4.0] - 2026-12-13`、
+      manifest 与 `bin/tun-cake -version` 均为 `0.4.0`。
+- [x] 重新生成 [`docs/acceptance-windows.md`](acceptance-windows.md)：
+      W0–W6/W8 PASS、W7 BLOCKED、Wine SKIP，结果 `PASS_WITH_BLOCKED`。
+- [x] 更新 [`docs/platform-smoke.md`](platform-smoke.md)、
+      [`docs/platform-smoke-matrix.md`](platform-smoke-matrix.md) 的 0.4.0
+      复跑状态与证据入口，W7/A9/A10 保持 `BLOCKED`/`NOT RUN`/`BLOCKED`。
+- [x] `scripts/verify-release-artifacts.sh --version 0.4.0` 复核全平台产物，
+      布局、SHA-256、PE/Mach-O/ABI 与内嵌版本 PASS。
+- [x] 新增 [`docs/acceptance/p58-release-040.md`](acceptance/p58-release-040.md)
+      与 `TestP58ReleaseVerificationContract` 固定本轮核对结果。
+- [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
+      `p58-release-040`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

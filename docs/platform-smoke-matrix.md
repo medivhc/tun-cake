@@ -1,6 +1,7 @@
-# Windows / Android 冒烟测试矩阵（P56）
+# Windows / Android 冒烟测试矩阵（P56 / P58）
 
-> 日期：2026-12-13 · 分支 `p56-platform-closure` · 基线 `origin/main` `59fa63c`
+> 日期：2026-12-13 · 分支 `p58-release-040`（P56 建立于
+> `p56-platform-closure`）· 基线 `origin/main` `082203b`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -36,9 +37,9 @@
 |---|---|---|---|---|
 | W1 | Windows | `windows/amd64` 全量 build / vet，且选中 Wintun 源文件 | **PASS（交叉编译）** | `scripts/smoke-windows-build.sh` 的 `platform-sources` + `cross-build` + `cross-vet`；由 `scripts/smoke-platforms.sh` 串联 |
 | W2 | Windows | Windows 测试二进制编译 | **PASS（交叉编译）** | `test-compile`：23 个 `windows/amd64` 测试二进制 |
-| W3 | Windows | Windows 原生测试执行 | **CI（`p*` 触发）** | `.github/workflows/ci.yml` 的 `windows-latest` job；本机 `host-tests` 固定用宿主 GOOS/GOARCH 跑 fake-ring/clock/contract |
-| W4 | Windows | `tun-cake.exe` / `tunbench.exe` PE 头与版本 | **PASS（打包）** | `daemon-pe` + `tunbench-pe`；daemon 嵌入当前版本 |
-| W5 | Windows | 发布 zip 布局与 SHA-256 | **PASS（打包）** | `package` + `package-zip` + `artifacts`；`scripts/verify-release-artifacts.sh` 复核布局与摘要 |
+| W3 | Windows | Windows 原生测试执行 | **CI（`p*` 触发）** | `.github/workflows/ci.yml` 的 `windows-latest` job；P58 本机 `host-tests` PASS，Wine 缺失记为 SKIP |
+| W4 | Windows | `tun-cake.exe` / `tunbench.exe` PE 头与版本 | **PASS（打包）** | `daemon-pe` + `tunbench-pe`；P58 复跑确认 daemon 嵌入 `0.4.0` |
+| W5 | Windows | 发布 zip 布局与 SHA-256 | **PASS（打包）** | `package` + `package-zip` + `artifacts`；P58 用 `scripts/verify-release-artifacts.sh` 复核 0.4.0 zip |
 | W6 | Windows | Wintun 依赖 pin + fake-ring 数据路径 | **PASS（主机）** | `wintun-module` + `host-tests`；`internal/tunio` 读写/边界/突发用例 |
 | W7 | Windows | 真实 Wintun 适配器包转发 | **BLOCKED** | 需要 Windows 10/11 + 管理员 + 匹配 `wintun.dll`；入口 `scripts/e2e-windows.ps1` |
 | W8 | Windows | Windows 文档与 PowerShell 操作脚本 | **PASS** | `windows-scripts` 校验参数/断言；zip 内 `WINDOWS.txt` 说明 DLL 与提权 |
@@ -53,6 +54,12 @@
 | A9 | Android | 单核 pps / Doze 省电基线 | **NOT RUN** | 需要 arm64 真机、`taskset`/Perfetto 与 Doze 场景；口径见 `PLATFORMS.md` §6 |
 | A10 | Android | arm64 真机授权与隧道转发 | **BLOCKED** | 需要 arm64 设备或 arm64 AVD；入口 `scripts/e2e-android.sh --serial <arm64>` |
 | A11 | Android | Android 文档与真机脚本 | **PASS** | `docs/PLATFORMS.md` §2–8、`acceptance/android-e2e.md`、`android-e2e.md`、两个 Android E2E 脚本 |
+
+> P58 复跑（`p58-release-040`，基线 `082203b`）：W1/W2/W4/W5/W6/W8 PASS，
+> W3 本机 host-tests PASS、原生执行仍由 `windows-latest` 覆盖、Wine SKIP；
+> W7 保持 **BLOCKED**。A9/A10 本轮未重跑，仍为 **NOT RUN** / **BLOCKED**。
+> 记录见 [`acceptance-windows.md`](acceptance-windows.md)、
+> [`acceptance/p58-release-040.md`](acceptance/p58-release-040.md)。
 
 ## 3. 一键复跑与证据落点
 
