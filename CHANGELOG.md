@@ -8,16 +8,6 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
-- **P60 core API and error-semantics contracts**: added `docs/contracts.md` as
-  the cross-package API/error index for `config`, `pkt`, `classify`, `engine`,
-  `flowset`, `drr`, `shaper`, `aqm`, `session`, `tunio`, `linkio`, `control`
-  and `runtimeexport`, plus the stability table, sentinel/`errors.Is` rules,
-  buffer-ownership rules and the change process. New
-  `TestAPIErrorSemanticsContract`, `TestContractsDocumented` and
-  `TestTunioOpenFDErrorContract` pin validation wording, sentinel wrapping,
-  nil-receiver behavior, `Reconfigure` atomicity, control-sort errors,
-  runtime-export errors and `OpenFD` ownership/`EBADF` semantics. No runtime
-  behavior, configuration schema, CLI flag or version changed.
 - **P59 post-release regression + v0.5 plan draft**: reran the Windows/Android
   platform contract checks on the published 0.4.0 baseline (`main` `5a0628d`).
   `go test ./tests/contract` is 109/109 PASS (110/110 with the new P59 test),
