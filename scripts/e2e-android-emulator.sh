@@ -205,9 +205,21 @@ else
     LAUNCHED=1
 fi
 
-echo "==> waiting for $SERIAL to boot (timeout ${BOOT_TIMEOUT}s)"
-"$ADB" -s "$SERIAL" wait-for-device
+echo "==> waiting for $SERIAL to attach (timeout ${BOOT_TIMEOUT}s)"
 deadline=$((SECONDS + BOOT_TIMEOUT))
+while ! "$ADB" -s "$SERIAL" get-state >/dev/null 2>&1; do
+    if ((SECONDS >= deadline)); then
+        tail -n 40 "$EMU_LOG" >&2 || true
+        fail "emulator $SERIAL did not attach within ${BOOT_TIMEOUT}s; log: $EMU_LOG"
+    fi
+    if [[ $LAUNCHED -eq 1 && -n "$EMU_PID" ]] && ! kill -0 "$EMU_PID" 2>/dev/null; then
+        tail -n 40 "$EMU_LOG" >&2 || true
+        fail "emulator exited before attaching; log: $EMU_LOG"
+    fi
+    sleep 1
+done
+
+echo "==> waiting for $SERIAL to boot (timeout ${BOOT_TIMEOUT}s)"
 while ((SECONDS < deadline)); do
     boot="$("$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
     if [[ "$boot" == "1" ]]; then

@@ -33,6 +33,10 @@
 # validated with `go version -m`, so a broken cross build fails the release.
 set -euo pipefail
 
+# Pin the archive timezone so zip DOS timestamps and tar headers do not depend
+# on the build host's local time.
+export TZ=UTC
+
 log() { printf 'release: %s\n' "$*"; }
 die() { printf 'release: ERROR: %s\n' "$*" >&2; exit 1; }
 
@@ -57,6 +61,14 @@ fi
 GO_VERSION=$("$GO" version | awk '{print $3}')
 HOST_OS=$("$GO" env GOHOSTOS)
 HOST_ARCH=$("$GO" env GOHOSTARCH)
+
+# Reproducible artifacts: every staged file is stamped with the same mtime
+# (SOURCE_DATE_EPOCH, default 1980-01-01 = the zip epoch) before archiving.
+# Without this, the freshly built binaries carry the build time and two runs of
+# the same source tree produce different SHA-256 digests.
+STAMP_EPOCH=${SOURCE_DATE_EPOCH:-315532800}
+STAMP_UTC=$(date -u -d "@$STAMP_EPOCH" +%Y%m%d%H%M.%S 2>/dev/null ||
+  date -u -r "$STAMP_EPOCH" +%Y%m%d%H%M.%S)
 
 TARGETS=${TARGETS:-"linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64"}
 ANDROID=${ANDROID:-auto}
@@ -143,11 +155,25 @@ tun-cake $VERSION (windows/amd64)
 Docs: docs\\PLATFORMS.md, docs\\acceptance\\p29-win-smoke.md
 EOF
     command -v zip >/dev/null 2>&1 || die "zip is required for Windows artifacts"
-    (cd "$STAGE" && zip -qr "$OUT/$name.zip" "$name")
+  fi
+
+  # Normalize every staged mtime right before archiving. Go binaries are
+  # already byte-identical across builds; only their build-time mtime made the
+  # zip/tarball differ. -X also drops the uid/gid extra fields from the zip.
+  ( cd "$STAGE" && find "$name" -exec touch -t "$STAMP_UTC" {} + )
+
+  if [ "$os" = "windows" ]; then
+    ( cd "$STAGE" && zip -qrX "$OUT/$name.zip" "$name" )
     ARTIFACTS+=("$OUT/$name.zip")
     log "  $(stat -c %s "$OUT/$name.zip") bytes"
   else
-    tar -C "$STAGE" -czf "$OUT/$name.tar.gz" "$name"
+    if tar --version 2>/dev/null | grep -q 'GNU tar'; then
+      tar -C "$STAGE" --sort=name --mtime="@$STAMP_EPOCH" \
+        --owner=0 --group=0 --numeric-owner -czf "$OUT/$name.tar.gz" "$name"
+    else
+      # BSD tar: mtimes are already normalized; keep the portable invocation.
+      tar -C "$STAGE" -czf "$OUT/$name.tar.gz" "$name"
+    fi
     ARTIFACTS+=("$OUT/$name.tar.gz")
     log "  $(stat -c %s "$OUT/$name.tar.gz") bytes"
   fi
