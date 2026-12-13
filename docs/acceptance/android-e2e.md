@@ -1,11 +1,11 @@
-# Android VpnService E2E 验收（P27 / P29 / issue #11）
+# Android VpnService E2E 验收（P27 / P29 / P42 / issue #11）
 
-> 日期：2026-12-13 · 分支 `p29-android-e2e`（P27 基线）
+> 日期：2026-12-13 · 分支 `p42-win-android-progress`（P27 基线，P29 补断流/重连）
 > 关联：[Issue #11 W-31 Android 支持：VpnService fd 接入](https://github.com/medivhc/tun-cake/issues/11)
 >
 > 目标：把「VPN service 启动 → 隧道建立 → 流量转发 → 断流 → 重连」固定成
-> 可复现的真机冒烟，并说明当前执行环境为什么还不能给出真机 PASS。P27 先固定
-> 启动/转发/重建/停止，P29 补上断流与重连。
+> 可复现的冒烟，并区分 x86_64 模拟器 PASS 与 arm64 真机待验收。P27 先固定
+> 启动/转发/重建/停止，P29 补上断流与重连，P42 增加 x86_64 AVD 一键执行。
 
 ## 1. 关键路径与判据
 
@@ -117,6 +117,48 @@ Traffic；因为 fd 已失效，探针必须在 8 秒窗口后报告 `forwarded=
 6. 点 **Stop**，确认 `running:false`、前台通知消失；
 7. 用 `adb logcat -s TunCakeVpnService TunCakeDemo` 和状态面板截图作为证据。
 
+### 3.3 x86_64 模拟器一键路径（P42）
+
+没有 arm64 真机时，可以用 x86_64 AVD 跑同一条关键路径。包装脚本会构建
+`android/arm64,android/amd64` 双 ABI AAR/APK、启动 headless 模拟器、授予
+VPN app-op，然后复用 `scripts/e2e-android.sh` 的断言：
+
+```bash
+export ANDROID_HOME=$HOME/Android/Sdk
+export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/<version>
+export ANDROID_AVD=ci35                 # 默认值；需要已创建的 x86_64 AVD
+
+scripts/e2e-android-emulator.sh
+make android-emulator-e2e                # 等价入口
+```
+
+脚本要求 `/dev/kvm`（缺失时会降级为软件模拟并显著变慢），默认执行
+`-wipe-data` 以保证全新安装，并在结束时关闭它启动的模拟器；用
+`--keep-emulator` 或 `--no-wipe` 可保留现场。报告写入
+`dist/android-emulator-report.md`，同目录保留 `.emulator.log` 与 `.e2e.log`。
+
+2026-12-13 在 Google ATD x86_64 / Android 15 / SDK 35 上的实际结果：
+
+```text
+==> device: Google ATD built for x86_64 Android 15 (SDK 35, x86_64)
+PASS start: started engine around fd=110
+PASS tunnel: tunnel ready ... running=true mtu=1500
+PASS traffic: traffic probe complete ... packets=3980 ... forwarded=true
+PASS statusJSON: running=true
+PASS disconnect: disconnected engine running=true ...
+PASS stream loss: traffic probe complete ... forwarded=false
+PASS reconnect: reconnected engine around fd=117
+PASS reconnect traffic: traffic probe complete ... packets=1997 ... forwarded=true
+PASS rebuild: rebuilt engine around fd=119
+PASS stop: stopped engine running=false
+e2e-android: PASS model=Google ATD built for x86_64 android=15 sdk=35 \
+traffic_packets=3980 reconnect_traffic_packets=1997
+```
+
+这是**模拟器 PASS**：它证明 VpnService fd、系统 VPN 授权（app-op）、
+`establish()`、引擎收发、断流/重连和代际重建在 Android 15 上可自动执行；
+它不覆盖 arm64 真机、厂商 ROM/内核、真实 Doze/省电和屏幕授权弹窗。
+
 ## 4. 主机侧可复现检查（CI 可执行）
 
 没有设备时仍可在 Linux 主机复现同一条 Go 数据路径：
@@ -154,13 +196,34 @@ TUN 行为。
 | clean stop | `TestServiceCriticalPath`：`Stop` 后 `Running()==false`、`LastError()==""` | `stopped engine running=false` | 前台服务/通知清理 |
 
 结论：主机侧覆盖 **8 个阶段的 Go 数据路径**（其中 stream loss/reconnect 与
-rebuild 由独立测试覆盖），真机脚本覆盖 **8 个阶段的 Android 集成**；只有
-真机脚本能证明授权、`VpnService.establish()`、真实 TUN/驱动和系统生命周期。
-当前设备环境缺失，所以不能把上表的主机 PASS 当作真机 PASS。
+rebuild 由独立测试覆盖），真机脚本覆盖 **8 个阶段的 Android 集成**；P42 又用
+同一脚本在 x86_64 Android 15 模拟器上跑通了这 8 个阶段。模拟器能证明授权
+app-op、`VpnService.establish()`、fd 收发和系统生命周期，但仍不能替代 arm64
+真机的驱动/ROM、屏幕授权弹窗和 Doze 行为。当前没有 arm64 设备，所以不能把
+模拟器 PASS 当作 arm64 真机 PASS。
 
 ## 5. 当前执行环境与阻塞点（2026-12-13）
 
-本次 `cl-w13` 执行环境没有 Android 工具链，也没有 adb 设备或模拟器：
+P42（`cl-w02`）执行环境已具备 Android SDK/NDK、`/dev/kvm` 与 x86_64 ATD
+模拟器，并跑通了 §3.3 的完整关键路径：
+
+```text
+$ emulator -avd ci35      # x86_64, Android 15 / SDK 35, headless + KVM
+$ scripts/e2e-android-emulator.sh --timeout 120 --traffic-timeout 60
+...
+e2e-android: PASS model=Google ATD built for x86_64 android=15 sdk=35 \
+traffic_packets=3980 reconnect_traffic_packets=1997
+```
+
+因此 P42 把 Android 的**模拟器集成路径**从 `BLOCKED` 推进到可自动复跑：
+安装、VPN app-op、`VpnService.establish()`、隧道转发、断流、重连、fd 重建
+和停止都由脚本断言。剩余阻塞只针对 **arm64 真机**（厂商 ROM/内核、屏幕授权
+弹窗、Doze/省电和绝对性能）。下表保留 P29 `cl-w13` 的历史环境记录与主机侧
+证据，便于对照当时为什么只能给出主机 PASS。
+
+### 5.1 P29 历史环境（cl-w13）
+
+P29 执行环境没有 Android 工具链，也没有 adb 设备或模拟器：
 
 ```text
 $ echo "$ANDROID_HOME" "$ANDROID_SDK_ROOT" "$ANDROID_NDK_HOME"
@@ -204,8 +267,9 @@ $ CGO_ENABLED=0 GOOS=android GOARCH=arm64 go test -exec=true -count=1 ./...
 真机 logcat/截图；Android APK 也因缺少 SDK 未构建。故当前不能把 Android
 记为真机 PASS。
 
-解除阻塞需要：提供 Android SDK + NDK 与一台 arm64 设备/模拟器（或带
-self-hosted device 的 CI），然后执行 §3 并按下表回填 Evidence。
+解除阻塞需要：提供一台 arm64 Android 设备（或带 self-hosted device 的 CI），
+然后按 §3 执行同一路径并回填 Evidence。P42 的 x86_64 模拟器结果不能替代
+该项。
 
 ## 6. Evidence 模板
 

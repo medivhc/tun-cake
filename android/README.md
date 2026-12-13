@@ -53,7 +53,34 @@ Java `long`). The Go side `dup(2)`s the descriptor, so Kotlin keeps ownership
 and closes the `ParcelFileDescriptor` itself.
 
 The default AAR target is `android/arm64` (physical devices). For an x86_64
-emulator build with `ANDROID_TARGETS=android/arm64,android/amd64`.
+emulator build use `ANDROID_TARGETS=android/arm64,android/amd64`; the AAR then
+contains both `jni/arm64-v8a` and `jni/x86_64` and the APK reports both ABIs.
+
+### Emulator E2E (x86_64)
+
+`scripts/e2e-android-emulator.sh` automates the same critical path on an x86_64
+AVD. It builds the multi-ABI AAR/APK, boots a headless emulator (or reuses an
+attached one), grants the VPN app-op, and runs `scripts/e2e-android.sh`:
+
+```bash
+export ANDROID_HOME=$HOME/Android/Sdk
+export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/<version>
+
+# Default AVD: $ANDROID_AVD or ci35; requires /dev/kvm for usable speed.
+scripts/e2e-android-emulator.sh
+make android-emulator-e2e        # equivalent
+
+# Reuse an already-running device and a prebuilt universal APK:
+scripts/e2e-android-emulator.sh --serial emulator-5554 --apk \
+  android/app/build/outputs/apk/debug/app-debug.apk --skip-build
+```
+
+The run writes `dist/android-emulator-report.md` plus the emulator/e2e logs.
+A PASS covers install, VpnService start, tunnel attach, traffic forwarding,
+disconnect, reconnect, fd rebuild and clean stop on Android 15 (Google ATD,
+SDK 35). It is a simulated target: arm64 physical-device behavior, vendor ROMs,
+VPN consent UI and Doze power measurements still belong to the device
+acceptance path.
 
 ### Build troubleshooting
 
@@ -147,12 +174,13 @@ fallback steps are in
    new generation; no `last_error`. This is the lifecycle acceptance.
 7. Press **Stop**. `running` becomes false; the notification disappears.
 
-The current CI covers android/arm64 Go build and test compilation. The
-real-device screenshot/log step requires a physical device; the runners used
-for P27/P29 had no Android SDK/NDK or adb device, so the real-device result is
-still pending. Host-side `CriticalPath`/`Reconnect` tests and the
-`GOOS=android` build/test compile pass. See `docs/PLATFORMS.md` for the
-measurement matrix.
+The current CI covers android/arm64 Go build and test compilation. P42 added an
+x86_64 emulator run: on 2026-12-13 the full critical path passed on a Google ATD
+Android 15 (SDK 35) AVD, including traffic, disconnect, reconnect, rebuild and
+stop. The real-device screenshot/log step still requires an arm64 phone, and
+Doze/performance measurements are not covered by the emulator. Host-side
+`CriticalPath`/`Reconnect` tests and the `GOOS=android` build/test compile also
+pass. See `docs/PLATFORMS.md` for the measurement matrix.
 
 ## Notes
 
