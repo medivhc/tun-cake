@@ -1,7 +1,8 @@
 # CLI 与 HTTP 对外契约
 
 > 更新：2026-12-14 · 分支 `p67-contract-tests` · 版本 `0.4.0`
-> 固定用例：[`tests/contract/p67_contract_surface_test.go`](../tests/contract/p67_contract_surface_test.go)
+> 固定用例：[`tests/contract/p67_contract_surface_test.go`](../tests/contract/p67_contract_surface_test.go)、
+> [`tests/contract/cli_http_contract_test.go`](../tests/contract/cli_http_contract_test.go)
 > 相关文档：[`manual/cli.md`](manual/cli.md)、[`manual/observability.md`](manual/observability.md)、[`contracts.md`](contracts.md)
 
 本文固定 `tun-cake` 进程对**操作者与外部监控**暴露的接口：命令行参数、退出码、
@@ -183,6 +184,9 @@ curl -i -X POST http://127.0.0.1:9090/metrics
 # 只跑本契约（CLI + HTTP + 文档一致性）
 go test ./tests/contract -run 'TestP67' -count=1 -v
 
+# 进程级 CLI/HTTP 补充契约（随机 loopback 端口，不需要真实 TUN）
+go test ./tests/contract -run 'TestDaemonCLIConfigAndErrorContract|TestHTTPEndpointContract' -count=1 -v
+
 # 跑全部契约测试
 go test ./tests/contract -count=1
 
@@ -201,3 +205,9 @@ go test ./...
 - **HTTP**：首份快照前/后的 `/healthz`、`/status`、`/metrics`，JSON 字段与
   关键指标值，`Content-Type`/`Cache-Control`，`405` + `Allow`，未知路由 `404`，
   以及 `HEAD /status`。
+- **进程级补充用例**：`cli_http_contract_test.go` 复用 `TestMain` 构建的真实
+  二进制，独立断言 `version`/`-version` 输出一致、配置文件 < 显式 flag、
+  出错时 stdout 为空、配置/日志错误退出 1、help 误用退出 2、不可达 socket
+  查询退出 1；HTTP 侧用 `httptest.NewServer` 随机端口验证
+  `/healthz`/`/status`/`/metrics`、`HEAD`、`405 Allow`、`404`、
+  `Cache-Control` 与 JSON 顶层字段。
