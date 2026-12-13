@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62）
+# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -15,6 +15,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - Windows/Android 兼容性收尾（P60）：[p60-win-android-compat.md](p60-win-android-compat.md)
 - 0.4.0 发布回归（P61）：[p61-release-regression.md](p61-release-regression.md)
 - Win/Android 回归矩阵与 v0.5 拆解（P62）：[p62-compat-roadmap.md](p62-compat-roadmap.md)
+- 发布前文档包（P63）：[p63-docs.md](p63-docs.md)
 - 当前已知问题汇总（KI-01…KI-14）：[../known-issues.md](../known-issues.md)
 - Windows 冒烟验收记录（P56）：[../acceptance-windows.md](../acceptance-windows.md)
 - Android 冒烟验收记录（P56）：[../acceptance-android.md](../acceptance-android.md)
@@ -24,7 +25,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - Android issue #11 已覆盖/未覆盖清单：[android-e2e.md](../android-e2e.md)
 - 生成物（不提交）：`dist/user-acceptance-report.md`
 
-## 跨平台验收看板（2026-12-13 · 0.4.0）
+## 跨平台验收看板（2026-12-14 · 0.4.0）
 
 > 这里只汇总当前可复现的证据。构建机、交叉编译或打包 PASS 都不代表目标机
 > PASS；真实 Wintun 与 Android 设备项以详细清单里的 `BLOCKED` / `NOT RUN`

@@ -93,6 +93,20 @@ All notable changes to tun-cake are documented here. The format follows
   writes are rejected with `io.ErrShortBuffer` instead of reporting a
   successful no-op.
 
+### Changed
+
+- **P63 pre-release documentation refresh**: synced `README.md`,
+  `docs/manual/quickstart.md`, `docs/manual/README.md` and `docs/PLATFORMS.md`
+  to `main` `09faafc` after P59–P62. The pages now link `docs/contracts.md`,
+  `docs/known-issues.md` and the 19+23-row W/A scenario matrix
+  (`W-S1…W-S9`, `A-S1…A-S14`), and document the P60 guards
+  (`F_DUPFD_CLOEXEC`, empty-write `io.ErrShortBuffer`, Wintun empty-ring
+  `io.ErrNoProgress`, short send-slot `errWintunShortRing`). Target-device
+  status stays W7 `BLOCKED`, A9 `NOT RUN`, A10 `BLOCKED`; no build-host or
+  emulator PASS is promoted. Added `docs/acceptance/p63-docs.md` and
+  `TestP63DocsContract`; version, data plane, CLI defaults and schemas are
+  unchanged.
+
 ## [0.4.0] - 2026-12-13
 
 0.4.0 is the minor release after 0.3.0. It turns the Windows/Android platform

@@ -1,8 +1,10 @@
 # 快速上手（Quickstart）
 
 > 目标：5 分钟内完成「构建 → 校验配置 → 真实 TUN 冒烟 → 观察指标」。
-> 适用版本：`0.4.0`（含 P27/P29 Android E2E、P29 Windows 冒烟、P31 tracekit v0.3.0 与 P38 平台冒烟清单）。生产部署前请继续读
-> [deployment.md](deployment.md) 与 [../RUNBOOK.md](../RUNBOOK.md) 的已知限制。
+> 适用版本：`0.4.0`（`main` 已包含 P59–P62 的发布后回归、Windows/Android
+> 兼容矩阵和已知问题清单；P63 文档包同步这些入口，版本与数据面未变）。
+> 生产部署前请继续读 [deployment.md](deployment.md) 与
+> [../RUNBOOK.md](../RUNBOOK.md) 的已知限制。
 
 ## 0. 前提
 
@@ -20,7 +22,10 @@
 > `scripts/build-android-aar.sh` + `scripts/e2e-android.sh`。真机判据、
 > critical_path 主机覆盖和 Evidence 模板见
 > [platform-acceptance.md](../acceptance/platform-acceptance.md) 与
-> [android-e2e.md](../acceptance/android-e2e.md)。
+> [android-e2e.md](../acceptance/android-e2e.md)。当前目标机状态以
+> [../known-issues.md](../known-issues.md) 和
+> [../platform-smoke-matrix.md](../platform-smoke-matrix.md) §2.1/§2.2 为准：
+> W7、A10 仍 `BLOCKED`，A9 `NOT RUN`；构建机 PASS 不等于目标机 PASS。
 
 当前仍是 MVP：**单个 Engine goroutine、单方向优先、TUN 读入后再写回同一个
 TUN**。它是数据面 bring-up/联调形态，不是完整的转发网关；不要把生产流量直接
@@ -215,8 +220,12 @@ sudo ip link del tun-cake0
 - 全部 CLI 开关、`status`/`flows` 字段与退出码：[cli.md](cli.md)
 - JSON 配置键、日志与优先级：[configuration.md](configuration.md)
 - 参数单位、默认值与实现状态：[parameters.md](parameters.md)
+- 核心模块 Go API 与错误语义：[../contracts.md](../contracts.md)
+- 当前已知问题、目标机阻塞与关闭规则：[../known-issues.md](../known-issues.md)
 - 指标、告警与故障排查：[observability.md](observability.md)、[../RUNBOOK.md](../RUNBOOK.md)
 - 合成流量基准与基线数字：[../benchmarks.md](../benchmarks.md)
+- Windows/Android 19 项接入冒烟 + 23 个 issue #10/#11 场景：
+  [../platform-smoke-matrix.md](../platform-smoke-matrix.md)
 - Windows/Android 平台验收与 critical_path 覆盖：
   [platform-acceptance.md](../acceptance/platform-acceptance.md)、
   [android-e2e.md](../acceptance/android-e2e.md)

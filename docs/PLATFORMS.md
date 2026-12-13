@@ -1,6 +1,8 @@
 # 平台支持（PLATFORMS）
 
-> 更新：2026-12-13 · W-32 发布工程（macOS 打包 + `make dist`）；P47 桌面端打包清单
+> 更新：2026-12-14 · P63 发布前文档包（同步 `main` 的 P59–P62 回归、兼容矩阵
+> 与已知问题入口）
+> 历史：W-32 发布工程（macOS 打包 + `make dist`）；P47 桌面端打包清单
 
 ## 1. 支持矩阵
 
@@ -20,7 +22,10 @@ Android 只支持 **fd 路径**：应用不能打开 `/dev/net/tun`，必须由
 
 > 从发布产物安装/升级/回滚见 [install.md](install.md)；issue #10/#11 的
 > 闭环判据与剩余阻塞见 [platform-closure.md](platform-closure.md)，逐项冒烟
-> 状态见 [platform-smoke-matrix.md](platform-smoke-matrix.md)。
+> 状态见 [platform-smoke-matrix.md](platform-smoke-matrix.md)（19 项
+> W1–W8/A1–A11 加 23 个 issue #10/#11 的 W-S/A-S 场景）。当前目标机阻塞与
+> 关闭规则见 [known-issues.md](known-issues.md)：W7、A10 为 `BLOCKED`，A9 为
+> `NOT RUN`。
 
 macOS 目前**只提供发布产物**：`make dist` 交叉编译 `darwin/amd64` 与
 `darwin/arm64` 包，`bin/tun-cake -version` 可在 macOS 启动，但
@@ -55,7 +60,7 @@ VpnService.Builder.establish() ──► ParcelFileDescriptor (raw IP, no PI hea
 mobile/tuncake.Start(fd, configJSON)
         │
         ▼
-tunio.OpenFD(fd, cfg) ── dup(2) + O_NONBLOCK ──► os.File
+tunio.OpenFD(fd, cfg) ── F_DUPFD_CLOEXEC + O_NONBLOCK ──► os.File
         │  Read: 1 read = 1 IP packet
         ▼
 engine.TUNSource ─► Engine.Enqueue ─► classify / Cobalt / DRR / shaper
@@ -86,7 +91,7 @@ W-31 复核了当前锁定的依赖
 
 ## 3. 帧边界与 MTU
 
-Android TUN 与 Linux TUN 的适配层有两点关键差异：
+Android TUN 与 Linux TUN 的适配层有几项关键差异：
 
 1. **没有 4 字节 packet-info 头**。`wireguardDevice` 在 Linux 路径上会去掉
    `/dev/net/tun` 的 PI 前缀；`fdDevice` 直接读写裸 IP 包，绝不添加/删除
@@ -100,6 +105,8 @@ Android TUN 与 Linux TUN 的适配层有两点关键差异：
 4. **短缓冲保护**：`Read` 的缓冲区小于配置 MTU 时直接返回
    `io.ErrShortBuffer`，不会让内核静默截断一个 IP 包。Runner 按
    `cfg.MTU` 分配 `pkt.Pool`，正常路径满足该约束。
+5. **空写保护**：零长度 `Write` 返回 `io.ErrShortBuffer`，不会伪装成成功的
+   no-op；这与 Wintun 后端和 engine “每次写入一个完整 IP 包”的不变量一致。
 
 IPv4 和 IPv6 包都按原始 IP 帧处理；IPv6 扩展头的解析深度与 Linux 路径一致
 （MVP 不追扩展头，非首片按无端口处理）。
@@ -129,8 +136,9 @@ Start(fd1) ─► Open(fd1) ─► Engine#1/Runner#1 ─► Read blocks
 - **状态会重置**：flow table、AQM 队列、计数器属于单个 Engine 代际；重建后
   从零开始。这是有意的：旧 fd 的队列已经不可写，继续保留会让包发往错误
   接口。需要跨代际累计统计时，在 Android 侧按代际累加 `statusJSON`。
-- **fd 所有权**：`OpenFD` 对传入 fd 做 `dup(2)`，只关闭自己的副本。Kotlin
-  必须保留并关闭 `ParcelFileDescriptor`；重建时在新 fd 接入后再关闭旧 PFD。
+- **fd 所有权**：`OpenFD` 用 `F_DUPFD_CLOEXEC` 原子复制并设置 close-on-exec，
+  只关闭自己的副本；副本不会泄漏给宿主的 `exec`。Kotlin 必须保留并关闭
+  `ParcelFileDescriptor`；重建时在新 fd 接入后再关闭旧 PFD。
 - **非阻塞**：副本设置 `O_NONBLOCK` 并接入 Go poller，`Close` 能唤醒阻塞中的
   `Read`。`TestOpenFDCloseUnblocksRead` 覆盖该行为。
 - **事件**：Android 没有 netlink 链路事件；`OpenFD` 在打开时投递一次
@@ -328,9 +336,11 @@ Wintun 适配器是持久设备，重复启动同名 daemon 会复用已有适�
 #### 9.2.1 包边界
 
 - `wintun.Session.ReceivePacket` 返回一个完整的三层 IP 包；`tunio` 在
-  `ReleaseReceivePacket` 前把数据复制到调用方缓冲区。
+  `ReleaseReceivePacket` 前把数据复制到调用方缓冲区。零长度接收包被视为
+  驱动异常：释放 slot 后返回 `io.ErrNoProgress`，不再返回 `(0, nil)`。
 - `wintun.Session.AllocateSendPacket` 分配的 ring slot 只容纳一个包；
-  `tunio` 原样复制，不加 Linux 的 4 字节 packet-info 前缀。
+  `tunio` 原样复制，不加 Linux 的 4 字节 packet-info 前缀。若驱动返回的
+  slot 短于请求长度，写入返回 `errWintunShortRing`，绝不发送截断帧。
 - 发送 ring 满时 Wintun 返回 `ERROR_BUFFER_OVERFLOW`。与 WireGuard 的
   Windows 后端一致，`tunio` 把这次写入视为**静默丢弃**（返回 `len(p), nil`），
   避免瞬时的驱动背压导致 Runner 退出。上游 AQM 的丢弃/ECN 计数仍然有效。
@@ -447,6 +457,9 @@ zip，校验 `SHA256SUMS`、`release-manifest.txt`、`bin/*.exe` 的 PE 头、Wi
 - 控制面使用 Unix domain socket；需要 Windows 10 1803+ 的 AF_UNIX 支持。
   不需要查询接口时可用 `-socket ""` 关闭控制面；`-metrics-listen` 的 HTTP
   指标不受影响。
+- 接收 ring 空包和发送 ring 短槽按驱动异常处理（`io.ErrNoProgress` /
+  `errWintunShortRing`，计入 frame error）；只有发送 ring 满保留为有意的
+  静默丢弃。
 
 ## 10. 平台验收准备（P25）
 
@@ -469,5 +482,8 @@ Android 关键路径的自动化细节、主机侧等价测试和当前阻塞点
 [`docs/acceptance/p29-win-smoke.md`](acceptance/p29-win-smoke.md)；从发布产物
 安装和升级的契约清单见
 [`docs/platform-install-smoke.md`](platform-install-smoke.md)。
+P62 起 [`platform-smoke-matrix.md`](platform-smoke-matrix.md) §2.1/§2.2 还把
+issue #10/#11 拆成 23 个可逐项复跑的场景（W-S1…W-S9、A-S1…A-S14）；目标机
+行继续保持 `BLOCKED`/`NOT RUN`，不会因构建机或模拟器 PASS 而升级。
 契约测试 `tests/contract/platform_contract_test.go` 会检查平台矩阵、CI 文件、
 build tag 和这些验收资产是否仍然存在，防止文档与构建路径再次漂移。
