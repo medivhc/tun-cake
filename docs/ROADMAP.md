@@ -36,7 +36,8 @@
 | P43 Windows 自动冒烟 | Wintun 源文件/pin 校验、主机 fake-ring、PE/PS 脚本/zip、JSON 报告 | 完成（已合入） |
 | P44 Windows 冒烟 CI 修复 | `host-tests` 固定宿主 GOOS/GOARCH、失败日志回显、契约回归测试 | 完成（已合入） |
 | P45 平台契约/验收 | Android 关键路径契约矩阵、平台验收报告、release 可复现与 emulator boot 超时 | 完成（已合入） |
-| P46 Android 模拟器前置检查 | 启动前校验 APK `x86_64` slice 与 AVD 可用磁盘下限、失败即退出与契约测试 | 完成（本分支） |
+| P46 Android 模拟器前置检查 | 启动前校验 APK `x86_64` slice 与 AVD 可用磁盘下限、失败即退出与契约测试 | 完成（已合入） |
+| P47 Android 模拟器实跑 | 小磁盘构建机用 1 GiB data image 实际启动 AVD 并跑通 8 阶段关键路径 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -315,6 +316,28 @@ userdata 创建阶段退出，只能靠 P45 的 boot 超时兜底。P46 把这�
 - [x] 更新 `docs/acceptance/android-e2e.md`、`docs/android-e2e.md`、
       `CHANGELOG.md`；`bash -n`、`gofmt`、`go build/vet/test` 全绿。
 - [x] 只推 `p46-android-emulator-preflight`，不直接修改 `main`。
+
+## 1.16 当前迭代：P47 Android 模拟器实跑
+
+P46 的 preflight 让磁盘不足在启动前失败，但本机默认 AVD 的 `<temp>` userdata
+仍需要约 7.4 GB，而构建机只有约 4 GB。P47 用显式 data image 绕过该环境限制，
+并实际启动模拟器跑完关键路径：
+
+- [x] `scripts/e2e-android-emulator.sh` 新增 `--data-image`、
+      `--partition-size`、`--sdcard-size`（及对应
+      `ANDROID_EMULATOR_DATA_IMAGE` / `_PARTITION_MB` / `_SDCARD_MB`）；指定
+      data image 时把 `-data` / `-partition-size` / `-sdcard` 传给 emulator，
+      并把默认磁盘下限自动降为 `partition + 500 MB`。
+- [x] 在 `ci35`（Google ATD x86_64 / Android 15 / SDK 35）上用 1 GiB data
+      image 全新安装，8 阶段全部 PASS：`traffic_packets=3753`、
+      `reconnect_traffic_packets=1998`。
+- [x] 重连后的第一次流量探测曾出现一次 `forwarded=false`；`scripts/e2e-android.sh`
+      对重连后流量探测做最多 3 次、每次间隔 2 秒的有限重试，三次都失败仍报错。
+- [x] 更新 `TestAndroidEmulatorPreflightFailsFast` 与
+      `TestAndroidEmulatorE2EContract`，固定新选项和重试。
+- [x] 更新 `docs/acceptance/android-e2e.md`、`docs/android-e2e.md`、
+      `docs/platform-acceptance.md`、`CHANGELOG.md`。
+- [x] 只推 `p47-android-e2e-run`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

@@ -52,6 +52,19 @@ func TestPlatformAcceptanceReportContract(t *testing.T) {
 			t.Errorf("%s row = %q, want %s", id, strings.Join(row, " | "), status)
 		}
 	}
+
+	// P47 actually ran the x86_64 emulator with an explicit data image, so A8
+	// must stay PASS instead of drifting back to the earlier disk BLOCKED.
+	a8 := platformSmokeRowByID(platformSmokeRows(t, report, "验收总表", "## 2.", "## 3."), "A8")
+	if a8 == nil {
+		t.Fatalf("platform acceptance report has no A8 row")
+	}
+	if !strings.Contains(strings.Join(a8, " "), "PASS") {
+		t.Errorf("A8 row = %q, want PASS from the P47 emulator run", strings.Join(a8, " | "))
+	}
+	if !strings.Contains(report, "--data-image") {
+		t.Errorf("docs/platform-acceptance.md does not document the P47 --data-image bypass")
+	}
 }
 
 // TestReleaseArtifactsAreReproducible pins the P45 release fix: two packaging

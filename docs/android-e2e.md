@@ -1,6 +1,6 @@
 # Android x86_64 模拟器关键路径 E2E 现状（issue #11）
 
-> 更新：2026-12-13 · 覆盖清单 P44；入口加固 P45/P46 · tun-cake `0.3.0`
+> 更新：2026-12-13 · 覆盖清单 P44；入口加固 P45/P46；P47 实跑 · tun-cake `0.3.0`
 > 关联：[Issue #11 W-31 Android 支持：VpnService fd 接入](https://github.com/medivhc/tun-cake/issues/11)
 > 详细 runbook、逐阶段断言与 Evidence 模板：
 > [`docs/acceptance/android-e2e.md`](acceptance/android-e2e.md)
@@ -13,7 +13,7 @@
 
 | 范围 | 状态 | 证据 |
 |---|---|---|
-| x86_64 模拟器 8 阶段关键路径 | **PASS（模拟器）** | P42：Google ATD x86_64 / Android 15 / SDK 35；install → start → tunnel → traffic → disconnect → reconnect → traffic → rebuild → stop；`traffic_packets=3980`、`reconnect_traffic_packets=1997` |
+| x86_64 模拟器 8 阶段关键路径 | **PASS（模拟器）** | P47：Google ATD x86_64 / Android 15 / SDK 35，1 GiB data image 全新安装；`traffic_packets=3753`、`reconnect_traffic_packets=1998`。P42 首次 PASS 仍保留 `traffic_packets=3980`、`reconnect_traffic_packets=1997` |
 | 主机侧 Go 数据路径 | **PASS（主机）** | `mobile/tuncake` 的 `CriticalPath`/`Reconnect` 用例、`tests/integration` 的 `AndroidFD` 用例 |
 | `android/arm64` 构建与测试编译 | **PASS（交叉编译 / CI）** | [`.github/workflows/android.yml`](../.github/workflows/android.yml)：build + vet + `go test -exec=true` |
 | AAR / demo APK 双 ABI | **PASS（打包）** | `arm64-v8a` + `x86_64`；`versionName=0.3.0`、`versionCode=6` |
@@ -27,13 +27,18 @@ arm64 真机、厂商 ROM/内核、屏幕授权弹窗、Doze 或绝对性能。
 
 ### 1.1 本轮复核说明
 
-P44 在构建机上尝试复用 P42 的 APK 复跑模拟器，AVD 在创建 userdata 前
-退出：需要 `7372.80 MB`，当轮可用约 `4.9 GB`。因此本文沿用 P42 的 PASS
-证据，不把 P44 记为新的执行轮次。复跑前应先保证至少 `7.4 GB` 可用磁盘。
-P45 已把 `adb wait-for-device` 换成带 `--boot-timeout` 的 `get-state` 轮询，
-P46 又把 APK/ABI 校验和可用磁盘下限前移到启动模拟器之前：缺 `x86_64`
-slice 或磁盘不足会在几秒内失败并给出数字，不再留下半初始化的 AVD。剩余
-缺口只是带 KVM 的常驻 runner，见 §4 的 P1。
+P44/P45 在构建机上尝试复跑模拟器时，默认 AVD 需要 `7372.80 MB` 创建
+userdata，而当轮只有约 `3–4.9 GB`，因此沿用了 P42 的 PASS 证据。P45 已把
+`adb wait-for-device` 换成带 `--boot-timeout` 的 `get-state` 轮询，P46 又把
+APK/ABI 校验和可用磁盘下限前移到启动模拟器之前：缺 `x86_64` slice 或磁盘
+不足会在几秒内失败并给出数字，不再留下半初始化的 AVD。
+
+P47 不再把该环境记为 `BLOCKED`：用 `--data-image` 指定 1 GiB userdata 镜像
+（`--partition-size 1024 --sdcard-size 64`），脚本自动把默认磁盘下限降到
+`partition + 500 MB`，在同一个 `ci35` AVD 上完成全新安装并跑通 8 个阶段。
+P47 第一次脚本内启动时，重连后的第一次流量探测出现一次 `forwarded=false`，
+复跑即恢复；现在对重连后的流量探测做最多 3 次、每次间隔 2 秒的有限重试，
+三次都失败仍然报错。默认 7.4 GB AVD 路径、arm64 真机和 Doze 要求不变。
 
 ## 2. 已覆盖（对照 issue #11）
 
@@ -41,7 +46,7 @@ slice 或磁盘不足会在几秒内失败并给出数字，不再留下半初�
 |---|---|---|---|
 | 1. `tunio` fd 接入 | `internal/tunio/fd.go`（`linux \|\| android`）提供 `OpenFD`；Android 侧只用 VpnService fd，不经过设备名 | `TestOpenFDReadsRawFrameWithoutPacketInfo`、`TestOpenFDWritesRawFrame`、`TestOpenFDShortBufferDoesNotConsumePacket` | **PASS（主机）** |
 | 1. gomobile facade | `mobile/tuncake` 负责 `Start`/`Rebuild`/`Disconnect`/`Stop` 与状态 JSON；demo 通过 `VpnService.establish()` 把 fd 交给 Go | `TestServiceCriticalPath`、`TestReconnectAfterStreamLoss`、`TestEngineForwardsAcrossRebuild` | **PASS（主机）** |
-| 1. Android 系统集成 | x86_64 AVD 上真实执行 `ParcelFileDescriptor` → engine → 同一 fd 写回 | `scripts/e2e-android-emulator.sh` → `scripts/e2e-android.sh`；P42 报告 `dist/android-emulator-report.md` | **PASS（模拟器）** |
+| 1. Android 系统集成 | x86_64 AVD 上真实执行 `ParcelFileDescriptor` → engine → 同一 fd 写回 | `scripts/e2e-android-emulator.sh` → `scripts/e2e-android.sh`；P42/P47 报告 `dist/android-emulator-report.md` | **PASS（模拟器）** |
 | 2. 包边界 / MTU | 无 PI 头、每次读写一个 L3 包、短缓冲不消费包；`Builder` MTU 1500，引擎按 MTU 分配缓冲 | 上述 `OpenFD` 用例；模拟器日志 `tunnel ready ... mtu=1500` | **PASS（主机 + 模拟器）** |
 | 3. 生命周期：断流 | app 触发 `disconnect()` 后 supervisor 仍存活、`last_error` 暴露、Traffic 必须 `forwarded=false` | `TestReconnectAfterStreamLoss`；模拟器 `disconnected engine running=true` + 负向 traffic 断言 | **PASS（主机 + 模拟器）** |
 | 3. 生命周期：重连 | `establish()` 新 fd → `rebuild(newFd)`，`last_error` 清空、计数从新代际开始、Traffic 恢复 `forwarded=true` | 同一用例；模拟器 `reconnected engine around fd=117` + `reconnect=true` | **PASS（主机 + 模拟器）** |
@@ -83,7 +88,10 @@ slice 或磁盘不足会在几秒内失败并给出数字，不再留下半初�
 3. [x] 加固 `scripts/e2e-android-emulator.sh`：P45 给启动等待加
    `--boot-timeout` 并在 emulator 提前退出时打印 log 尾部；P46 在启动前
    校验 APK 的 `x86_64` slice 和 AVD 文件系统可用空间（默认下限
-   `7400 MB`，`--min-free-mb` / `ANDROID_EMULATOR_MIN_FREE_MB` 可调）。
+   `7400 MB`，`--min-free-mb` / `ANDROID_EMULATOR_MIN_FREE_MB` 可调）；
+   P47 增加 `--data-image` / `--partition-size` / `--sdcard-size`，小磁盘
+   构建机可用 1 GiB data image 跑完整路径。重连后的流量探测增加最多 3 次
+   有限重试，避免 `establish()` 后的短暂 settle 被误判为回归。
 4. [ ] 在带 KVM 的 self-hosted runner 上增加 nightly/手动模拟器任务，上传
    `dist/android-emulator-report.md` 与 `.e2e.log` 作为 CI artifact。
 5. [ ] 扩展关键路径：系统 `onRevoke()`、Always-on VPN、`force-stop` 后重启、
@@ -102,7 +110,8 @@ slice 或磁盘不足会在几秒内失败并给出数字，不再留下半初�
 
 ## 5. 复现入口
 
-x86_64 模拟器（P42 已验证；需要 KVM、Android SDK/NDK、至少 7.4 GB 可用磁盘）：
+x86_64 模拟器（P42/P47 已验证；需要 KVM 与 Android SDK/NDK；默认 AVD 需要
+至少 7.4 GB 可用磁盘）：
 
 ```bash
 export ANDROID_HOME=$HOME/Android/Sdk
@@ -111,6 +120,16 @@ export ANDROID_AVD=ci35                       # 已创建的 x86_64 AVD
 
 scripts/e2e-android-emulator.sh
 # 报告：dist/android-emulator-report.md（同目录保留 .emulator.log / .e2e.log）
+```
+
+小磁盘构建机（P47 实测，1 GiB data image，磁盘下限自动降为
+`partition + 500 MB`）：
+
+```bash
+scripts/e2e-android-emulator.sh \
+  --data-image /tmp/p47-userdata.img \
+  --partition-size 1024 \
+  --sdcard-size 64
 ```
 
 arm64 真机（仍需执行并回填）：

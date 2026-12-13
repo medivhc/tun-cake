@@ -31,6 +31,11 @@ SKIP_BUILD=0
 WIPE=1
 KEEP=0
 MIN_FREE_MB="${ANDROID_EMULATOR_MIN_FREE_MB:-7400}"
+MIN_FREE_MB_SET=0
+[[ -n "${ANDROID_EMULATOR_MIN_FREE_MB:-}" ]] && MIN_FREE_MB_SET=1
+DATA_IMAGE="${ANDROID_EMULATOR_DATA_IMAGE:-}"
+PARTITION_MB="${ANDROID_EMULATOR_PARTITION_MB:-1024}"
+SDCARD_MB="${ANDROID_EMULATOR_SDCARD_MB:-64}"
 APK=""
 REPORT=""
 
@@ -54,6 +59,11 @@ Options:
   --traffic-timeout <s>   traffic-forwarded log timeout (default 60)
   --min-free-mb <mb>      required free disk on the AVD filesystem before boot
                           (default: 7400, the user-data partition requirement)
+  --data-image <path>     use a persistent user-data image instead of the
+                          default 6 GiB <temp> partition; useful on a build
+                          host that cannot spare 7.4 GB of free disk
+  --partition-size <mb>   data partition size for --data-image (default 1024)
+  --sdcard-size <mb>      sdcard image for --data-image (default 64)
   --report <path>         markdown report (default: dist/android-emulator-report.md)
   -h, --help              show this help
 
@@ -62,6 +72,9 @@ Environment:
   ANDROID_NDK_HOME                   optional if the NDK lives under $ANDROID_HOME/ndk
   ANDROID_AVD / ANDROID_EMULATOR_PORT / ANDROID_SERIAL
   ANDROID_EMULATOR_MIN_FREE_MB       default free-disk floor (7400 MB)
+  ANDROID_EMULATOR_DATA_IMAGE        persistent user-data image (small-disk mode)
+  ANDROID_EMULATOR_PARTITION_MB      data partition size with a data image (1024)
+  ANDROID_EMULATOR_SDCARD_MB         sdcard image size with a data image (64)
   ADB / EMULATOR                     override the binaries
   ANDROID_TARGETS                    default android/arm64,android/amd64
 
@@ -130,6 +143,22 @@ while (($#)); do
         --min-free-mb)
             [[ $# -ge 2 ]] || fail "--min-free-mb needs a value"
             MIN_FREE_MB="$2"
+            MIN_FREE_MB_SET=1
+            shift 2
+            ;;
+        --data-image)
+            [[ $# -ge 2 ]] || fail "--data-image needs a value"
+            DATA_IMAGE="$2"
+            shift 2
+            ;;
+        --partition-size)
+            [[ $# -ge 2 ]] || fail "--partition-size needs a value"
+            PARTITION_MB="$2"
+            shift 2
+            ;;
+        --sdcard-size)
+            [[ $# -ge 2 ]] || fail "--sdcard-size needs a value"
+            SDCARD_MB="$2"
             shift 2
             ;;
         --report)
@@ -155,6 +184,31 @@ done
 [[ "$TRAFFIC_TIMEOUT" =~ ^[0-9]+$ ]] && ((TRAFFIC_TIMEOUT > 0)) || \
     fail "--traffic-timeout must be a positive integer"
 [[ "$MIN_FREE_MB" =~ ^[0-9]+$ ]] || fail "--min-free-mb must be a non-negative integer"
+[[ "$PARTITION_MB" =~ ^[0-9]+$ ]] && ((PARTITION_MB >= 512)) || \
+    fail "--partition-size must be an integer >= 512"
+[[ "$SDCARD_MB" =~ ^[0-9]+$ ]] || fail "--sdcard-size must be a non-negative integer"
+
+SDCARD_IMAGE=""
+if [[ -n "$DATA_IMAGE" ]]; then
+    mkdir -p "$(dirname "$DATA_IMAGE")" || fail "cannot create $(dirname "$DATA_IMAGE")"
+    if [[ ! -e "$DATA_IMAGE" ]]; then
+        truncate -s "${PARTITION_MB}M" "$DATA_IMAGE" || \
+            fail "cannot create data image $DATA_IMAGE"
+    fi
+    [[ -w "$DATA_IMAGE" ]] || fail "data image is not writable: $DATA_IMAGE"
+    if ((SDCARD_MB > 0)); then
+        SDCARD_IMAGE="${DATA_IMAGE%.*}-sdcard.img"
+        if [[ ! -e "$SDCARD_IMAGE" ]]; then
+            truncate -s "${SDCARD_MB}M" "$SDCARD_IMAGE" || \
+                fail "cannot create sdcard image $SDCARD_IMAGE"
+        fi
+    fi
+    # The default 7400 MB floor is for the AVD's 6 GiB <temp> userdata. With an
+    # explicit image only that file plus a small metadata margin is needed.
+    if ((MIN_FREE_MB_SET == 0)); then
+        MIN_FREE_MB=$((PARTITION_MB + 500))
+    fi
+fi
 
 [[ -d "$SDK" ]] || fail "Android SDK not found: $SDK (set ANDROID_HOME or ANDROID_SDK_ROOT)"
 [[ -x "$EMULATOR" ]] || fail "emulator not found: $EMULATOR"
@@ -244,6 +298,12 @@ else
     )
     if [[ $WIPE -eq 1 ]]; then
         EMU_ARGS+=(-wipe-data)
+    fi
+    if [[ -n "$DATA_IMAGE" ]]; then
+        EMU_ARGS+=(-data "$DATA_IMAGE" -partition-size "$PARTITION_MB")
+        if [[ -n "$SDCARD_IMAGE" ]]; then
+            EMU_ARGS+=(-sdcard "$SDCARD_IMAGE")
+        fi
     fi
     if [[ -r /dev/kvm ]]; then
         EMU_ARGS+=(-accel on)

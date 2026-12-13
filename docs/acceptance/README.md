@@ -79,6 +79,7 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
+| 2026-12-13 | P47 / `p47-android-e2e-run` | [android-e2e.md](../android-e2e.md)、[platform-acceptance.md](../platform-acceptance.md) | 小磁盘构建机用 1 GiB data image 实际启动 x86_64 AVD，8 阶段关键路径 PASS；arm64 真机仍 BLOCKED |
 | 2026-12-13 | P45 / `p45-platform-acceptance` | [platform-acceptance.md](../platform-acceptance.md) | Windows 构建/打包、Android AAR/APK 重建 PASS；本机模拟器复跑受磁盘阻塞；真实 Wintun/真机 BLOCKED |
 | 2026-12-13 | P44 / `p44-parallel-android` | [android-e2e.md](../android-e2e.md) | 对照 issue #11 整理已覆盖/未覆盖与下一步；模拟器沿用 P42 PASS，arm64 真机与性能仍 BLOCKED / NOT RUN |
 | 2026-12-13 | P41 / `p41-release-030` | [platform-install-smoke.md](../platform-install-smoke.md)、[RELEASE.md](../RELEASE.md) | 0.3.0 安装输入重建；Windows zip / Android AAR+APK PASS；真实安装 BLOCKED |
