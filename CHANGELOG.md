@@ -43,6 +43,17 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P48 Windows smoke revive**: re-ran `scripts/smoke-windows-build.sh` on
+  `origin/main` (`d2216df`) after the standalone `p43-win-smoke-impl` /
+  `p44-win-smoke-fix` branches were banned from merging. The script, contract
+  tests and documentation entry points were already in main, so P48 rebuilt
+  the evidence instead of duplicating code: W1–W6/W8 PASS, W7 (real Wintun)
+  BLOCKED, Wine SKIP, 23 Windows test binaries, PE32+ amd64 daemon/tunbench,
+  and a 4,072,394-byte `tun-cake-0.3.0-windows-amd64.zip`
+  (`04c840ccce5afbb44e31719765e41e34977deeb6b0f4d05bf577877ebd1a8a7c`).
+  The run and artifact are recorded in `docs/platform-smoke.md`;
+  `TestP48WindowsSmokeReviveRecord` pins the branch/commit, report keys,
+  artifact digest and the explicit W7 BLOCKED / Wine SKIP status.
 - **P47 desktop packaging (Windows/macOS)**: `scripts/build-desktop.sh` wraps
   the reproducible `scripts/release.sh` staging path for the desktop targets
   only (`windows/amd64`, `darwin/amd64`, `darwin/arm64`) and verifies the
