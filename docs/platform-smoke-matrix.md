@@ -78,6 +78,14 @@
 > `tests/contract/testdata/p62_platform_compat_snapshot.json` 与
 > `TestP62CompatRoadmapContract`。
 
+> P63 平台路径修复（`main-dev`，基线 `09faafc`）：Windows 在
+> `wintun.CreateAdapter` 前用 `loadWintunDLL` 预检 DLL，缺失时返回含
+> `wintun.dll` 与管理员提示的普通错误，`ERROR_ACCESS_DENIED` 单独提示提权；
+> Android fd 把 `EAGAIN`/`ENOBUFS` 满队列当作有意丢弃，`Stop()` 清空
+> `statusJSON` 的 fd。W-S1/W-S2/W-S3/W-S8/W-S9、A-S9/A-S10、A-S11/A-S12
+> 的目标机状态不变；契约见 `TestP63PlatformPathsContract` 与
+> [`acceptance/p63-platform-paths.md`](acceptance/p63-platform-paths.md)。
+
 ### 2.1 issue #10 Windows/wintun 回归场景
 
 | ID | 平台 / 范围 | 场景与断言 | 状态 | 证据 / 复跑入口 |

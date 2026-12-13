@@ -36,6 +36,7 @@ go test ./tests/contract -count=1 -v
 | `p60_platform_compat_contract_test.go` | P60 Win/Android 兼容性收尾：Wintun 空包/短 send-ring 防御、Android fd CLOEXEC/空写保护、主机测试名称、Windows/Android 构建机结果，以及 W7/A9/A10 状态口径 |
 | `p61_release_regression_contract_test.go` | P61 0.4.0 发布回归：`docs/acceptance/p61-release-regression.md` 的构建/测试/版本/冒烟结果、`docs/known-issues.md` 的 KI 条目与关闭规则，以及 CHANGELOG/RELEASE/ROADMAP/验收索引/README 入口 |
 | `p62_compat_roadmap_contract_test.go` | P62 兼容回归矩阵与 v0.5 拆解：`testdata/p62_platform_compat_snapshot.json` 与矩阵 §2（19 项）/§2.1+§2.2（23 个 W-S/A-S 场景）逐行比对，固定 W7/A9/A10 状态、V05-01…V05-08、M0–M3 与文档入口 |
+| `p63_platform_paths_contract_test.go` | P63 平台路径修复：固定 W-S1/W-S2 的 `loadWintunDLL` 缺失 DLL/提权提示、A-S3 的 `EAGAIN`/`ENOBUFS` 满队列丢弃、停止态 fd 清理，并保持 W7/A9/A10 与目标机场景状态不变 |
 | `desktop_package_contract_test.go` | P47 桌面端打包：`build-desktop.sh` 的 Windows/macOS 目标、PE/Mach-O 校验、`desktop-manifest.txt/.json` 清单、Makefile 入口、RELEASE/PLATFORMS 互链，以及 CHANGELOG 的 P45–P47 条目 |
 | `windows_e2e_contract_test.go` | Windows E2E 指标正则与 daemon `/metrics` 渲染一致（含 `1e+06` 大计数边界） |
 | `tun_fd_contract_test.go` | Android fd 公共契约（linux/android）：`OpenFD` 参数校验、零 MTU 回退、裸 IP 帧边界、短缓冲不消费、dup 所有权与 CLOEXEC、空写拒绝、Close 幂等并解除阻塞 |

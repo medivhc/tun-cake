@@ -8,6 +8,22 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P63 platform path hardening**: fixed the build-host-reproducible broken
+  paths from the P62 issue #10/#11 matrix without upgrading any target-device
+  status. Windows `Open` now calls `loadWintunDLL` with the same
+  application-directory/System32 search path as the Wintun package before
+  `wintun.CreateAdapter`, so a missing `wintun.dll` returns an ordinary error
+  instead of a `lazyProc.Addr()` panic; `ERROR_ACCESS_DENIED` gets an explicit
+  `elevated (Administrator)` hint and a busy session points at another
+  tun-cake instance. Android fd writes now treat a full kernel TUN queue
+  (`EAGAIN`/`EWOULDBLOCK`/`ENOBUFS`) as a deliberate drop, matching a full
+  Wintun send ring, and `Stop()` clears the facade fd so stopped `statusJSON`
+  no longer exposes a closed descriptor. Adds
+  `TestFDDeviceWriteDropsWhenQueueFull`, `TestFDDeviceWriteKeepsRealErrors`,
+  `TestLoadWintunDLLMissingReturnsError`,
+  `TestWintunAdapterErrorHintsElevation` and
+  `TestP63PlatformPathsContract`; W7 stays `BLOCKED`, A9 `NOT RUN`, A10
+  `BLOCKED`. See `docs/acceptance/p63-platform-paths.md`.
 - **P62 compatibility regression matrix + v0.5 breakdown**: expanded
   `docs/platform-smoke-matrix.md` from the 19 canonical W1–W8 / A1–A11 rows
   to also cover 23 issue #10/#11 scenarios (W-S1…W-S9, A-S1…A-S14): DLL

@@ -119,4 +119,7 @@ func TestServiceCriticalPath(t *testing.T) {
 	if stopped["running"] != false {
 		t.Fatalf("status running after stop = %v, want false", stopped["running"])
 	}
+	if fd, ok := stopped["fd"]; ok {
+		t.Fatalf("status still exposed fd %v after stop", fd)
+	}
 }

@@ -69,6 +69,12 @@ MTU、QPC 时钟、控制面、升级回滚、fd 所有权/CLOEXEC、断流重�
 Doze、arm64 真机与 AAR/APK。W7/A9/A10 的状态不变，场景证据与 v0.5 拆解见
 [`acceptance/p62-compat-roadmap.md`](acceptance/p62-compat-roadmap.md)。
 
+P63 在 `main-dev` 上修复可构建机验证的平台路径：Windows 在
+`wintun.CreateAdapter` 前预检 `wintun.dll`（缺失返回普通错误，非管理员提示
+提权），Android fd 把满队列 `EAGAIN`/`ENOBUFS` 当作有意丢弃，`Stop()` 清空
+停止态 fd。W7/A9/A10 与场景目标机行保持原状态，详情见
+[`acceptance/p63-platform-paths.md`](acceptance/p63-platform-paths.md)。
+
 ## 1. 状态口径
 
 | 标记 | 含义 |

@@ -42,6 +42,13 @@
 > W7/A9/A10 仍未升级，契约快照见
 > [`acceptance/p62-compat-roadmap.md`](acceptance/p62-compat-roadmap.md)。
 
+> P63 平台路径修复（2026-12-14，`main-dev`，基线 `09faafc`）：矩阵里可在
+> 构建机修复的路径已收口——`loadWintunDLL` 预检缺失 DLL 并提示提权、Android
+> fd 满队列（`EAGAIN`/`ENOBUFS`）按有意丢弃处理、`Stop()` 清空停止态 fd。
+> 这些修复不改变闭环判据：W7 仍 `BLOCKED`、A9 仍 `NOT RUN`、A10 仍
+> `BLOCKED`，只有目标机证据可以解除。记录见
+> [`acceptance/p63-platform-paths.md`](acceptance/p63-platform-paths.md)。
+
 ## 3. Definition of Done
 
 一个平台只有同时满足以下 8 组条件，才允许把对应 issue 标记为完成。

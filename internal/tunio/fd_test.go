@@ -291,3 +291,60 @@ func TestFDDeviceCloseIsIdempotent(t *testing.T) {
 		t.Fatalf("read after close = %v, want os.ErrClosed", err)
 	}
 }
+
+// failingFDFile returns a fixed write error so the queue-full drop path can be
+// exercised without filling a real kernel socket buffer.
+type failingFDFile struct {
+	readErr  error
+	writeErr error
+	writeN   int
+	closed   bool
+}
+
+func (f *failingFDFile) Read([]byte) (int, error)  { return 0, f.readErr }
+func (f *failingFDFile) Write([]byte) (int, error) { return f.writeN, f.writeErr }
+func (f *failingFDFile) Close() error {
+	f.closed = true
+	return nil
+}
+
+// TestFDDeviceWriteDropsWhenQueueFull pins the Android backpressure contract:
+// a full kernel TUN queue (EAGAIN/ENOBUFS) is a deliberate drop, not a fatal
+// write error that would stick in the facade's last_error until a rebuild.
+func TestFDDeviceWriteDropsWhenQueueFull(t *testing.T) {
+	for _, writeErr := range []error{unix.EAGAIN, unix.EWOULDBLOCK, unix.ENOBUFS} {
+		file := &failingFDFile{writeErr: writeErr}
+		d := newFDDevice(file, "android-queue-full", 1500)
+
+		packet := make([]byte, 1200)
+		n, err := d.Write(packet)
+		if err != nil {
+			t.Fatalf("Write with %v = %d, %v; want a silent drop", writeErr, n, err)
+		}
+		if n != len(packet) {
+			t.Fatalf("Write with %v = %d bytes, want %d", writeErr, n, len(packet))
+		}
+		if got := d.FrameStats(); got.TxErrors != 1 || got.TxPackets != 0 {
+			t.Fatalf("FrameStats with %v = %+v, want TxErrors=1 TxPackets=0", writeErr, got)
+		}
+		if err := d.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if !file.closed {
+			t.Fatalf("Close with %v did not close the descriptor", writeErr)
+		}
+	}
+}
+
+func TestFDDeviceWriteKeepsRealErrors(t *testing.T) {
+	file := &failingFDFile{writeErr: unix.EIO, writeN: 0}
+	d := newFDDevice(file, "android-write-error", 1500)
+	defer d.Close()
+
+	if _, err := d.Write(make([]byte, 1200)); !errors.Is(err, unix.EIO) {
+		t.Fatalf("Write = %v, want EIO", err)
+	}
+	if got := d.FrameStats(); got.TxErrors != 1 {
+		t.Fatalf("TxErrors = %d, want 1", got.TxErrors)
+	}
+}

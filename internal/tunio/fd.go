@@ -3,6 +3,7 @@
 package tunio
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -10,6 +11,16 @@ import (
 
 	"golang.org/x/sys/unix"
 )
+
+// fdFile is the subset of *os.File used by fdDevice. Keeping it behind an
+// interface lets the queue-full drop path run without a TUN device: a fake can
+// return ENOBUFS/EAGAIN deterministically instead of relying on kernel socket
+// buffers.
+type fdFile interface {
+	Read([]byte) (int, error)
+	Write([]byte) (int, error)
+	Close() error
+}
 
 // fdDevice is the packet-oriented backend used when the platform hands us a
 // TUN file descriptor instead of a device name. Android's VpnService is the
@@ -21,7 +32,7 @@ import (
 // Android has no netlink link-state channel, so one EventUp is queued at open
 // time and Close closes the channel.
 type fdDevice struct {
-	file *os.File
+	file fdFile
 	mtu  int
 	name string
 
@@ -98,6 +109,13 @@ func OpenFD(fd int, cfg Config) (Device, error) {
 		return nil, fmt.Errorf("tunio: wrap fd %d", fd)
 	}
 
+	d := newFDDevice(file, name, mtu)
+	return d, nil
+}
+
+// newFDDevice builds the platform-neutral fd backend around an already-owned
+// descriptor. The caller keeps ownership of file; Close closes it exactly once.
+func newFDDevice(file fdFile, name string, mtu int) *fdDevice {
 	d := &fdDevice{
 		file:   file,
 		mtu:    mtu,
@@ -105,7 +123,7 @@ func OpenFD(fd int, cfg Config) (Device, error) {
 		events: make(chan Event, 1),
 	}
 	d.events <- EventUp
-	return d, nil
+	return d
 }
 
 // Read implements Device. Android TUN returns exactly one IP packet per read;
@@ -139,6 +157,15 @@ func (d *fdDevice) Write(p []byte) (int, error) {
 	}
 	n, err := d.file.Write(p)
 	if err != nil {
+		if errors.Is(err, unix.EAGAIN) || errors.Is(err, unix.EWOULDBLOCK) || errors.Is(err, unix.ENOBUFS) {
+			// The kernel TUN queue is full. Android and Wintun expose the
+			// same backpressure as a full ring: dropping this frame is
+			// deliberate, so report it as consumed and count a Tx error
+			// instead of surfacing a transient error that would stick in the
+			// facade's last_error until the next rebuild.
+			d.frames.recordTxError()
+			return len(p), nil
+		}
 		d.frames.recordTxError()
 		return n, err
 	}

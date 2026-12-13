@@ -1,7 +1,7 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p62-compat-roadmap`（Windows/Android 兼容回归
-> 矩阵扩展、v0.5 工作包拆解与契约快照）
+> 更新：2026-12-14 · 当前迭代 `main-dev`（P63 Win/Android 平台路径修复与
+> issue #10/#11 契约补齐）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -50,6 +50,8 @@
 | P58 0.4.0 正式发布核对 | 源码/CHANGELOG/产物三处版本一致、Windows 冒烟逐项状态、独立产物复核 | 完成（本分支） |
 | P59 0.4.0 发布后回归 | 契约测试与构建机冒烟复跑、v0.5 trace 缓存/批量导出规划草案 | 完成（已合入） |
 | P60 Win/Android 兼容性收尾 | Wintun 空包/短 send-ring 防御、Android fd CLOEXEC/空写保护与逐项平台验证 | 完成（本分支） |
+| P62 兼容回归矩阵 | 19 项接入冒烟 + 23 个 issue #10/#11 场景、v0.5 工作包拆解与契约快照 | 完成（已合入） |
+| P63 平台路径修复 | Wintun 缺失 DLL 预检/提权提示、Android 满队列丢弃与停止态 fd 清理、Win/Android 契约补齐 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -593,7 +595,7 @@ P61 在 P58/P59/P60 全部合入后的 `origin/main` `7368519` 上做发布回�
 - [x] `gofmt`、`go build/vet/test` 全绿；只推
       `p61-release-regression`，不直接修改 `main`。
 
-## 1.27 当前迭代：P62 兼容回归矩阵与 v0.5 拆解
+## 1.27 P62 兼容回归矩阵与 v0.5 拆解（已合入）
 
 P62 在 0.4.0 基线（`origin/main` `63b42be`）上做文档与契约扩展，不改数据面、
 CLI 默认值或版本号；目标机状态保持 W7 `BLOCKED`、A9 `NOT RUN`、A10
@@ -615,6 +617,31 @@ CLI 默认值或版本号；目标机状态保持 W7 `BLOCKED`、A9 `NOT RUN`、
       记录本轮扩展、拆解和验证命令。
 - [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
       `p62-compat-roadmap`，不直接修改 `main`。
+
+## 1.28 当前迭代：P63 Win/Android 平台路径修复与契约补齐
+
+P63 在 `origin/main` `09faafc`（P62 合入后）上处理矩阵里**可在构建机修复**
+的 broken 平台路径；目标机项仍保持 W7 `BLOCKED`、A9 `NOT RUN`、A10
+`BLOCKED`，版本继续 `0.4.0`：
+
+- [x] Windows W-S1/W-S2：`Open` 先用与应用目录/System32 相同的搜索路径
+      预检 `wintun.dll`，缺失时返回普通错误而不是让
+      `golang.zx2c4.com/wintun` 的 `lazyProc.Addr()` panic；`ERROR_ACCESS_DENIED`
+      单独提示管理员提权，`StartSession` 的占用错误提示另一实例。
+- [x] Android A-S3/A-S9：fd 后端把内核 TUN 满队列（`EAGAIN`/`EWOULDBLOCK`/
+      `ENOBUFS`）当作与 Wintun 满 send-ring 相同的**有意丢弃**，不再把瞬时
+      背压写进 `last_error`；`onRevoke()` 的停止路径继续由契约测试钉住。
+- [x] Android 停止态：`Stop()` 清空 facade 的 fd，`statusJSON` 不再在
+      `running=false` 时暴露已关闭的 VpnService 描述符；配置被拒绝的重启也
+      不会发布未接管的 fd。
+- [x] 新增 `TestFDDeviceWriteDropsWhenQueueFull` /
+      `TestFDDeviceWriteKeepsRealErrors`、Windows 缺失 DLL/提权提示用例，并在
+      `TestServiceCriticalPath` 断言停止后无 fd。
+- [x] 新增 `TestP63PlatformPathsContract`，把矩阵 W-S1/W-S2/W-S3/W-S8/W-S9、
+      A-S9/A-S10/A-S11/A-S12 的真实状态、代码锚点和测试清单固定下来。
+- [x] 新增 [`docs/acceptance/p63-platform-paths.md`](acceptance/p63-platform-paths.md)，
+      更新矩阵、平台闭环、CHANGELOG 和验收索引；构建机验证后只推
+      `main-dev`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

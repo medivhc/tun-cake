@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62）
+# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -15,6 +15,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - Windows/Android 兼容性收尾（P60）：[p60-win-android-compat.md](p60-win-android-compat.md)
 - 0.4.0 发布回归（P61）：[p61-release-regression.md](p61-release-regression.md)
 - Win/Android 回归矩阵与 v0.5 拆解（P62）：[p62-compat-roadmap.md](p62-compat-roadmap.md)
+- Win/Android 平台路径修复与契约补齐（P63）：[p63-platform-paths.md](p63-platform-paths.md)
 - 当前已知问题汇总（KI-01…KI-14）：[../known-issues.md](../known-issues.md)
 - Windows 冒烟验收记录（P56）：[../acceptance-windows.md](../acceptance-windows.md)
 - Android 冒烟验收记录（P56）：[../acceptance-android.md](../acceptance-android.md)
@@ -88,6 +89,7 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
+| 2026-12-14 | P63 / `main-dev` | [p63-platform-paths.md](p63-platform-paths.md) | 平台路径修复：Windows 缺失 `wintun.dll` 预检不再 panic、非管理员提示提权；Android 满队列 `EAGAIN`/`ENOBUFS` 按有意丢弃、停止态清空 fd；新增 `TestP63PlatformPathsContract`；W7 BLOCKED、A9 NOT RUN、A10 BLOCKED 未升级 |
 | 2026-12-13 | P62 / `p62-compat-roadmap` | [p62-compat-roadmap.md](p62-compat-roadmap.md) | 兼容回归矩阵扩展：19 项接入冒烟 + 23 个 issue #10/#11 场景（W-S1…W-S9、A-S1…A-S14）；v0.5 拆为 V05-01…V05-08 与 M0–M3；W7 BLOCKED、A9 NOT RUN、A10 BLOCKED 未升级 |
 | 2026-12-13 | P60 / `p60-win-android-compat` | [p60-win-android-compat.md](p60-win-android-compat.md)、[acceptance-windows.md](../acceptance-windows.md)、[acceptance-android.md](../acceptance-android.md) | Win/Android 兼容性收尾：Wintun 空包/短 send-ring 防御、Android fd CLOEXEC/空写保护；Windows `PASS_WITH_BLOCKED`（W7 BLOCKED、Wine SKIP），A1/A2/A5/A6 PASS、A8 沿用模拟器证据、A9 NOT RUN、A10 BLOCKED |
 | 2026-12-13 | P59 / `p59-post-release` | [p59-post-release.md](p59-post-release.md) | 0.4.0 发布后回归：契约测试 109/109 PASS；Windows 构建机 PASS（W0–W4/W6/W8 PASS、Wine/W5 SKIP、W7 BLOCKED）；Android `PASS_WITH_BLOCKED`（A1/A2 PASS、A5/A8 SKIP、A10 BLOCKED、A9 NOT RUN）；v0.5 规划草案见 ROADMAP §3.1 |

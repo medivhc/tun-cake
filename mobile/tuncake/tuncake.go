@@ -86,8 +86,6 @@ func Start(fd int, configJSON string) error {
 
 	// A failed config parse must not tear down an already running generation.
 	svc.stop()
-	svc.fd.Store(int64(fd))
-	svc.disconnected.Store(false)
 	sup, err := session.New(session.Options{
 		Config: cfg,
 		Clock:  clock.SystemClock{},
@@ -113,6 +111,11 @@ func Start(fd int, configJSON string) error {
 	if err != nil {
 		return err
 	}
+
+	// Publish the descriptor only after session.New accepted the config; a
+	// rejected restart must not leave statusJSON pointing at an unattached fd.
+	svc.fd.Store(int64(fd))
+	svc.disconnected.Store(false)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -248,6 +251,7 @@ func (s *service) stop() error {
 	s.done = nil
 	s.sup = nil
 	s.running = false
+	s.fd.Store(-1)
 	s.disconnected.Store(false)
 	s.mu.Unlock()
 

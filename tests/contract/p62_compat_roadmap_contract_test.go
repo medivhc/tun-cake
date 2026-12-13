@@ -139,7 +139,7 @@ func TestP62CompatRoadmapContract(t *testing.T) {
 
 	roadmap := readContractText(t, filepath.Join("docs", "ROADMAP.md"))
 	for _, want := range []string{
-		"1.27 当前迭代：P62 兼容回归矩阵与 v0.5 拆解",
+		"1.27 P62 兼容回归矩阵与 v0.5 拆解（已合入）",
 		"3.1 v0.5 规划草案",
 		"P62 拆解",
 		"不纳入 v0.5",
