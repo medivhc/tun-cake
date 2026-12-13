@@ -72,6 +72,14 @@ SHA256SUMS
 release-manifest.txt
 ```
 
+The Linux/macOS tarballs and Windows zip are reproducible: `release.sh` pins
+`TZ=UTC`, stamps every staged file from `SOURCE_DATE_EPOCH` (default
+`315532800`, the zip epoch), uses `zip -qrX`, and passes
+`--sort=name --mtime --owner=0 --group=0 --numeric-owner` to GNU tar. Two runs
+over the same source tree therefore produce identical archive SHA-256 digests.
+`release-manifest.txt` still records `built_at_utc` and is not itself expected
+to be identical across runs.
+
 Linux/macOS tarballs and Windows zips contain:
 
 ```text

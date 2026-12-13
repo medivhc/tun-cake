@@ -10,6 +10,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - Linux 最近一次报告：[2026-12-12-p16.md](2026-12-12-p16.md)
 - Android 最近一次验收：[android-e2e.md](android-e2e.md)（主机侧 PASS、真机 BLOCKED）
 - Windows/Android 接入冒烟：[platform-smoke.md](../platform-smoke.md)
+- Windows/Android 平台验收汇总：[platform-acceptance.md](../platform-acceptance.md)
 - Windows/Android 安装与升级冒烟：[platform-install-smoke.md](../platform-install-smoke.md)
 - Android issue #11 已覆盖/未覆盖清单：[android-e2e.md](../android-e2e.md)
 - 生成物（不提交）：`dist/user-acceptance-report.md`
@@ -78,6 +79,7 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
+| 2026-12-13 | P45 / `p45-platform-acceptance` | [platform-acceptance.md](../platform-acceptance.md) | Windows 构建/打包、Android AAR/APK 重建 PASS；本机模拟器复跑受磁盘阻塞；真实 Wintun/真机 BLOCKED |
 | 2026-12-13 | P44 / `p44-parallel-android` | [android-e2e.md](../android-e2e.md) | 对照 issue #11 整理已覆盖/未覆盖与下一步；模拟器沿用 P42 PASS，arm64 真机与性能仍 BLOCKED / NOT RUN |
 | 2026-12-13 | P41 / `p41-release-030` | [platform-install-smoke.md](../platform-install-smoke.md)、[RELEASE.md](../RELEASE.md) | 0.3.0 安装输入重建；Windows zip / Android AAR+APK PASS；真实安装 BLOCKED |
 | 2026-12-13 | P40 / `p40-platform-smoke-contract` | [platform-smoke.md](../platform-smoke.md) | 清单结构/状态词/引用资产契约 PASS；真实设备项保持 BLOCKED / NOT RUN |

@@ -8,6 +8,20 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Fixed
 
+- **P45 release artifacts are reproducible again**: two `scripts/release.sh`
+  runs over the same tree produced different SHA-256 digests because zip/tar
+  recorded the freshly built binaries' mtimes (and zip uid/gid extra fields).
+  The script now sets `TZ=UTC`, stamps every staged file from
+  `SOURCE_DATE_EPOCH` (default `315532800`), uses `zip -qrX`, and passes
+  `--sort=name --mtime --owner=0 --group=0 --numeric-owner` to GNU tar.
+  Two windows/amd64 + linux/amd64 runs now yield identical archives;
+  `TestReleaseArtifactsAreReproducible` pins the flags.
+- **P45 Android emulator boot is bounded**: `scripts/e2e-android-emulator.sh`
+  used `adb wait-for-device`, which blocks forever when the emulator exits
+  during startup (for example, not enough disk for the user-data partition)
+  and ignores `--boot-timeout`. It now polls `adb get-state`, detects an early
+  emulator exit, prints the emulator log tail and fails non-zero.
+  `TestAndroidEmulatorBootIsBounded` pins the behaviour.
 - **P44 Windows smoke CI regression**: the `windows/amd64 cross-compile` job
   exports `GOOS=windows` for the whole step, and the P43 `host-tests` check
   inherited it, so `go test` built Windows test binaries and failed to execute
@@ -19,6 +33,12 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P45 platform acceptance report**: `docs/platform-acceptance.md` rolls the
+  Windows/wintun and Android/VpnService checks into one page with per-item
+  status and evidence. It keeps real Wintun (W7), the local x86_64 emulator
+  re-run (A8, blocked by disk in this environment), Doze (A9) and arm64 devices
+  (A10) explicit as BLOCKED/NOT RUN, and links the detailed checklists.
+  `TestPlatformAcceptanceReportContract` pins the board and the links.
 - **P44 Android issue #11 coverage ledger**: `docs/android-e2e.md` records what
   the x86_64 emulator critical path actually covers against issue #11, what is
   still blocked on arm64 hardware/consent/Doze/performance, and the next steps
