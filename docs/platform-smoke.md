@@ -1,12 +1,14 @@
-# Windows / Android 接入冒烟清单（P38 / P39 / P42 / P43 / P44 / P48 / P55 / P56 / P58 / P60 / P65 复跑）
+# Windows / Android 接入冒烟清单（P38 / P39 / P42 / P43 / P44 / P48 / P55 / P56 / P58 / P60 / P65 / 深化-11 复跑）
 
-> 日期：2026-12-14 · 分支 `p65-mainline-refresh`（P65 复跑于最新
-> `origin/main` `6b02bff`；P60 复跑于 `p60-win-android-compat`；P58 复跑于
+> 日期：2026-12-14 · 分支 `deepen-11-platform-release`（深化-11 复跑于最新
+> `origin/main` `cd1cf6e`；P65 复跑于 `6b02bff`；P60 复跑于
+> `p60-win-android-compat`；P58 复跑于
 > `p58-release-040`；P56 收敛于 `p56-platform-closure`；P55 复跑于
 > `p55-release-prep`；P48 复跑于 `p48-win-smoke-revive`；P43 复跑于
 > `p43-win-smoke-impl`，P44 修复于 `p44-win-smoke-fix`；P38 清单建立于
 > `p38-win-android-smoke`，基线 `a26a823`；P39 复跑于 `p39-release-prep`）
-> 版本：`0.4.0`（P65/P60/P58 复跑，P65 基线 `6b02bff`，P60 基线
+> 版本：`0.4.0`（深化-11/P65/P60/P58 复跑，深化-11 与 P65 基线分别为
+> `cd1cf6e`/`6b02bff`，P60 基线
 > `8c3e1c1`；P56/P55 复跑时为 `0.3.0`）；P39 基线为 `0.2.2`，P38 基线为
 > `0.2.1`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
@@ -78,6 +80,15 @@ Google ATD x86_64 / Android 15 / SDK 35 上重新跑通 8 阶段
 （`traffic_packets=3196`、`reconnect_traffic_packets=1998`）。A8 保持
 **PASS（模拟器）**，W7/A9/A10 仍为 **BLOCKED / NOT RUN / BLOCKED**；
 记录见 [`acceptance/p65-mainline-refresh.md`](acceptance/p65-mainline-refresh.md)。
+
+深化-11 在 P67 合入后的最新 `main`（`cd1cf6e`）上再次复跑：Windows 仍为
+`PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 BLOCKED、Wine SKIP、23 个
+`windows/amd64` 测试二进制、zip 打包 PASS）；Android 为
+`PASS_WITH_BLOCKED`（A1/A2/A5 PASS，A8 在 Google ATD x86_64 / Android 15 /
+SDK 35 上 8 阶段 PASS，`traffic_packets=1998`、
+`reconnect_traffic_packets=1998`，A10 BLOCKED）。同轮
+`scripts/e2e-tun.sh acceptance` 与 quick soak 通过，记录见
+[`acceptance/deepen-11-platform-release.md`](acceptance/deepen-11-platform-release.md)。
 
 ## 1. 状态口径
 

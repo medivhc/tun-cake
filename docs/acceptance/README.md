@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63 / P64 / P65 / P66 / P67 / P68）
+# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63 / P64 / P65 / P66 / P67 / 深化-11）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -20,7 +20,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - 主线续段回归（P65）：[p65-mainline-refresh.md](p65-mainline-refresh.md)
 - 发布迭代与 README 旅程/CLI 速查（P66）：[p66-release-iter.md](p66-release-iter.md)
 - Wintun 身份边界回归与 CLI 速查核对（P67）：[p67-mainline-iter.md](p67-mainline-iter.md)
-- 新用户上手走查与文档漂移修正（P68）：[p68-docs-onboarding.md](p68-docs-onboarding.md)
+- 平台适配收尾与 TUN 数据面回归（深化-11）：[deepen-11-platform-release.md](deepen-11-platform-release.md)
 - 当前已知问题汇总（KI-01…KI-14）：[../known-issues.md](../known-issues.md)
 - Windows 冒烟验收记录（P56）：[../acceptance-windows.md](../acceptance-windows.md)
 - Android 冒烟验收记录（P56）：[../acceptance-android.md](../acceptance-android.md)
@@ -40,8 +40,8 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 |---|---|---|---|---|
 | Linux amd64/arm64 | `go build/vet/test`、Linux CI | GA 0.4.0；真实 TUN 用户验收见 P16 | **PASS（主机）** | [P16 报告](2026-12-12-p16.md)、[PLATFORMS](../PLATFORMS.md) |
 | macOS amd64/arm64 | `darwin/amd64`、`darwin/arm64` 打包 | CLI/tunbench 可启动；`tunio.Open` 仍不支持 | **N/A（仅打包）** | [PLATFORMS](../PLATFORMS.md) |
-| Windows amd64 | `windows/amd64` build/vet/测试编译；CI `windows-latest` | P65 复跑 PE32+ zip；Wintun fake-ring / 包边界测试 | **BLOCKED** | [P65 记录](p65-mainline-refresh.md)、[接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)；缺 Windows/DLL/管理员 |
-| Android arm64 | `android/arm64` build/vet/测试编译；AAR/APK | P65 复跑 host fd/断流/重连、AAR + demo APK 与 x86_64 模拟器 8 阶段 PASS | **BLOCKED（真机）** | [P65 记录](p65-mainline-refresh.md)、[接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)、[Android E2E](android-e2e.md)；真机待设备，性能 NOT RUN |
+| Windows amd64 | `windows/amd64` build/vet/测试编译；CI `windows-latest` | P65/深化-11 复跑 PE32+ zip；Wintun fake-ring / 包边界测试 | **BLOCKED** | [P65 记录](p65-mainline-refresh.md)、[深化-11 记录](deepen-11-platform-release.md)、[接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)；缺 Windows/DLL/管理员 |
+| Android arm64 | `android/arm64` build/vet/测试编译；AAR/APK | P65/深化-11 复跑 host fd/断流/重连、AAR + demo APK 与 x86_64 模拟器 8 阶段 PASS | **BLOCKED（真机）** | [P65 记录](p65-mainline-refresh.md)、[深化-11 记录](deepen-11-platform-release.md)、[接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)、[Android E2E](android-e2e.md)；真机待设备，性能 NOT RUN |
 
 ## 场景
 

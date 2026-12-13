@@ -39,7 +39,7 @@
 Android arm64 真机授权/隧道或安装升级验收。`BLOCKED` / `NOT RUN` 不得被写成
 `PASS`。
 
-## 2. 当前结论（P58 / P65 复跑）
+## 2. 当前结论（P58 / P65 / 深化-11 复跑）
 
 | 项 | 状态 | 说明 |
 |---|---|---|
@@ -337,5 +337,45 @@ ANDROID_AVD_HOME="$HOME/.android/avd" \
 | 版本 / tag | `0.4.0`；tag 仍 `NOT RUN` |
 
 验收记录：[`acceptance/p65-mainline-refresh.md`](acceptance/p65-mainline-refresh.md)、
+[`acceptance-windows.md`](acceptance-windows.md)、
+[`acceptance-android.md`](acceptance-android.md)。
+
+## 14. 深化-11 平台收尾与数据面回归证据（2026-12-14）
+
+P67 合入后，在最新 `origin/main` `cd1cf6e` 上重跑 Windows/Android 平台
+冒烟与 TUN 数据面门禁，并修复 P67 遗留的 `docs/contract.md` 文档表面漂移。
+只改文档、验收记录与契约测试，没有改运行时代码、版本或目标机状态。
+
+执行：
+
+```sh
+gofmt -l .
+bash -n scripts/*.sh
+go build ./...
+go vet ./...
+go test -count=1 ./...
+go test ./tests/contract -count=1 -v
+scripts/acceptance-windows.sh
+ANDROID_AVD_HOME="$HOME/.android/avd" \
+  ANDROID_EMULATOR_DATA_IMAGE=/tmp/opencode/p65-avd-data.img \
+  ANDROID_EMULATOR_PARTITION_MB=1024 \
+  scripts/acceptance-android.sh --emulator
+scripts/e2e-tun.sh acceptance
+scripts/soak-tun.sh
+```
+
+| 项 | 结果 |
+|---|---|
+| 基线 | `origin/main` `cd1cf6e`，P67 已合入 |
+| `docs/contract.md` 漂移 | FIXED（`TestContractDocCoversSurface` / `TestP67ContractDocumented` PASS） |
+| Windows 验收记录 | PASS_WITH_BLOCKED（W0–W6/W8 PASS、W7 BLOCKED、Wine SKIP、23 个测试二进制、zip 打包 PASS） |
+| Android 验收记录 | PASS_WITH_BLOCKED（A1/A2/A5 PASS、AAR 2,155,631 B、A8 模拟器 8 阶段 PASS、A10 BLOCKED） |
+| Android 模拟器 | PASS（Google ATD x86_64 / Android 15 / SDK 35；`traffic_packets=1998`、`reconnect_traffic_packets=1998`） |
+| TUN `e2e-tun.sh acceptance` | PASS（`shape` 1,003,861 B/s / +0.4% / 0 drops；`ecn` 124 marks / 0 drops；`buffer` `-limit 100` 丢包后 drain） |
+| quick soak | PASS（114 s、4 代际、147 次重连、RSS 增长 43,600 KiB / 预算 65,536 KiB、fd 增长 0） |
+| W7 / A9 / A10 | **BLOCKED / NOT RUN / BLOCKED**（没有升级） |
+| 版本 / tag | `0.4.0`；tag 仍 `NOT RUN` |
+
+验收记录：[`acceptance/deepen-11-platform-release.md`](acceptance/deepen-11-platform-release.md)、
 [`acceptance-windows.md`](acceptance-windows.md)、
 [`acceptance-android.md`](acceptance-android.md)。

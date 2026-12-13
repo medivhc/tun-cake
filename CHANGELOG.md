@@ -8,29 +8,22 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
-- **P68 new-user docs walkthrough**: walked the documented onboarding path
-  (README → quickstart → install → CLI) on `origin/main` `cd1cf6e` and fixed
-  the drift between the docs and the 0.4.0 code/artifacts.
-  `docs/install.md` now pins `0.4.0` everywhere, reads
-  `release-manifest.txt` from the `dist/` top level instead of inside the
-  archive, adds `-metrics-listen 127.0.0.1:9090` to the Windows start
-  command, and replaces the non-existent
-  `tun-cake-<v>-android-arm64.apk` with the real
-  `android/app/build/outputs/apk/debug/app-debug.apk` build/install path
-  using the `com.medivhc.tuncake.demo` package.
-  `docs/manual/cli.md` adds the `snapshot`/`cobalt`/`conn timeout`/`ecn
-  marks` status rows and the `queue_depth_packets`/`queue_depth_bytes`/
-  `rtt_histogram`/`tun_frames` JSON fields, linking `docs/contract.md` §3.2.
-  `docs/contract.md` gained the `GET /status`, `tun-cake help`/`version`,
-  `-min-qlen` and `Cache-Control: no-store` tokens plus its surface-test
-  references, repairing the two contract-documentation tests that were red on
-  `cd1cf6e`. Quickstart/manual status lines and the README release/docs-map
-  entries cover P67/P68 and the CLI/HTTP contract. No runtime, config,
-  CLI-default, metric or tracekit change; the version stays `0.4.0` and
-  W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`. `gofmt`, `bash -n`, `go
-  build/vet/test` pass (24 packages, 0 FAIL) and the contract suite is 150/150
-  PASS. See `docs/acceptance/p68-docs-onboarding.md`;
-  `TestP68DocsOnboardingContract` pins the fixes.
+- **Deepen-11 platform acceptance + TUN data-plane regression**: reran the
+  Windows build-host/package smoke and the Android x86_64 emulator E2E on
+  `origin/main` `cd1cf6e` after P67 merged. Windows is `PASS_WITH_BLOCKED`
+  (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, zip packaging PASS, 23 test
+  binaries); Android is `PASS_WITH_BLOCKED` (A1/A2/A5 PASS, A8 emulator PASS
+  on Google ATD x86_64 / Android 15 / SDK 35 with `traffic_packets=1998` and
+  `reconnect_traffic_packets=1998`, A10 `BLOCKED`; AAR 2,155,631 B / 6
+  entries). TUN data-plane regression passes `scripts/e2e-tun.sh acceptance`
+  (`shape` +0.4%, ECN 124 marks / 0 drops, `-limit 100` buffer drops then
+  drain) and the 114 s quick soak (4 generations, 147 reconnects, RSS growth
+  43,600 KiB within the 65,536 KiB budget, fd growth 0, no anomaly).
+  Refreshed the generated acceptance records, added
+  `docs/acceptance/deepen-11-platform-release.md`, and added a post-release
+  verification note to the 0.4.0 release notes. W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED` and `VERSION` stays `0.4.0`.
+  `TestDeepen11PlatformReleaseContract` pins the record and status vocabulary.
 - **P67 Wintun identity boundaries + README CLI audit**: added four
   platform-neutral boundary tests for the P64 adapter GUID (ASCII and Unicode
   case folding, eight near-name non-collisions including the empty name,
@@ -167,6 +160,16 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Fixed
 
+- **P67 external-contract doc drift**: on `origin/main` `cd1cf6e`,
+  `TestContractDocCoversSurface` and `TestP67ContractDocumented` failed because
+  `docs/contract.md` did not list `cli_surface_contract_test.go`,
+  `http_surface_contract_test.go`, or the `GET /metrics`, `GET /healthz`,
+  `GET /status` routes. The page now carries the subcommand list,
+  `-min-qlen`/`-sort` query rules, the HTTP method/`HEAD`/`no-store` index and
+  both surface-test links; both contract tests pass. The P65 generated-record
+  assertions now pin only the regenerated version/status rows, while P65's
+  branch/commit/traffic numbers stay pinned in
+  `docs/acceptance/p65-mainline-refresh.md`.
 - **P60 Wintun corrupt-ring responses**: `wintunDevice.Read` returned
   `(0, nil)` for an empty receive packet and `Write` could report success
   after a short send-ring allocation. Empty packets now return

@@ -1,7 +1,8 @@
-# 平台验收报告（P45 / P55 / P56 / P65 · Windows / Android）
+# 平台验收报告（P45 / P55 / P56 / P65 / 深化-11 · Windows / Android）
 
-> 日期：2026-12-14 · 分支 `p65-mainline-refresh`（P65 复跑于最新
-> `origin/main` `6b02bff`；P56 收敛于 `p56-platform-closure`；P55 复核于
+> 日期：2026-12-14 · 分支 `deepen-11-platform-release`（深化-11 复跑于最新
+> `origin/main` `cd1cf6e`；P65 复跑于 `6b02bff`；P56 收敛于
+> `p56-platform-closure`；P55 复核于
 > `p55-release-prep`；P45 报告于 `p45-platform-acceptance`）· 基线 `59fa63c`
 > （0.3.0）；P45 基线 `ccf7fcf`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
@@ -23,14 +24,21 @@
 
 | 平台 | 构建机 / 产物 | 目标机 | 结论 |
 |---|---|---|---|
-| Windows amd64 | build/vet、测试编译、PE 检查、zip 打包 **PASS（P65 复跑）** | 真实 Wintun 转发 **BLOCKED** | 安装包可交付；数据面待在 Windows 10/11 主机上执行 |
-| Android arm64 / x86_64 | build/vet、测试编译、AAR/APK **PASS（P65 复跑）** | 模拟器 **PASS（P65 重跑）**；arm64 真机 **BLOCKED** | AAR/APK 可交付；x86_64 数据面已复跑，真机仍待目标设备 |
+| Windows amd64 | build/vet、测试编译、PE 检查、zip 打包 **PASS（P65 / 深化-11 复跑）** | 真实 Wintun 转发 **BLOCKED** | 安装包可交付；数据面待在 Windows 10/11 主机上执行 |
+| Android arm64 / x86_64 | build/vet、测试编译、AAR/APK **PASS（P65 / 深化-11 复跑）** | 模拟器 **PASS（P65 / 深化-11 重跑）**；arm64 真机 **BLOCKED** | AAR/APK 可交付；x86_64 数据面已复跑，真机仍待目标设备 |
 
 本轮没有把任何 `BLOCKED` / `NOT RUN` 项写成 `PASS`。P47 在磁盘受限的构建机上
 用 1 GiB data image 实际复跑了 x86_64 模拟器关键路径，A8 升级为 `PASS`；A9/A10
 仍保持 `NOT RUN` / `BLOCKED`，见 §4.2。P65 在 P64 合入后的 `6b02bff` 上再次
 复跑 Windows 冒烟与同一 AVD 的 8 阶段 E2E，A8 仍为 `PASS（模拟器）`，
 `traffic_packets=3196`、`reconnect_traffic_packets=1998`；W7/A9/A10 未升级。
+
+深化-11 在 P67 合入后的 `cd1cf6e` 上再次复跑同一套 Windows/Android 冒烟：
+Windows 构建机仍为 `PASS_WITH_BLOCKED`（W7 BLOCKED、Wine SKIP），Android
+A8 在 Google ATD x86_64 / Android 15 / SDK 35 上再次 8 阶段 PASS
+（`traffic_packets=1998`、`reconnect_traffic_packets=1998`），A10 仍为
+`BLOCKED`；同轮 TUN `acceptance` 与 quick soak 通过，记录见
+[`acceptance/deepen-11-platform-release.md`](acceptance/deepen-11-platform-release.md)。
 
 P55 复核 issue #10/#11 的当前状态，并把可执行入口收敛到
 `scripts/smoke-platforms.sh`：Windows 构建机检查（W1–W6/W8）、Android
