@@ -812,6 +812,29 @@ issue #10/#11 的平台验收覆盖，补齐逐行台账与 0.4.0 安装证据�
 - [x] 版本仍为 `0.4.0`；W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`。
 - [x] 只推 `tc-next-platform`，不直接修改 `main`。
 
+## 1.36 当前迭代：P69 基准迭代与 v0.5 已知问题索引
+
+P69 在 `main` `371def4`（P67/P68/深化-11/tc-next 合入后）重跑真实 TUN
+吞吐、时延与 AQM，每场景 5 次取均值，并把 v0.5 的已知问题索引整理成
+KI ↔ 工作包对应表。只改文档、验收记录与契约测试：
+
+- [x] 真实 TUN（UDP 1200 B、6 s、8 P-core `taskset` + `chrt -f 10`）5 次
+      均值：10/100/500/1000 Mbit 交付 9.700/96.948/484.288/965.274 Mbit，
+      不限速 1962.798 Mbit，相对 §24.3 差 -0.69%～+0.14%。
+- [x] 过载 p50/p99 与 §24.4 差 <1.5%；轻载 p99 的调度尾延迟口径写入
+      `docs/known-issues.md` §4，不用单次 p99 触发修复。
+- [x] `scripts/e2e-tun.sh shape rtt ecn` × 5：`shape` 均值 1,003,394 B/s
+      （+0.34%）、`rtt` 五次一致（tin1 36 ms；131→72 ms）、`ecn` 124 CE
+      marks / 0 drops。
+- [x] `TestPerfRegressionBudget` 全通过（12.9–305.5 ns/op，预算未调整，
+      0 allocs/op），比 §25.4 快 2%–8%。
+- [x] `docs/known-issues.md` 基线刷新到 `371def4`，KI-01…KI-14 与状态不变；
+      新增 §5 把 KI ↔ V05-01…V05-08，明确 V05-08 仍只认目标机原始日志。
+- [x] 新增 [`docs/acceptance/p69-bench-iter.md`](acceptance/p69-bench-iter.md)
+      与 `TestP69BenchIterContract`，同步 CHANGELOG/RELEASE/验收索引/契约索引。
+- [x] 版本仍为 `0.4.0`；W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；
+      只推 `p69-bench-iter`。
+
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin

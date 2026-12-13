@@ -8,6 +8,22 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P69 benchmark iteration**: re-ran the data-plane benchmark on `main`
+  `371def4` with five repeats per scenario (mean) and refreshed the v0.5
+  known-issues index. Real TUN (UDP 1200 B, 6 s, 8 P-core `taskset` +
+  `chrt -f 10`) delivered 9.700 / 96.948 / 484.288 / 965.274 Mbit at
+  10/100/500/1000 Mbit and 1962.798 Mbit unshaped, **-0.69% to +0.14%**
+  versus `docs/benchmarks.md` §24.3; overload p50/p99 are within 1.5% of
+  §24.4 and only the light-load p99 (0.05–14.11 ms) shows the documented
+  SCHED_FIFO tail. `scripts/e2e-tun.sh shape rtt ecn` × 5 gives `shape`
+  **1,003,394 B/s (+0.34%)**, identical `rtt` (tin1 36 ms; 131→72 ms) and
+  `ecn` 124 CE marks / 0 drops; `TestPerfRegressionBudget` passes at
+  12.9–305.5 ns/op (2–8% faster than §25.4), still 0 allocs/op.
+  `docs/known-issues.md` keeps KI-01…KI-14 and every status, pins the
+  `371def4` baseline, adds the benchmark re-run commands/caveats and maps
+  the KIs to V05-01…V05-08 in a new §5. W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED`; version stays `0.4.0`. See
+  `docs/acceptance/p69-bench-iter.md`; `TestP69BenchIterContract` pins it.
 - **Windows/Android coverage ledger (issue #10/#11)**: added
   `docs/acceptance/platform-coverage-ledger.md` mapping the 19 canonical
   smoke rows, 23 issue #10/#11 scenario rows and 17 W-I/A-I install rows to
