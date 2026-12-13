@@ -118,6 +118,30 @@ Wintun 真实转发验收：
 .\scripts\e2e-windows.ps1 -TunCakeExe .\bin\tun-cake.exe -WintunDll .\wintun.dll
 ```
 
+### 3.4 首次抓包与截图（目标机）
+
+> 只在 Windows 10/11 + 管理员 + 匹配 `wintun.dll` 上执行。构建机只验证
+> zip/PE/fake-ring，W7 仍记为 `BLOCKED`；截图清单见
+> [`acceptance/p70-product-flow.md`](acceptance/p70-product-flow.md#windows)
+> （截图清单 W-P1…W-P8）。
+
+管理员 PowerShell 跑真实 Wintun 探针。脚本会创建 `tun-cake0`、给适配器配
+`10.99.0.1/24`、发 200 个 UDP 包到 `10.99.0.2:9999`，并断言
+`tun_cake_packets_total` 增长：
+
+```powershell
+.\scripts\e2e-windows.ps1 -TunCakeExe .\bin\tun-cake.exe `
+  -WintunDll .\bin\wintun.dll
+# 期望最后一行：
+# e2e-windows: PASS adapter=tun-cake0 packets=200/200 mtu=1500
+```
+
+抓第一包：Wireshark 选择 `tun-cake0`，过滤 `udp.port == 9999`；或先
+`pktmon start --capture --comp nics` 再重跑探针。截图要同时能看到
+`Get-NetAdapter -Name tun-cake0` 的 `Status=Up` 和第一帧 UDP。探针结束后
+`Invoke-RestMethod http://127.0.0.1:19090/status`（或 `/metrics` 的
+`tun_cake_packets_total`）应与 200 个探针包一致。
+
 ## 4. Android 安装（Preview · VpnService）
 
 > issue #11 覆盖 VpnService fd、断流/重连和 AAR；x86_64 模拟器关键路径已
@@ -188,6 +212,35 @@ adb shell pm clear com.medivhc.tuncake.demo
 adb devices
 scripts/e2e-android.sh --serial <arm64-serial>
 ```
+
+### 4.6 首次抓包与截图（模拟器/真机）
+
+> x86_64 模拟器可以复现 demo 数据面；arm64 真机的授权、射频和厂商 ROM
+> 仍属于 A10 `BLOCKED`。截图清单见
+> [`acceptance/p70-product-flow.md`](acceptance/p70-product-flow.md#android)
+> （截图清单 A-P1…A-P6）。
+
+1. 安装 APK，打开 `tun-cake demo`；真机首次会弹 VPN 授权，模拟器可用
+   `adb shell appops set com.medivhc.tuncake.demo ACTIVATE_VPN allow` 预授权。
+2. 点 **Start**，等状态面板出现 `running: true`、`mtu: 1500`。
+3. 点 **Traffic**，脚本会向 `10.8.0.1:9` 发送 2000 个 UDP 包；logcat 出现
+   `traffic probe complete ... forwarded=true packets=N`，状态面板的
+   `snapshot.global.packets`/`bytes` 随之增长。
+4. 打开系统设置 → VPN，确认 `tun-cake` 会话存在。
+5. 点 **Stop**，状态回到 `running: false`。
+
+```bash
+adb logcat -c
+adb shell am start -W -n com.medivhc.tuncake.demo/.MainActivity
+# 依次点 Start / Traffic / Stop 后收集证据：
+adb logcat -d -s TunCakeDemo:I TunCakeVpnService:I | \
+  grep -E 'tunnel ready|traffic probe complete|stopped engine'
+adb exec-out screencap -p > p70-android-traffic.png
+```
+
+这里的“首次抓包”指第一批量包**进入 VpnService TUN 并被 Go 引擎计数**，
+不是完整 pcap，也不代表 0.0.0.0/0 的真实业务转发。需要 pcap 时在真机上另用
+`tcpdump`/Wireshark 采集，并保留授权与设备信息。
 
 ## 5. macOS 安装（CLI only）
 

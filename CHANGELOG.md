@@ -8,6 +8,20 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P70 product-flow acceptance (install → first capture)**: walked the
+  Windows and Android install-to-first-packet path from the product user's
+  side and recorded it in `docs/acceptance/p70-product-flow.md`. The Windows
+  build-host smoke is `PASS_WITH_BLOCKED` (zip 4,235,980 B; PE32+ amd64;
+  `tun-cake 0.4.0` embedded; real Wintun W7 `BLOCKED`, Wine `SKIP`). The
+  Android x86_64 emulator completed install → Start → Traffic → Stop
+  (8-stage E2E `traffic_packets=1998`; the separate manual UI run grew
+  `packets` from 2000 to 2001 while `forwarded=true`). Screenshots remain
+  `BLOCKED`: four GPU/Xvfb capture configurations all read back an all-black
+  framebuffer, so the record uses uiautomator text + logcat and leaves the
+  `A-P1…A-P6` files for an arm64 device. `docs/install.md` gained Windows
+  §3.4 and Android §4.6 (first-capture probe + screenshot checklist);
+  A10 stays `BLOCKED` and A9 stays `NOT RUN`, version stays `0.4.0`.
+  `TestP70ProductFlowContract` pins the record.
 - **P69 benchmark iteration**: re-ran the data-plane benchmark on `main`
   `371def4` with five repeats per scenario (mean) and refreshed the v0.5
   known-issues index. Real TUN (UDP 1200 B, 6 s, 8 P-core `taskset` +

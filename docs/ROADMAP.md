@@ -835,6 +835,30 @@ KI ↔ 工作包对应表。只改文档、验收记录与契约测试：
 - [x] 版本仍为 `0.4.0`；W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；
       只推 `p69-bench-iter`。
 
+## 1.37 当前迭代：P70 安装到首次抓包的产品走查
+
+P70 在 `main` `d09da8e`（P69 合入后）按产品使用者视角走查 Windows/Android
+的“拿到产物 → 安装 → 首次启动 → 建立数据面 → 首次抓包 → 停止”，并给出
+可回填的截图清单。只改文档、验收记录与契约测试：
+
+- [x] Windows 构建机冒烟 `PASS_WITH_BLOCKED`：build/vet、23 个测试二进制、
+      主机 fake-ring/clock/契约测试、脚本、PE、打包与 zip 布局 PASS；
+      zip 4,227,769 B；W7 真实 Wintun `BLOCKED`、Wine `SKIP`。
+- [x] 首次抓包判据固定为“第一批量包进入 TUN/VpnService 并被引擎计数”，
+      Windows 用 `e2e-windows.ps1`（200 UDP → `10.99.0.2:9999`）+ Wireshark
+      `udp.port == 9999`，Android 用 Traffic 按钮（2000 UDP →
+      `10.8.0.1:9`）。
+- [x] Android x86_64 模拟器脚本化 8 阶段 PASS
+      （`traffic_packets=1998`、`reconnect_traffic_packets=1998`）；手工 UI
+      走查 `running` false→true→false，`packets` 2000→2001。
+- [x] 四种采集配置都只能拿到全黑图，`screenrecord` 失败；截图记 `BLOCKED`，
+      改用 uiautomator + logcat，不提交黑图；`A-P1…A-P6` 留给真机回填。
+- [x] `docs/install.md` 新增 Windows §3.4 与 Android §4.6；新增
+      [`docs/acceptance/p70-product-flow.md`](acceptance/p70-product-flow.md)
+      与 `TestP70ProductFlowContract`，同步 CHANGELOG/RELEASE/验收索引/契约索引。
+- [x] 版本仍为 `0.4.0`；W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；
+      只推 `p70-product-flow`。
+
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin

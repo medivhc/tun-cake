@@ -950,6 +950,38 @@ Windows Wintun identity paths. No runtime code changed:
 - Record: `docs/acceptance/p69-bench-iter.md`, pinned by
   `TestP69BenchIterContract`.
 
+### 3.27 P70 install-to-first-capture product walkthrough (2026-12-14)
+
+P70 walked Windows and Android from "user has the artifact" to "first batch of
+packets is counted by the engine", and wrote down the screenshot checklist.
+No runtime code, config schema, CLI default, metric name or version changed:
+
+- Windows: `scripts/acceptance-windows.sh` on `main` `d09da8e` is
+  `PASS_WITH_BLOCKED` — cross build/vet, 23 windows/amd64 test binaries, host
+  fake-ring/clock/contract tests, scripts, PE headers, `release.sh` packaging,
+  zip layout and artifact copy PASS; real Wintun (W7) `BLOCKED`, Wine `SKIP`.
+  The smoke zip is 4,227,769 B
+  (`c7ddf333…f7af08`) with `commit=d09da8e7140d+dirty`, so it is a smoke
+  artifact, not a release hash. The product-side capture point is
+  `scripts/e2e-windows.ps1` (200 UDP to `10.99.0.2:9999`) plus Wireshark on
+  `tun-cake0` with `udp.port == 9999` (W-P1…W-P8, all `BLOCKED` this round).
+- Android x86_64 emulator (Google ATD / Android 15 / SDK 35): the scripted
+  8-stage E2E is `PASS` with `traffic_packets=1998` and
+  `reconnect_traffic_packets=1998`; a separate manual UI run showed
+  `running=false` on first screen, `running=true mtu=1500` after Start,
+  `packets` 2000→2001 after Traffic, and `running=false` after Stop.
+- Screenshots stay `BLOCKED`. Four capture setups (`-gpu
+  swiftshader_indirect` headless, `-gpu off`, Xvfb with
+  `swiftshader_indirect`, Xvfb with `-gpu guest`) returned an all-black PNG;
+  `screenrecord` failed and the console screenshot reported a 0x0
+  framebuffer. uiautomator still read the full view tree, so the report uses
+  visible text + logcat and commits no black image.
+- `docs/install.md` §3.4/§4.6 add the first-capture steps for Windows and
+  Android; `docs/acceptance/p70-product-flow.md` records the walkthrough.
+  W7 `BLOCKED`, A9 `NOT RUN`, A10 `BLOCKED`, version `0.4.0` — unchanged.
+- Record: `docs/acceptance/p70-product-flow.md`, pinned by
+  `TestP70ProductFlowContract`.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to
