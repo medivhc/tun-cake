@@ -1,7 +1,7 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-14 · 当前迭代 `deepen-11-platform-release`（在 P67 合入后的
-> 最新 `main` 收尾 Windows/Android 平台验收，并回归 TUN 数据面稳定性）
+> 更新：2026-12-14 · 当前迭代 `tc-next-bench`（在最新 `main` 上复跑吞吐 /
+> RTT / AQM 三场景基准，并修复 P68 文档条目的合并丢失）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -733,7 +733,37 @@ P67 在 P66 合入后的 `origin/main` `b3a4f60` 上补 Wintun 适配器身份�
 - [x] 版本仍为 `0.4.0`；W7/A9/A10 与 W-S/A-S 目标机状态不变。
 - [x] 只推 `p67-mainline-iter`，不直接修改 `main`。
 
-## 1.33 当前迭代：深化-11 平台验收与数据面回归
+## 1.33 当前迭代：P68 新用户上手走查
+
+P68 在 P67 合入后的 `origin/main` `cd1cf6e` 上以新用户路径重走
+README → quickstart → install → CLI，实际构建、跑验收、解包发布产物并修正
+文档漂移。只改文档与契约测试，不改运行时代码、CLI 默认值、指标或版本：
+
+- [x] `docs/install.md`：版本示例统一 `0.4.0`；`release-manifest.txt` 从
+      `dist/` 顶层读取；Windows 启动补 `-metrics-listen`；Android demo APK
+      改为 `./gradlew :app:assembleDebug` +
+      `android/app/build/outputs/apk/debug/app-debug.apk`，包名改为
+      `com.medivhc.tuncake.demo`；回滚示例不再引用不存在的 0.2.2 APK。
+- [x] `docs/manual/cli.md`：`status` 文本样例补 `snapshot`/`cobalt`/
+      `conn timeout`/`ecn marks`，JSON 顶层字段补 `queue_depth_packets`/
+      `queue_depth_bytes`/`rtt_histogram`/`tun_frames`，链接
+      `docs/contract.md` §3.2。
+- [x] quickstart/manual 状态行更新到 P58–P67 + P68 走查；README §6.3 与
+      文档地图补 P67/P68 与 `docs/contract.md`；known-issues §4 指向当前
+      基线记录。
+- [x] `docs/contract.md`：补 `GET /status`、`tun-cake help`/`version`、
+      `-min-qlen`、`Cache-Control: no-store` 与 surface 测试映射，修复
+      `cd1cf6e` 上两个契约文档用例的失败；只改文档。
+- [x] 走查证据：干净 worktree 构建、配置 dry-run、`e2e-tun.sh acceptance`
+      PASS、手工 TUN 查询、`TARGETS=linux/amd64 scripts/release.sh` 解包
+      校验与 `-version`。
+- [x] 新增 [`docs/acceptance/p68-docs-onboarding.md`](acceptance/p68-docs-onboarding.md)
+      与 `TestP68DocsOnboardingContract`，并同步 CHANGELOG、RELEASE、验收
+      索引与契约索引。
+- [x] 版本仍为 `0.4.0`；W7/A9/A10 与 W-S/A-S 目标机状态不变。
+- [x] 只推 `p68-docs`，不直接修改 `main`。
+
+## 1.34 当前迭代：深化-11 平台验收与数据面回归
 
 深化-11 在 P67 合入后的 `origin/main` `cd1cf6e` 上重跑 Windows/Android 平台
 冒烟、真实 TUN 验收与 quick soak，并修复 P67 合入后 `docs/contract.md` 的
@@ -760,6 +790,31 @@ P67 在 P66 合入后的 `origin/main` `b3a4f60` 上补 Wintun 适配器身份�
       验收索引、契约索引与 0.4.0 release notes 复跑附注。
 - [x] 版本仍为 `0.4.0`；W7/A9/A10 与 W-S/A-S 目标机状态不变。
 - [x] 只推 `deepen-11-platform-release`，不直接修改 `main`。
+
+## 1.35 当前迭代：TC 吞吐 / RTT / AQM 基准复跑
+
+TC-iter(A) 在最新 `main` `d3abb86` 上复跑发布验收的吞吐 / RTT / AQM 三场景，
+每场景 5 次取中位数，核对 `docs/benchmarks.md` §15/§17.1 门禁。只跑基准和
+补记录，不改运行时代码：
+
+- [x] `shape`：5 次 1,000,754–1,004,812 B/s（配置 1,000,000 B/s，
+      +0.1%～+0.5%），中位数 **1,004,065 B/s（+0.4%）**，`drops=0`、
+      `ingress=0`，队列排空。
+- [x] `rtt`：5 次逐位一致，tin1 target 36 ms、interval 131→72 ms，
+      满足低速率 tin 的 target/interval 更大并随 `-interval` 收缩。
+- [x] `ecn`：5 次都是 `ecn_marks=124`、`drops=0`，队列排空、无 ingress。
+- [x] `TestPerfRegressionBudget` 6 个用例全部在预算内，热路径保持
+      0 allocs/op。
+- [x] 三场景 5 次全部 PASS，无 >10% 回退，未触发运行时代码修复；结果记录
+      在 [`docs/benchmarks.md`](benchmarks.md) §25。
+- [x] 修复 `d3abb86` 上 P68 文档条目被 deepen-11 合并覆盖的问题：恢复
+      CHANGELOG/RELEASE/ROADMAP/契约索引中的 P68 记录，deepen-11 顺延为
+      3.24/1.34，`TestP68DocsOnboardingContract` 与
+      `TestDeepen11PlatformReleaseContract` 同时 PASS。
+- [x] 发布门禁：`gofmt`/`bash -n` 干净，`go build`/`vet`/`go test -count=1
+      ./...` 全绿，契约套件与 `make verify-version` 复跑。
+- [x] 版本仍为 `0.4.0`；W7/A9/A10 与目标机状态不变。
+- [x] 只推 `tc-next-bench`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

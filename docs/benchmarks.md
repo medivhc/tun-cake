@@ -2000,3 +2000,73 @@ UDP 1200 B，6 s，3 次中位数：
   `iperf-unshaped` 波动来自共享宿主，已用 P-core + SCHED_FIFO 隔离复测确认。
 - 原始结果：`/tmp/opencode/p57/real-tun-results.jsonl`（3 次 27 条 JSONL）、
   Go benchmark `/tmp/opencode/p57/go-bench.log` 与分组梯度日志。
+
+## 25. TC 基准复跑：`main` `d3abb86`（P68 + deepen-11 后）
+
+2026-12-14 在最新 `main` `d3abb86` 上复跑发布验收的吞吐 / RTT / AQM 三场景
+（`scripts/e2e-tun.sh` 的 `shape`、`rtt`、`ecn`）。每个场景连续跑 5 次取
+中位数；测量窗口内共享宿主 load 为 4.1–10.8。本轮只跑基准并核对本文
+§15/§17.1 的门禁，没有发现需要修复的数据面异常，也没有改运行时代码。
+
+### 25.1 环境与口径
+
+| 项 | 值 |
+|---|---|
+| 测量基线 | `main` `d3abb86`（P68 + deepen-11 合入后） |
+| CPU / 内存 | 12th Gen Intel(R) Core(TM) i7-12700（12C/20T）/ 31 GiB |
+| OS / 内核 / Go | Ubuntu 20.04.6 LTS / Linux 5.15.0-139 / go1.23.1 |
+| 场景 | `shape`（吞吐）、`rtt`（RTT 自适应）、`ecn`（AQM/ECN） |
+| 每场景次数 | 5 次，数值取中位数 |
+| 复现 | `sudo E2E_SCENARIOS="shape rtt ecn" TUNCAKE_BIN=$PWD/tun-cake scripts/e2e-tun.sh` |
+| 门禁 | 本文 §15 / §17.1：整形 ±20%、队列排空、0 丢弃/0 ingress；tin1 的 target/interval 更大且随 `-interval` 收缩；ECN CE 标记 > 0、0 drops |
+
+### 25.2 五次结果与中位数
+
+| # | `shape` B/s | 偏差 | 峰值 backlog | `shape` drops | `rtt` tin1 target / interval（100→40 ms） | `ecn` marks | `ecn` drops |
+|---:|---:|---:|---:|---:|---|---:|---:|
+| 1 | 1,004,065 | +0.4% | 1,485,600 B | 0 | 36 ms；131→72 ms | 124 | 0 |
+| 2 | 1,004,812 | +0.5% | 1,464,000 B | 0 | 36 ms；131→72 ms | 124 | 0 |
+| 3 | 1,002,186 | +0.2% | 1,484,400 B | 0 | 36 ms；131→72 ms | 124 | 0 |
+| 4 | 1,000,754 | +0.1% | 1,490,400 B | 0 | 36 ms；131→72 ms | 124 | 0 |
+| 5 | 1,004,560 | +0.5% | 1,492,800 B | 0 | 36 ms；131→72 ms | 124 | 0 |
+| **中位数** | **1,004,065** | **+0.4%** | **1,485,600 B** | **0** | **36 ms；131→72 ms** | **124** | **0** |
+
+- `shape`：5 次都在配置 1,000,000 B/s 的 +0.1%～+0.5% 内，队列全部排空，
+  `drops=0`、`ingress_drops=0`；backlog 中位数 1.49 MB，与 §15 的 1.48 MB
+  同量级。
+- `rtt`：五次结果逐位一致。tin0 为 5 ms / 100 ms（短 interval 为 5 / 40 ms），
+  tin1（rate/16）为 36 ms / 131 ms，切到 `-interval 40ms` 后为 36 / 72 ms，
+  满足“低速率 tin 的 target/interval 更大，且随 `-interval` 同步收缩”。
+- `ecn`：五次都是 `ecn_marks=124`、`drops=0`，队列排空、无 ingress 溢出。
+
+### 25.3 门禁核对
+
+| 场景 | 5 次中位数 | 本文门禁 | 判定 |
+|---|---|---|---|
+| `shape` | 1,004,065 B/s（+0.4%） | 速率 ±20%、队列排空、0 丢弃、0 ingress | PASS |
+| `rtt` | tin1 36 ms / 131→72 ms | tin1 target/interval 更大，`-interval` 收缩 | PASS |
+| `ecn` | 124 CE marks、0 drops | CE > 0、队列排空、无 ingress | PASS |
+
+### 25.4 热路径预算
+
+`TestPerfRegressionBudget` 在同一 worktree 通过，预算未调整：
+
+| 用例 | 实测 ns/op | 预算 ns/op |
+|---|---:|---:|
+| noop / 64 B | 13.2 | 250 |
+| noop / 1500 B | 19.2 | 350 |
+| engine 1 流 / 64 B | 290.6 | 2500 |
+| engine 100 流 / 1500 B | 317.4 | 3000 |
+| engine 256 连接 / 1500 B | 325.1 | 3500 |
+| 解析 + 分类 / 1500 B | 194.6 | 1500 |
+
+所有热路径仍保持 0 allocs/op，实测值相对预算有 7–19 倍余量。
+
+### 25.5 结论
+
+- 三场景 5 次全部 PASS；中位数与 §15（+0.3% / 124 marks）和 §17.1
+  （+0.1% / 124 marks）一致，没有 >10% 的吞吐、RTT 或 AQM 回退。
+- 测量窗口内宿主 load 从 4.1 升到 10.8，但整形速率中位数仍在 +0.5% 内，
+  说明本轮波动主要来自墙钟调度，不是数据面回归。
+- 原始 5 次日志：`/tmp/opencode/tc-next-bench-results/run-0.log` …
+  `run-4.log`（未入库）；本轮不需要修复。

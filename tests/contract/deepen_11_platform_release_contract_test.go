@@ -112,7 +112,7 @@ func TestDeepen11PlatformReleaseContract(t *testing.T) {
 
 	release := readContractText(t, filepath.Join("docs", "RELEASE.md"))
 	for _, want := range []string{
-		"### 3.23 Deepen-11 platform acceptance and data-plane regression",
+		"### 3.24 Deepen-11 platform acceptance and data-plane regression",
 		"cd1cf6e",
 		"deepen-11-platform-release.md",
 	} {
@@ -123,7 +123,7 @@ func TestDeepen11PlatformReleaseContract(t *testing.T) {
 
 	roadmap := readContractText(t, filepath.Join("docs", "ROADMAP.md"))
 	for _, want := range []string{
-		"## 1.33 当前迭代：深化-11 平台验收与数据面回归",
+		"## 1.34 当前迭代：深化-11 平台验收与数据面回归",
 		"deepen-11-platform-release.md",
 		"TestDeepen11PlatformReleaseContract",
 	} {
