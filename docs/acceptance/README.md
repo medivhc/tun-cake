@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53）
+# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -80,6 +80,7 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
+| 2026-12-13 | P55 / `p55-release-prep` | [release-checklist.md](../release-checklist.md)、[platform-smoke.md](../platform-smoke.md) | 0.4.0 门禁落成；`scripts/smoke-platforms.sh` 复跑 Windows 构建机与 Android arm64/AAR，W1–W6/W8 PASS、W7 BLOCKED、A10 BLOCKED；A8 沿用 P47 模拟器 PASS |
 | 2026-12-13 | P48 / `p48-win-smoke-revive` | [platform-smoke.md](../platform-smoke.md) | 在 `origin/main` `d2216df` 上复跑 Windows 自动冒烟：W1–W6/W8 PASS、W7 BLOCKED、Wine SKIP，zip 4,072,394 B；真实 Wintun 仍 BLOCKED |
 | 2026-12-13 | P53 / `p53-android-regression` | [p53-android-regression.md](p53-android-regression.md) | P46 预检与 P47 模拟器 8 阶段 PASS 证据复核一致；补 `--serial` 复用与 `--data-image` 磁盘守卫两条边界用例；arm64 真机仍 BLOCKED |
 | 2026-12-13 | P47 / `p47-android-e2e-run` | [android-e2e.md](../android-e2e.md)、[platform-acceptance.md](../platform-acceptance.md) | 小磁盘构建机用 1 GiB data image 实际启动 x86_64 AVD，8 阶段关键路径 PASS；arm64 真机仍 BLOCKED |

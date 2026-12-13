@@ -1,6 +1,6 @@
 # Android x86_64 模拟器关键路径 E2E 现状（issue #11）
 
-> 更新：2026-12-13 · 覆盖清单 P44；入口加固 P45/P46；P47 实跑；P53 回归汇总 · tun-cake `0.3.0`
+> 更新：2026-12-13 · 覆盖清单 P44；入口加固 P45/P46；P47 实跑；P53 回归汇总；P55 发布前复核 · tun-cake `0.3.0`
 > 关联：[Issue #11 W-31 Android 支持：VpnService fd 接入](https://github.com/medivhc/tun-cake/issues/11)
 > 详细 runbook、逐阶段断言与 Evidence 模板：
 > [`docs/acceptance/android-e2e.md`](acceptance/android-e2e.md)
@@ -45,6 +45,13 @@ P53 回归汇总确认上述 preflight/E2E 断言仍有效，并补两条边界�
 守卫检查镜像所在文件系统。用例见
 `tests/contract/android_emulator_boundaries_test.go`，结论见
 [`docs/acceptance/p53-android-regression.md`](acceptance/p53-android-regression.md)。
+
+P55 为 0.4.0 发布准备增加了统一入口 `scripts/smoke-platforms.sh --android`
+（以及 `make smoke-platforms`）：它执行 `android/arm64` build/vet、测试编译和
+arm64 AAR 内容检查，并把模拟器/真机项分别记为 `SKIP`/`BLOCKED`，除非显式传
+`--android-emulator` 或 `--android-serial`。P55 没有重跑 AVD，因此本页 A8 的
+结论仍引用 P47 的模拟器 PASS；A9、A10 不变。发布门禁见
+[`release-checklist.md`](release-checklist.md)。
 
 ## 2. 已覆盖（对照 issue #11）
 

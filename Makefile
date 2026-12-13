@@ -11,6 +11,7 @@
 #   make dist OUT=/tmp/tun-cake-dist
 #   make desktop                     # Windows/macOS archives + desktop manifest
 #   make desktop OUT=/tmp/desktop
+#   make smoke-platforms             # scripted Windows + Android platform smoke
 #
 # The release script discovers Go via $GO or /usr/local/go/bin/go, so `make`
 # does not need a pre-configured PATH.
@@ -18,7 +19,7 @@
 SHELL := /bin/bash
 GO ?= $(shell command -v go 2>/dev/null || echo /usr/local/go/bin/go)
 
-.PHONY: all help dist desktop desktop-check release-check test fmt-check vendor-check windows-smoke android-contract android-emulator-e2e clean
+.PHONY: all help dist desktop desktop-check release-check test fmt-check vendor-check windows-smoke smoke-platforms android-contract android-emulator-e2e clean
 
 all: help
 
@@ -32,6 +33,7 @@ help:
 	@printf '  make test            go test -count=1 ./...\n'
 	@printf '  make fmt-check       fail if gofmt would change a file\n'
 	@printf '  make windows-smoke   cross-build + verify the Windows release zip\n'
+	@printf '  make smoke-platforms script Windows(wintun) + Android build-host smoke\n'
 	@printf '  make android-contract  run host-side Android critical-path contract/smoke tests\n'
 	@printf '  make android-emulator-e2e  boot an x86_64 AVD and run the Android critical path\n'
 	@printf '  make clean           remove dist/ and out/\n'
@@ -59,6 +61,9 @@ fmt-check:
 
 windows-smoke:
 	./scripts/smoke-windows-build.sh
+
+smoke-platforms:
+	./scripts/smoke-platforms.sh
 
 android-contract:
 	GO="$(GO)" go test -count=1 ./mobile/tuncake ./tests/integration ./tests/contract

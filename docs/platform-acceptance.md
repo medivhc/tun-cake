@@ -1,11 +1,12 @@
-# 平台验收报告（P45 · Windows / Android）
+# 平台验收报告（P45 / P55 · Windows / Android）
 
-> 日期：2026-12-13 · 分支 `p45-platform-acceptance` · 基线 `ccf7fcf`（合并
-> `bb07782`，0.3.0）
+> 日期：2026-12-13 · 分支 `p55-release-prep`（P55 复核；P45 报告于
+> `p45-platform-acceptance`）· 基线 `0ac5ecd`（0.3.0）；P45 基线 `ccf7fcf`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 > 上游清单：[platform-smoke.md](platform-smoke.md)（接入冒烟）、
 > [platform-install-smoke.md](platform-install-smoke.md)（安装/升级冒烟）
+> 0.4.0 发布门禁：[release-checklist.md](release-checklist.md)
 > 验收步骤与 Evidence 模板：[acceptance/platform-acceptance.md](acceptance/platform-acceptance.md)
 
 本页是 P45 的平台验收汇总：把 Windows/wintun 与 Android/VpnService 的每个检查项、
@@ -24,6 +25,13 @@
 本轮没有把任何 `BLOCKED` / `NOT RUN` 项写成 `PASS`。P47 在磁盘受限的构建机上
 用 1 GiB data image 实际复跑了 x86_64 模拟器关键路径，A8 升级为 `PASS`；A9/A10
 仍保持 `NOT RUN` / `BLOCKED`，见 §4.2。
+
+P55 复核 issue #10/#11 的当前状态，并把可执行入口收敛到
+`scripts/smoke-platforms.sh`：Windows 构建机检查（W1–W6/W8）、Android
+`arm64` build/vet/test 编译与 AAR 检查可一条命令复跑，报告写入
+`dist/platform-smoke-report.{md,json}`。本轮 W7、A10 仍为 `BLOCKED`，A8 继续
+引用 P47 的模拟器 PASS（P55 未重启 AVD），A9 仍为 `NOT RUN`。上述状态与
+[`release-checklist.md`](release-checklist.md) 的 0.4.0 门禁一致。
 
 ## 2. 验收总表
 

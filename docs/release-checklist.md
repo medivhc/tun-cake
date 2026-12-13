@@ -1,0 +1,241 @@
+# 0.4.0 发布前清单（P55）
+
+> 日期：2026-12-13 · 分支 `p55-release-prep` · 基线 `origin/main` `0ac5ecd`
+> 当前代码版本：`0.3.0`；本页是 **0.4.0 发布前门禁**，版本对齐与 release
+> notes 在正式 release-cut 分支完成，P55 只落清单和平台冒烟入口。
+> 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
+> [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
+> 平台状态：[platform-smoke.md](platform-smoke.md)、
+> [platform-acceptance.md](platform-acceptance.md)
+> 安装/升级/回滚：[platform-install-smoke.md](platform-install-smoke.md)
+> 发布工程：[RELEASE.md](RELEASE.md)
+
+## 1. 使用方式与状态口径
+
+本清单按“门禁 → 命令 → 通过判据 → 当前状态”组织。每次准备发布时复制一份
+结果到 release PR 描述或 `docs/acceptance/`，不要只写“已验证”。
+
+| 标记 | 含义 |
+|---|---|
+| **PASS（构建机）** | 当前 Linux 构建机实际执行并通过 |
+| **PASS（打包）** | 产物生成并通过内容/PE/Mach-O/ABI/SHA-256 检查 |
+| **PASS（模拟器）** | x86_64 AVD 上实际安装并执行关键路径 |
+| **PASS（CI）** | 远端 workflow 实际通过 |
+| **NOT RUN** | 本轮未执行，且不声称通过 |
+| **BLOCKED** | 缺少目标设备/驱动/权限；必须写解除条件 |
+| **N/A** | 不属于 0.4.0 发布范围 |
+
+原则：构建机交叉编译、单元测试和打包都不能替代真实 Windows Wintun 转发、
+Android arm64 真机授权/隧道或安装升级验收。`BLOCKED` / `NOT RUN` 不得被写成
+`PASS`。
+
+## 2. 当前结论（P55）
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| Windows 构建机冒烟 | **PASS（构建机 + 打包）** | `scripts/smoke-platforms.sh` 调 `scripts/smoke-windows-build.sh`；W1–W6/W8 PASS，W7 BLOCKED，Wine SKIP |
+| Android 构建机冒烟 | **PASS（构建机）** | `android/arm64` build/vet、测试编译、arm64 AAR 检查通过；A8/A10 未升级 |
+| Android 模拟器关键路径 | **PASS（模拟器，沿用 P47）** | Google ATD x86_64 / Android 15 / SDK 35，1 GiB data image，8 阶段 PASS |
+| Windows 真实 Wintun | **BLOCKED** | 需要 Windows 10/11、管理员、匹配架构 `wintun.dll` |
+| Android arm64 真机 | **BLOCKED** | 当前构建机没有 arm64 设备 |
+| 0.4.0 版本对齐 / release notes | **NOT RUN** | 在正式 release-cut 分支执行 §3、§8 |
+| 0.4.0 产物与 tag | **NOT RUN** | 必须等 §3–§9 全部通过 |
+
+**结论：0.4.0 尚未进入可打 tag 状态。** 构建机项已可复跑，但 W7、A10 和
+安装/升级/回滚验收仍缺目标环境；版本号当前仍是 `0.3.0`。
+
+## 3. Gate 0：分支、版本与变更日志
+
+| ID | 检查 | 命令 / 文件 | 通过判据 | 当前状态 |
+|---|---|---|---|---|
+| R0.1 | 从 `origin/main` 建 release-cut 分支 | `git switch -c <release-branch> origin/main` | 不直接改 `main` | PASS（本分支基于 `0ac5ecd`） |
+| R0.2 | 版本对齐到 `0.4.0` | `cmd/tun-cake/main.go`、`mobile/tuncake/tuncake.go`、`android/app/build.gradle.kts` | 三处版本一致，Android `versionName=0.4.0`、`versionCode` 递增 | NOT RUN（当前 `0.3.0` / `versionCode=6`） |
+| R0.3 | CHANGELOG 增加 `## [0.4.0]` | `CHANGELOG.md` | 汇总 `Unreleased`，保留升级/已知限制 | NOT RUN |
+| R0.4 | release notes | `docs/release-notes/0.4.0.md`、`docs/release-notes/README.md` | 文件、索引、版本号一致 | NOT RUN |
+| R0.5 | 破坏性变更迁移 | `docs/migration-0.4.0.md`（如有） | 配置/CLI/指标/接口变更逐项说明 | NOT RUN |
+| R0.6 | 发布说明引用 | `README.md`、`docs/RELEASE.md`、`docs/PLATFORMS.md` | 当前版本与 release notes 链接一致 | NOT RUN |
+
+版本对齐后先跑：
+
+```bash
+grep -n 'var version' cmd/tun-cake/main.go
+grep -n 'Version' mobile/tuncake/tuncake.go
+grep -n 'versionName\|versionCode' android/app/build.gradle.kts
+```
+
+## 4. Gate 1：代码质量与契约
+
+| ID | 检查 | 命令 | 通过判据 | 当前状态 |
+|---|---|---|---|---|
+| R1.1 | 格式化 | `gofmt -l .` | 无输出 | PASS（P55 执行） |
+| R1.2 | Shell 语法 | `bash -n scripts/*.sh` | 全部通过 | PASS（P55 执行） |
+| R1.3 | 构建 | `go build ./...` | 退出码 0 | PASS（P55 执行） |
+| R1.4 | 静态检查 | `go vet ./...` | 退出码 0 | PASS（P55 执行） |
+| R1.5 | 全量测试 | `go test -count=1 ./...` | 0 FAIL | PASS（P55 执行） |
+| R1.6 | 平台契约 | `go test -count=1 ./tests/contract` | 0 FAIL | PASS（P55 执行） |
+| R1.7 | Windows 交叉 | `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...` | 退出码 0 | PASS（由 `smoke-platforms.sh` 覆盖） |
+| R1.8 | Android 交叉 | `GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build ./...` | 退出码 0 | PASS（由 `smoke-platforms.sh` 覆盖） |
+
+任一 FAIL 都停止发布，不在后续门禁里用“其他项通过”抵消。
+
+## 5. Gate 2：Windows / Android 冒烟
+
+### 5.1 一键入口
+
+```bash
+# Windows 构建机冒烟 + Android 构建机/AAR 冒烟；写 dist/platform-smoke-report.{md,json}
+scripts/smoke-platforms.sh
+
+# 只跑一侧
+scripts/smoke-platforms.sh --windows
+scripts/smoke-platforms.sh --android
+
+# 跳过 Windows zip 或 Android gomobile
+scripts/smoke-platforms.sh --no-release
+scripts/smoke-platforms.sh --no-android-aar
+
+# 需要模拟器/真机时显式选择
+scripts/smoke-platforms.sh --android-emulator
+scripts/smoke-platforms.sh --android-serial <serial>
+```
+
+脚本把设备项记录为 `BLOCKED` / `SKIP`，不会把交叉编译升级成目标平台 PASS。
+同一入口也暴露为 `make smoke-platforms`。
+
+### 5.2 Windows / wintun（issue #10）
+
+| ID | 检查 | 入口 | 通过判据 | 当前状态 |
+|---|---|---|---|---|
+| W1 | `windows/amd64` build/vet + Wintun 源文件选择 | `scripts/smoke-platforms.sh --windows` | `platform-sources` + `cross-build` + `cross-vet` PASS | PASS（构建机） |
+| W2 | Windows 测试二进制编译 | 同上 | 23 个测试二进制 | PASS（构建机） |
+| W3 | 主机侧 fake-ring/clock/contract；Wine 可选 | 同上 | `host-tests` PASS；Wine 缺失记 SKIP | PASS（主机）/ SKIP（Wine） |
+| W4 | `tun-cake.exe` / `tunbench.exe` PE 与版本 | 同上 | PE32+ amd64；daemon 嵌入版本正确 | PASS（打包） |
+| W5 | zip 布局与 SHA-256 | 同上（默认含 release） | 成员齐全、无 `wintun.dll`、`SHA256SUMS` 通过 | PASS（打包） |
+| W6 | Wintun pin + fake-ring 数据路径 | 同上 | `wintun-module` + `host-tests` PASS | PASS（主机） |
+| W7 | 真实 Wintun 适配器转发 | `scripts/e2e-windows.ps1`（管理员 Windows） | 退出码 0，`packets` 增长 | **BLOCKED** |
+| W8 | Windows 文档与 PowerShell 脚本 | 同上 | `windows-scripts` PASS；zip 含 `WINDOWS.txt` | PASS |
+
+W7 解除条件：Windows 10/11 x64、管理员 PowerShell、与 `tun-cake.exe` 同架构的
+`wintun.dll`、空闲 `10.99.0.0/24`。Evidence 模板见
+[acceptance/platform-acceptance.md](acceptance/platform-acceptance.md)。
+
+### 5.3 Android / VpnService（issue #11）
+
+| ID | 检查 | 入口 | 通过判据 | 当前状态 |
+|---|---|---|---|---|
+| A1 | `android/arm64` build/vet | `scripts/smoke-platforms.sh --android` | 两条命令退出码 0 | PASS（构建机） |
+| A2 | Android 测试二进制编译 | 同上 | `go test -exec=true` 全包编译 | PASS（构建机） |
+| A3 | 主机侧 fd → engine → fd | `go test ./mobile/tuncake ./tests/integration` | 关键路径/重连用例 PASS | PASS（主机） |
+| A4 | 断流 / 重连 / fd 代际重建 | 同上 | `Reconnect`/`Rebuild` 用例 PASS | PASS（主机） |
+| A5 | AAR 产物（arm64；模拟器需双 ABI） | `scripts/smoke-platforms.sh` / `scripts/build-android-aar.sh` | `classes.jar` + `libgojni.so` | PASS（打包） |
+| A6 | demo APK 构建 | `(cd android && ./gradlew :app:assembleDebug)` | `versionName`/`versionCode`/ABI 正确 | NOT RUN（P55 未重建 APK） |
+| A7 | 平台契约 | `go test ./tests/contract` | 0 FAIL | PASS（主机） |
+| A8 | x86_64 模拟器关键路径 | `scripts/smoke-platforms.sh --android-emulator` | 8 阶段 PASS | PASS（模拟器，沿用 P47；P55 未重跑） |
+| A9 | 单核 pps / Doze | 按 [PLATFORMS.md](PLATFORMS.md) §6 | 目标设备数据完整 | NOT RUN |
+| A10 | arm64 真机授权/隧道 | `scripts/smoke-platforms.sh --android-serial <serial>` | 真机 8 阶段 PASS | **BLOCKED** |
+| A11 | Android 文档与脚本 | `docs/PLATFORMS.md`、`docs/android-e2e.md` | 入口/判据/Evidence 齐全 | PASS |
+
+A10 解除条件：可用的 arm64 真机或 arm64 AVD、adb、首次 VPN 授权。A8 的模拟器
+PASS 不覆盖厂商 ROM、屏幕授权弹窗、Doze 或性能。
+
+## 6. Gate 3：发布产物与可复现性
+
+| ID | 检查 | 命令 | 通过判据 | 当前状态 |
+|---|---|---|---|---|
+| R3.1 | 全平台产物 | `make dist VERSION=0.4.0 ANDROID=1 OUT=/tmp/tun-cake-0.4.0` | Linux/macOS/Windows/Android 全部生成 | NOT RUN（版本未对齐） |
+| R3.2 | 桌面产物清单 | `scripts/build-desktop.sh --out /tmp/tun-cake-0.4.0` | PE32+/Mach-O、成员、`wintun.dll` 排除通过 | NOT RUN |
+| R3.3 | 校验和 | `(cd /tmp/tun-cake-0.4.0 && sha256sum -c SHA256SUMS)` | 全部 OK | NOT RUN |
+| R3.4 | manifest | `release-manifest.txt`、`desktop-manifest.txt` | 版本/commit/sha 与产物一致 | NOT RUN |
+| R3.5 | 可复现 | 同一树连续跑两次 `make dist` | 对应归档 SHA-256 相同 | NOT RUN |
+| R3.6 | Android AAR/APK | AAR `classes.jar` + ABI；APK `versionName/versionCode` | 与 0.4.0 对齐 | NOT RUN |
+
+`wintun.dll` 仍不进入 Windows zip；macOS 仍只验证 CLI/tunbench 构建启动，
+`tunio.Open` 的 utun 数据面不在 0.4.0 范围。
+
+## 7. Gate 4：安装 / 升级 / 回滚
+
+按 [platform-install-smoke.md](platform-install-smoke.md) 执行并回填：
+
+| ID | 场景 | 当前状态 |
+|---|---|---|
+| W-I1–W-I4 | Windows zip 校验、布局、DLL 说明、`-version` | 构建机可静态检查；目标机执行 NOT RUN |
+| W-I5–W-I7 | Windows 无驱动 smoke、管理员 Wintun、status/metrics | BLOCKED |
+| W-I8 | Windows 0.3.0 → 0.4.0 升级与回滚 | BLOCKED |
+| A-I1–A-I3 | AAR/APK 版本与 ABI、`adb install -r` | 构建机静态检查 PASS；真机 NOT RUN |
+| A-I4–A-I8 | VPN 授权、启动/转发、升级、回滚、卸载清理 | BLOCKED / NOT RUN |
+| A-I9 | 模拟器安装关键路径 | PASS（模拟器，沿用 P47） |
+
+真机安装、升级和回滚通过前，0.4.0 只能标记为“构建机与模拟器可交付”，不能
+标记为目标平台 GA。
+
+## 8. Gate 5：文档与用户可见变更
+
+- [ ] `CHANGELOG.md` 的 `[0.4.0]` 覆盖 0.3.0 之后的全部用户可见变更
+- [ ] `docs/release-notes/0.4.0.md` 与索引行存在，版本号一致
+- [ ] `docs/RELEASE.md` 顶部 “Current release” 更新为 0.4.0
+- [ ] `docs/PLATFORMS.md` 支持矩阵、安装/限制与 0.4.0 状态一致
+- [ ] 配置/CLI/指标/wire 有破坏性变更时提供迁移说明
+- [ ] `docs/platform-smoke.md`、`docs/platform-acceptance.md` 的 W7/A10 状态仍为 BLOCKED
+- [ ] `go test ./tests/contract` 的 release-notes/docs-links/platform 契约通过
+- [ ] 本清单的 §2、§5、§11 回填本轮实际结果
+
+## 9. Gate 6：CI、tag 与发布
+
+| ID | 检查 | 命令 / 位置 | 通过判据 | 当前状态 |
+|---|---|---|---|---|
+| R6.1 | 分支 CI | push 后 GitHub Actions | 6/6 success | NOT RUN |
+| R6.2 | 发布工作流演练 | `release.yml`（tag 触发） | 产物、SHA、manifest 上传成功 | NOT RUN |
+| R6.3 | 打 tag | `git tag -a v0.4.0 -m "tun-cake 0.4.0"` | tag 指向 release-cut 合并提交 | NOT RUN |
+| R6.4 | 推送 | `git push origin v0.4.0` | 远端 tag 可见，workflow 启动 | NOT RUN |
+| R6.5 | 不直接改 `main` | 分支/PR | 发布通过 PR 合入 | PASS（P55 只推本分支） |
+
+## 10. Gate 7：发布后
+
+- [ ] 下载 release 产物，按 `SHA256SUMS` 复核
+- [ ] `bin/tun-cake -version` 报告 0.4.0
+- [ ] Windows zip / Android AAR 的版本与 ABI 正确
+- [ ] 更新 `docs/ROADMAP.md`，关闭 issue #10/#11 中已完成范围
+- [ ] 记录仍未完成的 W7、A9、A10 和安装升级项，保留 BLOCKED/NOT RUN
+- [ ] 若发现回归，按 RELEASE.md 的回滚流程撤回 tag，不覆盖已发布产物
+
+## 11. P55 本轮证据
+
+执行：
+
+```bash
+scripts/smoke-platforms.sh
+```
+
+报告：
+
+- `dist/platform-smoke-report.md`
+- `dist/platform-smoke-report.json`
+- `dist/windows-smoke-report.md`
+- `dist/windows-smoke-report.json`
+
+| 项 | 结果 |
+|---|---|
+| `gofmt -l .` | PASS（无输出） |
+| `bash -n scripts/*.sh` | PASS |
+| `go build ./...` / `go vet ./...` | PASS |
+| `go test -count=1 ./...` | PASS |
+| Windows 构建机冒烟 | PASS（W1–W6/W8；W7 BLOCKED；Wine SKIP） |
+| Android 构建机冒烟 | PASS（arm64 build/vet、测试编译、AAR） |
+| Android 模拟器 | PASS（沿用 P47；P55 未重跑） |
+| Windows 真实 Wintun | BLOCKED |
+| Android arm64 真机 | BLOCKED |
+
+本轮产物是 `0.3.0` 代码树在含未提交改动的构建机上生成的，**不是** 0.4.0
+发布产物：
+
+| 产物 | 位置 | 大小 |
+|---|---|---|
+| Windows zip | `dist/windows-smoke/tun-cake-0.3.0-windows-amd64.zip` | 见 `dist/windows-smoke/release-manifest.txt` |
+| Android AAR | `android/app/libs/tuncake.aar` | 见 `dist/platform-smoke-report.json` 的 `android-aar` 行 |
+
+具体字节数与 SHA-256 以 `dist/platform-smoke-report.json`、
+`dist/windows-smoke/release-manifest.txt` 和 `SHA256SUMS` 为准；dirty 构建会随
+文档改动变化，因此不在本页钉死。版本对齐后必须重新执行 §6 并记录 0.4.0 的
+新摘要。
+
+P55 只把入口和清单落成，不把 0.4.0 标成已发布。
