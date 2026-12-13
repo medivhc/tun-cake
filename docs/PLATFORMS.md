@@ -379,14 +379,21 @@ packet-info/vnet 头。真实适配器验证走下面的 `scripts/e2e-windows.ps
 scripts/smoke-windows-build.sh                  # 交叉编译 + 测试编译 + release zip
 make windows-smoke                              # 同上，经 Makefile
 scripts/smoke-windows-build.sh --no-release     # 只做编译/PE/测试编译
+scripts/smoke-windows-build.sh --json /tmp/w.json  # 覆盖机器可读报告路径
 ```
 
-它执行 `windows/amd64` 全量 `go build`/`go vet`、为每个包编译测试二进制
-（有 Wine 时还会执行 clock/tunio/contract），检查 `tun-cake.exe` 的
-PE32+/amd64 头与内嵌版本，随后调用 `scripts/release.sh` 生成 Windows zip，
-校验 `SHA256SUMS`、`release-manifest.txt`、`bin/*.exe` 的 PE 头、Windows
+它执行 `windows/amd64` 全量 `go build`/`go vet`，并用 `platform-sources`
+断言构建确实选中 `open_windows.go` 与 `system_windows.go`、链接了
+`golang.zx2c4.com/wintun`；`wintun-module` 校验 `go.mod`/`go.sum` 的 pin。
+随后为每个包编译测试二进制（有 Wine 时还会执行 clock/tunio/contract），并在
+构建机上运行 `host-tests`（fake-ring + clock + contract）；检查
+`tun-cake.exe`/`tunbench.exe` 的 PE32+/amd64 头与 daemon 内嵌版本；用
+`windows-scripts` 静态校验 PowerShell 操作脚本的参数和
+`tun_cake_packets_total` 断言；最后调用 `scripts/release.sh` 生成 Windows
+zip，校验 `SHA256SUMS`、`release-manifest.txt`、`bin/*.exe` 的 PE 头、Windows
 脚本、`WINDOWS.txt`，并确认 zip 没有捆绑 `wintun.dll`。报告写入
-`dist/windows-smoke-report.md`。
+`dist/windows-smoke-report.md`，同一路径的 `dist/windows-smoke-report.json`
+是机器可读结果（`checks[]`、`blocked[]`）。
 
 #### 9.3.4 真实 Wintun 冒烟（可选）
 

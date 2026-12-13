@@ -8,6 +8,17 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P43 Windows automatable smoke checklist**: `scripts/smoke-windows-build.sh`
+  now maps W1–W8 to concrete checks. It verifies that the windows/amd64 build
+  selects `open_windows.go` + `system_windows.go` and links
+  `golang.zx2c4.com/wintun`, pins the module in `go.mod`/`go.sum`, runs the
+  host fake-ring/clock/contract suites, inspects both `tun-cake.exe` and
+  `tunbench.exe` PE headers, statically checks the PowerShell operator flags
+  and metric assertions, and validates the release zip. Results are written to
+  `dist/windows-smoke-report.md` and `dist/windows-smoke-report.json`
+  (`--json` overrides the path), with `real-wintun` kept explicitly BLOCKED.
+  `tests/contract/windows_smoke_impl_contract_test.go` pins the checks and
+  documentation.
 - **P42 Android emulator critical path**: `scripts/e2e-android-emulator.sh`
   builds a dual-ABI (`android/arm64,android/amd64`) AAR/APK, boots or reuses a
   headless x86_64 AVD, grants the VPN app-op and delegates to

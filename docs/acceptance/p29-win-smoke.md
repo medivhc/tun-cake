@@ -8,6 +8,13 @@
 > 缺 DLL 错误）固定成可复述的脚本与证据；真实 Wintun 包转发仍由
 > [`scripts/e2e-windows.ps1`](../../scripts/e2e-windows.ps1) 在管理员目标机执行。
 
+> **P43 更新（2026-12-13）**：`scripts/smoke-windows-build.sh` 已把
+> `platform-sources`、`wintun-module`、`host-tests`、`windows-scripts`、
+> `tunbench-pe` 和 `real-wintun: BLOCKED` 纳入固定检查，并输出
+> `dist/windows-smoke-report.json`。本轮结果与 W1–W8 映射见
+> [`platform-smoke.md`](../platform-smoke.md) §3.2；本页其余 P29 数字作为
+> 历史基线保留。
+
 ## 1. 分层覆盖
 
 | 层级 | 入口 | 需要什么 | 本轮执行 |

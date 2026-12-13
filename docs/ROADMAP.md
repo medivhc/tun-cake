@@ -1,6 +1,6 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p42-win-android-progress`（Android x86_64 模拟器关键路径与平台冒烟复跑）
+> 更新：2026-12-13 · 当前迭代 `p43-win-smoke-impl`（Windows/wintun 自动可执行项与机器可读报告）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -32,7 +32,8 @@
 | P39 0.2.2 发布准备 | 版本对齐、发布说明草稿、tag 流程演练、平台冒烟本机复跑 | 完成 |
 | P40 平台冒烟契约 | 用契约测试固定 `platform-smoke.md` 的结构、状态词、阻塞项和引用资产 | 完成 |
 | P41 0.3.0 发布准备 | 版本对齐、发布说明、安装冒烟契约、破坏性变更迁移说明 | 完成（已合入） |
-| P42 Android 模拟器关键路径 | x86_64 AVD 一键 E2E、双 ABI 产物、平台冒烟复跑与契约 | 完成（本分支） |
+| P42 Android 模拟器关键路径 | x86_64 AVD 一键 E2E、双 ABI 产物、平台冒烟复跑与契约 | 完成（已合入） |
+| P43 Windows 自动冒烟 | Wintun 源文件/pin 校验、主机 fake-ring、PE/PS 脚本/zip、JSON 报告 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -244,6 +245,30 @@ arm64 真机脚本”扩展为“arm64 真机 + x86_64 模拟器”两条可执�
       目标设备，模拟器 PASS 不替代该项。
 - [x] 只推 `p42-win-android-progress`，不直接修改 `main`，不在分支上创建
       发布标签。
+
+## 1.13 当前迭代：P43 Windows 自动冒烟实现
+
+P43 按 `docs/platform-smoke.md` §3 把 Windows/wintun 中不需要 Windows 主机
+或驱动的检查收进同一个入口，并把结果记录成机器可读格式；真实适配器项继续
+显式 BLOCKED。
+
+- [x] `scripts/smoke-windows-build.sh` 增加 W1–W8 映射：`platform-sources`
+      （选中 `open_windows.go`/`system_windows.go` 且链接 wintun）、
+      `wintun-module`（go.mod/go.sum pin）、`host-tests`（fake-ring/clock/
+      contract）、`windows-scripts`（PowerShell 参数/指标断言）、
+      `tunbench-pe`（第二个 PE 镜像）。
+- [x] 报告同时输出 `dist/windows-smoke-report.md` 与
+      `dist/windows-smoke-report.json`；`--json` 可覆盖路径，JSON 含
+      `checks[].id/status` 与 `blocked[]`。
+- [x] `real-wintun` 固定记录为 `BLOCKED`，不会因交叉编译/打包 PASS 而升级。
+- [x] 实测：W1–W6/W8 PASS，Wine SKIP，W7 BLOCKED；zip 4,045,007 B。
+- [x] 新增 `tests/contract/windows_smoke_impl_contract_test.go` 固定脚本检查、
+      可执行位与文档引用。
+- [x] 更新 `docs/platform-smoke.md`、`docs/platform-install-smoke.md`、
+      `docs/PLATFORMS.md`、`docs/RELEASE.md`、`docs/release-notes/0.3.0.md`。
+- [ ] 真实 Wintun 转发仍需 Windows 主机、管理员权限、匹配 `wintun.dll`；
+      原生测试仍以 `windows-latest` CI 为准。
+- [x] 只推 `p43-win-smoke-impl`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

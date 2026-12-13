@@ -516,6 +516,29 @@ the install-smoke release gate, and the added `examples/` archive content. It
 also states the explicit non-breaking contract: config keys, CLI flags,
 control-socket commands, metric names and tracekit NDJSON `v:1`.
 
+### 3.14 P43 Windows automatable smoke checklist (2026-12-13)
+
+P43 turns the Windows/wintun items in
+[`platform-smoke.md`](platform-smoke.md) §3 into one repeatable host-side run
+without pretending to be a Windows acceptance:
+
+- `scripts/smoke-windows-build.sh` maps `platform-sources`, `cross-build`,
+  `cross-vet`, `test-compile`, `host-tests`, `wintun-module`, `windows-scripts`,
+  `daemon-pe`, `tunbench-pe`, `package`, `package-zip` and `artifacts` to
+  W1–W6/W8; `real-wintun` is reported as **BLOCKED**.
+- `platform-sources` asserts the windows/amd64 build selects `open_windows.go`
+  and `system_windows.go` and links `golang.zx2c4.com/wintun`; `wintun-module`
+  pins the `go.mod`/`go.sum` version. `host-tests` runs the fake-ring, clock
+  and contract suites on the build host.
+- The script writes both `dist/windows-smoke-report.md` and
+  `dist/windows-smoke-report.json` (`--json` overrides the path). The JSON
+  `blocked` array keeps W7 visible for release checklists.
+- Result on this Linux build host: W1–W6/W8 PASS, Wine SKIP, W7 BLOCKED, zip
+  `tun-cake-0.3.0-windows-amd64.zip` 4,045,007 B,
+  SHA-256 `6459f2f298f53d574d442448657ec599765c00e3ee5d7e4a82e67d4c89317a6b`.
+  Native execution still belongs to the `windows-latest` CI job and
+  `scripts/smoke-windows.ps1` / `scripts/e2e-windows.ps1` on a real host.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to
