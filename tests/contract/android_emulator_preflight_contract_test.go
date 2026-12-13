@@ -26,6 +26,11 @@ func TestAndroidEmulatorPreflightFailsFast(t *testing.T) {
 		"only ${avail_mb} MB free on",
 		"preflight: APK has the x86_64 slice",
 		"lib/x86_64/libgojni.so",
+		"--data-image",
+		"--partition-size",
+		"ANDROID_EMULATOR_DATA_IMAGE",
+		`-data "$DATA_IMAGE"`,
+		`-partition-size "$PARTITION_MB"`,
 	} {
 		if !strings.Contains(source, want) {
 			t.Errorf("%s is missing %q", rel, want)
@@ -56,7 +61,15 @@ func TestAndroidEmulatorPreflightFailsFast(t *testing.T) {
 	if !strings.Contains(usage, "--min-free-mb <mb>") {
 		t.Errorf("%s help text does not document --min-free-mb", rel)
 	}
+	for _, want := range []string{"--data-image <path>", "--partition-size <mb>"} {
+		if !strings.Contains(usage, want) {
+			t.Errorf("%s help text does not document %s", rel, want)
+		}
+	}
 	if !strings.Contains(source, `fail "--min-free-mb must be a non-negative integer"`) {
 		t.Errorf("%s does not validate --min-free-mb as an integer", rel)
+	}
+	if !strings.Contains(source, `fail "--partition-size must be an integer >= 512"`) {
+		t.Errorf("%s does not validate --partition-size", rel)
 	}
 }
