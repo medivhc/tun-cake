@@ -158,7 +158,7 @@ func platformSmokeRows(t *testing.T, doc, section, start, end string) [][]string
 		if len(cells) != 5 || platformSmokeSeparator(cells) {
 			continue
 		}
-		if cells[3] == "状态" || cells[3] == "本轮状态" {
+		if strings.Contains(cells[3], "状态") {
 			continue
 		}
 		status := strings.TrimSpace(strings.Trim(cells[3], "*"))
