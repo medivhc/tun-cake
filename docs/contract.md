@@ -7,7 +7,8 @@
 > [`tests/contract/http_surface_contract_test.go`](../tests/contract/http_surface_contract_test.go)、
 > [`tests/contract/p67_cli_contract_test.go`](../tests/contract/p67_cli_contract_test.go)、
 > [`tests/contract/p67_http_contract_test.go`](../tests/contract/p67_http_contract_test.go)、
-> [`tests/contract/p67_cli_http_contract_test.go`](../tests/contract/p67_cli_http_contract_test.go)
+> [`tests/contract/p67_cli_http_contract_test.go`](../tests/contract/p67_cli_http_contract_test.go)、
+> [`tests/contract/p67_extra_contract_test.go`](../tests/contract/p67_extra_contract_test.go)
 > 相关文档：[`manual/cli.md`](manual/cli.md)、[`manual/observability.md`](manual/observability.md)、[`contracts.md`](contracts.md)
 
 本文固定 `tun-cake` 进程对**操作者与外部监控**暴露的接口：命令行参数、退出码、
@@ -24,8 +25,8 @@
 | 退出码 | 含义 | 典型场景 |
 |---|---|---|
 | `0` | 成功 | dry-run、`-h`/`help`、`version`、`status`、`flows` 正常返回 |
-| `1` | 运行期或配置错误 | 配置文件读不到、配置校验失败、TUN 打开失败、控制 socket 连不上 |
-| `2` | 用法错误 | 未知 flag、多余位置参数、`status`/`flows` 过滤参数非法、`help` 未知子命令 |
+| `1` | 运行期或配置错误 | 配置文件读不到、配置校验失败、日志/导出配置非法、TUN 打开失败、控制 socket 连不上 |
+| `2` | 用法错误 | 未知 flag、枚举 flag 值非法（`-flow`/`-tin`/`-ack-filter`）、多余位置参数、`status`/`flows` 过滤参数非法、`help` 未知子命令 |
 
 运行期错误在 stderr 上统一以 `tun-cake: ` 开头；查询子命令在 stderr 上以
 `tun-cake status: ` 或 `tun-cake flows: ` 开头。成功路径只写 stdout。
@@ -45,7 +46,9 @@
 | `tun-cake flows` | 查询连接表；别名 `connections`、`conntrack`；支持 `-tin`、`-hash`、`-state`、`-active`、`-min-qlen`、`-sort`、`-limit` |
 | `-config <path>` | JSON 配置文件；优先级为内置默认值 < 文件 < 显式 flag |
 | `-socket <path>` | 控制 socket 路径，默认 `./out/tun-cake.sock` |
-| `-rate` / `-mtu` / `-interval`（别名 `-rtt`）/ `-target` / `-flow` / `-tin` / `-ack-filter` | 数据面配置；非法值退出 `1`，错误含 `config: ` 与字段 token |
+| `-rate` / `-mtu` / `-interval`（别名 `-rtt`）/ `-target` | 数据面配置；解析后校验失败退出 `1`，错误含 `config: ` 与字段 token |
+| `-flow` / `-tin` / `-ack-filter` | 枚举由 `flag.Func` 解析；未知名字是用法错误，退出 `2`，stderr 含 `invalid value "<x>" for flag -<name>` 与 usage |
+| `-log-level` / `-log-format` / `-export-interval` | 日志与导出配置；非法值退出 `1`，stderr 以 `tun-cake: logging:` 或 `tun-cake: export-interval` 开头 |
 | 未知 flag | stderr 含 `flag provided but not defined` 与 usage，退出 `2` |
 | 多余位置参数 | stderr 含 `unexpected argument "<x>"`，退出 `2` |
 
@@ -247,6 +250,9 @@ curl -i -X POST http://127.0.0.1:9090/metrics
 | 请求未知路径 | `404` |
 | 配置文件不存在 | CLI exit `1`，stderr `tun-cake: config: read <path>: ...` |
 | 配置值非法 | CLI exit `1`，stderr `tun-cake: config: <原因>`（如 `below the IPv4 minimum 68`） |
+| 日志级别/格式非法 | CLI exit `1`，stderr `tun-cake: logging: unknown level/format ...` |
+| 导出间隔为负 | CLI exit `1`，stderr `tun-cake: export-interval must be >= 0` |
+| 枚举 flag 值非法 | CLI exit `2`，stderr 含 `invalid value "<x>" for flag -flow/-tin/-ack-filter:` 与 usage |
 | 未知 flag / 多余参数 | CLI exit `2`，stderr 含 flag 包或 `unexpected argument` 文案 |
 | `status`/`flows` 过滤参数非法 | CLI exit `2`，不发起 socket 连接，stderr 指出具体规则 |
 | daemon 未运行 | CLI exit `1`，stderr `tun-cake status: control: connect <path>: ...` |
@@ -286,6 +292,13 @@ go test ./...
 - **HTTP**：首份快照前/后的 `/healthz`、`/status`、`/metrics`，JSON 字段与
   关键指标值，`Content-Type`/`Cache-Control`，`405` + `Allow`，未知路由 `404`，
   以及 `HEAD /status`。
+- **守护进程 flag 退出码分层**：`-log-level`/`-log-format`/`-export-interval`
+  与解析后校验失败（MTU/rate/interval/target）退出 `1`；`-flow`/`-tin`/
+  `-ack-filter` 的未知枚举由 `flag` 包拒绝并退出 `2`，且打印 usage。
+- **真实 HTTP 传输语义**：`HEAD /metrics`、`HEAD /healthz`、`HEAD /status`
+  都只返回 headers；所有已注册路由对 `POST`/`PUT`/`DELETE` 统一返回
+  `405` + `Allow: GET, HEAD`；成功 `/status` 不包含 `flows` 表，也不混用
+  错误 envelope 的 `ok`/`error` 字段。
 - **进程级补充用例**：`cli_http_contract_test.go` 复用 `TestMain` 构建的真实
   二进制，独立断言 `version`/`-version` 输出一致、配置文件 < 显式 flag、
   出错时 stdout 为空、配置/日志错误退出 1、help 误用退出 2、不可达 socket
