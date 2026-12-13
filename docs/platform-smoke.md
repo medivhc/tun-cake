@@ -65,7 +65,7 @@ P44 修复了该脚本在 CI `windows/amd64 cross-compile` job 中的失败：�
 | A8 | Android | x86_64 模拟器 VpnService 关键路径 | **PASS（模拟器）** | Google ATD Android 15 / SDK 35；`adb devices` 可见；`traffic_packets=3980`、`reconnect_traffic_packets=1997` |
 | A9 | Android | 单核 pps / Doze 省电基线 | **NOT RUN** | 需要目标 arm64 设备；测量口径见 `PLATFORMS.md` §6 |
 | A10 | Android | arm64 真机授权与隧道转发 | **BLOCKED** | 需要 arm64 设备或 arm64 AVD；`adb devices` 当前只有 x86_64 模拟器 |
-| A11 | Android | Android 文档与真机脚本 | **PASS** | `PLATFORMS.md` §2–8、`acceptance/android-e2e.md`、`scripts/e2e-android.sh`、`scripts/e2e-android-emulator.sh` |
+| A11 | Android | Android 文档与真机脚本 | **PASS** | `PLATFORMS.md` §2–8、`acceptance/android-e2e.md`、`android-e2e.md`（issue #11 覆盖清单）、`scripts/e2e-android.sh`、`scripts/e2e-android-emulator.sh` |
 
 ## 3. Windows / wintun（对照 issue #10）
 
@@ -186,7 +186,7 @@ Issue #11 的范围是 VpnService fd 接入、包边界/MTU、生命周期重建
 | 5. CI 交叉编译 | `android/arm64` build/vet/test 编译 | `GOOS=android GOARCH=arm64 CGO_ENABLED=0 ...` | **PASS（交叉编译）** | build/vet PASS；24 包测试编译通过 |
 | 5. 模拟器关键路径 | 授权、VpnService、隧道收发、断流/重连/重建/停止 | `scripts/e2e-android-emulator.sh`（复用 `scripts/e2e-android.sh`） | **PASS（模拟器）** | Google ATD x86_64 / Android 15 / SDK 35；8 个阶段全部 PASS，报告 `dist/android-emulator-report.md` |
 | 5. 真机安装/转发 | arm64 授权、VpnService、隧道收发、logcat | `scripts/e2e-android.sh --serial <arm64>` | **BLOCKED** | `adb devices` 只有 x86_64 模拟器；需要 arm64 真机或 arm64 AVD |
-| 6. 文档 | Android 章节、E2E 判据、Evidence | `docs/PLATFORMS.md` §2–8；`acceptance/android-e2e.md` | **PASS** | 启动/转发/断流/重连/重建/停止判据齐全 |
+| 6. 文档 | Android 章节、E2E 判据、Evidence、覆盖清单 | `docs/PLATFORMS.md` §2–8；`acceptance/android-e2e.md`；`android-e2e.md` | **PASS** | 启动/转发/断流/重连/重建/停止判据与 issue #11 已覆盖/未覆盖清单齐全 |
 | fwdstack 组合 | `session.Options.Source/Sink` 注入点 | `PLATFORMS.md` §7 | **N/A（接口预留）** | 跨仓库上游转发未实现，示例只做 in-place qdisc |
 
 ### 4.2 Android 本轮实际结果

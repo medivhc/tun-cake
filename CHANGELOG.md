@@ -19,6 +19,16 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P44 Android issue #11 coverage ledger**: `docs/android-e2e.md` records what
+  the x86_64 emulator critical path actually covers against issue #11, what is
+  still blocked on arm64 hardware/consent/Doze/performance, and the next steps
+  (real-device P0, emulator hardening/CI P1, perf + fwdstack P2). The detailed
+  runbook stays in `docs/acceptance/android-e2e.md`; platform smoke, install
+  smoke, PLATFORMS and the acceptance index link the ledger.
+  `tests/contract/android_e2e_status_contract_test.go` keeps the ledger,
+  cross-links and status vocabulary from drifting. P44 did not rerun the AVD
+  (host had 4.9 GB free vs the 7.4 GB userdata requirement), so the emulator
+  PASS evidence remains P42's.
 - **P43 Windows automatable smoke checklist**: `scripts/smoke-windows-build.sh`
   now maps W1–W8 to concrete checks. It verifies that the windows/amd64 build
   selects `open_windows.go` + `system_windows.go` and links

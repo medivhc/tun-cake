@@ -11,6 +11,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - Android 最近一次验收：[android-e2e.md](android-e2e.md)（主机侧 PASS、真机 BLOCKED）
 - Windows/Android 接入冒烟：[platform-smoke.md](../platform-smoke.md)
 - Windows/Android 安装与升级冒烟：[platform-install-smoke.md](../platform-install-smoke.md)
+- Android issue #11 已覆盖/未覆盖清单：[android-e2e.md](../android-e2e.md)
 - 生成物（不提交）：`dist/user-acceptance-report.md`
 
 ## 跨平台验收看板（2026-12-13 · 0.3.0）
@@ -24,7 +25,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 | Linux amd64/arm64 | `go build/vet/test`、Linux CI | GA 0.3.0；真实 TUN 用户验收见 P16 | **PASS（主机）** | [P16 报告](2026-12-12-p16.md)、[PLATFORMS](../PLATFORMS.md) |
 | macOS amd64/arm64 | `darwin/amd64`、`darwin/arm64` 打包 | CLI/tunbench 可启动；`tunio.Open` 仍不支持 | **N/A（仅打包）** | [PLATFORMS](../PLATFORMS.md) |
 | Windows amd64 | `windows/amd64` build/vet/测试编译；CI `windows-latest` | PE32+ zip；Wintun fake-ring / 包边界测试 | **BLOCKED** | [接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)；缺 Windows/DLL/管理员 |
-| Android arm64 | `android/arm64` build/vet/测试编译；AAR/APK | host fd/断流/重连 PASS；AAR + demo APK | **BLOCKED** | [接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)、[Android E2E](android-e2e.md)；真机待设备，性能 NOT RUN |
+| Android arm64 | `android/arm64` build/vet/测试编译；AAR/APK | host fd/断流/重连 PASS；AAR + demo APK；x86_64 模拟器 8 阶段 PASS | **BLOCKED（真机）** | [接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)、[Android E2E](android-e2e.md)、[issue #11 覆盖清单](../android-e2e.md)；真机待设备，性能 NOT RUN |
 
 ## 场景
 
@@ -77,6 +78,7 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
+| 2026-12-13 | P44 / `p44-parallel-android` | [android-e2e.md](../android-e2e.md) | 对照 issue #11 整理已覆盖/未覆盖与下一步；模拟器沿用 P42 PASS，arm64 真机与性能仍 BLOCKED / NOT RUN |
 | 2026-12-13 | P41 / `p41-release-030` | [platform-install-smoke.md](../platform-install-smoke.md)、[RELEASE.md](../RELEASE.md) | 0.3.0 安装输入重建；Windows zip / Android AAR+APK PASS；真实安装 BLOCKED |
 | 2026-12-13 | P40 / `p40-platform-smoke-contract` | [platform-smoke.md](../platform-smoke.md) | 清单结构/状态词/引用资产契约 PASS；真实设备项保持 BLOCKED / NOT RUN |
 | 2026-12-13 | P39 / `p39-release-prep` | [platform-smoke.md](../platform-smoke.md) | 0.2.2 本机复跑 PASS；Windows/Android 真机 BLOCKED |

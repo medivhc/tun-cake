@@ -174,6 +174,8 @@ tun-cake 的依赖图。
 headless 模拟器、授予 VPN app-op，然后调用 `scripts/e2e-android.sh`。报告写入
 `dist/android-emulator-report.md`。P42 已在 Google ATD Android 15 / SDK 35 上
 跑通全部 8 个阶段，但这只覆盖模拟器，不替代 arm64 真机、授权弹窗和 Doze。
+issue #11 的逐项已覆盖/未覆盖清单与下一步见
+[`docs/android-e2e.md`](android-e2e.md)。
 
 ## 6. 性能基线与省电评估
 
