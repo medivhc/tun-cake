@@ -1,7 +1,7 @@
 # 快速上手（Quickstart）
 
 > 目标：5 分钟内完成「构建 → 校验配置 → 真实 TUN 冒烟 → 观察指标」。
-> 适用版本：`0.2.2`（含 P27/P29 Android E2E、P29 Windows 冒烟、P31 tracekit v0.3.0 与 P38 平台冒烟清单）。生产部署前请继续读
+> 适用版本：`0.3.0`（含 P27/P29 Android E2E、P29 Windows 冒烟、P31 tracekit v0.3.0 与 P38 平台冒烟清单）。生产部署前请继续读
 > [deployment.md](deployment.md) 与 [../RUNBOOK.md](../RUNBOOK.md) 的已知限制。
 
 ## 0. 前提
@@ -42,11 +42,11 @@ go build -trimpath -o bin/tun-cake ./cmd/tun-cake
 make dist                 # Linux/macOS/Windows 包 + 可选 Android AAR
 cd dist
 sha256sum -c SHA256SUMS
-tar -xzf tun-cake-0.2.2-linux-amd64.tar.gz
-cd tun-cake-0.2.2-linux-amd64
+tar -xzf tun-cake-0.3.0-linux-amd64.tar.gz
+cd tun-cake-0.3.0-linux-amd64
 sudo install -m 0755 bin/tun-cake /usr/local/bin/tun-cake
 sudo install -m 0755 bin/tunbench /usr/local/bin/tunbench   # 仅基准脚本需要
-tun-cake -version          # 0.2.2
+tun-cake -version          # 0.3.0
 ```
 
 `bin/tun-cake` 与 `bin/tunbench` 都是静态链接；不需要 Go 工具链即可运行

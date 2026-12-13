@@ -1,6 +1,6 @@
 # 运维手册：故障排查、监控与升级/回滚
 
-> 适用版本：`0.2.2`（含 P11 `limit` 强制执行、P13 指标、P14 指标契约、
+> 适用版本：`0.3.0`（含 P11 `limit` 强制执行、P13 指标、P14 指标契约、
 > P17 RTT/ACK 记账、W-10 TUN 帧统计）。当前数据面是**单 Engine goroutine、
 > 单方向、Linux TUN**，
 > 改配置或换二进制都需要重启，**不支持热更新**。
@@ -265,6 +265,23 @@ tracekit NDJSON schema 均未变化；本轮主要是版本对齐、发布说明
   真实 Wintun 转发仍需要管理员权限和匹配的 `wintun.dll`。
 - 发布：tag 只应由协调者在合入 `main` 后创建；演练步骤见
   [RELEASE.md §3.12](RELEASE.md#312-p39-022-release-prep-and-tag-flow-rehearsal-2026-12-13)。
+
+### 3.1.3 0.3.0 升级与迁移要点
+
+0.3.0 是 0.2.x 之后的第一个 minor release，配置键、CLI flag、控制
+socket、指标名和 tracekit NDJSON schema（`v:1`）仍保持兼容；需要迁移的是
+**版本排序认知**和 **Android versionCode**，不是数据面配置。完整说明见
+[`migration-0.3.0.md`](migration-0.3.0.md)。
+
+- Linux：替换二进制后重启，核对 `tun-cake -version` 和
+  `tun_cake_build_info{version="0.3.0"}`。0.2.2 的配置与 0.3.0 互换即可用。
+- Android：AAR 为 `tun-cake-0.3.0-android-arm64.aar`，`versionName=0.3.0`、
+  `versionCode=6`；从 0.2.2 升级时按正常 APK 升级安装。若要回滚到低
+  versionCode，需先卸载或使用 `adb install -d`，并重新授予 VPN 权限。
+- Windows：安装步骤不变；发布 zip 仍不包含 `wintun.dll`。安装冒烟清单见
+  [`platform-install-smoke.md`](platform-install-smoke.md)。
+- 版本排序：`0.3.0` 取代 1.2.0/1.3.0 的发布序列，单纯按 semver 数字比较会
+  把 0.3.0 误判为更旧；自动化请按 tag/发布日期或显式白名单判断。
 
 ### 3.2 二进制升级
 

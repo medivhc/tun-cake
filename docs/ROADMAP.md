@@ -1,6 +1,6 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p39-release-prep`（0.2.2 发布准备与平台冒烟补跑）
+> 更新：2026-12-13 · 当前迭代 `p41-release-030`（0.3.0 发布准备、安装冒烟契约与迁移说明）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -29,15 +29,19 @@
 | P36 vendored 门禁 | vendored tracekit 的 tag/commit 双 ref 校验进入 CI 与发布清单，离线主机降级为 WARN | 完成（随 P37 合入） |
 | P37 发布回归 | p32~p36 合入后的 build/vet/test、版本记录与 CHANGELOG 补齐 | 完成 |
 | P38 平台冒烟清单 | Windows/Android 接入检查逐项状态、证据与解除阻塞条件（`docs/platform-smoke.md`） | 完成 |
-| P39 0.2.2 发布准备 | 版本对齐、发布说明草稿、tag 流程演练、平台冒烟本机复跑 | 完成（本分支） |
+| P39 0.2.2 发布准备 | 版本对齐、发布说明草稿、tag 流程演练、平台冒烟本机复跑 | 完成 |
+| P40 平台冒烟契约 | 用契约测试固定 `platform-smoke.md` 的结构、状态词、阻塞项和引用资产 | 完成 |
+| P41 0.3.0 发布准备 | 版本对齐、发布说明、安装冒烟契约、破坏性变更迁移说明 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
 `darwin/arm64`、`windows/amd64` 与 Android `arm64` AAR；macOS 包目前仅验证
 CLI/tunbench 可启动，TUN 数据面尚未支持。历史基准/验收数字仍以 `1.2.0`
 包为准，P30 的当前基线见 `docs/benchmarks.md` §22。`0.2.2` 是 P38/P39 的
-发布准备版本，打包契约与 0.2.1 相同，真机项仍按 `docs/platform-smoke.md`
-标注为 BLOCKED。
+发布准备版本，打包契约与 0.2.1 相同。`0.3.0` 是 P41 的 minor release
+准备：版本对齐、发布说明、Windows/Android 安装冒烟契约和迁移说明；配置、
+CLI、指标与 wire schema 与 0.2.2 兼容，真机安装项仍按
+`docs/platform-install-smoke.md` 标注为 BLOCKED。
 
 P16 在 `p16-product-deepening` 完成用户视角验收；实测数字见
 [docs/acceptance/2026-12-12-p16.md](acceptance/2026-12-12-p16.md)。
@@ -160,7 +164,7 @@ PASS（主机/交叉编译/打包）、CI、NOT RUN 或 BLOCKED，并给出证�
       分支的推送误读为 Windows 原生结果。
 - [x] 真实 Wintun 与 arm64 真机仍为 BLOCKED，附解除条件。
 
-## 1.9 当前迭代：P39 0.2.2 发布准备
+## 1.9 P39 0.2.2 发布准备（已合入）
 
 P39 在 P38 之后准备 0.2.2：版本对齐、发布说明草稿、tag 流程演练，并补跑
 `docs/platform-smoke.md` 中可在构建机验证的项目。
@@ -176,6 +180,40 @@ P39 在 P38 之后准备 0.2.2：版本对齐、发布说明草稿、tag 流程�
 - [x] tag 流程演练：本地创建 `v0.2.2` 注解标签、检查 `cat-file`/`describe`、
       删除且不推送；实际发布步骤写入 `docs/RELEASE.md` §3.12。
 - [x] 只推 `p39-release-prep`，不直接修改 `main`，不在分支上创建发布标签。
+
+## 1.10 P40 平台冒烟清单契约（已合入）
+
+P40 把 `docs/platform-smoke.md` 从“一次性快照”变成发布门禁：结构、状态词、
+Windows/Android 行数、真实设备阻塞项和所有引用的脚本/测试都由契约测试固定。
+
+- [x] `tests/contract/platform_smoke_contract_test.go` 校验 issue 链接、状态
+      口径、总览与两个平台明细表。
+- [x] 固定 W7（`wintun.dll`）、A8（`adb devices`）、A9（Doze）等阻塞项和
+      解除条件。
+- [x] 校验文档引用的 `scripts/...` 和主机侧测试名仍存在。
+
+## 1.11 当前迭代：P41 0.3.0 发布准备
+
+P41 在 P40 之后准备 0.3.0：版本统一、发布说明与迁移说明，并把
+Windows/Android **安装**冒烟清单契约化。
+
+- [x] 版本对齐到 `0.3.0`：`cmd/tun-cake`、`mobile/tuncake`、Android
+      `versionName=0.3.0` / `versionCode=6`、README、PLATFORMS、RELEASE、
+      runbook、手册、Makefile 示例与契约测试。
+- [x] 新增 `docs/release-notes/0.3.0.md` 与索引；`docs/ops.md` §3.1.3 记录
+      0.3.0 升级与迁移要点。
+- [x] 新增 `docs/platform-install-smoke.md`：Windows zip/`wintun.dll`/提权、
+      Android AAR/APK/`adb install`/VPN 授权、升级/回滚/清理，以及
+      PASS/BLOCKED 状态、命令、产物哈希和 Evidence 模板。
+- [x] 新增 `tests/contract/platform_install_smoke_contract_test.go`：固定清单
+      结构、状态词、版本/`versionCode`、引用脚本和交叉链接。
+- [x] 新增 `docs/migration-0.3.0.md`：版本排序重置、Android `versionCode`
+      5 → 6、安装冒烟门禁、归档新增 `examples/`，并明确配置/CLI/指标/wire
+      不破坏。
+- [x] 复跑本机可验证项：主机 build/vet/test、Windows 冒烟与 zip、Android
+      交叉编译、AAR 与 demo APK；更新 `docs/platform-smoke.md` 状态和产物
+      版本/大小/SHA-256。
+- [x] 只推 `p41-release-030`，不直接修改 `main`，不在分支上创建发布标签。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

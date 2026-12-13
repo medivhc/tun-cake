@@ -1,6 +1,6 @@
 # tun-cake 用户手册
 
-> 状态：与 `main` 0.2.2 同步（含 P27/P29 Android E2E、P29 Windows 冒烟、P31 tracekit v0.3.0 与 P38 平台冒烟清单）；W-15 端到端门禁已合入，发布验收用
+> 状态：与 `main` 0.3.0 同步（含 P27/P29 Android E2E、P29 Windows 冒烟、P31 tracekit v0.3.0、P38/P40 平台冒烟清单与 P41 安装冒烟契约）；W-15 端到端门禁已合入，发布验收用
 > `scripts/e2e-tun.sh acceptance`（shape/rtt/ecn/buffer），完整门禁用
 > `scripts/release-checklist.sh --full`；出包用 `make dist`。
 > Linux 为 GA；Windows/wintun 与 Android VpnService 为 preview，真机验收
@@ -20,9 +20,11 @@
 | [ops-runbook.md](ops-runbook.md) | 专项 runbook：TUN 权限/命名空间、缓冲预算、AQM/整形调参 | 值班、调参 |
 | [parameters.md](parameters.md) | CLI 参数与 `config.Config` 字段总表、单位与默认值 | 开发、调参 |
 
-发布打包、版本注入与 0.2.2 一键发布门禁见
-[../RELEASE.md](../RELEASE.md)；0.2.2 的发布说明与升级步骤见
-[../release-notes/0.2.2.md](../release-notes/0.2.2.md)。值班分诊、关键指标
+发布打包、版本注入与 0.3.0 一键发布门禁见
+[../RELEASE.md](../RELEASE.md)；0.3.0 的发布说明与升级步骤见
+[../release-notes/0.3.0.md](../release-notes/0.3.0.md)，破坏性变更见
+[../migration-0.3.0.md](../migration-0.3.0.md)，Windows/Android 安装与回滚见
+[../platform-install-smoke.md](../platform-install-smoke.md)。值班分诊、关键指标
 速查与升级/回滚流程见
 [../ops.md](../ops.md)。
 

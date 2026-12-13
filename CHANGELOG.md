@@ -6,6 +6,47 @@ All notable changes to tun-cake are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
+0.3.0 is the first minor release after the 0.2.x patch train. It turns the
+Windows/Android **installation** checks into a contract, publishes the 0.3.0
+release notes and migration guide, and aligns every version reference on
+0.3.0. The data-plane, configuration, CLI, metric and wire contracts stay
+compatible with 0.2.2; the migration notes cover the release-train and Android
+`versionCode` changes.
+
+### Added
+
+- **P41 platform install-smoke contract**: `docs/platform-install-smoke.md`
+  records the Windows zip/`wintun.dll`/elevation steps and the Android
+  AAR/APK/`adb install`/VPN-consent steps with explicit PASS/BLOCKED statuses,
+  commands, artifact hashes and evidence templates.
+  `tests/contract/platform_install_smoke_contract_test.go` pins the document
+  structure, status vocabulary, current version/`versionCode`, referenced
+  scripts and links from the build smoke doc, release notes and migration
+  guide. Real Windows and arm64-device installs remain BLOCKED on this host.
+- **P40 platform smoke checklist contract**:
+  `tests/contract/platform_smoke_contract_test.go` now guards the P38/P39
+  `docs/platform-smoke.md` checklist: required sections, status legend,
+  Windows/Android row counts, the W7/A8/A9 blockers, every referenced
+  `scripts/...` asset and the named host-side tests must keep existing.
+- **0.3.0 release notes and migration guide**:
+  `docs/release-notes/0.3.0.md` covers highlights, upgrade/rollback and the
+  expected artifact set; `docs/migration-0.3.0.md` documents the breaking
+  release-train/version-ordering change (0.3.0 supersedes 1.2.0/1.3.0), the
+  Android `versionCode` 5 → 6 bump, archive layout additions and the
+  drop-in upgrade from 0.2.2.
+
+### Changed
+
+- **P41 0.3.0 release preparation**: align `cmd/tun-cake`, `mobile/tuncake`,
+  the example app (`versionName=0.3.0`, `versionCode=6`), README, PLATFORMS,
+  RELEASE, runbooks, manual, Makefile examples and contract tests on **0.3.0**.
+  Rebuild and re-check the locally verifiable Windows zip and Android
+  AAR/demo APK at 0.3.0, and link the install checklist from the platform
+  smoke page, release notes and migration guide. The packaging contract is
+  unchanged from 0.2.2.
+
 ## [0.2.2] - 2026-12-13
 
 Release-prep patch for the P38/P39 iteration. It adds the Windows/Android

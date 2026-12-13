@@ -6,7 +6,7 @@
 
 | 平台 | 架构 | 状态 | TUN 后端 |
 |---|---|---|---|
-| Linux | amd64 / arm64 | GA（0.2.2） | `wireguard/tun` + `/dev/net/tun` |
+| Linux | amd64 / arm64 | GA（0.3.0） | `wireguard/tun` + `/dev/net/tun` |
 | macOS | amd64 / arm64 | W-32 仅打包 | `tunio.Open` 返回 `ErrUnsupported` |
 | Android | arm64 | W-31 预览（P23 验收） | `VpnService.establish()` fd + `tunio.OpenFD` |
 | Android | armv7 / x86 | 未验证 | 同上，需自行交叉编译 |
@@ -151,6 +151,9 @@ scripts/build-android-aar.sh              # 生成 android/app/libs/tuncake.aar
 (cd android && ./gradlew :app:assembleDebug)  # 或 Android Studio 打开 android/
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
+
+安装/升级/回滚门禁见
+[`platform-install-smoke.md`](platform-install-smoke.md) §4。
 
 `build-android-aar.sh` 固定了 `golang.org/x/mobile` 版本，并通过临时模块
 把 gomobile 的 JNI 依赖与仓库 `go.mod` 隔离；不需要把 `x/mobile` 加进
@@ -427,6 +430,8 @@ CI 只覆盖 Linux 主机测试、windows/amd64 和 android/arm64 的构建/测�
 Android 关键路径的自动化细节、主机侧等价测试和当前阻塞点见
 [`docs/acceptance/android-e2e.md`](acceptance/android-e2e.md)；Windows 构建/
 打包冒烟和产物清单见
-[`docs/acceptance/p29-win-smoke.md`](acceptance/p29-win-smoke.md)。
+[`docs/acceptance/p29-win-smoke.md`](acceptance/p29-win-smoke.md)；从发布产物
+安装和升级的契约清单见
+[`docs/platform-install-smoke.md`](platform-install-smoke.md)。
 契约测试 `tests/contract/platform_contract_test.go` 会检查平台矩阵、CI 文件、
 build tag 和这些验收资产是否仍然存在，防止文档与构建路径再次漂移。

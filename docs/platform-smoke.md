@@ -2,19 +2,21 @@
 
 > 日期：2026-12-13 · 分支 `p39-release-prep`（P38 清单建立于
 > `p38-win-android-smoke`，基线 `a26a823`）
-> 版本：`0.2.2`（P39 复跑）；P38 原始记录为 `0.2.1`
+> 版本：`0.3.0`（P41 复跑）；P39 基线为 `0.2.2`，P38 基线为 `0.2.1`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
 > 用途：把 W-30 / W-31 的接入冒烟拆成可执行检查项，并标注 **本轮实际
 > 验证状态**。本页是清单与证据索引，不替代
 > [`platform-acceptance.md`](acceptance/platform-acceptance.md) 的验收步骤和
-> Evidence 模板。
+> Evidence 模板。从发布产物安装、升级和回滚的门禁见
+> [`platform-install-smoke.md`](platform-install-smoke.md)（P41 契约）。
 
-P39 在 **0.2.2** 上复跑了所有可在 Linux 构建机验证的项目（主机门禁、
+P41 在 **0.3.0** 上复跑了所有可在 Linux 构建机验证的项目（主机门禁、
 Windows 交叉编译/打包、Android 交叉编译/AAR/APK），并更新下表的产物大小与
 SHA-256。需要 Windows/Wintun 或 arm64 真机的项目仍保持 `BLOCKED` /
-`NOT RUN`。P38 的 0.2.1 原始数值作为基线保留在 §3.2 与 §4.2 的说明中。
+`NOT RUN`。P39 的 0.2.2 与 P38 的 0.2.1 原始数值作为基线保留在 §3.2 与
+§4.2 的说明中。
 
 ## 1. 状态口径
 
@@ -39,8 +41,8 @@ SHA-256。需要 Windows/Wintun 或 arm64 真机的项目仍保持 `BLOCKED` /
 | W1 | Windows | `windows/amd64` 全量 build / vet | **PASS（交叉编译）** | `scripts/smoke-windows-build.sh` cross-build / cross-vet |
 | W2 | Windows | Windows 测试二进制编译 | **PASS（交叉编译）** | 23 个 `windows/amd64` 测试二进制 |
 | W3 | Windows | Windows 原生测试执行 | **CI（`p*` 触发）** | `.github/workflows/ci.yml` 的 `windows-latest` job 覆盖 `main` / `w*-*` / `p*-*` 与 PR；P39 分支推送会触发 CI，本机无 Wine/Windows |
-| W4 | Windows | `tun-cake.exe` PE 头与版本 | **PASS（打包）** | PE32+ amd64，嵌入版本 `0.2.2` |
-| W5 | Windows | 发布 zip 布局与 SHA-256 | **PASS（打包）** | `tun-cake-0.2.2-windows-amd64.zip`，4,004,212 B |
+| W4 | Windows | `tun-cake.exe` PE 头与版本 | **PASS（打包）** | PE32+ amd64，嵌入版本 `0.3.0` |
+| W5 | Windows | 发布 zip 布局与 SHA-256 | **PASS（打包）** | `tun-cake-0.3.0-windows-amd64.zip`，4,036,575 B |
 | W6 | Windows | Wintun fake-ring 数据路径 | **PASS（主机）** | `internal/tunio` 的 Wintun 读写/边界/突发用例 |
 | W7 | Windows | 真实 Wintun 适配器包转发 | **BLOCKED** | 无 Windows 主机、`wintun.dll`、管理员权限；脚本已就绪 |
 | W8 | Windows | Windows 文档与 zip 内说明 | **PASS** | `docs/PLATFORMS.md` §9、zip 内 `WINDOWS.txt` |
@@ -48,8 +50,8 @@ SHA-256。需要 Windows/Wintun 或 arm64 真机的项目仍保持 `BLOCKED` /
 | A2 | Android | Android 测试二进制编译 | **PASS（交叉编译）** | `go test -exec=true`：24 包编译通过 |
 | A3 | Android | 主机侧 fd → engine → fd 关键路径 | **PASS（主机）** | `TestServiceCriticalPath`、`TestAndroidFDEngineSmoke`、OpenFD 用例 |
 | A4 | Android | 断流 / 重连 / fd 代际重建 | **PASS（主机）** | `TestReconnectAfterStreamLoss`、`TestDisconnectReconnectLifecycle`、`TestEngineForwardsAcrossRebuild` |
-| A5 | Android | AAR 产物（gomobile） | **PASS（打包）** | 2,149,470 B，含 `classes.jar` 与 `libgojni.so` |
-| A6 | Android | demo APK 构建 | **PASS（打包）** | `BUILD SUCCESSFUL`；4,665,277 B；`0.2.2` / `versionCode=5` |
+| A5 | Android | AAR 产物（gomobile） | **PASS（打包）** | 2,149,411 B，含 `classes.jar` 与 `libgojni.so` |
+| A6 | Android | demo APK 构建 | **PASS（打包）** | `BUILD SUCCESSFUL`；4,665,213 B；`0.3.0` / `versionCode=6` |
 | A7 | Android | 契约测试（平台矩阵 / OpenFD / E2E 资产） | **PASS（主机）** | `tests/contract` 相关用例全部通过 |
 | A8 | Android | 真实 VpnService 授权与隧道转发 | **BLOCKED** | `adb devices` 为空；仅有 x86_64 AVD，APK 为 arm64-v8a |
 | A9 | Android | 单核 pps / Doze 省电基线 | **NOT RUN** | 需要目标 arm64 设备；测量口径见 `PLATFORMS.md` §6 |
@@ -83,14 +85,14 @@ Issue #10 的范围是 tunio Wintun 设备、Windows 单调时钟、engine 包�
 `scripts/smoke-windows-build.sh`：
 
 ```text
-win-smoke: version 0.2.2, target windows/amd64, packaging=1
+win-smoke: version 0.3.0, target windows/amd64, packaging=1
 win-smoke: PASS tools          go version go1.23.1 linux/amd64, wines=no
 win-smoke: PASS cross-build    go build ./... (windows/amd64) ok
 win-smoke: PASS cross-vet      go vet ./... (windows/amd64) ok
 win-smoke: PASS test-compile   compiled 23 windows/amd64 test binaries
-win-smoke: PASS daemon-pe      PE32+ amd64, version 0.2.2 embedded
+win-smoke: PASS daemon-pe      PE32+ amd64, version 0.3.0 embedded
 win-smoke: SKIP wine-tests     wine not installed; native run stays on windows-latest
-win-smoke: PASS package        scripts/release.sh built tun-cake-0.2.2-windows-amd64.zip
+win-smoke: PASS package        scripts/release.sh built tun-cake-0.3.0-windows-amd64.zip
 win-smoke: PASS package-zip    zip layout ok, both exe PE32+ amd64, WINDOWS.txt notes DLL/elevation
 win-smoke: PASS artifacts      artifacts copied to dist/windows-smoke
 ```
@@ -99,16 +101,18 @@ win-smoke: PASS artifacts      artifacts copied to dist/windows-smoke
 
 | 字段 | 值 |
 |---|---|
-| 文件 | `dist/windows-smoke/tun-cake-0.2.2-windows-amd64.zip` |
-| 大小 | 4,004,212 B |
-| SHA-256 | `2a044d9727d53ff4d692066d01c1681a778e2a958b407b90cb0262e915ef2d2a` |
+| 文件 | `dist/windows-smoke/tun-cake-0.3.0-windows-amd64.zip` |
+| 大小 | 4,036,575 B |
+| SHA-256 | `8127253a6f98672e9565dabd2ed74dde4ad90ce27953fe1457e6820e077b5167` |
 | 关键内容 | `bin/tun-cake.exe`、`bin/tunbench.exe`、`WINDOWS.txt`、`scripts/smoke-windows.ps1`、`scripts/e2e-windows.ps1` |
 | `wintun.dll` | 不在 zip 内（按 `WINDOWS.txt` 由操作者放入同架构 DLL） |
-| manifest | `version=0.2.2`、`commit=cd6e04880341+dirty`、`go=go1.23.1` |
+| manifest | `version=0.3.0`、`commit=ba5ad17dba57+dirty`、`go=go1.23.1` |
 
+P39 baseline（0.2.2）：`tun-cake-0.2.2-windows-amd64.zip`，4,004,212 B，
+SHA-256 `2a044d9727d53ff4d692066d01c1681a778e2a958b407b90cb0262e915ef2d2a`。
 P38 baseline（0.2.1）：`tun-cake-0.2.1-windows-amd64.zip`，3,992,400 B，
 SHA-256 `8bd0b6b1973ecf10f5d30495ebf251d7391a5b29a772831bcc60d2553c20e588`。
-P39 的尺寸变化来自版本字符串和构建时间戳，不涉及 zip 布局或载荷变化。
+P41 的尺寸变化来自版本字符串和构建时间戳，不涉及 zip 布局或载荷变化。
 
 `wine-tests` 为 SKIP，不代表 Windows 测试通过；Windows 原生测试仍以
 `windows-latest` CI 和目标机 `scripts/smoke-windows.ps1` 为准。
@@ -141,7 +145,7 @@ Issue #11 的范围是 VpnService fd 接入、包边界/MTU、生命周期重建
 | 2. 包边界 / MTU | 无 PI 头、每次读写一个 IP 包、短缓冲保护 | `TestOpenFDReadsRawFrameWithoutPacketInfo`、`TestOpenFDWritesRawFrame`、`TestOpenFDShortBufferDoesNotConsumePacket` | **PASS（主机）** | 真实 VpnService MTU/分片行为仍需真机确认 |
 | 3. 生命周期 | VPN 挂起/恢复、fd 重建、配置不丢 | `TestServiceCriticalPath`、`TestReconnectAfterStreamLoss`、`TestEngineForwardsAcrossRebuild` | **PASS（主机）** | socketpair 替身覆盖断流/重连/代际切换；系统 `onRevoke()` 未执行 |
 | 4. 性能基线 | 单核 pps、Doze/省电影响 | `PLATFORMS.md` §6 的测量口径 | **NOT RUN** | 需要 arm64 真机、`taskset`/Perfetto、Doze 场景 |
-| 5. 示例工程 | AAR + demo APK 构建 | `scripts/build-android-aar.sh`；`(cd android && ./gradlew :app:assembleDebug)` | **PASS（打包）** | APK 构建成功；`versionName=0.2.2`、`versionCode=5`、`native-code=arm64-v8a` |
+| 5. 示例工程 | AAR + demo APK 构建 | `scripts/build-android-aar.sh`；`(cd android && ./gradlew :app:assembleDebug)` | **PASS（打包）** | APK 构建成功；`versionName=0.3.0`、`versionCode=6`、`native-code=arm64-v8a` |
 | 5. CI 交叉编译 | `android/arm64` build/vet/test 编译 | `GOOS=android GOARCH=arm64 CGO_ENABLED=0 ...` | **PASS（交叉编译）** | build/vet PASS；24 包测试编译通过 |
 | 5. 真机安装/转发 | 授权、VpnService、隧道收发、logcat | `scripts/e2e-android.sh` | **BLOCKED** | `adb devices` 为空；只有 x86_64 AVD，和 arm64 APK ABI 不匹配 |
 | 6. 文档 | Android 章节、E2E 判据、Evidence | `docs/PLATFORMS.md` §2–8；`acceptance/android-e2e.md` | **PASS** | 启动/转发/断流/重连/重建/停止判据齐全 |
@@ -160,7 +164,7 @@ scripts/build-android-aar.sh
 ```text
 ==> installing pinned gomobile (v0.0.0-20240520174638-fa72addaaa1b)
 ==> gomobile bind android/arm64
-==> wrote /tmp/opencode/p39-release-prep/android/app/libs/tuncake.aar
+==> wrote /tmp/opencode/p41-release-030/android/app/libs/tuncake.aar
 ```
 
 AAR：
@@ -168,10 +172,12 @@ AAR：
 | 字段 | 值 |
 |---|---|
 | 文件 | `android/app/libs/tuncake.aar` |
-| 大小 | 2,149,599 B |
-| SHA-256 | `402a85a22c0a5e01fd99a67739ab4d2b1e3e43a0774361970ad9a44013a30253` |
-| 内容 | `AndroidManifest.xml`、`classes.jar`（10,102 B）、`jni/arm64-v8a/libgojni.so`（3,844,968 B） |
+| 大小 | 2,149,411 B |
+| SHA-256 | `6f10f3ec40c7f1b7b78bba7f8624b2adf7314a0a80f0403e5bddd6cbbaefdbc7` |
+| 内容 | `AndroidManifest.xml`、`classes.jar`（10,102 B）、`jni/arm64-v8a/libgojni.so`（3,844,904 B） |
 
+P39 baseline（0.2.2）：2,149,599 B，SHA-256
+`402a85a22c0a5e01fd99a67739ab4d2b1e3e43a0774361970ad9a44013a30253`。
 P38 baseline（0.2.1）：2,149,470 B，SHA-256
 `451bd11c625b81a0ca23b0df9380b54c4eefab3a1f04970de414dac24d2d6058`。
 
@@ -196,13 +202,15 @@ APK：
 | 字段 | 值 |
 |---|---|
 | 文件 | `android/app/build/outputs/apk/debug/app-debug.apk` |
-| 大小 | 4,665,277 B |
-| SHA-256 | `06cebda58f89f16932f33fa393b589bf57e8e2c7593adf631b123cd8689b99b6` |
+| 大小 | 4,665,213 B |
+| SHA-256 | `751b8c04b67ddb4f5ff6b64232569a0358130ca7a09ae7739e42381fe039cc2f` |
 | package | `com.medivhc.tuncake.demo` |
-| 版本 | `versionName=0.2.2`、`versionCode=5` |
+| 版本 | `versionName=0.3.0`、`versionCode=6` |
 | SDK | `minSdk=26`、`targetSdk=34`、`compileSdk=34` |
 | ABI | `arm64-v8a`（含 `lib/arm64-v8a/libgojni.so`） |
 
+P39 baseline（0.2.2）：4,665,277 B，SHA-256
+`06cebda58f89f16932f33fa393b589bf57e8e2c7593adf631b123cd8689b99b6`。
 P38 baseline（0.2.1）：4,665,181 B，SHA-256
 `358af83b3ecad9bf464bd8a6e2653723a795e377b52552444b263f72498963c5`，
 `versionName=0.2.1`、`versionCode=4`。
@@ -352,4 +360,5 @@ scripts/build-android-aar.sh
 - Android VpnService E2E 判据：[`docs/acceptance/android-e2e.md`](acceptance/android-e2e.md)
 - Windows 构建/打包冒烟（P29）：[`docs/acceptance/p29-win-smoke.md`](acceptance/p29-win-smoke.md)
 - Windows/Wintun 关键路径（P29）：[`docs/acceptance/p29-windows-e2e.md`](acceptance/p29-windows-e2e.md)
+- 安装/升级/回滚冒烟：[`docs/platform-install-smoke.md`](platform-install-smoke.md)
 - 发布门禁与产物：[`docs/RELEASE.md`](RELEASE.md)

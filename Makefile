@@ -5,7 +5,7 @@
 # available, then writes dist/SHA256SUMS and dist/release-manifest.txt.
 #
 # Common overrides (environment or command line):
-#   make dist VERSION=0.2.2
+#   make dist VERSION=0.3.0
 #   make dist TARGETS="linux/amd64 darwin/arm64"
 #   make dist ANDROID=0
 #   make dist OUT=/tmp/tun-cake-dist

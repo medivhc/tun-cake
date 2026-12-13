@@ -1,8 +1,10 @@
 # Release and verification
 
-> Current release: **0.2.2** (P39 release prep: version alignment, release
-> notes draft and tag-flow rehearsal; packaging unchanged from 0.2.1).
-> Release notes and upgrade steps: [release-notes/0.2.2.md](release-notes/0.2.2.md).
+> Current release: **0.3.0** (P41 minor release prep: version alignment,
+> release notes, platform install-smoke contract and the 0.3.0 migration
+> notes; packaging unchanged from 0.2.2).
+> Release notes and upgrade steps: [release-notes/0.3.0.md](release-notes/0.3.0.md).
+> Breaking-change migration: [migration-0.3.0.md](migration-0.3.0.md).
 > Feature list and known limitations: [../CHANGELOG.md](../CHANGELOG.md).
 > 24-hour soak plan, leak triage and the release checklist:
 > [SOAK.md](SOAK.md).
@@ -13,7 +15,8 @@ the automated 1.2.0 release gate, and describes the 0.2.0 release-engineering
 cut that adds macOS/Windows/Android artifacts, `make dist` and CI uploads. The
 0.2.1 patch drill re-runs that gate after P29-P31 and verifies the Windows zip
 and Android AAR again; 0.2.2 prepares the next patch cut with the P38 platform
-smoke checklist and a tag-flow rehearsal.
+smoke checklist and a tag-flow rehearsal; 0.3.0 is the first minor cut on that
+train and turns the Windows/Android install smoke into a checklist contract.
 
 ## 1. Versioning
 
@@ -23,14 +26,16 @@ smoke checklist and a tag-flow rehearsal.
   the version string across the daemon, Android facade, example app and docs,
   and packages Linux, macOS, Windows and Android artifacts from one script;
   0.2.1 is the P29-P31 patch cut and keeps the same packaging contract; 0.2.2
-  is the P38/P39 release-prep cut with the same contract.
+  is the P38/P39 release-prep cut with the same contract; 0.3.0 is the P41
+  minor cut that adds the platform install-smoke contract and migration notes
+  without changing the config/CLI/metric/wire contracts.
 - The version lives in `cmd/tun-cake/main.go` (`var version`), with matching
   values in `mobile/tuncake` (`Version`) and
   `android/app/build.gradle.kts` (`versionName`). It can be overridden at build
   time:
 
   ```bash
-  go build -trimpath -ldflags "-X main.version=0.2.2" ./cmd/tun-cake
+  go build -trimpath -ldflags "-X main.version=0.3.0" ./cmd/tun-cake
   ```
 
 - `tun-cake -version` and the control-plane `status` report the injected value.
@@ -44,7 +49,7 @@ which builds static, reproducible Linux, macOS, Windows and Android artifacts:
 
 ```bash
 make dist                                    # linux + darwin + windows + android (auto)
-make dist VERSION=0.2.2                      # explicit version
+make dist VERSION=0.3.0                      # explicit version
 make dist TARGETS="linux/amd64"              # one binary target
 make dist ANDROID=1                          # require the AAR (fail if no SDK)
 make dist ANDROID=0                          # skip the AAR
@@ -475,6 +480,42 @@ Actual release sequence (not performed here):
 Do not create the release tag on an iteration branch; the tag must point at the
 reviewed `main` commit.
 
+### 3.13 P41 0.3.0 release prep and install-smoke contract (2026-12-13)
+
+P41 prepares **0.3.0** on `p41-release-030` (base `ba5ad17`). The daemon, mobile
+facade and example app (`versionName=0.3.0`, `versionCode=6`), README,
+PLATFORMS, RELEASE, runbooks, manual, Makefile examples and contract tests are
+aligned on 0.3.0. The data-plane/config/CLI/metric/wire contract is unchanged
+from 0.2.2; the release notes and migration guide document the release-train
+and Android `versionCode` changes.
+
+Release gate on the prepared tree:
+
+| Check | Result |
+|---|---|
+| `bash -n scripts/*.sh` | PASS (12 scripts) |
+| `gofmt -l .` | PASS (clean) |
+| `go build ./...` | PASS |
+| `go vet ./...` | PASS |
+| `go test -count=1 ./...` | PASS (24 packages) |
+| version consistency | PASS (`0.3.0` in main.go/mobile/Android/CHANGELOG/README/RELEASE/manual/Makefile) |
+| `vendor-pin` | WARN: no tracekit checkout on this host; CI `vendored-tracekit` remains the hard gate |
+| release tarball | PASS: `SHA256SUMS`, manifest `version=0.3.0`, packaged `-version=0.3.0` |
+| install-smoke contract | PASS: `tests/contract/platform_install_smoke_contract_test.go` |
+
+The locally verifiable install inputs were rebuilt at 0.3.0: Windows
+cross-build/vet/test-compile/PE/zip (PASS, zip 4,036,575 B), Android `arm64`
+cross-build/vet/test-compile (PASS, 24 packages), AAR (2,149,411 B) and demo
+APK (4,665,213 B, `versionName=0.3.0`, `versionCode=6`). Real Windows/Wintun
+and arm64-device installs remain BLOCKED; statuses, commands and hashes are in
+[platform-install-smoke.md](platform-install-smoke.md).
+
+`docs/migration-0.3.0.md` records the breaking items: version ordering (0.3.0
+supersedes 1.2.0/1.3.0), Android `versionCode` 5 → 6 and its downgrade path,
+the install-smoke release gate, and the added `examples/` archive content. It
+also states the explicit non-breaking contract: config keys, CLI flags,
+control-socket commands, metric names and tracekit NDJSON `v:1`.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to
@@ -513,8 +554,9 @@ reviewed `main` commit.
    `darwin/arm64`; `make dist` checks both darwin archives.
 
 <a name="5-known-limitations-in-021"></a>
+<a name="5-known-limitations-in-022"></a>
 
-## 5. Known limitations in 0.2.2
+## 5. Known limitations in 0.3.0
 
 See `CHANGELOG.md` and [benchmarks.md §13.5](benchmarks.md#135-结论与残留).
 The important ones for operators:
