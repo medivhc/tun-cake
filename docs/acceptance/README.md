@@ -79,7 +79,6 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
-| 2026-12-13 | P45 / `p45-platform-acceptance` | [platform-acceptance.md](../platform-acceptance.md) | Windows 构建/打包、Android AAR/APK 重建 PASS；本机模拟器复跑受磁盘阻塞；真实 Wintun/真机 BLOCKED |
 | 2026-12-13 | P44 / `p44-parallel-android` | [android-e2e.md](../android-e2e.md) | 对照 issue #11 整理已覆盖/未覆盖与下一步；模拟器沿用 P42 PASS，arm64 真机与性能仍 BLOCKED / NOT RUN |
 | 2026-12-13 | P41 / `p41-release-030` | [platform-install-smoke.md](../platform-install-smoke.md)、[RELEASE.md](../RELEASE.md) | 0.3.0 安装输入重建；Windows zip / Android AAR+APK PASS；真实安装 BLOCKED |
 | 2026-12-13 | P40 / `p40-platform-smoke-contract` | [platform-smoke.md](../platform-smoke.md) | 清单结构/状态词/引用资产契约 PASS；真实设备项保持 BLOCKED / NOT RUN |
