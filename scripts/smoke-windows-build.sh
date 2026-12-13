@@ -68,6 +68,14 @@ VERSION=${VERSION:-$(sed -n 's/^var version = "\([^"]*\)"/\1/p' \
   "$ROOT/cmd/tun-cake/main.go" | head -1)}
 [ -n "$VERSION" ] || die "could not determine version from cmd/tun-cake/main.go"
 
+# The CI cross-compile job exports GOOS=windows/GOARCH=amd64 for the whole
+# step. Keep the build-host values so host-side checks (go test) never inherit
+# the Windows target and try to exec a .exe on Linux.
+HOST_OS=$("$GO" env GOHOSTOS)
+HOST_ARCH=$("$GO" env GOHOSTARCH)
+[ -n "$HOST_OS" ] && [ -n "$HOST_ARCH" ] ||
+  die "could not determine the build-host GOOS/GOARCH"
+
 SPEC="windows/amd64"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/tun-cake-win-smoke.XXXXXX")
 RESULTS=()
@@ -103,7 +111,13 @@ run_check() {
   case "$rc" in
     0) record PASS "$name" "${detail:-ok}" ;;
     77) record SKIP "$name" "${detail:-skipped}" ;;
-    *) record FAIL "$name" "${detail:-failed (see $WORK/$name.log)}" ;;
+    *)
+      if [ -s "$WORK/$name.log" ]; then
+        log "--- $name log (last 20 lines) ---"
+        tail -n 20 "$WORK/$name.log" >&2
+        log "--- end $name log ---"
+      fi
+      record FAIL "$name" "${detail:-failed (see $WORK/$name.log)}" ;;
   esac
 }
 
@@ -208,10 +222,15 @@ check_wintun_module() {
 # check_host_tests runs the Wintun fake-ring, clock and contract suites on the
 # build host. On a native Windows/Wine run these are the real platform tests;
 # on Linux they are the documented fake-ring substitutes for W3/W6.
+#
+# GOOS/GOARCH are pinned to the build host on purpose: the CI cross-compile
+# job exports GOOS=windows, and an inherited GOOS makes `go test` build .exe
+# binaries and then fail with "exec format error" instead of running them.
 check_host_tests() {
-  ( cd "$ROOT" && CGO_ENABLED=0 "$GO" test -count=1 \
-      ./internal/tunio ./internal/clock ./tests/contract ) || return 1
-  echo "host fake-ring + clock + contract tests ok"
+  ( cd "$ROOT" && GOOS="$HOST_OS" GOARCH="$HOST_ARCH" CGO_ENABLED=0 \
+      "$GO" test -count=1 ./internal/tunio ./internal/clock ./tests/contract ) ||
+    return 1
+  echo "host fake-ring + clock + contract tests ok ($HOST_OS/$HOST_ARCH)"
 }
 
 # check_windows_scripts statically verifies the opt-in PowerShell entry points
