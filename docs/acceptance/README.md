@@ -19,7 +19,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - Android issue #11 已覆盖/未覆盖清单：[android-e2e.md](../android-e2e.md)
 - 生成物（不提交）：`dist/user-acceptance-report.md`
 
-## 跨平台验收看板（2026-12-13 · 0.3.0）
+## 跨平台验收看板（2026-12-13 · 0.4.0）
 
 > 这里只汇总当前可复现的证据。构建机、交叉编译或打包 PASS 都不代表目标机
 > PASS；真实 Wintun 与 Android 设备项以详细清单里的 `BLOCKED` / `NOT RUN`
@@ -27,7 +27,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 
 | 平台/范围 | 构建机 / CI | 产物 / 主机侧证据 | 目标机状态 | 详细清单 |
 |---|---|---|---|---|
-| Linux amd64/arm64 | `go build/vet/test`、Linux CI | GA 0.3.0；真实 TUN 用户验收见 P16 | **PASS（主机）** | [P16 报告](2026-12-12-p16.md)、[PLATFORMS](../PLATFORMS.md) |
+| Linux amd64/arm64 | `go build/vet/test`、Linux CI | GA 0.4.0；真实 TUN 用户验收见 P16 | **PASS（主机）** | [P16 报告](2026-12-12-p16.md)、[PLATFORMS](../PLATFORMS.md) |
 | macOS amd64/arm64 | `darwin/amd64`、`darwin/arm64` 打包 | CLI/tunbench 可启动；`tunio.Open` 仍不支持 | **N/A（仅打包）** | [PLATFORMS](../PLATFORMS.md) |
 | Windows amd64 | `windows/amd64` build/vet/测试编译；CI `windows-latest` | PE32+ zip；Wintun fake-ring / 包边界测试 | **BLOCKED** | [接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)；缺 Windows/DLL/管理员 |
 | Android arm64 | `android/arm64` build/vet/测试编译；AAR/APK | host fd/断流/重连 PASS；AAR + demo APK；x86_64 模拟器 8 阶段 PASS | **BLOCKED（真机）** | [接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)、[Android E2E](android-e2e.md)、[issue #11 覆盖清单](../android-e2e.md)；真机待设备，性能 NOT RUN |
@@ -83,6 +83,7 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
+| 2026-12-13 | P57 / `p57-rc-finalize` | [release-notes/0.4.0.md](../release-notes/0.4.0.md)、[RELEASE.md §3.18](../RELEASE.md#318-p57-040-release-candidate-finalize-2026-12-13) | 0.4.0 版本对齐与发布收尾；复跑 `scripts/smoke-platforms.sh` 得 `PASS_WITH_BLOCKED`（W1–W6/W8 PASS、W7 BLOCKED、Wine SKIP；A1/A2/A5 PASS、A8 SKIP、A9 NOT RUN、A10 BLOCKED）；目标机安装/升级/回滚与 tag 保持 NOT RUN/BLOCKED |
 | 2026-12-13 | P56 / `p56-win-android-acceptance` | [acceptance-windows.md](../acceptance-windows.md)、[acceptance-android.md](../acceptance-android.md) | 生成可提交的 Windows/Android 验收记录：Windows W0–W6/W8 PASS、Wine SKIP、W7 BLOCKED；Android A1/A2/A5 PASS、A8 SKIP、A10 BLOCKED；版本仍为 `0.3.0`，0.4.0 门禁保持 NOT RUN |
 | 2026-12-13 | P55 / `p55-release-prep` | [release-checklist.md](../release-checklist.md)、[platform-smoke.md](../platform-smoke.md) | 0.4.0 门禁落成；`scripts/smoke-platforms.sh` 复跑 Windows 构建机与 Android arm64/AAR，W1–W6/W8 PASS、W7 BLOCKED、A10 BLOCKED；A8 沿用 P47 模拟器 PASS |
 | 2026-12-13 | P48 / `p48-win-smoke-revive` | [platform-smoke.md](../platform-smoke.md) | 在 `origin/main` `d2216df` 上复跑 Windows 自动冒烟：W1–W6/W8 PASS、W7 BLOCKED、Wine SKIP，zip 4,072,394 B；真实 Wintun 仍 BLOCKED |

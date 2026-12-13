@@ -6,6 +6,14 @@ All notable changes to tun-cake are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
+0.4.0 is the minor release after 0.3.0. It turns the Windows/Android platform
+smoke into reviewable acceptance records, folds the install/upgrade checks
+into the release gate, and finalizes the release-candidate version without
+changing the data plane. The configuration schema, CLI flags, control socket,
+metric names and tracekit NDJSON schema remain compatible with 0.3.0.
+
 ### Fixed
 
 - **P49 Android stream-loss probe survives a removed route**: rerunning the
@@ -180,6 +188,18 @@ All notable changes to tun-cake are documented here. The format follows
   `tests/contract/android_emulator_contract_test.go` pins the script, Makefile
   entry, shared critical-path tokens and documentation references. arm64
   physical devices, the consent dialog and Doze remain BLOCKED.
+
+### Changed
+
+- **P57 0.4.0 release-candidate finalize**: align `cmd/tun-cake`,
+  `mobile/tuncake`, the example app (`versionName=0.4.0`, `versionCode=7`),
+  README, PLATFORMS, RELEASE, runbooks, manual, Makefile examples and the
+  release checklist on **0.4.0**; add `docs/release-notes/0.4.0.md`, the
+  CHANGELOG `[0.4.0]` section and the artifact verification checklist; and
+  record the Windows/Android smoke summary in `docs/RELEASE.md`. No config,
+  CLI, metric or wire break is introduced; W7 (real Wintun), A9
+  (performance/Doze) and A10 (arm64 device) remain `BLOCKED`/`NOT RUN`/
+  `BLOCKED`.
 
 ## [0.3.0] - 2026-12-13
 

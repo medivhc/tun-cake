@@ -1,6 +1,6 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p56-win-android-acceptance`（Windows/Android 冒烟验收记录与版本一致性复核）
+> 更新：2026-12-13 · 当前迭代 `p57-rc-finalize`（0.4.0 版本对齐、CHANGELOG/release notes、发布物核对与平台冒烟汇总）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -442,6 +442,27 @@ P56 在 P55 的统一冒烟入口之上补**可提交的验收记录**，不改�
 - [x] 新增 P56 契约测试固定验收脚本、生成文档结构、P56 记录与版本一致性。
 - [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
       `p56-win-android-acceptance`，不直接修改 `main`。
+
+## 1.21 当前迭代：P57 0.4.0 发布收尾
+
+P57 在 P56 的验收记录之上完成 0.4.0 release candidate：只做版本、文档和
+发布物门禁，不改数据面。
+
+- [x] 版本对齐到 `0.4.0`：`cmd/tun-cake`、`mobile/tuncake`、Android
+      `versionName=0.4.0` / `versionCode=7`、README、PLATFORMS、RELEASE、
+      runbook、手册与 Makefile 示例。
+- [x] 新增 [`docs/release-notes/0.4.0.md`](release-notes/0.4.0.md)、
+      [`docs/migration-0.4.0.md`](migration-0.4.0.md)、索引行和
+      `CHANGELOG.md` 的 `## [0.4.0] - 2026-12-13` 段落。
+- [x] `docs/release-checklist.md` 标记 0.4.0 版本对齐、release notes 与
+      构建机产物 PASS；目标机安装/升级/回滚和 tag 保持 `NOT RUN`/`BLOCKED`。
+- [x] `docs/RELEASE.md` §3.18 汇总 Windows/Android 冒烟：W1–W6/W8 PASS、
+      W7 BLOCKED、Wine SKIP；A1/A2/A5 PASS、A8 SKIP、A9 NOT RUN、A10
+      BLOCKED，总结果 `PASS_WITH_BLOCKED`。
+- [x] 记录发布物核对清单：Linux/macOS/Windows/Android 归档内容、PE/Mach-O/
+      ABI、`-version=0.4.0`、`SHA256SUMS` 与 `release-manifest.txt`。
+- [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
+      `p57-rc-finalize`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

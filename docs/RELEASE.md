@@ -1,12 +1,12 @@
 # Release and verification
 
-> Current release: **0.3.0** (P41 minor release prep: version alignment,
-> release notes, platform install-smoke contract and the 0.3.0 migration
-> notes; packaging unchanged from 0.2.2).
-> Release notes and upgrade steps: [release-notes/0.3.0.md](release-notes/0.3.0.md).
-> Breaking-change migration: [migration-0.3.0.md](migration-0.3.0.md).
+> Current release: **0.4.0** (P57 release-candidate finalize: version
+> alignment, CHANGELOG/release notes, platform smoke summary and the artifact
+> verification checklist; packaging unchanged from 0.3.0).
+> Release notes and upgrade steps: [release-notes/0.4.0.md](release-notes/0.4.0.md).
+> Version-ordering migration: [migration-0.3.0.md](migration-0.3.0.md).
 > Feature list and known limitations: [../CHANGELOG.md](../CHANGELOG.md).
-> 0.4.0 pre-release gate: [release-checklist.md](release-checklist.md).
+> 0.4.0 release gate: [release-checklist.md](release-checklist.md).
 > P56 Windows/Android acceptance records: [acceptance-windows.md](acceptance-windows.md),
 > [acceptance-android.md](acceptance-android.md).
 > 24-hour soak plan, leak triage and the release checklist:
@@ -19,7 +19,9 @@ cut that adds macOS/Windows/Android artifacts, `make dist` and CI uploads. The
 0.2.1 patch drill re-runs that gate after P29-P31 and verifies the Windows zip
 and Android AAR again; 0.2.2 prepares the next patch cut with the P38 platform
 smoke checklist and a tag-flow rehearsal; 0.3.0 is the first minor cut on that
-train and turns the Windows/Android install smoke into a checklist contract.
+train and turns the Windows/Android install smoke into a checklist contract;
+0.4.0 finalizes the platform acceptance records and the release-candidate
+version without changing the data plane.
 
 ## 1. Versioning
 
@@ -31,14 +33,16 @@ train and turns the Windows/Android install smoke into a checklist contract.
   0.2.1 is the P29-P31 patch cut and keeps the same packaging contract; 0.2.2
   is the P38/P39 release-prep cut with the same contract; 0.3.0 is the P41
   minor cut that adds the platform install-smoke contract and migration notes
-  without changing the config/CLI/metric/wire contracts.
+  without changing the config/CLI/metric/wire contracts; 0.4.0 is the P57
+  release-candidate finalize that aligns the version, adds the release notes
+  and records the Windows/Android smoke evidence.
 - The version lives in `cmd/tun-cake/main.go` (`var version`), with matching
   values in `mobile/tuncake` (`Version`) and
   `android/app/build.gradle.kts` (`versionName`). It can be overridden at build
   time:
 
   ```bash
-  go build -trimpath -ldflags "-X main.version=0.3.0" ./cmd/tun-cake
+  go build -trimpath -ldflags "-X main.version=0.4.0" ./cmd/tun-cake
   ```
 
 - `tun-cake -version` and the control-plane `status` report the injected value.
@@ -52,7 +56,7 @@ which builds static, reproducible Linux, macOS, Windows and Android artifacts:
 
 ```bash
 make dist                                    # linux + darwin + windows + android (auto)
-make dist VERSION=0.3.0                      # explicit version
+make dist VERSION=0.4.0                      # explicit version
 make dist TARGETS="linux/amd64"              # one binary target
 make dist ANDROID=1                          # require the AAR (fail if no SDK)
 make dist ANDROID=0                          # skip the AAR
@@ -635,6 +639,87 @@ BLOCKED. The P48 CHANGELOG/ROADMAP records that were dropped during an
 earlier merge are restored so `TestP48WindowsSmokeReviveRecord` passes
 again.
 
+### 3.17 P56 Windows/Android acceptance records (2026-12-13)
+
+P56 turns the P55 smoke run into reviewable acceptance records:
+
+- `scripts/acceptance-windows.sh`, `scripts/acceptance-android.sh` and
+  `scripts/acceptance-platforms.sh` (`make acceptance-platforms`) reuse the
+  P55 entry points and render [acceptance-windows.md](acceptance-windows.md)
+  and [acceptance-android.md](acceptance-android.md); the raw `dist/*.json`
+  stays untracked.
+- `scripts/render-acceptance-report.py` keeps `BLOCKED`/`SKIP` rows verbatim
+  instead of upgrading them to PASS.
+- The P56 run is `PASS_WITH_BLOCKED`: Windows W0–W6/W8 PASS, Wine `SKIP` and
+  W7 `BLOCKED`; Android A1/A2/A5 PASS, A8 `SKIP` (emulator not requested) and
+  A10 `BLOCKED`. A9 remains `NOT RUN`.
+- `TestP56WinAndroidAcceptance` pins the scripts, generated records, result
+  index and version alignment.
+
+### 3.18 P57 0.4.0 release-candidate finalize (2026-12-13)
+
+P57 prepares **0.4.0** on `p57-rc-finalize` (base `632df96`). It aligns the
+daemon, mobile facade, example app (`versionName=0.4.0`, `versionCode=7`),
+README, PLATFORMS, RELEASE, manual, Makefile examples and the release
+checklist on 0.4.0; adds `docs/release-notes/0.4.0.md`,
+`docs/migration-0.4.0.md` and the CHANGELOG `[0.4.0]` section; and records the
+platform smoke and artifact verification results below. No config, CLI,
+metric or wire break is introduced from 0.3.0.
+
+#### 3.18.1 Windows / Android smoke summary
+
+`scripts/smoke-platforms.sh` (Windows build-host + Android `arm64`
+build/vet/test-compile/AAR) and the P56 acceptance entry points produce:
+
+| Area | IDs | Result | Notes |
+|---|---|---|---|
+| Windows build host | W0–W6, W8 | **PASS** | Sources/Wintun pin, cross build/vet, 23 test binaries, host fake-ring/clock/contract, PE, zip, PowerShell flags |
+| Windows Wine / native tests | W3/W6 | **SKIP（本机）/ CI** | Host-side tests PASS; Wine is not installed on this host, so native execution stays on `windows-latest` |
+| Windows real Wintun | W7 | **BLOCKED** | Needs Windows 10/11 + administrator + matching `wintun.dll`; `scripts/e2e-windows.ps1` |
+| Android build host | A1, A2, A5 | **PASS** | `arm64` build/vet, test compile, AAR `classes.jar` + `libgojni.so` |
+| Android emulator | A8 | **PASS（模拟器，沿用 P47）** | x86_64 AVD eight-stage critical path; not a device PASS |
+| Android performance/Doze | A9 | **NOT RUN** | Needs an arm64 device, `taskset`/Perfetto and Doze scenarios |
+| Android arm64 device | A10 | **BLOCKED** | Needs an arm64 device/AVD; `scripts/e2e-android.sh --serial <arm64>` |
+
+The records are [acceptance-windows.md](acceptance-windows.md) and
+[acceptance-android.md](acceptance-android.md) (`PASS_WITH_BLOCKED`). Build-host
+PASS is not promoted to target-device PASS.
+
+#### 3.18.2 Release artifact checklist
+
+`make dist VERSION=0.4.0` builds the same archive set as 0.3.0. Each archive
+must pass the following before a tag is created:
+
+| Artifact | Required contents | Checks |
+|---|---|---|
+| `tun-cake-0.4.0-linux-amd64.tar.gz` | `bin/tun-cake`, `bin/tunbench`, docs/configs/examples/scripts | tar layout, ELF, `-version=0.4.0`, SHA-256 |
+| `tun-cake-0.4.0-linux-arm64.tar.gz` | same | tar layout, ELF arm64 metadata, SHA-256 |
+| `tun-cake-0.4.0-darwin-amd64.tar.gz` | same | Mach-O, CLI start (no TUN), SHA-256 |
+| `tun-cake-0.4.0-darwin-arm64.tar.gz` | same | Mach-O arm64, CLI start, SHA-256 |
+| `tun-cake-0.4.0-windows-amd64.zip` | both `.exe`, `WINDOWS.txt`; **no** `wintun.dll` | PE32+ amd64, embedded `0.4.0`, zip layout, SHA-256 |
+| `tun-cake-0.4.0-android-arm64.aar` | `classes.jar`, `jni/arm64-v8a/libgojni.so` | AAR member check, ABI |
+| `SHA256SUMS` | every archive above | `sha256sum -c` |
+| `release-manifest.txt` | `version=0.4.0`, commit, Go version, per-file SHA | manifest/version consistency |
+
+Command sequence:
+
+```bash
+make dist VERSION=0.4.0 ANDROID=1 OUT=/tmp/tun-cake-0.4.0
+(cd /tmp/tun-cake-0.4.0 && sha256sum -c SHA256SUMS)
+cat /tmp/tun-cake-0.4.0/release-manifest.txt
+scripts/build-desktop.sh --check --out /tmp/tun-cake-0.4.0
+CHECKLIST_STRICT=1 scripts/release-checklist.sh
+```
+
+The host-runnable `bin/tun-cake -version` must print `0.4.0`; Windows/Android
+targets are verified through embedded `GOOS/GOARCH`/PE/ABI metadata plus the
+target-device checklist. Linux/macOS/Windows archives are byte-reproducible
+across two builds of the same tree; the gomobile AAR is verified by member
+layout and ABI because its archive metadata is not byte-stable. The concrete
+byte sizes and SHA-256 values from a run belong to the release PR /
+`dist/release-checklist-report.md`, not this document, because the archive
+embeds the docs and therefore changes with the release commit.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to
@@ -675,7 +760,9 @@ again.
 <a name="5-known-limitations-in-021"></a>
 <a name="5-known-limitations-in-022"></a>
 
-## 5. Known limitations in 0.3.0
+<a name="5-known-limitations-in-030"></a>
+
+## 5. Known limitations in 0.4.0
 
 See `CHANGELOG.md` and [benchmarks.md §13.5](benchmarks.md#135-结论与残留).
 The important ones for operators:
