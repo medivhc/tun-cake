@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"golang.org/x/sys/windows"
 	"golang.zx2c4.com/wintun"
 )
 
@@ -30,6 +31,30 @@ func TestWintunRequestedGUIDLayout(t *testing.T) {
 	wantData4 := [8]byte{b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]}
 	if g.Data4 != wantData4 {
 		t.Fatalf("Data4 = %x, want %x", g.Data4, wantData4)
+	}
+}
+
+// TestWintunRequestedGUIDKnownLayout pins the exact Windows GUID fields for the
+// default adapter name. The byte order is easy to regress: an RFC 4122 UUID
+// string is big-endian, while GUID.Data1/Data2/Data3 are little-endian.
+func TestWintunRequestedGUIDKnownLayout(t *testing.T) {
+	want := windows.GUID{
+		Data1: 0x0bfa41eb,
+		Data2: 0x168b,
+		Data3: 0x54e9,
+		Data4: [8]byte{0x8f, 0x8f, 0xf8, 0xd7, 0x1f, 0x52, 0x8b, 0x11},
+	}
+	got := wintunRequestedGUID("tun-cake0")
+	if got == nil {
+		t.Fatal("wintunRequestedGUID returned nil")
+	}
+	if *got != want {
+		t.Fatalf("wintunRequestedGUID(tun-cake0) = %#v, want %#v", *got, want)
+	}
+	// The Windows adapter name is case-insensitive, so the GUID passed to
+	// CreateAdapter must be too.
+	if folded := wintunRequestedGUID("TUN-CAKE0"); *folded != want {
+		t.Fatalf("wintunRequestedGUID(TUN-CAKE0) = %#v, want %#v", *folded, want)
 	}
 }
 

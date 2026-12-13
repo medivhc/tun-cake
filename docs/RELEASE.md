@@ -800,6 +800,37 @@ plane, CLI defaults, metrics or version:
   `TestP66ReleaseIterContract` pins the record, README journey order and
   quick reference.
 
+### 3.22 P67 mainline iteration (2026-12-14)
+
+P67 continues on `p67-mainline-iter` from `origin/main` `b3a4f60` (after P66
+merged). It hardens the P64 Wintun adapter identity with boundary tests and
+audits the README CLI quick reference; no data-plane, CLI-default, metric or
+version change:
+
+- Four host-side GUID boundaries: ASCII and Unicode case folding, eight near
+  names (including the empty name) that must not collide, exact RFC 4122
+  version/variant bits for boundary inputs, and pinned canonical UUIDs for
+  `tun-cake0` (`eb41fa0b-168b-54e9-8f8f-f8d71f528b11`) and the empty name
+  (`ffb50fe7-4c05-5612-85c7-f64a6ae91be8`).
+- A Windows-only layout test pins `Data1=0x0bfa41eb`, `Data2=0x168b`,
+  `Data3=0x54e9`, `Data4=8f8ff8d71f528b11` and verifies that
+  `wintunRequestedGUID("TUN-CAKE0")` equals the default vector.
+- README audit: the soak/release row was wrong because
+  `scripts/soak-tun.sh` defaults to `quick` (~2 minutes) and the 24-hour gate
+  requires `SOAK_PROFILE=full`; `scripts/release-checklist.sh` only runs the
+  full host gate with `--full`. The quick reference now lists quick, full and
+  `--full` explicitly.
+- `gofmt -l .` and `bash -n scripts/*.sh` are clean; `go build ./...` and
+  `go vet ./...` PASS; `go test -count=1 ./...` passes all 24 test packages
+  with 0 FAIL; contract tests are 121/121 PASS before the new record test and
+  122/122 after; `make verify-version` reports `PASS (0 failed of 15 checks)`.
+- Windows build-host smoke is rerun on the branch; cross-build, cross-vet and
+  test-compile PASS, while real Wintun remains `BLOCKED`. W7 stays `BLOCKED`,
+  A9 `NOT RUN`, A10 `BLOCKED`, and the version stays `0.4.0`. The run record
+  is [acceptance/p67-mainline-iter.md](acceptance/p67-mainline-iter.md);
+  `TestP67MainlineIterContract` pins the record, boundary tests and README
+  correction.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to
