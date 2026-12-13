@@ -1,7 +1,7 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-14 · 当前迭代 `p64-next`（Windows Wintun 适配器身份稳定，
-> 支撑 issue #10 W-S3/W-S8 的主机侧前置条件）
+> 更新：2026-12-14 · 当前迭代 `p65-mainline-refresh`（P64 合入后在最新
+> `main` 复跑 Windows 冒烟与 Android E2E，刷新 0.4.x 发布核对与验收记录）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -51,7 +51,8 @@
 | P59 0.4.0 发布后回归 | 契约测试与构建机冒烟复跑、v0.5 trace 缓存/批量导出规划草案 | 完成（已合入） |
 | P60 Win/Android 兼容性收尾 | Wintun 空包/短 send-ring 防御、Android fd CLOEXEC/空写保护与逐项平台验证 | 完成（本分支） |
 | P63 发布前文档包 | README、快速上手、平台兼容说明同步最新 `main`（P59–P62），集中已知问题与回归入口 | 完成（已合入） |
-| P64 Wintun 适配器身份 | 确定性 RFC 4122 v5 GUID，重启/升级/回滚复用同一 NLA 网络配置；固定 W-S3/W-S8 主机侧前置条件 | 完成（本分支） |
+| P64 Wintun 适配器身份 | 确定性 RFC 4122 v5 GUID，重启/升级/回滚复用同一 NLA 网络配置；固定 W-S3/W-S8 主机侧前置条件 | 完成（已合入） |
+| P65 主线续段回归 | 在 P64 合入后的 `main` 复跑 Windows 冒烟与 Android x86_64 模拟器 E2E，刷新 0.4.x 发布清单和验收记录 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -660,6 +661,27 @@ schema、CLI、数据面或 Android 路径：
       与 `TestP64PlatformSupportContract`。
 - [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推 `p64-next`，
       不直接修改 `main`。
+
+## 1.30 当前迭代：P65 主线续段回归
+
+P65 在 P64（Wintun 确定性适配器 GUID）合入后的 `origin/main` `6b02bff` 上
+复跑 Windows 构建机/打包冒烟与 Android x86_64 模拟器 E2E，刷新 0.4.x 发布
+核对表和验收记录。只做回归与证据回填，不改运行时代码、版本或目标机状态：
+
+- [x] `scripts/acceptance-windows.sh`：`PASS_WITH_BLOCKED`（W0–W6/W8 PASS、
+      W7 BLOCKED、Wine SKIP、Windows zip 打包 PASS）。
+- [x] `scripts/acceptance-android.sh --emulator`：`PASS_WITH_BLOCKED`
+      （A1/A2/A5 PASS、A8 模拟器 8 阶段 PASS、A10 BLOCKED）。
+- [x] 模拟器证据：Google ATD x86_64 / Android 15 / SDK 35，1 GiB data image，
+      `traffic_packets=3196`、`reconnect_traffic_packets=1998`。
+- [x] 刷新 `docs/acceptance-windows.md`、`docs/acceptance-android.md`、
+      `docs/release-checklist.md`、`docs/platform-smoke.md`、
+      `docs/platform-acceptance.md` 与 `docs/platform-smoke-matrix.md`。
+- [x] 新增 [`docs/acceptance/p65-mainline-refresh.md`](acceptance/p65-mainline-refresh.md)
+      与 `TestP65MainlineRefreshContract`。
+- [x] W7/A9/A10 和 W-S3/W-S8 目标机状态不变；版本仍为 `0.4.0`。
+- [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
+      `p65-mainline-refresh`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

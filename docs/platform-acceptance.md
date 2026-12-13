@@ -1,6 +1,7 @@
-# 平台验收报告（P45 / P55 / P56 · Windows / Android）
+# 平台验收报告（P45 / P55 / P56 / P65 · Windows / Android）
 
-> 日期：2026-12-13 · 分支 `p56-platform-closure`（P55 复核于
+> 日期：2026-12-14 · 分支 `p65-mainline-refresh`（P65 复跑于最新
+> `origin/main` `6b02bff`；P56 收敛于 `p56-platform-closure`；P55 复核于
 > `p55-release-prep`；P45 报告于 `p45-platform-acceptance`）· 基线 `59fa63c`
 > （0.3.0）；P45 基线 `ccf7fcf`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
@@ -22,12 +23,14 @@
 
 | 平台 | 构建机 / 产物 | 目标机 | 结论 |
 |---|---|---|---|
-| Windows amd64 | build/vet、测试编译、PE 检查、zip 打包 **PASS** | 真实 Wintun 转发 **BLOCKED** | 安装包可交付；数据面待在 Windows 10/11 主机上执行 |
-| Android arm64 / x86_64 | build/vet、测试编译、AAR/APK **PASS** | 模拟器 **PASS（P47）**；arm64 真机 **BLOCKED** | AAR/APK 可交付；x86_64 数据面已复跑，真机仍待目标设备 |
+| Windows amd64 | build/vet、测试编译、PE 检查、zip 打包 **PASS（P65 复跑）** | 真实 Wintun 转发 **BLOCKED** | 安装包可交付；数据面待在 Windows 10/11 主机上执行 |
+| Android arm64 / x86_64 | build/vet、测试编译、AAR/APK **PASS（P65 复跑）** | 模拟器 **PASS（P65 重跑）**；arm64 真机 **BLOCKED** | AAR/APK 可交付；x86_64 数据面已复跑，真机仍待目标设备 |
 
 本轮没有把任何 `BLOCKED` / `NOT RUN` 项写成 `PASS`。P47 在磁盘受限的构建机上
 用 1 GiB data image 实际复跑了 x86_64 模拟器关键路径，A8 升级为 `PASS`；A9/A10
-仍保持 `NOT RUN` / `BLOCKED`，见 §4.2。
+仍保持 `NOT RUN` / `BLOCKED`，见 §4.2。P65 在 P64 合入后的 `6b02bff` 上再次
+复跑 Windows 冒烟与同一 AVD 的 8 阶段 E2E，A8 仍为 `PASS（模拟器）`，
+`traffic_packets=3196`、`reconnect_traffic_packets=1998`；W7/A9/A10 未升级。
 
 P55 复核 issue #10/#11 的当前状态，并把可执行入口收敛到
 `scripts/smoke-platforms.sh`：Windows 构建机检查（W1–W6/W8）、Android
@@ -62,7 +65,7 @@ A9、A10 仍为 `BLOCKED` / `NOT RUN` / `BLOCKED`；构建机与模拟器 PASS �
 | A5 | Android | AAR 产物（gomobile，arm64 + amd64） | PASS（打包） | 见 §4.1：发布用 arm64 AAR 与模拟器用双 ABI AAR 均重建成功 |
 | A6 | Android | demo APK 构建（通用 ABI） | PASS（打包） | 见 §4.1：`versionName=0.3.0`、`versionCode=6`、`arm64-v8a` + `x86_64` |
 | A7 | Android | 契约测试（平台矩阵 / OpenFD / E2E 资产） | PASS（主机） | `go test ./tests/contract` 全部通过 |
-| A8 | Android | x86_64 模拟器 VpnService 关键路径 | PASS（模拟器） | P47 在 `ci35` 上用 1 GiB data image 全新安装复跑：8 阶段 PASS，`traffic_packets=3753`、`reconnect_traffic_packets=1998`；见 §4.2 |
+| A8 | Android | x86_64 模拟器 VpnService 关键路径 | PASS（模拟器） | P65 在 `6b02bff` 上重跑 `ci35`：8 阶段 PASS，`traffic_packets=3196`、`reconnect_traffic_packets=1998`；P47 为 `3753` / `1998`；见 §4.2 |
 | A9 | Android | 单核 pps / Doze 省电基线 | NOT RUN | 需要 arm64 真机、`taskset` / Perfetto 与 Doze 场景；口径见 `PLATFORMS.md` §6 |
 | A10 | Android | arm64 真机授权与隧道转发 | BLOCKED | 需要 arm64 设备或 arm64 AVD；`adb devices` 当前没有可用设备 |
 | A11 | Android | Android 文档与真机脚本 | PASS | `docs/PLATFORMS.md` §2–8、`acceptance/android-e2e.md`、`scripts/e2e-android.sh`、`scripts/e2e-android-emulator.sh` |
@@ -175,7 +178,7 @@ versionCode='6' versionName='0.3.0'`、`native-code: 'arm64-v8a' 'x86_64'`。
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| A8 x86_64 模拟器关键路径 | PASS（模拟器） | P47 在 Google ATD Android 15 / SDK 35 上复跑；用 `--data-image /tmp/p47-userdata.img --partition-size 1024 --sdcard-size 64` 绕过默认 7.4 GB userdata 需求，8 阶段全部 PASS，`traffic_packets=3753`、`reconnect_traffic_packets=1998` |
+| A8 x86_64 模拟器关键路径 | PASS（模拟器） | P65 在 Google ATD Android 15 / SDK 35 上重跑，用 1 GiB data image 绕过默认 7.4 GB userdata 需求，8 阶段全部 PASS，`traffic_packets=3196`、`reconnect_traffic_packets=1998`；P47 为 `3753` / `1998` |
 | A9 单核 pps / Doze | NOT RUN | 需要 arm64 真机；`adb devices` 没有目标设备 |
 | A10 arm64 真机授权与转发 | BLOCKED | 需要 arm64 设备或 arm64 AVD |
 | 安装 / 升级（A-I1–A-I9） | PASS（打包）/ BLOCKED（真机） | AAR、APK 与 `adb install` 的输入已重建；授权弹窗、升级和回滚仍需目标设备，见 [platform-install-smoke.md](platform-install-smoke.md) §4 |

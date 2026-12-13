@@ -124,8 +124,9 @@ func TestP56WinAndroidAcceptance(t *testing.T) {
 	if !strings.Contains(android, "| BLOCKED | A10 | android-real-device |") {
 		t.Errorf("docs/acceptance-android.md must keep A10 BLOCKED in the result table")
 	}
-	if !strings.Contains(android, "| SKIP | A8 | android-emulator |") {
-		t.Errorf("docs/acceptance-android.md must keep A8 SKIP when the emulator was not requested")
+	if !strings.Contains(android, "| SKIP | A8 | android-emulator |") &&
+		!strings.Contains(android, "| PASS | A8 | android-emulator |") {
+		t.Errorf("docs/acceptance-android.md must record A8 as SKIP when not requested or PASS when the emulator ran")
 	}
 
 	index := readContractText(t, filepath.Join("docs", "acceptance", "README.md"))
