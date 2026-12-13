@@ -1,9 +1,10 @@
-# Windows / Android 接入冒烟清单（P38 / P39 / P42 / P43 / P44 复跑）
+# Windows / Android 接入冒烟清单（P38 / P39 / P42 / P43 / P44 / P48 复跑）
 
-> 日期：2026-12-13 · 分支 `p44-win-smoke-fix`（P43 复跑于
-> `p43-win-smoke-impl`；P38 清单建立于 `p38-win-android-smoke`，基线 `a26a823`；
-> P39 复跑于 `p39-release-prep`）
-> 版本：`0.3.0`（P43 复跑）；P39 基线为 `0.2.2`，P38 基线为 `0.2.1`
+> 日期：2026-12-13 · 分支 `p48-win-smoke-revive`（P43 复跑于
+> `p43-win-smoke-impl`，P44 修复于 `p44-win-smoke-fix`；P38 清单建立于
+> `p38-win-android-smoke`，基线 `a26a823`；P39 复跑于 `p39-release-prep`）
+> 版本：`0.3.0`（P48 复跑，基线 `origin/main` `d2216df`）；P39 基线为
+> `0.2.2`，P38 基线为 `0.2.1`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -25,6 +26,12 @@ P44 修复了该脚本在 CI `windows/amd64 cross-compile` job 中的失败：�
 上执行 Windows 测试二进制（`exec format error`，对外表现为 `tests/contract`
 构建失败）。现在 `host-tests` 用 `go env GOHOSTOS/GOHOSTARCH` 显式固定回构建
 主机，并在检查失败时打印日志尾部，便于 CI 注解直接显示原因。
+
+P48 以 `origin/main`（`d2216df`）为基重做 P43/P44。两者的脚本、契约测试和
+文档入口此前已通过合并进入主干，本轮不重复改脚本，而是在当前构建机实际执行
+`scripts/smoke-windows-build.sh`，把新的检查结果与产物摘要写回本页。这样即使
+旧的 `p43-win-smoke-impl` / `p44-win-smoke-fix` 分支被禁合，Windows 自动冒烟
+仍有一条可复现、可核对的最新证据。
 
 ## 1. 状态口径
 
@@ -51,7 +58,7 @@ P44 修复了该脚本在 CI `windows/amd64 cross-compile` job 中的失败：�
 | W2 | Windows | Windows 测试二进制编译 | **PASS（交叉编译）** | 23 个 `windows/amd64` 测试二进制 |
 | W3 | Windows | Windows 原生测试执行 | **CI（`p*` 触发）** | `.github/workflows/ci.yml` 的 `windows-latest` job；本机 `host-tests` 固定用 `GOHOSTOS/GOHOSTARCH` 跑 Linux 主机侧 fake-ring/clock/contract，Wine 缺失记为 SKIP |
 | W4 | Windows | `tun-cake.exe` / `tunbench.exe` PE 头与版本 | **PASS（打包）** | 两个 PE32+ amd64；daemon 嵌入版本 `0.3.0` |
-| W5 | Windows | 发布 zip 布局与 SHA-256 | **PASS（打包）** | `tun-cake-0.3.0-windows-amd64.zip`，4,046,546 B |
+| W5 | Windows | 发布 zip 布局与 SHA-256 | **PASS（打包）** | `tun-cake-0.3.0-windows-amd64.zip`，4,072,394 B（P48 复跑） |
 | W6 | Windows | Wintun 依赖 pin + fake-ring 数据路径 | **PASS（主机）** | `wintun-module` 校验 go.mod/go.sum pin；`host-tests` 跑 `internal/tunio` 读写/边界/突发用例 |
 | W7 | Windows | 真实 Wintun 适配器包转发 | **BLOCKED** | 无 Windows 主机、`wintun.dll`、管理员权限；报告写为 `real-wintun: BLOCKED` |
 | W8 | Windows | Windows 文档与 PowerShell 操作脚本 | **PASS** | `windows-scripts` 校验 `smoke-windows.ps1`/`e2e-windows.ps1` 参数与断言；zip 内含 `WINDOWS.txt` |
@@ -153,6 +160,51 @@ P41–P44 的尺寸变化来自版本字符串、文档内容和构建时间戳�
 
 `wine-tests` 为 SKIP，不代表 Windows 测试通过；Windows 原生测试仍以
 `windows-latest` CI 和目标机 `scripts/smoke-windows.ps1` 为准。
+
+#### 3.2.1 P48 复跑结果（`origin/main` `d2216df`）
+
+2026-12-13 在 Linux 构建机上以 `p48-win-smoke-revive` 分支执行：
+
+```bash
+scripts/smoke-windows-build.sh \
+  --artifacts /tmp/opencode/p48-win-smoke \
+  --report /tmp/opencode/p48-win-smoke-report.md \
+  --json /tmp/opencode/p48-win-smoke-report.json
+```
+
+结果 `PASS_WITH_BLOCKED`（退出码 0）：
+
+```text
+win-smoke: PASS tools              go version go1.23.1 linux/amd64, wines=no
+win-smoke: PASS platform-sources   selected open_windows.go + system_windows.go, wintun linked
+win-smoke: PASS wintun-module      golang.zx2c4.com/wintun v0.0.0-20211104114900-415007cec224 pinned (DLL supplied by operator)
+win-smoke: PASS cross-build        go build ./... (windows/amd64) ok
+win-smoke: PASS cross-vet          go vet ./... (windows/amd64) ok
+win-smoke: PASS test-compile       compiled 23 windows/amd64 test binaries
+win-smoke: PASS host-tests         host fake-ring + clock + contract tests ok (linux/amd64)
+win-smoke: PASS windows-scripts    smoke-windows.ps1 + e2e-windows.ps1 flags/tokens present
+win-smoke: PASS daemon-pe          PE32+ amd64, version 0.3.0 embedded
+win-smoke: PASS tunbench-pe        PE32+ amd64
+win-smoke: SKIP wine-tests         wine not installed; native run stays on windows-latest
+win-smoke: PASS package            scripts/release.sh built tun-cake-0.3.0-windows-amd64.zip
+win-smoke: PASS package-zip        zip layout ok, both exe PE32+ amd64, WINDOWS.txt notes DLL/elevation
+win-smoke: PASS artifacts          artifacts copied to /tmp/opencode/p48-win-smoke
+win-smoke: BLOCKED real-wintun     needs Windows 10/11 + administrator + matching wintun.dll; run scripts/e2e-windows.ps1
+win-smoke: PASS
+```
+
+产物：
+
+| 字段 | 值 |
+|---|---|
+| 文件 | `/tmp/opencode/p48-win-smoke/tun-cake-0.3.0-windows-amd64.zip` |
+| 大小 | 4,072,394 B |
+| SHA-256 | `04c840ccce5afbb44e31719765e41e34977deeb6b0f4d05bf577877ebd1a8a7c` |
+| manifest | `version=0.3.0`、`commit=d2216df8c856`、`go=go1.23.1` |
+| 报告 | `/tmp/opencode/p48-win-smoke-report.json`（`result=PASS_WITH_BLOCKED`、`checks[].status`、`blocked[]`） |
+
+与 P43/P44 一致，`wine-tests` 为 SKIP，W7 保持 BLOCKED；P48 没有把交叉编译或
+打包结果升级为真实 Wintun PASS。
 
 ### 3.3 Windows 待执行项
 
@@ -366,6 +418,7 @@ stopped engine running=false
 | 项 | 值 |
 |---|---|
 | 主机 | Linux 5.15.0-139-generic x86_64 |
+| 本轮复跑 | `p48-win-smoke-revive` @ `d2216df`；`scripts/smoke-windows-build.sh`，报告写入 `/tmp/opencode/p48-win-smoke-report.{md,json}` |
 | Go | `go1.23.1 linux/amd64` |
 | JDK | OpenJDK 17.0.15 |
 | Android SDK | `/home/appen/android-sdk`（platforms 34/35，build-tools 34.0.0/35.0.0） |
@@ -414,7 +467,7 @@ scripts/e2e-android-emulator.sh --timeout 120 --traffic-timeout 60
 | `go build ./...` | PASS |
 | `go vet ./...` | PASS |
 | `go test ./... -count=1` | PASS（24 包，0 FAIL） |
-| `scripts/smoke-windows-build.sh` | PASS（W1–W6/W8；W7 BLOCKED；Wine SKIP） |
+| `scripts/smoke-windows-build.sh` | PASS（P48 复跑：W1–W6/W8；W7 BLOCKED；Wine SKIP；zip 4,072,394 B） |
 | `GOOS=android GOARCH=arm64 go build ./...` | PASS |
 | `GOOS=android GOARCH=arm64 go vet ./...` | PASS |
 | `GOOS=android GOARCH=arm64 go test -exec=true ./...` | PASS（24 包测试编译） |
@@ -432,6 +485,10 @@ scripts/e2e-android-emulator.sh --timeout 120 --traffic-timeout 60
   `system_windows.go`、链接了 pinned 的 `golang.zx2c4.com/wintun`，并把
   PowerShell 操作脚本的参数/断言纳入静态检查；结果同时写入
   `dist/windows-smoke-report.json`。
+- P48 在 `origin/main` `d2216df` 上重新执行同一脚本，W1–W6/W8 仍 PASS，
+  W7 仍 BLOCKED、Wine 仍 SKIP；新 zip 为 4,072,394 B、SHA-256
+  `04c840ccce5afbb44e31719765e41e34977deeb6b0f4d05bf577877ebd1a8a7c`，
+  证明 P43/P44 的自动冒烟在主干基线上仍可复现。
 - Android 的 `arm64` 构建、静态检查、测试编译、双 ABI AAR、demo APK 和主机侧
   fd/断流/重连关键路径通过；APK 版本与 ABI 符合预期。
 - Android x86_64 模拟器（Android 15 / SDK 35）上的安装、VPN app-op、
