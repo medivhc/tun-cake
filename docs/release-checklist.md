@@ -183,7 +183,7 @@ PASS 不覆盖厂商 ROM、屏幕授权弹窗、Doze 或性能。
 
 | ID | 检查 | 命令 / 位置 | 通过判据 | 当前状态 |
 |---|---|---|---|---|
-| R6.1 | 分支 CI | push 后 GitHub Actions | 6/6 success | NOT RUN |
+| R6.1 | 分支 CI | push 后 GitHub Actions | 6/6 success | PASS（P55 `bebd3e7`：6/6 success） |
 | R6.2 | 发布工作流演练 | `release.yml`（tag 触发） | 产物、SHA、manifest 上传成功 | NOT RUN |
 | R6.3 | 打 tag | `git tag -a v0.4.0 -m "tun-cake 0.4.0"` | tag 指向 release-cut 合并提交 | NOT RUN |
 | R6.4 | 推送 | `git push origin v0.4.0` | 远端 tag 可见，workflow 启动 | NOT RUN |
@@ -219,6 +219,7 @@ scripts/smoke-platforms.sh
 | `bash -n scripts/*.sh` | PASS |
 | `go build ./...` / `go vet ./...` | PASS |
 | `go test -count=1 ./...` | PASS |
+| 分支 CI（`bebd3e7`） | PASS（6/6：go-tests、tracekit pin、linux/amd64、android/arm64、windows/amd64 wintun、windows/amd64 交叉编译） |
 | Windows 构建机冒烟 | PASS（W1–W6/W8；W7 BLOCKED；Wine SKIP） |
 | Android 构建机冒烟 | PASS（arm64 build/vet、测试编译、AAR） |
 | Android 模拟器 | PASS（沿用 P47；P55 未重跑） |
