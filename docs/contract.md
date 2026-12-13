@@ -6,7 +6,8 @@
 > [`tests/contract/cli_surface_contract_test.go`](../tests/contract/cli_surface_contract_test.go)、
 > [`tests/contract/http_surface_contract_test.go`](../tests/contract/http_surface_contract_test.go)、
 > [`tests/contract/p67_cli_contract_test.go`](../tests/contract/p67_cli_contract_test.go)、
-> [`tests/contract/p67_http_contract_test.go`](../tests/contract/p67_http_contract_test.go)
+> [`tests/contract/p67_http_contract_test.go`](../tests/contract/p67_http_contract_test.go)、
+> [`tests/contract/p67_cli_http_contract_test.go`](../tests/contract/p67_cli_http_contract_test.go)
 > 相关文档：[`manual/cli.md`](manual/cli.md)、[`manual/observability.md`](manual/observability.md)、[`contracts.md`](contracts.md)
 
 本文固定 `tun-cake` 进程对**操作者与外部监控**暴露的接口：命令行参数、退出码、
@@ -313,3 +314,25 @@ go test ./...
   `ok/error/status/flows` 响应包装、首快照前 `no snapshot published yet`、
   `total`/`shown` 语义与行字段；`cli_surface_contract_test.go` 固定别名、
   过滤与排序参数，二者共同覆盖 §1.5、§1.6。
+
+## 5. 表驱动补充断言
+
+[`tests/contract/p67_cli_http_contract_test.go`](../tests/contract/p67_cli_http_contract_test.go)
+在上述用例之外，用表驱动方式逐项固定容易回归的边界：
+
+| 测试 | 固定内容 |
+|---|---|
+| `TestP67CLIVersionContract` | `version` 与 `-version` 逐字节一致、单行裸 semver；`help status\|flows\|version` 写 stdout，`status -h`/`flows -h` 按 `flag` 语义写 stderr，均退出 `0` |
+| `TestP67CLIErrorContract` | 8 组用例：未知子命令、非法 format/sort/limit、多余位置参数、未知 flag、socket 不可达；断言退出码、stderr 前缀与 **stdout 为空** |
+| `TestP67CLIQueryContract/status` | 表格关键 token、`status -json` 顶层与 `config` 子字段集合、计数器/时间戳、禁止 `ok`/`error`/`flows` 包络 |
+| `TestP67CLIQueryContract/json shorthand` | `-json` 与 `-format json` 字节一致，且 `-json` 覆盖非法的 `-format yaml` |
+| `TestP67CLIQueryContract/flows` | 8 组过滤/排序：`-limit` 保留 `total`、`-tin`、`-active`、`-state`、`-hash`、`-min-qlen`、`-sort hash`；`flows` 单行字段集合；表尾 `showing N of M flows` |
+| `TestP67CLIQueryContract/aliases` | `connections`、`conntrack` 与 `flows -json` 输出完全一致 |
+| `TestP67CLIQueryContract/status json matches http status` | CLI `status -json` 与 HTTP `GET /status` 响应体逐字节一致 |
+| `TestP67HTTPRouteContract` | 3 条路由 × `GET`/`HEAD`/`POST`/`PUT`/`PATCH`/`DELETE`/`OPTIONS` 的状态码、`Allow: GET, HEAD`、405 body；`/`、`/metrics/` 等 5 个未知/尾斜杠路径 `404` |
+| `TestP67HTTPReadinessContract` | 首快照前 `/healthz`、`/status` 的 503 body、`Content-Type`、`Cache-Control`；`/metrics` 仍为 200 且只暴露 `build_info` + `up 0` |
+| `TestP67HTTPPayloadContract` | `/status` 200 与 JSON 字段、无 `flows`；`/metrics` 的全局/TUN/连接/tin/RTT 样本、无 `NaN`；版本含引号时标签正确转义 |
+| `TestP67HTTPNoExternalDependency` | 不启动监听器，直接调用 handler 即可返回 200，保证 CI 无外网/端口依赖 |
+
+这些用例与主契约共用 `TestMain` 构建的二进制和 `httptest`，临时 Unix socket
+在 `t.Cleanup` 中关闭；Windows 跳过 Unix socket 用例。

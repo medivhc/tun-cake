@@ -21,6 +21,7 @@ go test ./tests/contract -count=1 -v
 | `contract_doc_surface_test.go` | `docs/contract.md` 覆盖 CLI 命令、HTTP 端点、状态码与 P67 测试文件名 |
 | `p67_cli_contract_test.go` | P67 实时 query 契约：临时 Unix socket 发布快照后，`status -json` 的 version/pid/socket/config/global/tins/队列/流计数、table 表头、`flows` 的 limit/sort/tin/state/active/min-qlen、`connections`/`conntrack` 别名，以及版本一致性、配置缺失、死 socket、非法 format/sort、多余参数、`help` 未知命令的退出码与 stderr 前缀 |
 | `p67_http_contract_test.go` | P67 HTTP 精确契约：首份快照前 `/healthz`/`/status` 503 与错误 body、`/metrics` 200/up=0，`405`+`Allow`、未知路由 `404`；发布后 `/status` 顶层键与字段值、`/metrics` 计数/tin/直方图，以及 `HEAD /status` 的空 body/媒体类型 |
+| `p67_cli_http_contract_test.go` | P67 表驱动补充契约：`version`/`-version` 单行 semver、scoped help 的 stdout/stderr 归属、8 组退出码与 stderr 前缀、`-json` 覆盖 `-format`、8 组 `status`/`flows` 过滤与排序、`connections`/`conntrack` 别名等价、`status -json` 与 `/status` 逐字节一致；HTTP 三路由 × GET/HEAD/5 种非法方法、`Allow`/`Cache-Control`/`Content-Type`、首快照前后 body 与错误体、版本标签转义、无监听器可服务 |
 | `metrics_contract_test.go` | `/metrics` 文本暴露面：必需指标族与其 TYPE/HELP、枚举标签、队列深度/丢包率公式、RTT 直方图累计桶与 `_sum`/`_count`、无快照时 `up=0`、`/status` JSON 新字段；并校验 `observability.md` 列出全部指标族 |
 | `trace_docs_contract_test.go` | trace 事件词汇与文档一致：`internal/trace` 的 16 个事件名必须出现在 `README.md`、`observability.md`、`troubleshooting.md` |
 | `tracekit_vendored_version_test.go` | `third_party/tracekit` 与 `VERSION` 一致：`tracekit.Version == VERSION`、`go.mod` 保留本地 `replace`、vendored README 提到同一版本，并存在 `version.go` |
