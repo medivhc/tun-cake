@@ -147,24 +147,6 @@ make android-emulator-e2e                # 等价入口
 因此缺 ABI 或磁盘不足会在几秒内失败并打印实际可用 MB，不会留下半初始化的
 AVD；低于下限时仍应把模拟器复跑记录为 `BLOCKED`，而不是 `PASS`。
 
-P47（2026-12-13）在只有约 4 GB 空闲磁盘的构建机上实际复跑了关键路径。默认
-AVD 的 `<temp>` userdata 需要约 7.4 GB，因此改用显式 1 GiB userdata 镜像和
-64 MiB sdcard；脚本在指定 `--data-image` 时把默认磁盘下限自动降到
-`partition + 500 MB`：
-
-```bash
-scripts/e2e-android-emulator.sh \
-  --data-image /tmp/p47-userdata.img \
-  --partition-size 1024 \
-  --sdcard-size 64 \
-  --skip-build \
-  --apk android/app/build/outputs/apk/debug/app-debug.apk
-```
-
-`--data-image` 会把 `-data`、`-partition-size` 和 `-sdcard` 传给 emulator；
-显式 `--min-free-mb` 仍优先。小分区只是构建机绕过，不改变目标机验收；默认的
-`7400 MB` 下限和真实 arm64 设备要求不变。
-
 2026-12-13 在 Google ATD x86_64 / Android 15 / SDK 35 上的实际结果：
 
 ```text
