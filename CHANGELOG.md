@@ -56,6 +56,19 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P56 Windows/Android acceptance records**: `scripts/acceptance-windows.sh`,
+  `scripts/acceptance-android.sh` and `scripts/acceptance-platforms.sh`
+  (also `make acceptance-platforms`) reuse the P55 smoke entry points and
+  render reviewable records at `docs/acceptance-windows.md` and
+  `docs/acceptance-android.md`; the raw `dist/*.json` stays untracked.
+  The current run is `PASS_WITH_BLOCKED`: Windows W0–W6/W8 PASS with Wine
+  SKIP and W7 BLOCKED, Android A1/A2/A5 PASS with A8 SKIP and A10 BLOCKED.
+  `scripts/render-acceptance-report.py` keeps `BLOCKED`/`SKIP` rows verbatim
+  instead of upgrading them to PASS. The P56 version check confirms the
+  daemon/mobile/Android/README/RELEASE/release-notes index still agree on
+  `0.3.0`; `0.4.0` remains the release-checklist target and no `0.4.0`
+  notes file is invented before a release cut. `TestP56WinAndroidAcceptance`
+  pins the scripts, generated records, result index and version alignment.
 - **P55 0.4.0 release prep**: `scripts/smoke-platforms.sh` (also
   `make smoke-platforms`) scripts the Windows/wintun build-host smoke and the
   Android `arm64` build/vet/test-compile/AAR checks from one entry point and

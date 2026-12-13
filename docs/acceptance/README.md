@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55）
+# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -11,6 +11,8 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - Android 最近一次验收：[android-e2e.md](android-e2e.md)（主机侧 PASS、真机 BLOCKED）
 - Android 模拟器 E2E 复跑（P49）：[p49-android-e2e-refresh.md](p49-android-e2e-refresh.md)
 - Windows/Android 接入冒烟：[platform-smoke.md](../platform-smoke.md)
+- Windows 冒烟验收记录（P56）：[../acceptance-windows.md](../acceptance-windows.md)
+- Android 冒烟验收记录（P56）：[../acceptance-android.md](../acceptance-android.md)
 - Windows/Android 平台验收汇总：[platform-acceptance.md](../platform-acceptance.md)
 - Windows/Android 安装与升级冒烟：[platform-install-smoke.md](../platform-install-smoke.md)
 - Windows/macOS 桌面端打包与产物清单：[desktop-packaging.md](../desktop-packaging.md)
@@ -81,6 +83,7 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
+| 2026-12-13 | P56 / `p56-win-android-acceptance` | [acceptance-windows.md](../acceptance-windows.md)、[acceptance-android.md](../acceptance-android.md) | 生成可提交的 Windows/Android 验收记录：Windows W0–W6/W8 PASS、Wine SKIP、W7 BLOCKED；Android A1/A2/A5 PASS、A8 SKIP、A10 BLOCKED；版本仍为 `0.3.0`，0.4.0 门禁保持 NOT RUN |
 | 2026-12-13 | P55 / `p55-release-prep` | [release-checklist.md](../release-checklist.md)、[platform-smoke.md](../platform-smoke.md) | 0.4.0 门禁落成；`scripts/smoke-platforms.sh` 复跑 Windows 构建机与 Android arm64/AAR，W1–W6/W8 PASS、W7 BLOCKED、A10 BLOCKED；A8 沿用 P47 模拟器 PASS |
 | 2026-12-13 | P48 / `p48-win-smoke-revive` | [platform-smoke.md](../platform-smoke.md) | 在 `origin/main` `d2216df` 上复跑 Windows 自动冒烟：W1–W6/W8 PASS、W7 BLOCKED、Wine SKIP，zip 4,072,394 B；真实 Wintun 仍 BLOCKED |
 | 2026-12-13 | P53 / `p53-android-regression` | [p53-android-regression.md](p53-android-regression.md) | P46 预检与 P47 模拟器 8 阶段 PASS 证据复核一致；补 `--serial` 复用与 `--data-image` 磁盘守卫两条边界用例；arm64 真机仍 BLOCKED |

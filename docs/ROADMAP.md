@@ -1,6 +1,6 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-13 · 当前迭代 `p49-android-e2e-refresh`（`main` 上复跑 Android 模拟器 E2E）
+> 更新：2026-12-13 · 当前迭代 `p56-win-android-acceptance`（Windows/Android 冒烟验收记录与版本一致性复核）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -43,6 +43,7 @@
 | P54 性能基准复测 | `main` `d2216df` 上复跑 Go/CLI/RTT/ACK/真实 TUN，对比 §22 并确认无回退 | 完成（本分支） |
 | P48 Windows 冒烟复兴 | 在 `origin/main` 基线上复跑 P43/P44 的 Windows 自动冒烟并记录产物证据 | 完成（P55 补录） |
 | P55 0.4.0 发布准备 | 统一 Windows/Android 冒烟入口、对照 issue #10/#11 更新验收状态、落成发布前清单 | 完成（本分支） |
+| P56 Windows/Android 验收 | 一键生成 `docs/acceptance-windows.md` / `docs/acceptance-android.md`，复核版本/发布说明一致性 | 完成（本分支） |
 
 release：`0.2.1`（P32 补丁发布演练）在 0.2.0 打包契约上汇总 P29-P31，
 统一版本并重新验证 `linux/amd64`、`linux/arm64`、`darwin/amd64`、
@@ -417,6 +418,30 @@ P45–P54 已把平台验收、打包、Android 回归和性能基线推进到�
 - [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；新增
       `TestP55ReleasePrepContract` 固定脚本、Makefile、清单和 issue 状态。
 - [x] 只推 `p55-release-prep`，不直接修改 `main`。
+
+## 1.20 当前迭代：P56 Windows/Android 冒烟验收
+
+P56 在 P55 的统一冒烟入口之上补**可提交的验收记录**，不改数据面、不把
+构建机/模拟器结果升级成目标机 PASS：
+
+- [x] 新增 `scripts/acceptance-windows.sh`、`scripts/acceptance-android.sh`
+      和 `scripts/acceptance-platforms.sh`（`make acceptance-platforms`）：
+      复用 `scripts/smoke-windows-build.sh` 与 `scripts/smoke-platforms.sh`，
+      把结果渲染为 [`docs/acceptance-windows.md`](acceptance-windows.md) 和
+      [`docs/acceptance-android.md`](acceptance-android.md)，原始 JSON 只写
+      `dist/` 不提交。
+- [x] Windows 实测 `PASS_WITH_BLOCKED`：W0/W1/W2/W3/W4/W5/W6/W8 PASS、
+      W3/W6 Wine SKIP、W7 BLOCKED；zip 打包与 PE32+ 检查通过。
+- [x] Android 实测 `PASS_WITH_BLOCKED`：A1/A2/A5 PASS、A8 SKIP（未要求
+      模拟器）、A10 BLOCKED；arm64 AAR 2,149,822 B。
+- [x] 复核版本与发布说明：`cmd/tun-cake/main.go`、`mobile/tuncake`、
+      `android/app/build.gradle.kts`、README、RELEASE、release-notes 索引
+      仍一致为 `0.3.0`；`0.4.0` 继续只是 `release-checklist.md` 的发布前
+      门禁，版本对齐/release notes/tag 保持 NOT RUN，未伪造 0.4.0 文件。
+- [x] 修正 `docs/ROADMAP.md` 顶部当前迭代与验收索引/版本说明的陈旧口径。
+- [x] 新增 P56 契约测试固定验收脚本、生成文档结构、P56 记录与版本一致性。
+- [x] `gofmt`、`bash -n`、`go build/vet/test` 全绿；只推
+      `p56-win-android-acceptance`，不直接修改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
