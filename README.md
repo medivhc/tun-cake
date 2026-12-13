@@ -2,7 +2,7 @@
 
 Userspace CAKE qdisc (fq_codel + DRR shaper) implemented at the TUN layer.
 
-Linux 是 GA（0.3.0）；Windows/Wintun 与 Android VpnService 是 preview；macOS
+Linux 是 GA（0.4.0）；Windows/Wintun 与 Android VpnService 是 preview；macOS
 目前只提供可构建、可启动的发布包。`-run` 是 **in-place qdisc**：单个 Engine
 goroutine 从 TUN 读包、排队/整形后再写回同一个 TUN，用于 bring-up、联调和
 单机出口整形，还不是完整转发网关。生产转发请先读
@@ -21,16 +21,16 @@ goroutine 从 TUN 读包、排队/整形后再写回同一个 TUN，用于 bring
 
 ### 1.1 预编译包（Linux，推荐）
 
-从 GitHub Releases 下载 `tun-cake-0.3.0-linux-amd64.tar.gz`（arm64 换
+从 GitHub Releases 下载 `tun-cake-0.4.0-linux-amd64.tar.gz`（arm64 换
 `linux-arm64`）与 `SHA256SUMS`，先校验再安装：
 
 ```bash
-VERSION=0.3.0
+VERSION=0.4.0
 sha256sum -c SHA256SUMS --ignore-missing
 tar -xzf tun-cake-$VERSION-linux-amd64.tar.gz
 sudo install -m 0755 tun-cake-$VERSION-linux-amd64/bin/tun-cake /usr/local/bin/tun-cake
 sudo install -m 0755 tun-cake-$VERSION-linux-amd64/bin/tunbench /usr/local/bin/tunbench  # 仅基准脚本需要
-tun-cake version          # 0.3.0
+tun-cake version          # 0.4.0
 ```
 
 包内已带 `docs/`、`configs/` 和 `scripts/`，不需要 Go 工具链就能运行
@@ -71,7 +71,7 @@ ip -V
 
 | Platform | Arch | Status | TUN backend | Build / entry point |
 |---|---|---|---|---|
-| Linux | amd64 / arm64 | GA (0.3.0) | `wireguard/tun` + `/dev/net/tun` | `go build ./cmd/tun-cake` |
+| Linux | amd64 / arm64 | GA (0.4.0) | `wireguard/tun` + `/dev/net/tun` | `go build ./cmd/tun-cake` |
 | macOS | amd64 / arm64 | W-32 package only | `tunio.Open` returns `ErrUnsupported` | `make dist` (cross-compiled) |
 | Windows | amd64 | W-30 preview | Wintun session via `wintun.dll` | `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o bin/tun-cake.exe ./cmd/tun-cake` |
 | Android | arm64 | W-31 preview | `VpnService.establish()` fd + `tunio.OpenFD` | `scripts/build-android-aar.sh` then `(cd android && ./gradlew :app:assembleDebug)` |
@@ -601,19 +601,19 @@ enqueue→dequeue sojourn（RTT 代理），不是端到端 TCP RTT。
 
 ### 6.3 发布与打包
 
-当前版本 **0.3.0**。发布说明和升级步骤见
-[docs/release-notes/0.3.0.md](docs/release-notes/0.3.0.md)，完整变更见
+当前版本 **0.4.0**。发布说明和升级步骤见
+[docs/release-notes/0.4.0.md](docs/release-notes/0.4.0.md)，完整变更见
 [CHANGELOG.md](CHANGELOG.md)，打包与 clean-room 记录见
 [docs/RELEASE.md](docs/RELEASE.md)。
 
 ```bash
 make dist
-# dist/tun-cake-0.3.0-linux-amd64.tar.gz
-# dist/tun-cake-0.3.0-linux-arm64.tar.gz
-# dist/tun-cake-0.3.0-darwin-amd64.tar.gz
-# dist/tun-cake-0.3.0-darwin-arm64.tar.gz
-# dist/tun-cake-0.3.0-windows-amd64.zip
-# dist/tun-cake-0.3.0-android-arm64.aar   (ANDROID_HOME 可用时)
+# dist/tun-cake-0.4.0-linux-amd64.tar.gz
+# dist/tun-cake-0.4.0-linux-arm64.tar.gz
+# dist/tun-cake-0.4.0-darwin-amd64.tar.gz
+# dist/tun-cake-0.4.0-darwin-arm64.tar.gz
+# dist/tun-cake-0.4.0-windows-amd64.zip
+# dist/tun-cake-0.4.0-android-arm64.aar   (ANDROID_HOME 可用时)
 # dist/SHA256SUMS, dist/release-manifest.txt
 ```
 
@@ -638,12 +638,13 @@ tun-cake -version
 ./bin/tun-cake -config /etc/tun-cake/config.json   # 升级前先校验配置
 ```
 
-0.3.0 是 0.2.x 之后的 minor release，配置 schema、CLI flag、控制 socket、
-指标名和 tracekit NDJSON schema 都保持兼容；Linux 二进制替换后重启即可，
-Android 重新消费 AAR（`versionCode=6`），Windows 替换 exe 和匹配的
-`wintun.dll`。需要特别处理的是版本排序认知与 Android 降级安装，完整迁移
-说明见 [docs/migration-0.3.0.md](docs/migration-0.3.0.md)，升级/回滚流程见
-[docs/release-notes/0.3.0.md](docs/release-notes/0.3.0.md) 与
+0.4.0 是 0.3.0 之后的 minor release，汇总 P42–P56 的平台冒烟、Windows/Android
+验收记录和发布工程改进；配置 schema、CLI flag、控制 socket、指标名和 tracekit
+NDJSON schema 都保持兼容。Linux 二进制替换后重启即可，Android 重新消费 AAR
+（`versionCode=7`），Windows 替换 exe 和匹配的 `wintun.dll`。版本排序认知与
+Android 降级安装仍按 [docs/migration-0.3.0.md](docs/migration-0.3.0.md)
+处理：`0.4.0` 取代 1.2.0/1.3.0，但不要按 semver 数字自动比较。升级/回滚流程
+见 [docs/release-notes/0.4.0.md](docs/release-notes/0.4.0.md) 与
 [docs/ops.md §3](docs/ops.md#3-升级流程)。
 
 <a name="docs-map"></a>

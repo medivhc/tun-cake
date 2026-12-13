@@ -1,6 +1,6 @@
 # tun-cake 运维手册（RUNBOOK）
 
-> 适用版本：`0.3.0`（含 W-15 数据面调优 / W-32 发布工程与 `make dist` / P8 契约测试 / P9 engine-CLI 拆分 / P10 验收 / P11 GA 长稳硬化 / P12 并发压测 / P13 可观测性 / P26 连接级观测 / W-16 一键发布门禁；W-10 TUN 帧统计 / W-12 Cobalt / W-13 连接表 / W-14 RTT+ACK filter / P3 运维产品化 / P5 真实 TUN 基准）
+> 适用版本：`0.4.0`（含 W-15 数据面调优 / W-32 发布工程与 `make dist` / P8 契约测试 / P9 engine-CLI 拆分 / P10 验收 / P11 GA 长稳硬化 / P12 并发压测 / P13 可观测性 / P26 连接级观测 / W-16 一键发布门禁；W-10 TUN 帧统计 / W-12 Cobalt / W-13 连接表 / W-14 RTT+ACK filter / P3 运维产品化 / P5 真实 TUN 基准）
 > 面向：部署、值班、故障排查、容量与告警配置
 > 配套文档：[cli.md](manual/cli.md) · [configuration.md](manual/configuration.md) ·
 > [observability.md](manual/observability.md) · [parameters.md](manual/parameters.md) ·
@@ -1278,7 +1278,7 @@ CoDel 时延上界；口径、阈值和实测数字见
 
 ## 7. 已知限制与升级注意
 
-以下限制来自当前 `0.3.0` + P11 的实现，不是配置错误。升级后请重新核对
+以下限制来自当前 `0.4.0` + P11 的实现，不是配置错误。升级后请重新核对
 指标语义和本文阈值。
 
 | 限制 | 影响 | 运维建议 |

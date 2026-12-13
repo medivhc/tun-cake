@@ -1,7 +1,8 @@
 # Windows / Android 安装冒烟清单（P41 契约）
 
 > 日期：2026-12-13 · 分支 `p41-release-030` · 基线 `ba5ad17`（`origin/main`）
-> 版本：`0.3.0`
+> 版本：`0.4.0`（本页 §3.2 / §4.2 的安装证据是 0.3.0 本轮实测；0.4.0 的版本
+> 对齐与冒烟复跑见 §0）
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -12,6 +13,20 @@
 >
 > 本页由 `tests/contract/platform_install_smoke_contract_test.go` 固定结构、
 > 状态词和引用资产；任何一项安装步骤被删除或指向不存在的脚本都会让契约失败。
+
+## 0. 0.4.0 版本对齐（P57）
+
+| 项 | 值 |
+|---|---|
+| 当前代码版本 | `0.4.0`（`cmd/tun-cake/main.go`、`mobile/tuncake`、Android `versionName`） |
+| Android `versionCode` | `versionCode=7`（0.3.0 为 6） |
+| 0.4.0 安装证据 | 构建机检查在 `p57-rc-finalize` 复跑；目标机安装/升级/回滚项仍为 `NOT RUN` / `BLOCKED` |
+| 历史证据 | §3.2 / §4.2 保留 0.3.0 的 zip/AAR/APK 实测数字，避免改写历史 |
+
+本页的结构、状态词和版本证据由
+`tests/contract/platform_install_smoke_contract_test.go` 固定；0.4.0 的
+`versionName`/`versionCode` 必须与 `cmd/tun-cake/main.go` 和
+`android/app/build.gradle.kts` 同步。
 
 ## 1. 状态口径
 

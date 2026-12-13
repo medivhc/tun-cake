@@ -1,6 +1,6 @@
 # 运维手册：故障排查、监控与升级/回滚
 
-> 适用版本：`0.3.0`（含 P11 `limit` 强制执行、P13 指标、P14 指标契约、
+> 适用版本：`0.4.0`（含 P11 `limit` 强制执行、P13 指标、P14 指标契约、
 > P17 RTT/ACK 记账、W-10 TUN 帧统计）。当前数据面是**单 Engine goroutine、
 > 单方向、Linux TUN**，
 > 改配置或换二进制都需要重启，**不支持热更新**。
@@ -282,6 +282,22 @@ socket、指标名和 tracekit NDJSON schema（`v:1`）仍保持兼容；需要�
   [`platform-install-smoke.md`](platform-install-smoke.md)。
 - 版本排序：`0.3.0` 取代 1.2.0/1.3.0 的发布序列，单纯按 semver 数字比较会
   把 0.3.0 误判为更旧；自动化请按 tag/发布日期或显式白名单判断。
+
+### 3.1.4 0.4.0 升级要点
+
+0.4.0 是 0.3.0 之后的 release-candidate finalize，配置键、CLI flag、控制
+socket、指标名和 tracekit NDJSON schema（`v:1`）保持兼容；没有破坏性变更。
+
+- Linux：替换二进制后重启，核对 `tun-cake -version` 和
+  `tun_cake_build_info{version="0.4.0"}`。
+- Android：AAR 为 `tun-cake-0.4.0-android-arm64.aar`，`versionName=0.4.0`、
+  `versionCode=7`；从 0.3.0 可直接 `adb install -r`，回滚到 0.3.0 需
+  `adb install -d`。
+- Windows：安装步骤不变；发布 zip 仍不包含 `wintun.dll`。
+- 版本排序：沿用 0.3.0 的规则，`0.4.0` 仍取代 1.2.0/1.3.0，不要按 semver
+  数字自动比较；详见 [`migration-0.3.0.md`](migration-0.3.0.md)。
+- 迁移与安装细节：[`migration-0.4.0.md`](migration-0.4.0.md)、
+  [`platform-install-smoke.md`](platform-install-smoke.md)。
 
 ### 3.2 二进制升级
 

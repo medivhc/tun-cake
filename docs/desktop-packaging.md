@@ -39,7 +39,7 @@ desktop-manifest.json       # P47：同上的机器可读版本
 scripts/build-desktop.sh --os windows
 scripts/build-desktop.sh --os macos
 scripts/build-desktop.sh --check          # 不重建，只校验已有归档并重写清单
-scripts/build-desktop.sh --out /tmp/desktop --version 0.3.0
+scripts/build-desktop.sh --out /tmp/desktop --version 0.4.0
 ```
 
 `--check` 适合在 CI 下载 release artifact 后复核，或在发布前确认
@@ -55,13 +55,13 @@ scripts/build-desktop.sh --out /tmp/desktop --version 0.3.0
 
 ```text
 name=tun-cake-desktop
-version=0.3.0
+version=0.4.0
 commit=<short-sha>
 go=go1.23.1
 targets=windows/amd64 darwin/amd64 darwin/arm64
 artifact_count=3
 
-artifact=tun-cake-0.3.0-windows-amd64.zip
+artifact=tun-cake-0.4.0-windows-amd64.zip
 artifact_os=windows
 artifact_arch=amd64
 artifact_format=zip
@@ -83,11 +83,11 @@ macOS 条目使用 `artifact_format=tar.gz`，可执行文件没有 `.exe`，
 ```json
 {
   "name": "tun-cake-desktop",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "targets": ["windows/amd64", "darwin/amd64", "darwin/arm64"],
   "artifacts": [
     {
-      "name": "tun-cake-0.3.0-windows-amd64.zip",
+      "name": "tun-cake-0.4.0-windows-amd64.zip",
       "os": "windows",
       "arch": "amd64",
       "format": "zip",
