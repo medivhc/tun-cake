@@ -1,9 +1,10 @@
 # tun-cake 已知问题清单
 
-> 更新：2026-12-14 · 版本 `0.4.0` · 基线 `main` `d09da8e`（P69 合入后）
-> 本轮复核：[`docs/acceptance/p70-product-flow.md`](acceptance/p70-product-flow.md)（安装到首次抓包产品走查）
-> 上一轮复核：[`docs/acceptance/p69-bench-iter.md`](acceptance/p69-bench-iter.md)（基准与索引整理）
-> 本轮复核：[`docs/acceptance/p70-platform-closure.md`](acceptance/p70-platform-closure.md)（平台收尾与 TUN 回归）
+> 更新：2026-12-14 · 版本 `0.4.0` · 基线 `main` `04b26a1`（P70 收尾与产品走查合入后）
+> 本轮复核：[`docs/acceptance/p71-release-regression.md`](acceptance/p71-release-regression.md)（Windows / Android / TUN / soak 发布回归）
+> 上一轮复核：[`docs/acceptance/p70-product-flow.md`](acceptance/p70-product-flow.md)（安装到首次抓包产品走查）
+> 上一轮基准复核：[`docs/acceptance/p69-bench-iter.md`](acceptance/p69-bench-iter.md)（基准与索引整理）
+> 上一轮复核：[`docs/acceptance/p70-platform-closure.md`](acceptance/p70-platform-closure.md)（平台收尾与 TUN 回归）
 > 上一轮基准：[`docs/acceptance/p69-bench-iter.md`](acceptance/p69-bench-iter.md)（基线 `371def4`）
 > 平台复核：[`docs/acceptance/tc-next-platform.md`](acceptance/tc-next-platform.md)、
 > [`docs/acceptance/platform-coverage-ledger.md`](acceptance/platform-coverage-ledger.md)
@@ -42,6 +43,15 @@ P70 收尾（基线 `d09da8e`）：GitHub 上 issue #10/#11 已于 2026-12-12 �
 `BLOCKED`/`NOT RUN`。本轮只刷新 Windows 构建机、Android x86_64 模拟器、
 真实 TUN `acceptance` 与 600 s quick soak 证据；GitHub 关闭状态不改变本表
 的关闭规则。
+
+P71 复核（基线 `04b26a1`）：在 P70 合入后的最新 `main` 上重跑发布回归。
+Windows 构建机/打包 `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、
+Wine `SKIP`，zip 4,244,838 B），Android x86_64 模拟器 8 阶段 PASS
+（`traffic_packets=1998`、`reconnect_traffic_packets=1998`，A10 `BLOCKED`），
+真实 TUN 四场景与 600 s quick soak PASS。KI-01…KI-04 的目标机证据仍为空：
+KI-01/KI-02 继续 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`；A9 保持 `NOT RUN`，
+A10 保持 `BLOCKED`。记录见
+[`docs/acceptance/p71-release-regression.md`](acceptance/p71-release-regression.md)。
 
 ## 2. 运行期 / 数据面限制（设计如此，不是缺陷）
 

@@ -885,6 +885,35 @@ P70 在 `main` `d09da8e`（P69 合入后）复跑平台与数据面门禁，并�
       已知问题/平台矩阵与 release notes。
 - [x] 版本仍为 `0.4.0`；只推 `p70-platform-closure`。
 
+## 1.38 当前迭代：P71 发布回归（Windows / Android / TUN / soak）
+
+P71 在 P70 两个记录合入后的 `main` `04b26a1` 上重跑发布门禁，并把本轮
+数字与 P70 逐项对比。只改文档、验收记录与契约测试，不改运行时、CLI 默认
+值、指标或版本：
+
+- [x] Windows 构建机/打包：`scripts/acceptance-windows.sh` 为
+      `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`、23 个
+      测试二进制、zip 4,244,838 B，manifest `commit=04b26a1a06ad`）。
+- [x] Android：`scripts/acceptance-android.sh --emulator` 为
+      `PASS_WITH_BLOCKED`（A1/A2/A5 PASS，A8 在 Google ATD x86_64 /
+      Android 15 / SDK 35 上 8 阶段 PASS，`traffic_packets=1998`、
+      `reconnect_traffic_packets=1998`，A10 `BLOCKED`、A9 `NOT RUN`；
+      AAR 4,393,406 B、APK 8,623,553 B、`versionCode=7`）。
+- [x] 真实 TUN：`scripts/e2e-tun.sh acceptance` PASS（`shape` 1,004,361 B/s、
+      +0.4%、0 drops/ingress；`rtt` tin1 36 ms、131→72 ms；`ecn` 124 marks /
+      0 drops；`-limit 100` buffer 丢弃后排空）。
+- [x] quick soak：600 s、8 个 generation、604 samples、1,421,836 包，
+      RSS 增长 45,076 KiB（预算 65,536 KiB）、0 FD 增长、队列/流表回到 0。
+- [x] 与 P70 对比：`traffic_packets`/`reconnect_traffic_packets`、reconnects、
+      `ecn` marks、fd growth 持平；zip/AAR/APK 字节差异归因于重建元数据，
+      `shape`/RSS 在既有容差与预算内；未观察到功能回归。
+- [x] W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；构建机/模拟器 PASS
+      不升级为目标机 PASS，quick soak 不替代 24 h full soak。
+- [x] 新增 [`docs/acceptance/p71-release-regression.md`](acceptance/p71-release-regression.md)
+      与 `TestP71ReleaseRegressionContract`，同步 CHANGELOG/RELEASE/验收索引/
+      已知问题。
+- [x] 版本仍为 `0.4.0`；只推 `p71-release-regression`。
+
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin
