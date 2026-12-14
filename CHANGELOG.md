@@ -28,6 +28,23 @@ All notable changes to tun-cake are documented here. The format follows
   remains `0.4.0`. See `docs/integration/i5-netlink.md` and
   `docs/acceptance/i5-netlink.md`; `TestI5HTTPFleetSurfaceContract` and
   `TestI5NetlinkCLIContract` pin the surface.
+- **P71 release regression on `04b26a1` (2026-12-14)**: re-ran the release
+  gates after both P70 records merged. Windows build-host/package smoke is
+  `PASS_WITH_BLOCKED` (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 23 test
+  binaries, zip 4,244,838 B /
+  `ebf1aee1cb30ac06454254b2ac56aa2dfafffb3eda7fde1b269039e3609fb910`);
+  Android x86_64 emulator 8-stage E2E is PASS with
+  `traffic_packets=1998` / `reconnect_traffic_packets=1998`, AAR
+  4,393,406 B, APK 8,623,553 B and `versionCode=7`, while A10 stays
+  `BLOCKED`/A9 `NOT RUN`. Real TUN `shape`/`rtt`/`ecn`/`buffer` pass
+  (`shape` 1,004,361 B/s, +0.4%, 0 drops; `ecn` 124 marks / 0 drops) and
+  the 600 s quick soak passes (RSS growth 45,076 KiB inside the 65,536 KiB
+  budget, 0 fd growth, 8 generations / 604 samples). Compared with P70,
+  `traffic_packets`, fd growth, `ecn` marks and reconnects are unchanged;
+  artifact byte deltas come from rebuild metadata. W7/A9/A10 remain
+  `BLOCKED`/`NOT RUN`/`BLOCKED`; version stays `0.4.0`. See
+  `docs/acceptance/p71-release-regression.md`;
+  `TestP71ReleaseRegressionContract` pins it.
 - **P70 product-flow acceptance (install → first capture)**: walked the
   Windows and Android install-to-first-packet path from the product user's
   side and recorded it in `docs/acceptance/p70-product-flow.md`. The Windows

@@ -640,7 +640,10 @@ P64 为 Windows Wintun 适配器补确定性 GUID，使重启/升级/回滚复�
 模拟器 E2E，刷新发布核对和验收记录；P66 在 P65 合入后的 `main` 复跑发布
 回归，并按用户旅程补 CLI 速查；P67 固定 CLI/HTTP 外部契约并回归 Wintun
 适配器身份边界；P68 按新用户上手路径走查安装与 CLI 文档，修正版本号、
-APK 路径、包名和 `status` 字段漂移。W-I5 在 `i5-netlink` 分支增加车队
+APK 路径、包名和 `status` 字段漂移；P69 复跑基准并整理 v0.5 已知问题索引；
+P70 分开记录平台收尾与“安装到首次抓包”的产品走查；P71 在 `04b26a1` 上
+重跑 Windows 构建机/打包、Android x86_64 模拟器 8 阶段、真实 TUN 四场景和
+600 s quick soak，并与 P70 对比确认无功能回归。W-I5 在 `i5-netlink` 分支增加车队
 健康/指标面、`PLTN_*` trace 串联和 `netlink check|demo` 链检查；真实跨仓库
 E2E 与 platoon G-INT 注入仍为 `BLOCKED`。这些迭代都不改变版本或目标机状态。
 

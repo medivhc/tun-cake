@@ -25,6 +25,8 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - 平台覆盖复核（tc-next-platform）：[tc-next-platform.md](tc-next-platform.md)
 - 基准迭代与 v0.5 已知问题索引（P69）：[p69-bench-iter.md](p69-bench-iter.md)
 - 安装到首次抓包的产品走查（P70）：[p70-product-flow.md](p70-product-flow.md)
+- 平台收尾与 TUN 数据面回归（P70）：[p70-platform-closure.md](p70-platform-closure.md)
+- 发布回归 Windows / Android / TUN / soak（P71）：[p71-release-regression.md](p71-release-regression.md)
 - W-I5 网络全家桶 tun-cake 侧（issue #14）：[i5-netlink.md](i5-netlink.md)
 - 当前已知问题汇总（KI-01…KI-14）：[../known-issues.md](../known-issues.md)
 - Windows 冒烟验收记录（P56）：[../acceptance-windows.md](../acceptance-windows.md)
