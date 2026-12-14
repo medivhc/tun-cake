@@ -1,7 +1,8 @@
 # tun-cake 已知问题清单
 
-> 更新：2026-12-14 · 版本 `0.4.0` · 基线 `main` `371def4`（P67/P68/tc-next 合入后）
-> 本轮复核：[`docs/acceptance/p69-bench-iter.md`](acceptance/p69-bench-iter.md)（基准与索引整理）
+> 更新：2026-12-14 · 版本 `0.4.0` · 基线 `main` `d09da8e`（P69 合入后）
+> 本轮复核：[`docs/acceptance/p70-product-flow.md`](acceptance/p70-product-flow.md)（安装到首次抓包产品走查）
+> 上一轮复核：[`docs/acceptance/p69-bench-iter.md`](acceptance/p69-bench-iter.md)（基准与索引整理）
 > 平台复核：[`docs/acceptance/tc-next-platform.md`](acceptance/tc-next-platform.md)、
 > [`docs/acceptance/platform-coverage-ledger.md`](acceptance/platform-coverage-ledger.md)
 > 上一轮记录（基线 `cd1cf6e`）：[`docs/acceptance/deepen-11-platform-release.md`](acceptance/deepen-11-platform-release.md)
@@ -28,6 +29,12 @@ PASS。发布回归（P61 起）每次复核本表，状态变化必须同时更
 
 P69 复核（基线 `371def4`）：KI-01…KI-04 仍无目标机证据，状态保持
 `BLOCKED`/`NOT RUN`，不静默升级。
+
+P70 复核（基线 `d09da8e`）：把首次抓包拆成 Windows 的 W-P1…W-P8 与
+Android 的 A-P1…A-P6 截图清单后，KI-01…KI-04 仍无目标机证据：模拟器画面
+读回全黑只影响截图证据，不改变状态。KI-01/KI-02 继续 `BLOCKED`，
+KI-03/KI-04 继续 `NOT RUN`；记录见
+[`docs/acceptance/p70-product-flow.md`](acceptance/p70-product-flow.md)。
 
 ## 2. 运行期 / 数据面限制（设计如此，不是缺陷）
 
