@@ -8,6 +8,26 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **W-I5 network family bucket (tun-cake side, issue #14)**: added the fleet
+  integration surface and a chain checker. `/healthz` keeps its text `ok\n`
+  contract but accepts `?format=json` or `Accept: application/json`; new
+  `GET /health` and `GET /version` serve the JSON health/identity shapes.
+  `/metrics` gains three unlabelled projections — `tun_cake_requests_total`
+  (= `packets_total`), `tun_cake_errors_total` (= drops + ingress drops + TUN
+  rx/tx errors) and `tun_cake_latency_ms_p99` (RTT-proxy p99 in ms) — without
+  renaming existing families. The daemon reads `PLTN_TRACE_ID`,
+  `PLTN_PARENT_SPAN_ID`, `PLTN_CHAIN_ID` and `PLTN_NODE` (or the matching
+  flags), rejects a parent span without a trace id, and stamps
+  `service`/`node`/`chain_id` on session events; every flag can also be set as
+  `PLTN_TUNCAKE_<UPPER_SNAKE_FLAG>`. New `internal/netlink` plus
+  `tun-cake netlink check|demo` probe the six-hop registry and rehearse
+  detect/redispatch with the real tun-cake engine and five clearly labelled
+  contract doubles. Real cross-repository E2E stays `BLOCKED` because
+  quicktunnel/certmesh/logboat/gopaste are design-only, and platoon G-INT
+  fault injection stays `BLOCKED` (no watchtower implementation). Version
+  remains `0.4.0`. See `docs/integration/i5-netlink.md` and
+  `docs/acceptance/i5-netlink.md`; `TestI5HTTPFleetSurfaceContract` and
+  `TestI5NetlinkCLIContract` pin the surface.
 - **P70 product-flow acceptance (install → first capture)**: walked the
   Windows and Android install-to-first-packet path from the product user's
   side and recorded it in `docs/acceptance/p70-product-flow.md`. The Windows

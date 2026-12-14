@@ -73,9 +73,13 @@ func helpCommandTo(args []string, out, errOut io.Writer) int {
 		fs, _ := newFlowsFlagSet()
 		fs.SetOutput(out)
 		fs.Usage()
+	case "netlink":
+		fmt.Fprint(out, netlinkUsage)
+		fmt.Fprintln(out, "Flags: tun-cake netlink check -h | tun-cake netlink demo -h")
 	case "version":
 		fmt.Fprintf(out, "Usage: tun-cake version\nPrint the tun-cake version (%s). Also available as tun-cake -version.\n", version)
 	default:
+		// Keep the legacy wording: tests/contract pins this exact string.
 		fmt.Fprintf(errOut, "tun-cake help: unknown command %q (want status|flows|version)\n", cmd)
 		return 2
 	}

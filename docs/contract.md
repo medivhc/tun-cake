@@ -37,7 +37,8 @@ flag 与枚举拼写见 [`manual/cli.md`](manual/cli.md)。
 tun-cake version
 tun-cake status [flags]
 tun-cake flows [flags]      # connections / conntrack
-tun-cake help [status|flows|version]
+tun-cake netlink check|demo [flags]
+tun-cake help [status|flows|netlink|version]
 ```
 
 `tun-cake help` 打印守护进程全部 flag；`tun-cake help <cmd>` 打印对应子命令
@@ -57,6 +58,8 @@ tun-cake help [status|flows|version]
 | `-min-qlen N` | 只返回排队包数 `>= N` 的流；负数退出 `2` |
 | `-sort <key>` | `tin\|qlen\|backlog\|drops\|bytes\|idle\|hash`；其他值退出 `2` |
 | `help status\|flows\|version` | 退出 `0`；打印对应子命令 flag/版本说明 |
+| `netlink check` | 读取 registry JSON（`-registry` 或 `PLTN_NETLINK_REGISTRY`）；链失败退出 `1`，参数错误退出 `2` |
+| `netlink demo` | 自包含契约演练：真实 tun-cake + 五个契约替身；故障未检出或未重派发时退出 `1` |
 | `help <unknown>` | 退出 `2`，stderr 含 `unknown command "<name>"` |
 | 查询位置参数 | `status`/`flows` 不接受额外位置参数，退出 `2` |
 
@@ -124,8 +127,11 @@ CLI 外部表面的总表另由 `tests/contract/cli_surface_contract_test.go` �
 |---|---|---|---|---|---|
 | GET/HEAD | `/metrics` | `200`（无快照也 `200`） | `text/plain; version=0.0.4; charset=utf-8` | `no-store` | Prometheus 文本；无快照时 `tun_cake_up 0` |
 | GET/HEAD | `/healthz` | 有快照 `200`，无快照 `503` | `text/plain; charset=utf-8` | `no-store` | `ok\n` / `no snapshot published yet\n` |
+| GET/HEAD | `/healthz?format=json` 或 `Accept: application/json` | 有快照 `200`，无快照 `503` | `application/json` | `no-store` | `{"ok","status","uptime","uptime_ns","version","service","pid","snapshot","snapshot_age_seconds"}` |
+| GET/HEAD | `/health` | 有快照 `200`，无快照 `503` | `application/json` | `no-store` | 与 JSON `/healthz` 相同的车队健康形状 |
+| GET/HEAD | `/version` | `200` | `application/json` | `no-store` | `{"service":"tun-cake","version","pid"}` |
 | GET/HEAD | `/status` | 有快照 `200`，无快照 `503` | `application/json` | `no-store` | 与 `tun-cake status -json` 相同的 JSON 对象 |
-| 其他方法 | 上述三条 | `405` | `text/plain; charset=utf-8` | — | `method not allowed\n` + `Allow: GET, HEAD` |
+| 其他方法 | 上述端点 | `405` | `text/plain; charset=utf-8` | — | `method not allowed\n` + `Allow: GET, HEAD` |
 | GET/HEAD | 其他路径 | `404` | 标准库默认 | — | 标准 `404 page not found` |
 
 三条只读路由都返回 `Cache-Control: no-store`。
@@ -140,6 +146,17 @@ CLI 外部表面的总表另由 `tests/contract/cli_surface_contract_test.go` �
 - `GET /status`、`GET /metrics` 与 `GET /healthz` 都只读已发布快照；`HEAD`
   与 `GET` 同等放行，响应体按协议丢弃。
 - `HEAD` 与 `GET` 同等放行；真实 `net/http` 服务按协议丢弃 HEAD 响应体。
+
+W-I5 车队面（`docs/integration/i5-netlink.md`）：
+
+- `/healthz` 默认正文仍是 `ok\n`；只有显式 `?format=json` 或
+  `Accept: application/json` 才返回 JSON。已有探针不需要改。
+- `/health` 是 JSON 健康别名，`/version` 只返回服务身份，二者都不要求
+  解析 `/status` 的完整快照。
+- `/metrics` 新增三个无标签别名：`tun_cake_requests_total`（=
+  `packets_total`）、`tun_cake_errors_total`（= `drops+ingress_drops+TUN
+  rx/tx errors`）、`tun_cake_latency_ms_p99`（RTT 直方图 p99，毫秒，取桶
+  上界）。它们只做投影，不改变原有 `tun_cake_*` 指标语义。
 
 ### 3.2 `/status` JSON 字段
 
@@ -180,6 +197,7 @@ CLI 外部表面的总表另由 `tests/contract/cli_surface_contract_test.go` �
 | H9 | 未知路径 404 | `TestHTTPHealthAndStatusContract/unknown_route_is_404` |
 | H10 | `/metrics`、`/healthz`、`/status` 对 POST 返回 405 + `Allow: GET, HEAD` | `TestHTTPMethodContract/POST_/metrics` 等 3 个子测试 |
 | H11 | 三个端点均接受 HEAD 且返回 200 | `TestHTTPMethodContract/HEAD_/metrics` 等 3 个子测试 |
+| H12 | W-I5 JSON `/healthz`、`/health`、`/version` 与三个车队指标别名；默认 `/healthz` 仍是 `ok\n` | `TestI5HTTPFleetSurfaceContract` |
 
 ## 4. 运行方式
 
