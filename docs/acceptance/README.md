@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63 / P64 / P65 / P66 / P67 / P68 / P69 / P70 / 深化-11 / tc-next-platform）
+# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63 / P64 / P65 / P66 / P67 / P68 / P69 / P70 / P71 / 深化-11 / tc-next-platform）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -26,6 +26,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - 基准迭代与 v0.5 已知问题索引（P69）：[p69-bench-iter.md](p69-bench-iter.md)
 - 安装到首次抓包的产品走查（P70）：[p70-product-flow.md](p70-product-flow.md)
 - 平台收尾与 TUN 数据面回归（P70）：[p70-platform-closure.md](p70-platform-closure.md)
+- 发布回归 Windows / Android / TUN / soak（P71）：[p71-release-regression.md](p71-release-regression.md)
 - 当前已知问题汇总（KI-01…KI-14）：[../known-issues.md](../known-issues.md)
 - Windows 冒烟验收记录（P56）：[../acceptance-windows.md](../acceptance-windows.md)
 - Android 冒烟验收记录（P56）：[../acceptance-android.md](../acceptance-android.md)
@@ -47,6 +48,13 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 | macOS amd64/arm64 | `darwin/amd64`、`darwin/arm64` 打包 | CLI/tunbench 可启动；`tunio.Open` 仍不支持 | **N/A（仅打包）** | [PLATFORMS](../PLATFORMS.md) |
 | Windows amd64 | `windows/amd64` build/vet/测试编译；CI `windows-latest` | P70 复跑 PE32+ zip（4,235,980 B）；Wintun fake-ring / 包边界测试；首次抓包清单 W-P1…W-P8 | **BLOCKED** | [P70 记录](p70-product-flow.md)、[P65 记录](p65-mainline-refresh.md)、[深化-11 记录](deepen-11-platform-release.md)、[tc-next 记录](tc-next-platform.md)、[覆盖台账](platform-coverage-ledger.md)、[接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)；缺 Windows/DLL/管理员 |
 | Android arm64 | `android/arm64` build/vet/测试编译；AAR/APK | P70 复跑 demo APK + x86_64 模拟器 8 阶段 PASS（`traffic_packets=1998`）与手工 UI 走查；首次抓包清单 A-P1…A-P6 | **BLOCKED（真机）** | [P70 记录](p70-product-flow.md)、[P65 记录](p65-mainline-refresh.md)、[深化-11 记录](deepen-11-platform-release.md)、[tc-next 记录](tc-next-platform.md)、[覆盖台账](platform-coverage-ledger.md)、[接入冒烟](../platform-smoke.md)、[安装冒烟](../platform-install-smoke.md)、[Android E2E](android-e2e.md)；真机待设备，性能 NOT RUN，模拟器截图全黑 |
+
+P71 在 `04b26a1` 上复核同一看板：Windows 构建机/打包仍
+`PASS_WITH_BLOCKED`（zip 4,244,838 B，W7 `BLOCKED`、Wine `SKIP`），
+Android x86_64 模拟器 8 阶段仍 PASS（`traffic_packets=1998`、
+`reconnect_traffic_packets=1998`，A10 `BLOCKED`、A9 `NOT RUN`）。
+真实 TUN 四场景与 600 s quick soak 也复跑通过；对比数字与边界见
+[`p71-release-regression.md`](p71-release-regression.md)。
 
 ## 场景
 

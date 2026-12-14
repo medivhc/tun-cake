@@ -1005,6 +1005,32 @@ and the version stay unchanged.
 - Record: `docs/acceptance/p70-platform-closure.md`, pinned by
   `TestP70PlatformClosureContract`.
 
+### 3.28 P71 release regression (2026-12-14)
+
+P71 re-ran the release gates on `origin/main` `04b26a1` (P70 platform closure
+and product-flow walkthrough merged). It refreshes evidence only; runtime
+code, CLI defaults, metrics, configuration schema and the version stay
+unchanged.
+
+- Windows build host: `scripts/acceptance-windows.sh` is
+  `PASS_WITH_BLOCKED` (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 23 test
+  binaries, zip 4,244,838 B,
+  SHA-256 `ebf1aee1cb30ac06454254b2ac56aa2dfafffb3eda7fde1b269039e3609fb910`).
+- Android: `scripts/acceptance-android.sh --emulator` is
+  `PASS_WITH_BLOCKED` (A1/A2/A5 PASS, A8 8-stage PASS with
+  `traffic_packets=1998` / `reconnect_traffic_packets=1998`, A10 `BLOCKED`,
+  A9 `NOT RUN`; AAR 4,393,406 B, APK 8,623,553 B, `versionCode=7`).
+- TUN: `scripts/e2e-tun.sh acceptance` passes `shape` at 1,004,361 B/s
+  (+0.4%), identical `rtt` (tin1 36 ms; 131→72 ms), `ecn` 124 marks / 0
+  drops and the `-limit 100` buffer scenario. The 600 s quick soak passes
+  (RSS growth 45,076 KiB inside the 65,536 KiB budget, 0 fd growth).
+- Versus P70: `traffic_packets`/`reconnect_traffic_packets` (1998/1998),
+  reconnect count (772), `ecn` marks (124) and fd growth (0) are unchanged;
+  zip/AAR/APK byte deltas come from rebuild metadata, and `shape`/RSS stay
+  within their existing tolerances/budgets.
+- Record: `docs/acceptance/p71-release-regression.md`, pinned by
+  `TestP71ReleaseRegressionContract`.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to
