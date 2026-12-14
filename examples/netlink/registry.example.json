@@ -1,0 +1,61 @@
+{
+  "chain": "i5-netlink",
+  "trace_id": "",
+  "allow_partial": false,
+  "hops": [
+    {
+      "name": "quicktunnel",
+      "role": "tunnel",
+      "url": "http://127.0.0.1:9101",
+      "health_path": "/healthz",
+      "metrics_path": "/metrics",
+      "trace_dir": "../../out/traces/quicktunnel",
+      "required": true
+    },
+    {
+      "name": "tun-cake",
+      "role": "shaper",
+      "url": "http://127.0.0.1:9090",
+      "health_path": "/healthz",
+      "metrics_path": "/metrics",
+      "trace_dir": "../../out/traces/tun-cake",
+      "required": true
+    },
+    {
+      "name": "certwarden",
+      "role": "public-ca",
+      "url": "http://127.0.0.1:9102",
+      "health_path": "/healthz",
+      "metrics_path": "/metrics",
+      "trace_dir": "../../out/traces/certwarden",
+      "required": true
+    },
+    {
+      "name": "certmesh",
+      "role": "private-identity",
+      "url": "http://127.0.0.1:9103",
+      "health_path": "/healthz",
+      "metrics_path": "/metrics",
+      "trace_dir": "../../out/traces/certmesh",
+      "required": true
+    },
+    {
+      "name": "logboat",
+      "role": "audit",
+      "url": "http://127.0.0.1:9104",
+      "health_path": "/healthz",
+      "metrics_path": "/metrics",
+      "trace_dir": "../../out/traces/logboat",
+      "required": true
+    },
+    {
+      "name": "gopaste",
+      "role": "share",
+      "url": "http://127.0.0.1:9105",
+      "health_path": "/healthz",
+      "metrics_path": "/metrics",
+      "trace_dir": "../../out/traces/gopaste",
+      "required": true
+    }
+  ]
+}

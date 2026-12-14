@@ -640,11 +640,9 @@ P64 为 Windows Wintun 适配器补确定性 GUID，使重启/升级/回滚复�
 模拟器 E2E，刷新发布核对和验收记录；P66 在 P65 合入后的 `main` 复跑发布
 回归，并按用户旅程补 CLI 速查；P67 固定 CLI/HTTP 外部契约并回归 Wintun
 适配器身份边界；P68 按新用户上手路径走查安装与 CLI 文档，修正版本号、
-APK 路径、包名和 `status` 字段漂移；P69 复跑基准并整理 v0.5 已知问题索引；
-P70 分开记录平台收尾与“安装到首次抓包”的产品走查；P71 在 `04b26a1` 上
-重跑 Windows 构建机/打包、Android x86_64 模拟器 8 阶段、真实 TUN 四场景和
-600 s quick soak，并与 P70 对比确认无功能回归。这些迭代都不改变版本或
-目标机状态。
+APK 路径、包名和 `status` 字段漂移。W-I5 在 `i5-netlink` 分支增加车队
+健康/指标面、`PLTN_*` trace 串联和 `netlink check|demo` 链检查；真实跨仓库
+E2E 与 platoon G-INT 注入仍为 `BLOCKED`。这些迭代都不改变版本或目标机状态。
 
 ```bash
 make dist
@@ -711,6 +709,8 @@ Android 降级安装仍按 [docs/migration-0.3.0.md](docs/migration-0.3.0.md)
 | Windows/Android 冒烟测试矩阵（W1–W8 / A1–A11 + W-S/A-S 场景） | [docs/platform-smoke-matrix.md](docs/platform-smoke-matrix.md) |
 | issue #10/#11 闭环判据与剩余阻塞 | [docs/platform-closure.md](docs/platform-closure.md) |
 | 当前已知问题、阻塞项与关闭规则（KI-01…KI-14） | [docs/known-issues.md](docs/known-issues.md) |
+| W-I5 车队接口、trace 串联与 `netlink` 链检查 | [docs/integration/i5-netlink.md](docs/integration/i5-netlink.md) |
+| W-I5 tun-cake 侧验收与 `BLOCKED` 边界 | [docs/acceptance/i5-netlink.md](docs/acceptance/i5-netlink.md) |
 | 0.3.0 破坏性变更与迁移步骤 | [docs/migration-0.3.0.md](docs/migration-0.3.0.md) |
 | 产品级用户验收方法、阈值与结果 | [docs/acceptance/README.md](docs/acceptance/README.md) |
 | Windows/Android 真机验收与证据模板 | [docs/acceptance/platform-acceptance.md](docs/acceptance/platform-acceptance.md)、[docs/acceptance/android-e2e.md](docs/acceptance/android-e2e.md) |

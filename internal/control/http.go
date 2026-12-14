@@ -1,15 +1,40 @@
 package control
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/medivhc/tun-cake/internal/stats"
 )
+
+// Health is the JSON shape returned by GET /health and, on request, by
+// GET /healthz. It is deliberately small: fleet probes need liveness, the
+// readiness phase, uptime and the version; detailed counters stay on /status.
+type Health struct {
+	OK          bool    `json:"ok"`
+	Status      string  `json:"status"`
+	Uptime      float64 `json:"uptime"`
+	UptimeNS    int64   `json:"uptime_ns"`
+	Version     string  `json:"version"`
+	Service     string  `json:"service"`
+	PID         int     `json:"pid,omitempty"`
+	SnapshotAge float64 `json:"snapshot_age_seconds,omitempty"`
+	Snapshot    bool    `json:"snapshot,omitempty"`
+}
+
+// VersionInfo is returned by GET /version. It is intentionally separate from
+// /status so a fleet probe does not need the full engine snapshot.
+type VersionInfo struct {
+	Service string `json:"service"`
+	Version string `json:"version"`
+	PID     int    `json:"pid,omitempty"`
+}
 
 // NewHTTPServer wraps NewHTTPHandler with explicit timeouts. Without them a
 // peer that accepts the TCP connection but never reads (or never sends the
@@ -30,7 +55,10 @@ func NewHTTPServer(pub *Publisher, version string) *http.Server {
 // liveness checks:
 //
 //	GET /metrics   Prometheus text exposition (aggregates and per-tin counters)
-//	GET /healthz   200 after the first snapshot, 503 before
+//	GET /healthz   200 after the first snapshot, 503 before; add
+//	               ?format=json or Accept: application/json for the JSON shape
+//	GET /health    JSON health shape (fleet integration alias of /healthz)
+//	GET /version   JSON service/version identity
 //	GET /status    the same JSON object as `tun-cake status -json`
 //
 // The handler is read-only and never touches engine state.
@@ -49,6 +77,10 @@ func NewHTTPHandler(pub *Publisher, version string) http.Handler {
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
+		if wantsJSONHealth(r) {
+			writeHealthJSON(w, pub, version)
+			return
+		}
 		if pub.Status() == nil {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			w.WriteHeader(http.StatusServiceUnavailable)
@@ -57,6 +89,25 @@ func NewHTTPHandler(pub *Publisher, version string) http.Handler {
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = io.WriteString(w, "ok\n")
+	})
+	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+		if !allowGet(w, r) {
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeHealthJSON(w, pub, version)
+	})
+	mux.HandleFunc("/version", func(w http.ResponseWriter, r *http.Request) {
+		if !allowGet(w, r) {
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		info := VersionInfo{Service: "tun-cake", Version: version}
+		if pub != nil {
+			info.PID = pub.pid
+		}
+		_ = json.NewEncoder(w).Encode(info)
 	})
 	mux.HandleFunc("/status", func(w http.ResponseWriter, r *http.Request) {
 		if !allowGet(w, r) {
@@ -83,6 +134,38 @@ func allowGet(w http.ResponseWriter, r *http.Request) bool {
 	w.Header().Set("Allow", "GET, HEAD")
 	http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	return false
+}
+
+// wantsJSONHealth keeps the legacy text /healthz body for one-line probes and
+// existing contract tests while giving fleet probes an explicit JSON mode.
+func wantsJSONHealth(r *http.Request) bool {
+	if strings.EqualFold(r.URL.Query().Get("format"), "json") {
+		return true
+	}
+	return strings.Contains(strings.ToLower(r.Header.Get("Accept")), "application/json")
+}
+
+func writeHealthJSON(w http.ResponseWriter, pub *Publisher, version string) {
+	h := Health{Status: "starting", Version: version, Service: "tun-cake"}
+	if pub != nil && !pub.started.IsZero() {
+		h.UptimeNS = time.Since(pub.started).Nanoseconds()
+		h.Uptime = float64(h.UptimeNS) / float64(time.Second)
+		h.PID = pub.pid
+	}
+	if st := pub.Status(); st != nil {
+		h.OK = true
+		h.Status = "ready"
+		h.Snapshot = true
+		h.SnapshotAge = time.Since(st.SnapshotAt).Seconds()
+		h.UptimeNS = st.UptimeNS
+		h.Uptime = float64(st.UptimeNS) / float64(time.Second)
+		h.PID = st.PID
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if !h.OK {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}
+	_ = json.NewEncoder(w).Encode(h)
 }
 
 func writeMetrics(w io.Writer, st *Status, version string) {
@@ -137,6 +220,20 @@ func writeMetrics(w io.Writer, st *Status, version string) {
 	promValue(w, "tun_cake_tun_rx_errors_total", tun.RxErrors)
 	metricHeader(w, "tun_cake_tun_tx_errors_total", "counter", "Failed TUN writes (short write, full ring, driver error).")
 	promValue(w, "tun_cake_tun_tx_errors_total", tun.TxErrors)
+
+	// Fleet integration aliases required by the W-I series (/metrics contract:
+	// requests_total, errors_total, latency_ms_p99). They are projections of
+	// the existing counters and the RTT-proxy histogram, not new accounting.
+	metricHeader(w, "tun_cake_requests_total", "counter", "Fleet integration alias: L3 packets delivered (same value as tun_cake_packets_total).")
+	promValue(w, "tun_cake_requests_total", g.Packets)
+	metricHeader(w, "tun_cake_errors_total", "counter", "Fleet integration alias: AQM/ingress drops plus TUN read/write errors.")
+	promValue(w, "tun_cake_errors_total", g.Drops+g.IngressDrops+tun.RxErrors+tun.TxErrors)
+	metricHeader(w, "tun_cake_latency_ms_p99", "gauge", "Fleet integration alias: p99 engine sojourn in milliseconds (tun_cake_rtt_seconds quantile).")
+	var p99 float64
+	if d, ok := histogramQuantile(st.RTT, 0.99); ok {
+		p99 = float64(d) / float64(time.Millisecond)
+	}
+	promValueF(w, "tun_cake_latency_ms_p99", p99)
 
 	metricHeader(w, "tun_cake_drop_reasons_total", "counter", "Drops attributed to a specific mechanism.")
 	for _, x := range []struct {
@@ -236,6 +333,31 @@ func divRatio(n, d uint64) float64 {
 		return 0
 	}
 	return float64(n) / float64(d)
+}
+
+// histogramQuantile returns the first bucket upper bound whose cumulative
+// count covers q (0..1). It mirrors Prometheus histogram_quantile for the
+// coarse integration alias: it does not interpolate inside a bucket.
+func histogramQuantile(h stats.HistogramSnapshot, q float64) (time.Duration, bool) {
+	if h.Count == 0 || len(h.Bounds) == 0 || len(h.Buckets) == 0 {
+		return 0, false
+	}
+	if q <= 0 {
+		return h.Bounds[0], true
+	}
+	if q > 1 {
+		q = 1
+	}
+	target := uint64(math.Ceil(q * float64(h.Count)))
+	for i, bound := range h.Bounds {
+		if i >= len(h.Buckets) {
+			break
+		}
+		if h.Buckets[i] >= target {
+			return bound, true
+		}
+	}
+	return h.Bounds[len(h.Bounds)-1], true
 }
 
 func writeHistogram(w io.Writer, name, help, extra string, h stats.HistogramSnapshot) {

@@ -213,6 +213,9 @@ journalctl -u tun-cake -o cat | jq -r 'select(.msg=="trace session started") | .
 | `tun_cake_tun_tx_bytes_total` | counter | 写入 TUN 的三层字节 | 与接收侧/上游速率对照 |
 | `tun_cake_tun_rx_errors_total` | counter | TUN 读失败次数 | 持续增长 = 设备关闭/缓冲/驱动异常 |
 | `tun_cake_tun_tx_errors_total` | counter | TUN 写失败次数 | Wintun 环满或设备异常；结合 `runner.error` 日志 |
+| `tun_cake_requests_total` | counter | W-I 车队别名：已交付包数 | 等同 `tun_cake_packets_total`，统一探针读这一族 |
+| `tun_cake_errors_total` | counter | W-I 车队别名：丢弃 + TUN 错误 | 增长时再拆 `drop_reasons_total` 与 TUN 错误定位 |
+| `tun_cake_latency_ms_p99` | gauge | W-I 车队别名：RTT 代理 p99（ms） | 桶上界，和 `histogram_quantile` 交叉核对 |
 | `tun_cake_drop_reasons_total` | counter | `blue/overlimit/ack/buffer/ingress` 明细 | 逐项 `rate()` 定位丢弃机制 |
 | `tun_cake_classify_packets_total` | counter | 分类 `hit/miss` | miss 高 = 新流/五元组变化 |
 | `tun_cake_classify_hit_ratio` | gauge | 命中率 0..1 | 短连接场景天然低，不宜单独分页 |

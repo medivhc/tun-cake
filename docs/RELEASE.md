@@ -1031,6 +1031,20 @@ unchanged.
 - Record: `docs/acceptance/p71-release-regression.md`, pinned by
   `TestP71ReleaseRegressionContract`.
 
+### 3.28 W-I5 network family bucket, tun-cake side (2026-12-14)
+
+W-I5 (issue #14) adds the tun-cake fleet surface on branch `i5-netlink`:
+JSON `/healthz`, `/health`, `/version`, three projected metrics
+(`requests_total`, `errors_total`, `latency_ms_p99`), `PLTN_*` trace
+propagation and `tun-cake netlink check|demo`. `internal/netlink` probes the
+six-hop registry (`quicktunnel -> tun-cake -> certwarden/certmesh -> logboat
+-> gopaste`) and the demo drives the real engine/HTTP handler plus five
+clearly labelled contract doubles. Build/vet/tests and the contract suite
+pass; the version stays `0.4.0`. Real cross-repository E2E and platoon G-INT
+fault injection remain `BLOCKED` because those repositories are design-only
+or lack a watchtower implementation. Record:
+`docs/acceptance/i5-netlink.md`; guide: `docs/integration/i5-netlink.md`.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to

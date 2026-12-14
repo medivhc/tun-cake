@@ -1,7 +1,7 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-14 · 当前迭代 `tc-next-bench`（在最新 `main` 上复跑吞吐 /
-> RTT / AQM 三场景基准，并修复 P68 文档条目的合并丢失）
+> 更新：2026-12-14 · 当前迭代 `i5-netlink`（W-I5 网络全家桶 tun-cake 侧：
+> 车队健康/指标面、trace 串联、`netlink` 链检查与契约排练）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -913,6 +913,26 @@ P71 在 P70 两个记录合入后的 `main` `04b26a1` 上重跑发布门禁，�
       与 `TestP71ReleaseRegressionContract`，同步 CHANGELOG/RELEASE/验收索引/
       已知问题。
 - [x] 版本仍为 `0.4.0`；只推 `p71-release-regression`。
+
+## 1.38 W-I5 网络全家桶 tun-cake 侧（issue #14）
+
+W-I5 在 `i5-netlink` 分支实现 tun-cake 的车队接口、trace 串联和链检查；
+quicktunnel/certmesh/logboat/gopaste 仍是 design-only，因此真实跨仓库 E2E
+和 platoon G-INT 注入保持 `BLOCKED`。
+
+- [x] `/healthz` 保留文本 `ok\n`，新增 `?format=json`/`Accept` JSON 变体、
+      `GET /health` 与 `GET /version`。
+- [x] `/metrics` 新增 `tun_cake_requests_total`、`tun_cake_errors_total`、
+      `tun_cake_latency_ms_p99` 三个无标签投影，旧指标名与语义不变。
+- [x] 支持 `PLTN_TRACE_ID`/`PLTN_PARENT_SPAN_ID`/`PLTN_CHAIN_ID`/`PLTN_NODE`
+      与 `PLTN_TUNCAKE_*` 环境变量；session 事件带 `service`/`node`/`chain_id`。
+- [x] 新增 `internal/netlink` 与 `tun-cake netlink check|demo`；demo 使用真实
+      tun-cake + 五个明确标注的契约替身，完成检查、故障检出、重派发事件。
+- [x] 新增 [`docs/integration/i5-netlink.md`](integration/i5-netlink.md)、
+      [`docs/acceptance/i5-netlink.md`](acceptance/i5-netlink.md) 与示例
+      registry；`tests/contract/i5_netlink_contract_test.go` 固定新表面。
+- [x] 版本仍为 `0.4.0`；真实 E2E 与 platoon G-INT 标注 `BLOCKED`；只推
+      `i5-netlink`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

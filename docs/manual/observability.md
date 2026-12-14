@@ -90,6 +90,9 @@ sudo ./tun-cake -run -metrics-listen 127.0.0.1:9090
 | `tun_cake_tun_tx_bytes_total` | counter | — | 写入 TUN 设备的三层字节数 |
 | `tun_cake_tun_rx_errors_total` | counter | — | TUN 读失败次数（短缓冲、设备关闭、驱动错误） |
 | `tun_cake_tun_tx_errors_total` | counter | — | TUN 写失败次数（短写、Wintun 环满、驱动错误） |
+| `tun_cake_requests_total` | counter | — | W-I 车队别名：等同 `tun_cake_packets_total`，供统一 `requests_total` 探针读取 |
+| `tun_cake_errors_total` | counter | — | W-I 车队别名：`drops+ingress_drops+TUN 读写错误`，供统一 `errors_total` 探针读取 |
+| `tun_cake_latency_ms_p99` | gauge | — | W-I 车队别名：全局 RTT 直方图 p99（毫秒，取桶上界，不做桶内插值） |
 | `tun_cake_drop_reasons_total` | counter | `reason` | `blue\|overlimit\|ack\|buffer\|ingress` |
 | `tun_cake_classify_packets_total` | counter | `result` | `hit\|miss` |
 | `tun_cake_classify_hit_ratio` | gauge | — | 命中率 0..1 |

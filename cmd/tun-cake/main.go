@@ -47,6 +47,8 @@ func main() {
 			os.Exit(flowsCommand(os.Args[2:]))
 		case "help":
 			os.Exit(helpCommand(os.Args[2:]))
+		case "netlink":
+			os.Exit(netlinkCommand(os.Args[2:]))
 		case "version":
 			fmt.Println(version)
 			os.Exit(0)
@@ -63,7 +65,8 @@ Usage:
   tun-cake [flags]            print the effective config (add -run to start)
   tun-cake status [flags]     query the latest snapshot from a running daemon
   tun-cake flows  [flags]     query the connection table (aliases: connections, conntrack)
-  tun-cake help [command]     show this help, or details for status/flows/version
+  tun-cake netlink check|demo W-I5 fleet chain check / contract rehearsal
+  tun-cake help [command]     show this help, or details for status/flows/netlink/version
   tun-cake version            print the version (alias: -version)
 
 Examples:
@@ -99,6 +102,10 @@ type daemonFlags struct {
 	run           *bool
 	traceDir      *string
 	traceLevel    *string
+	traceID       *string
+	parentSpan    *string
+	chainID       *string
+	node          *string
 	socketPath    *string
 	showVersion   *bool
 }
@@ -119,6 +126,10 @@ func newDaemonFlagSet(cfg *config.Config, cfgPath string) (*flag.FlagSet, *daemo
 		run:           fs.Bool("run", false, "open the TUN device and start the packet pipeline"),
 		traceDir:      fs.String("trace-dir", "./out", "tracekit NDJSON directory (empty = memory only)"),
 		traceLevel:    fs.String("trace-level", "info", "tracekit minimum level: trace|debug|info|warn|error|fatal"),
+		traceID:       fs.String("trace-id", envOr("PLTN_TRACE_ID", ""), "join an upstream trace id (decimal or hex; also PLTN_TRACE_ID)"),
+		parentSpan:    fs.String("parent-span", envOr("PLTN_PARENT_SPAN_ID", ""), "upstream parent span id (requires -trace-id; also PLTN_PARENT_SPAN_ID)"),
+		chainID:       fs.String("chain-id", envOr("PLTN_CHAIN_ID", ""), "fleet chain id recorded on session events (also PLTN_CHAIN_ID)"),
+		node:          fs.String("node", envOr("PLTN_NODE", defaultNodeName()), "node name recorded on session events (also PLTN_NODE)"),
 		socketPath:    fs.String("socket", control.DefaultSocketPath, "control socket for status/flows (empty disables)"),
 		showVersion:   fs.Bool("version", false, "print version and exit"),
 	}
@@ -178,6 +189,9 @@ func runDaemon() {
 	}
 
 	fs, f := newDaemonFlagSet(&cfg, cfgPath)
+	if err := applyEnvDefaults(fs); err != nil {
+		fatalf("%v", err)
+	}
 	fs.Parse(os.Args[1:])
 	if fs.NArg() != 0 {
 		fmt.Fprintf(os.Stderr, "tun-cake: unexpected argument %q (try `tun-cake help`)\n", fs.Arg(0))
@@ -200,6 +214,10 @@ func runDaemon() {
 		log.Info("config loaded", "path", *f.configFile)
 	}
 	if err := cfg.Validate(); err != nil {
+		fatalf("%v", err)
+	}
+	traceID, parentSpanID, err := parseTraceSelection(*f.traceID, *f.parentSpan)
+	if err != nil {
 		fatalf("%v", err)
 	}
 
@@ -230,9 +248,12 @@ func runDaemon() {
 	if err != nil {
 		fatalf("tracekit: %v", err)
 	}
-	session := tr.StartSpan(tk.Span{}, "tun-cake.session")
+	session := trace.JoinSpan(tr, traceID, parentSpanID)
 	tr.EmitSpan(session, tk.LevelInfo, trace.EventSessionStart,
 		tk.Uint("trace_id", session.TraceID),
+		tk.Str("service", "tun-cake"),
+		tk.Str("node", *f.node),
+		tk.Str("chain_id", *f.chainID),
 		tk.Str("tun", name),
 		tk.Int("mtu", int64(cfg.MTU)),
 		tk.Uint("rate", cfg.RateBits),
@@ -373,6 +394,9 @@ func runDaemon() {
 	}
 	tr.EmitSpan(session, tk.LevelInfo, trace.EventSessionStop,
 		tk.Uint("trace_id", session.TraceID),
+		tk.Str("service", "tun-cake"),
+		tk.Str("node", *f.node),
+		tk.Str("chain_id", *f.chainID),
 		tk.Dur("uptime", time.Since(started)),
 	)
 	tr.End(session)
