@@ -3,6 +3,8 @@
 > 更新：2026-12-14 · 版本 `0.4.0` · 基线 `main` `d09da8e`（P69 合入后）
 > 本轮复核：[`docs/acceptance/p70-product-flow.md`](acceptance/p70-product-flow.md)（安装到首次抓包产品走查）
 > 上一轮复核：[`docs/acceptance/p69-bench-iter.md`](acceptance/p69-bench-iter.md)（基准与索引整理）
+> 本轮复核：[`docs/acceptance/p70-platform-closure.md`](acceptance/p70-platform-closure.md)（平台收尾与 TUN 回归）
+> 上一轮基准：[`docs/acceptance/p69-bench-iter.md`](acceptance/p69-bench-iter.md)（基线 `371def4`）
 > 平台复核：[`docs/acceptance/tc-next-platform.md`](acceptance/tc-next-platform.md)、
 > [`docs/acceptance/platform-coverage-ledger.md`](acceptance/platform-coverage-ledger.md)
 > 上一轮记录（基线 `cd1cf6e`）：[`docs/acceptance/deepen-11-platform-release.md`](acceptance/deepen-11-platform-release.md)
@@ -35,6 +37,11 @@ Android 的 A-P1…A-P6 截图清单后，KI-01…KI-04 仍无目标机证据：
 读回全黑只影响截图证据，不改变状态。KI-01/KI-02 继续 `BLOCKED`，
 KI-03/KI-04 继续 `NOT RUN`；记录见
 [`docs/acceptance/p70-product-flow.md`](acceptance/p70-product-flow.md)。
+P70 收尾（基线 `d09da8e`）：GitHub 上 issue #10/#11 已于 2026-12-12 关闭
+（`completed`），但 KI-01…KI-04 仍无目标机证据，状态保持
+`BLOCKED`/`NOT RUN`。本轮只刷新 Windows 构建机、Android x86_64 模拟器、
+真实 TUN `acceptance` 与 600 s quick soak 证据；GitHub 关闭状态不改变本表
+的关闭规则。
 
 ## 2. 运行期 / 数据面限制（设计如此，不是缺陷）
 
@@ -91,8 +98,9 @@ go test ./bench -run TestPerfRegressionBudget -count=1 -v
 - **不限速吞吐**：默认调度会受宿主其它基准影响出现双峰，需隔离后再比较。
 
 结论写入 `docs/acceptance/p61-release-regression.md`（或同编号的后续记录，
-当前基线的上手走查见 `docs/acceptance/p68-docs-onboarding.md`，本轮基准与
-索引整理见 `docs/acceptance/p69-bench-iter.md`），
+当前基线的上手走查见 `docs/acceptance/p68-docs-onboarding.md`，基准与索引
+整理见 `docs/acceptance/p69-bench-iter.md`，本轮平台收尾与 TUN 回归见
+`docs/acceptance/p70-platform-closure.md`），
 并检查本表每一条是否仍然成立。状态从 `BLOCKED`/`NOT RUN`/`SKIP` 变成
 `PASS` 时，必须附目标环境证据；反方向（例如新发现的回归）也应新增条目而
 不是静默删除。历史发布说明中的 `Known limitations` 段落保留原文，本文件是

@@ -25,6 +25,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - 平台覆盖复核（tc-next-platform）：[tc-next-platform.md](tc-next-platform.md)
 - 基准迭代与 v0.5 已知问题索引（P69）：[p69-bench-iter.md](p69-bench-iter.md)
 - 安装到首次抓包的产品走查（P70）：[p70-product-flow.md](p70-product-flow.md)
+- 平台收尾与 TUN 数据面回归（P70）：[p70-platform-closure.md](p70-platform-closure.md)
 - 当前已知问题汇总（KI-01…KI-14）：[../known-issues.md](../known-issues.md)
 - Windows 冒烟验收记录（P56）：[../acceptance-windows.md](../acceptance-windows.md)
 - Android 冒烟验收记录（P56）：[../acceptance-android.md](../acceptance-android.md)
@@ -99,6 +100,7 @@ work 目录和 `daemon.log`。
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
 | 2026-12-14 | P70 / `p70-product-flow` | [p70-product-flow.md](p70-product-flow.md) | 安装到首次抓包的产品走查：Windows 构建机 `PASS_WITH_BLOCKED`（zip 4,235,980 B，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（`traffic_packets=1998`）+ 手工 UI 走查（`packets` 2000→2001）；四种采集配置全黑，截图记 BLOCKED；版本与 A9/A10 状态未变 |
+| 2026-12-14 | P70 / `p70-platform-closure` | [p70-platform-closure.md](p70-platform-closure.md) | 平台收尾与 TUN 回归：Windows `PASS_WITH_BLOCKED`（W7 BLOCKED、Wine SKIP，zip 4,225,500 B），Android x86_64 模拟器 8 阶段 PASS（1998/1998），TUN `shape` 1,003,390 B/s（+0.3%）+ `rtt`/`ecn`/`buffer` 与 600 s quick soak PASS；GitHub issue #10/#11 已 closed（2026-12-12），但 W7/A9/A10 仍 BLOCKED/NOT RUN/BLOCKED |
 | 2026-12-14 | P69 / `p69-bench-iter` | [p69-bench-iter.md](p69-bench-iter.md) | 基准迭代：真实 TUN 5 次均值相对 §24 差 -0.69%～+0.14%，e2e `shape` 1,003,394 B/s（+0.34%）、`ecn` 124 marks/0 drops，热路径 12.9–305.5 ns/op；已知问题索引按 KI ↔ V05-01…V05-08 整理；W7/A9/A10 与版本 `0.4.0` 未变 |
 | 2026-12-14 | P68 / `p68-docs` | [p68-docs-onboarding.md](p68-docs-onboarding.md) | 新用户上手走查：实际构建/验收/解包后修正安装页版本号、manifest 路径、Windows 指标监听、Android APK 路径与包名，以及 `status` 文本/JSON 字段漂移；版本与目标机状态未变 |
 | 2026-12-13 | P62 / `p62-compat-roadmap` | [p62-compat-roadmap.md](p62-compat-roadmap.md) | 兼容回归矩阵扩展：19 项接入冒烟 + 23 个 issue #10/#11 场景（W-S1…W-S9、A-S1…A-S14）；v0.5 拆为 V05-01…V05-08 与 M0–M3；W7 BLOCKED、A9 NOT RUN、A10 BLOCKED 未升级 |

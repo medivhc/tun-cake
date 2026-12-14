@@ -1,16 +1,17 @@
-# Windows / Android 接入冒烟清单（P38 / P39 / P42 / P43 / P44 / P48 / P55 / P56 / P58 / P60 / P65 / 深化-11 复跑）
+# Windows / Android 接入冒烟清单（P38 / P39 / P42 / P43 / P44 / P48 / P55 / P56 / P58 / P60 / P65 / 深化-11 / P70 复跑）
 
-> 日期：2026-12-14 · 覆盖复核于 `tc-next-platform`（基线 `origin/main`
-> `d3abb86`；深化-11 复跑于 `cd1cf6e`；P65 复跑于 `6b02bff`；P60 复跑于
+> 日期：2026-12-14 · P70 复跑于 `p70-platform-closure`（基线 `origin/main`
+> `d09da8e`）；覆盖复核于 `tc-next-platform`（基线 `d3abb86`）；深化-11 复跑于
+> `cd1cf6e`；P65 复跑于 `6b02bff`；P60 复跑于
 > `p60-win-android-compat`；P58 复跑于
 > `p58-release-040`；P56 收敛于 `p56-platform-closure`；P55 复跑于
 > `p55-release-prep`；P48 复跑于 `p48-win-smoke-revive`；P43 复跑于
 > `p43-win-smoke-impl`，P44 修复于 `p44-win-smoke-fix`；P38 清单建立于
 > `p38-win-android-smoke`，基线 `a26a823`；P39 复跑于 `p39-release-prep`）
-> 版本：`0.4.0`（tc-next/深化-11/P65/P60/P58 复跑，tc-next 基线
-> `d3abb86`，深化-11 与 P65 基线分别为 `cd1cf6e`/`6b02bff`，P60 基线
-> `8c3e1c1`；P56/P55 复跑时为 `0.3.0`）；P39 基线为 `0.2.2`，P38 基线为
-> `0.2.1`
+> 版本：`0.4.0`（P70/tc-next/深化-11/P65/P60/P58 复跑，P70 基线
+> `d09da8e`，tc-next 基线 `d3abb86`，深化-11 与 P65 基线分别为
+> `cd1cf6e`/`6b02bff`，P60 基线 `8c3e1c1`；P56/P55 复跑时为 `0.3.0`）；
+> P39 基线为 `0.2.2`，P38 基线为 `0.2.1`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -100,6 +101,16 @@ Android 15 / SDK 35 上 8 阶段 PASS，`traffic_packets=1998`、
 证据与解除条件；W7/A9/A10 状态不变。记录见
 [`acceptance/tc-next-platform.md`](acceptance/tc-next-platform.md)。
 
+P70 在 P69 合入后的最新 `main`（`d09da8e`）上做平台收尾复跑：
+`scripts/acceptance-windows.sh` 仍为 `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、
+W7 BLOCKED、Wine SKIP、23 个测试二进制、zip 4,225,500 B）；
+`scripts/acceptance-android.sh --emulator` 为 `PASS_WITH_BLOCKED`（A1/A2/A5
+PASS，A8 在 Google ATD x86_64 / Android 15 / SDK 35 上 8 阶段 PASS，
+`traffic_packets=1998`、`reconnect_traffic_packets=1998`，A10 BLOCKED）。
+同轮真实 TUN `acceptance`（shape/rtt/ecn/buffer）与 600 s quick soak 通过；
+GitHub issue #10/#11 虽已 `closed`（2026-12-12），W7/A9/A10 仍未升级。记录见
+[`acceptance/p70-platform-closure.md`](acceptance/p70-platform-closure.md)。
+
 ## 1. 状态口径
 
 | 标记 | 含义 |
@@ -133,10 +144,10 @@ Android 15 / SDK 35 上 8 阶段 PASS，`traffic_packets=1998`、
 | A2 | Android | Android 测试二进制编译 | **PASS（交叉编译）** | `go test -exec=true`：24 包编译通过 |
 | A3 | Android | 主机侧 fd → engine → fd 关键路径 | **PASS（主机）** | `TestServiceCriticalPath`、`TestAndroidFDEngineSmoke`、OpenFD 用例（P60：CLOEXEC + 空写） |
 | A4 | Android | 断流 / 重连 / fd 代际重建 | **PASS（主机）** | `TestReconnectAfterStreamLoss`、`TestDisconnectReconnectLifecycle`、`TestEngineForwardsAcrossRebuild` |
-| A5 | Android | AAR 产物（gomobile，arm64+amd64） | **PASS（打包）** | 4,393,777 B，含 `classes.jar` 与 `arm64-v8a`/`x86_64` 的 `libgojni.so`（`tc-next-platform` 复跑） |
-| A6 | Android | demo APK 构建（通用 ABI） | **PASS（打包）** | 12,576,385 B；`versionName=0.4.0` / `versionCode=7`；`arm64-v8a`+`x86_64`（`tc-next-platform` 复跑，native libs 未压缩） |
+| A5 | Android | AAR 产物（gomobile，arm64+amd64） | **PASS（打包）** | `tc-next-platform` 4,393,777 B；P70 复跑 4,393,360 B（脚本同轮测得 4,393,441 B），均含 `classes.jar` 与 `arm64-v8a`/`x86_64` 的 `libgojni.so` |
+| A6 | Android | demo APK 构建（通用 ABI） | **PASS（打包）** | `tc-next-platform` 12,576,385 B；P70 复跑 8,623,457 B；`versionName=0.4.0` / `versionCode=7`；`arm64-v8a`+`x86_64`（native libs 未压缩） |
 | A7 | Android | 契约测试（平台矩阵 / OpenFD / E2E 资产） | **PASS（主机）** | `tests/contract` 相关用例全部通过（含新增模拟器契约） |
-| A8 | Android | x86_64 模拟器 VpnService 关键路径 | **PASS（模拟器）** | `tc-next-platform` 在 `d3abb86` 重跑：Google ATD Android 15 / SDK 35，1 GiB data image，`adb devices` 可见，`traffic_packets=1998`、`reconnect_traffic_packets=3992`；P65 为 `3196` / `1998`，P47 为 `3753` / `1998` |
+| A8 | Android | x86_64 模拟器 VpnService 关键路径 | **PASS（模拟器）** | P70 在 `d09da8e` 重跑：Google ATD Android 15 / SDK 35，1 GiB data image，`adb devices` 可见，8 阶段 PASS，`traffic_packets=1998`、`reconnect_traffic_packets=1998`；`tc-next-platform` 为 1998/3992，P65 为 3196/1998，P47 为 3753/1998 |
 | A9 | Android | 单核 pps / Doze 省电基线 | **NOT RUN** | 需要目标 arm64 设备；测量口径见 `PLATFORMS.md` §6 |
 | A10 | Android | arm64 真机授权与隧道转发 | **BLOCKED** | 需要 arm64 设备或 arm64 AVD；`adb devices` 当前只有 x86_64 模拟器 |
 | A11 | Android | Android 文档与真机脚本 | **PASS** | `PLATFORMS.md` §2–8、`acceptance/android-e2e.md`、`android-e2e.md`（issue #11 覆盖清单）、`scripts/e2e-android.sh`、`scripts/e2e-android-emulator.sh` |

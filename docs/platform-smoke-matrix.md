@@ -1,9 +1,9 @@
-# Windows / Android 冒烟测试矩阵（P56 / P58 / P60 / P62）
+# Windows / Android 冒烟测试矩阵（P56 / P58 / P60 / P62 / P70）
 
-> 日期：2026-12-14 · 覆盖复核于 `tc-next-platform`（基线 `origin/main`
-> `d3abb86`；P62 建立于 `p62-compat-roadmap`/`63b42be`，P56 建立于
-> `p56-platform-closure`，P58 复跑于 `p58-release-040`，P60 收尾于
-> `p60-win-android-compat`）
+> 日期：2026-12-14 · P70 收尾于 `p70-platform-closure`（基线 `origin/main`
+> `d09da8e`）；覆盖复核于 `tc-next-platform`（基线 `d3abb86`；P62 建立于
+> `p62-compat-roadmap`/`63b42be`，P56 建立于 `p56-platform-closure`，P58 复跑于
+> `p58-release-040`，P60 收尾于 `p60-win-android-compat`）
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -56,7 +56,7 @@
 | A5 | Android | AAR 产物（gomobile，arm64 + amd64） | **PASS（打包）** | `scripts/build-android-aar.sh`；AAR 含 `classes.jar` 与对应 ABI 的 `libgojni.so` |
 | A6 | Android | demo APK 构建（通用 ABI） | **PASS（打包）** | `(cd android && ./gradlew :app:assembleDebug)`；检查 `versionName`/`versionCode`/ABI |
 | A7 | Android | 契约测试（平台矩阵 / OpenFD / E2E 资产） | **PASS（主机）** | `go test -count=1 ./tests/contract` |
-| A8 | Android | x86_64 模拟器 VpnService 关键路径 | **PASS（模拟器）** | `tc-next-platform` 在 `d3abb86` 重跑：Google ATD Android 15 / SDK 35，1 GiB data image，8 阶段 PASS，`traffic_packets=1998`、`reconnect_traffic_packets=3992`；入口 `scripts/smoke-platforms.sh --android-emulator` |
+| A8 | Android | x86_64 模拟器 VpnService 关键路径 | **PASS（模拟器）** | P70 在 `d09da8e` 重跑：Google ATD Android 15 / SDK 35，1 GiB data image，8 阶段 PASS，`traffic_packets=1998`、`reconnect_traffic_packets=1998`；`tc-next-platform` 为 1998/3992；入口 `scripts/smoke-platforms.sh --android-emulator` |
 | A9 | Android | 单核 pps / Doze 省电基线 | **NOT RUN** | 需要 arm64 真机、`taskset`/Perfetto 与 Doze 场景；口径见 `PLATFORMS.md` §6 |
 | A10 | Android | arm64 真机授权与隧道转发 | **BLOCKED** | 需要 arm64 设备或 arm64 AVD；入口 `scripts/e2e-android.sh --serial <arm64>` |
 | A11 | Android | Android 文档与真机脚本 | **PASS** | `docs/PLATFORMS.md` §2–8、`acceptance/android-e2e.md`、`android-e2e.md`、两个 Android E2E 脚本 |
@@ -95,6 +95,14 @@
 > `reconnect_traffic_packets=1998`）。A9/A10、W-S3/W-S8 等目标机行状态不变。
 > 记录见 [`acceptance/p65-mainline-refresh.md`](acceptance/p65-mainline-refresh.md)。
 
+> P70 收尾（`p70-platform-closure`，基线 `d09da8e`）：Windows 构建机/打包
+> `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 BLOCKED、Wine SKIP，zip 4,225,500 B）；
+> Android x86_64 模拟器 A8 再次 8 阶段 PASS（`traffic_packets=1998`、
+> `reconnect_traffic_packets=1998`），AAR 4,393,360 B / APK 8,623,457 B。
+> GitHub issue #10/#11 已于 2026-12-12 关闭（`completed`），但 W7/A9/A10 与
+> W-S/A-S 目标机行状态不变；仓库证据口径仍以本矩阵为准。记录见
+> [`acceptance/p70-platform-closure.md`](acceptance/p70-platform-closure.md)。
+
 ### 2.1 issue #10 Windows/wintun 回归场景
 
 | ID | 平台 / 范围 | 场景与断言 | 状态 | 证据 / 复跑入口 |
@@ -125,8 +133,8 @@
 | A-S10 | Android · 后台/Doze | 后台冻结、Doze、省电模式下隧道与重连行为可解释 | **NOT RUN** | 需真机 + `dumpsys deviceidle force-idle`、`cmd power set-mode 1` |
 | A-S11 | Android · arm64 真机 | 首次 VPN 屏幕授权、arm64 隧道转发、厂商 ROM/内核差异 | **BLOCKED** | `scripts/e2e-android.sh --serial <arm64>`；对应 A10 |
 | A-S12 | Android · 升级/回滚 | 旧版覆盖升级、`adb install -d` 回滚、卸载清理 | **BLOCKED** | 需旧版设备；`adb install -d` 回滚与 `platform-install-smoke.md` A-I 清单 |
-| A-S13 | Android · 产物 | AAR/APK 双 ABI、`versionName=0.4.0`、`versionCode=7`、`libgojni.so` 完整 | **PASS（打包）** | `tc-next-platform` AAR 4,393,777 B / APK 12,576,385 B；`aapt2 dump badging` |
-| A-S14 | Android · 模拟器 E2E | 8 阶段关键路径（启动/收发/断流/重连/重建/停止）自动断言 | **PASS（模拟器）** | `tc-next-platform` `d3abb86` 的 `dist/android-emulator-report.md`；`traffic_packets=1998`、`reconnect_traffic_packets=3992`；入口 `scripts/smoke-platforms.sh --android-emulator` |
+| A-S13 | Android · 产物 | AAR/APK 双 ABI、`versionName=0.4.0`、`versionCode=7`、`libgojni.so` 完整 | **PASS（打包）** | `tc-next-platform` AAR 4,393,777 B / APK 12,576,385 B；P70 复跑 AAR 4,393,360 B / APK 8,623,457 B；`aapt2 dump badging` |
+| A-S14 | Android · 模拟器 E2E | 8 阶段关键路径（启动/收发/断流/重连/重建/停止）自动断言 | **PASS（模拟器）** | P70 在 `d09da8e` 重跑 `dist/android-emulator-report.md`：`traffic_packets=1998`、`reconnect_traffic_packets=1998`；`tc-next-platform` 为 1998/3992；入口 `scripts/smoke-platforms.sh --android-emulator` |
 
 ## 3. 一键复跑与证据落点
 

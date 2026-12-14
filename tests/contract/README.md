@@ -48,6 +48,7 @@ go test ./tests/contract -count=1 -v
 | `p70_product_flow_contract_test.go` | P70 安装到首次抓包的产品走查：`docs/acceptance/p70-product-flow.md` 的 Windows/Android 旅程、首次抓包判据、W-P1…W-P8/A-P1…A-P6 截图清单与全黑画面说明，`docs/install.md` §3.4/§4.6，`known-issues.md` 的 P70 复核，以及 CHANGELOG/RELEASE/ROADMAP/索引与 0.4.0/W7/A9/A10 不变式 |
 | `deepen_11_platform_release_contract_test.go` | 深化-11 平台收尾：`docs/acceptance/deepen-11-platform-release.md` 的 Windows/Android 冒烟、TUN `e2e-tun` 与 quick soak 证据，`docs/contract.md` 的 CLI/HTTP 表面修复，以及 CHANGELOG/RELEASE/ROADMAP/release notes/验收索引与 0.4.0/W7/A9/A10 不变式 |
 | `tc_next_platform_contract_test.go` | issue #10/#11 覆盖台账：19 个 canonical、23 个场景、17 个 W-I/A-I 安装行的 ID/状态/证据 token，目标机行保持 `BLOCKED`/`NOT RUN` 与解除条件，矩阵/安装清单/D5/验收索引/生成记录链接 |
+| `p70_platform_closure_contract_test.go` | P70 平台收尾：`docs/acceptance/p70-platform-closure.md` 的 issue closed 状态、Windows/Android/TUN/soak 证据、W7/A9/A10 不变式，以及 CHANGELOG/RELEASE/ROADMAP/known-issues/矩阵/安装清单/验收索引/release notes 与 0.4.0/versionCode=7 不变式 |
 | `desktop_package_contract_test.go` | P47 桌面端打包：`build-desktop.sh` 的 Windows/macOS 目标、PE/Mach-O 校验、`desktop-manifest.txt/.json` 清单、Makefile 入口、RELEASE/PLATFORMS 互链，以及 CHANGELOG 的 P45–P47 条目 |
 | `windows_e2e_contract_test.go` | Windows E2E 指标正则与 daemon `/metrics` 渲染一致（含 `1e+06` 大计数边界） |
 | `tun_fd_contract_test.go` | Android fd 公共契约（linux/android）：`OpenFD` 参数校验、零 MTU 回退、裸 IP 帧边界、短缓冲不消费、dup 所有权与 CLOEXEC、空写拒绝、Close 幂等并解除阻塞 |

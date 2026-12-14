@@ -1,8 +1,8 @@
 # Windows / Android 平台支持闭环
 
-> 日期：2026-12-14 · 覆盖复核于 `tc-next-platform`（基线 `origin/main`
-> `d3abb86`；P60 收尾于 `p60-win-android-compat`，P56 建立于
-> `p56-platform-closure`）
+> 日期：2026-12-14 · P70 收尾于 `p70-platform-closure`（基线 `origin/main`
+> `d09da8e`）；覆盖复核于 `tc-next-platform`（基线 `d3abb86`）；P60 收尾于
+> `p60-win-android-compat`，P56 建立于 `p56-platform-closure`
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -27,8 +27,9 @@
 
 | 问题 | 结论 |
 |---|---|
-| issue #10 能否关闭？ | **不能。** 构建、测试编译、PE、zip、PowerShell 脚本和主机侧 Wintun fake-ring 已 PASS；W7 真实 Wintun 转发仍 BLOCKED。 |
-| issue #11 能否关闭？ | **不能。** arm64 build/vet、AAR/APK、主机 fd 路径和 x86_64 模拟器关键路径已 PASS；A10 arm64 真机授权/转发仍 BLOCKED，A9 性能基线 NOT RUN。 |
+| issue #10 的 GitHub 状态？ | **已关闭（`completed`，2026-12-12）。** 关闭依据是构建、测试编译、PE、zip、PowerShell 脚本和主机侧 Wintun fake-ring 已 PASS；W7 真实 Wintun 转发仍 `BLOCKED`，不能据此声明真机 PASS。 |
+| issue #11 的 GitHub 状态？ | **已关闭（`completed`，2026-12-12）。** arm64 build/vet、AAR/APK、主机 fd 路径和 x86_64 模拟器关键路径已 PASS；A10 arm64 真机授权/转发仍 `BLOCKED`，A9 性能基线仍 `NOT RUN`。 |
+| 仓库内闭环是否完成？ | **否（目标机未闭环）。** GitHub `closed` 与证据 `PASS` 分开记录：D6/D7 仍缺 W7/A9/A10；不得把构建机或模拟器 PASS 写成目标机 PASS。 |
 | 0.4.0 能否进入 release-cut？ | **构建机可交付，真机 GA 不可声明。** 版本对齐、release notes、tag 仍需在 release-cut 分支完成；W7/A9/A10 未闭合。 |
 | v1.x 发布物是否仍可验证？ | **可以。** `scripts/verify-release-artifacts.sh --version 1.2.0` 会对 legacy 1.x 包做布局、摘要、内嵌 GOOS/GOARCH 与 `-version` 复核；1.x 是历史发布线，不再是当前线。 |
 
@@ -54,6 +55,15 @@
 > `BLOCKED`/`NOT RUN`/`BLOCKED`，目标机项没有升级。记录见
 > [`acceptance/tc-next-platform.md`](acceptance/tc-next-platform.md)。
 
+> P70 收尾（2026-12-14，基线 `d09da8e`）：GitHub 上 issue #10/#11 已于
+> 2026-12-12 标记 `closed/completed`，但仓库内 D1–D8 的目标机证据没有变化：
+> W7 `BLOCKED`、A9 `NOT RUN`、A10 `BLOCKED`。本轮复跑 Windows 构建机
+> （`PASS_WITH_BLOCKED`）、Android x86_64 模拟器 8 阶段（PASS，
+> `traffic_packets=1998`/`reconnect_traffic_packets=1998`）、真实 TUN
+> `shape`/`rtt`/`ecn`/`buffer` 与 600 s quick soak，只刷新证据，不升级目标机
+> 状态；残余项继续按 KI-01…KI-03 跟踪。记录见
+> [`acceptance/p70-platform-closure.md`](acceptance/p70-platform-closure.md)。
+
 ## 3. Definition of Done
 
 一个平台只有同时满足以下 8 组条件，才允许把对应 issue 标记为完成。
@@ -70,7 +80,9 @@
 | D8 | 文档与 Evidence | `WINDOWS.txt`、PowerShell 脚本、Evidence 回填 | AAR/APK 说明、`e2e-android.sh`、Evidence 回填 |
 
 当前只有 D1–D4 与 D8 的构建机部分满足；D5 的目标机项、D6、D7 未闭合。
-因此 issue #10/#11 保持 **open / preview**，不得以“构建机全绿”关闭。
+GitHub 上 issue #10/#11 虽已标记 `closed/completed`，仓库内目标机口径仍为
+**preview**：不得以“构建机全绿”把 W7/A9/A10 写成 PASS，也不得因 GitHub
+已关闭而删除残余阻塞项。
 
 ## 4. 闭环状态摘要
 
@@ -128,16 +140,22 @@ GOOS/GOARCH、宿主可执行时的 `-version`，以及 Windows zip 不捆绑
 `0.3.0` 取代 `1.2.0`/`1.3.0`，但 1.x 包仍作为历史发布物保留验证能力，不因
 版本线重置而无法审计。
 
-## 7. 关闭 issue 的操作顺序
+## 7. 关闭 issue 与回填证据的操作顺序
+
+> issue #10/#11 已在 GitHub 关闭（`completed`，2026-12-12）。若后续补齐目标机
+> 证据，按以下顺序更新仓库记录并在对应 issue 下补评论；若发现回归，重新打开
+> issue。
 
 1. 在目标设备执行 §5 的入口，保存原始日志与截图。
 2. 回填对应 Evidence 文档，并把 `platform-smoke-matrix.md` 的 W7/A9/A10
    状态改为 `PASS`（附证据链接）。
 3. 重跑 `scripts/smoke-platforms.sh` 与 `scripts/verify-release-artifacts.sh`，
    确认没有回归。
-4. 在 release PR 中引用本页 §2 的结论；只有 D1–D8 全部满足才关闭 issue。
-5. 若只完成构建机部分，保持 issue open，并在 PR 中写“构建机 PASS，目标机
-   BLOCKED/NOT RUN”，不要改写为完成。
+4. 在 release PR 中引用本页 §2 的结论；只有 D1–D8 全部满足才把目标机行改为
+   `PASS`。
+5. 若只完成构建机部分，保持仓库内 `BLOCKED`/`NOT RUN`，并在 PR 中写
+   “构建机 PASS，目标机 BLOCKED/NOT RUN”；不要因为 GitHub 已关闭就改写为
+   目标机完成。
 
 ## 8. 非目标
 

@@ -858,6 +858,32 @@ P70 在 `main` `d09da8e`（P69 合入后）按产品使用者视角走查 Window
       与 `TestP70ProductFlowContract`，同步 CHANGELOG/RELEASE/验收索引/契约索引。
 - [x] 版本仍为 `0.4.0`；W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；
       只推 `p70-product-flow`。
+## 1.37 当前迭代：P70 平台收尾与 TUN 数据面回归
+
+P70 在 `main` `d09da8e`（P69 合入后）复跑平台与数据面门禁，并把
+“GitHub issue 已关闭”和“目标机证据未回填”分开记录。只改文档、验收记录与
+契约测试，不改运行时、CLI 默认值、指标或版本：
+
+- [x] Windows 构建机/打包：`scripts/acceptance-windows.sh` 为
+      `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`、23 个
+      测试二进制、zip 4,225,500 B，manifest `commit=d09da8e7140d`）。
+- [x] Android：`scripts/acceptance-android.sh --emulator` 为
+      `PASS_WITH_BLOCKED`（A1/A2/A5 PASS，A8 在 Google ATD x86_64 /
+      Android 15 / SDK 35 上 8 阶段 PASS，`traffic_packets=1998`、
+      `reconnect_traffic_packets=1998`，A10 `BLOCKED`；AAR 4,393,360 B、
+      APK 8,623,457 B、`versionCode=7`）。
+- [x] 真实 TUN：`scripts/e2e-tun.sh acceptance` PASS（`shape` 1,003,390 B/s、
+      +0.3%、0 drops/ingress；`rtt` tin1 36 ms、131→72 ms；`ecn` 124 marks /
+      0 drops；`-limit 100` buffer 丢弃后排空）。
+- [x] quick soak：600 s、8 个 generation、604 samples、1,421,949 包，
+      RSS 增长 44,548 KiB（预算 65,536 KiB）、0 FD 增长、队列/流表回到 0。
+- [x] issue #10/#11 的 GitHub 状态已 `closed/completed`（2026-12-12）；仓库内
+      W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`，继续按 KI-01…KI-03
+      跟踪，不把构建机/模拟器 PASS 写成目标机 PASS。
+- [x] 新增 [`docs/acceptance/p70-platform-closure.md`](acceptance/p70-platform-closure.md)
+      与 `TestP70PlatformClosureContract`，同步 CHANGELOG/RELEASE/验收索引/
+      已知问题/平台矩阵与 release notes。
+- [x] 版本仍为 `0.4.0`；只推 `p70-platform-closure`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
