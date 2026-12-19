@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63 / P64 / P65 / P66 / P67 / P68 / P69 / P70 / P71 / P72 / P73 / P74 / P75 / P76 / 深化-11 / tc-next-platform）
+# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63 / P64 / P65 / P66 / P67 / P68 / P69 / P70 / P71 / P72 / P73 / P74 / P75 / P76 / P77 / 深化-11 / tc-next-platform）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -37,6 +37,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - V05-03 trace 只读导出（P75）：[p75-v05-03-trace-export.md](p75-v05-03-trace-export.md)
 - Windows/Android 契约与基准基线（P75）：[p75-par-win-android-contract-bench.md](p75-par-win-android-contract-bench.md)
 - Windows/Android 契约与基准基线（P76）：[p76-par-win-android-contract-bench.md](p76-par-win-android-contract-bench.md)
+- Windows/Android 平台验收与契约刷新（P77）：[p77-par-platform.md](p77-par-platform.md)
 - W-I5 网络全家桶 tun-cake 侧（issue #14）：[i5-netlink.md](i5-netlink.md)
 - 当前已知问题汇总（KI-01…KI-14）：[../known-issues.md](../known-issues.md)
 - Windows 冒烟验收记录（P56）：[../acceptance-windows.md](../acceptance-windows.md)
@@ -143,6 +144,18 @@ W7 `BLOCKED`、Wine `SKIP`）；Android x86_64 模拟器 8 阶段 PASS
 对比数字与边界见
 [`p76-par-win-android-contract-bench.md`](p76-par-win-android-contract-bench.md)。
 
+P77 在 `7ea2803`（P76 与 V05-04 合入后）上复核同一看板：Windows 构建机/
+打包仍 `PASS_WITH_BLOCKED`（zip 4,689,220 B / 119 条目、25 个
+`windows/amd64` 测试二进制、单次墙钟 15.221 s，W7 `BLOCKED`、Wine `SKIP`）；
+Android x86_64 模拟器 8 阶段仍 PASS（`traffic_packets=2096`、
+`reconnect_traffic_packets=1998`，AAR 7 条目 / 落盘 4,393,790 B、APK
+8,623,465 B、`versionCode=7`，A10 `BLOCKED`、A9 `NOT RUN`，单次墙钟
+64.688 s）。同时复核 V05 设计 §6 平台矩阵并补齐 V05-01/V05-03/V05-04、
+AAR 与 CLI/export、Android x86_64 模拟器及 Linux/arm64、macOS、未验证 ABI
+说明。墙钟耗时是验收基线观测而非吞吐基准，见
+[`docs/benchmarks.md`](../benchmarks.md) §31；本轮未重跑真实 TUN/soak；
+对比数字与边界见 [`p77-par-platform.md`](p77-par-platform.md)。
+
 ## 场景
 
 | 场景 | 用户故事 | 注入 | 核心断言 |
@@ -194,6 +207,7 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
+| 2026-12-19 | P77 / `p77-par-platform` | [p77-par-platform.md](p77-par-platform.md) | Windows/Android 平台验收与契约刷新：在 `7ea2803` 上重跑；Windows `PASS_WITH_BLOCKED`（zip 4,689,220 B / 119 条目、25 测试二进制、15.221 s，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（AAR 落盘 4,393,790 B、APK 8,623,465 B、`traffic_packets=2096`/`reconnect_traffic_packets=1998`、64.688 s，A10 BLOCKED、A9 NOT RUN）；刷新 V05 设计 §6 平台矩阵，版本与目标机状态未变 |
 | 2026-12-19 | P76 / `p76-par-win-android-contract-bench` | [p76-par-win-android-contract-bench.md](p76-par-win-android-contract-bench.md) | Windows/Android 跨平台契约与基准基线：先恢复被 P75 squash 覆盖的 V05-03 文档条目，再在 `ce25132`+`1e4d520` 上复跑；Windows `PASS_WITH_BLOCKED`（zip 4,655,909 B / 117 条目、25 测试二进制、11.242 s，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（AAR 落盘 4,393,446 B、APK 8,623,497 B、`traffic_packets=1718`/`reconnect_traffic_packets=1957`、72.522 s，A10 BLOCKED、A9 NOT RUN）；版本与目标机状态未变 |
 | 2026-12-19 | P75 / `p75-v05-03-trace-export` | [p75-v05-03-trace-export.md](p75-v05-03-trace-export.md) | V05-03 trace export：只读 `tun-cake trace export` 入口与单遍 `tracekit.Scan` 流式导出；`json-array`/`csv`/`logfmt`、过滤/时间窗/KV/`--limit`/`--skip-bad`/`-o`、输入只读与 `-o` 重叠保护；恢复被覆盖的 P74 V05-02 文档；版本 `0.4.0` 与 W7/A9/A10 状态未变 |
 | 2026-12-19 | P75 / `p75-par-win-android-contract-bench` | [p75-par-win-android-contract-bench.md](p75-par-win-android-contract-bench.md) | Windows/Android 跨平台契约与基准基线：先恢复被 P74 squash 覆盖的 V05-02 文档条目，再在 `2993d45`+`b38242b` 上复跑；Windows `PASS_WITH_BLOCKED`（zip 4,599,906 B / 115 条目、24 测试二进制、14.360 s，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（AAR 落盘 4,393,689 B、APK 8,623,721 B、`traffic_packets=561`/`reconnect_traffic_packets=1998`、113.277 s，A10 BLOCKED、A9 NOT RUN）；版本与目标机状态未变 |
