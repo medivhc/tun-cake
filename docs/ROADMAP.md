@@ -1636,6 +1636,39 @@ Windows/Android 平台验收并刷新 V05 平台矩阵：
       `versionCode=8`，不升级 W7/A9/A10，不声明真机 GA，只推
       `p82-par-platform`。
 
+## 1.59 当前迭代：P83 Windows/Android 平台验收与契约刷新
+
+P83 在 `origin/main` `e38ebc3`（P82 平台 squash 与 P82 V05-08 聚合
+`62e036e` 合入后）上先以重排提交 `17f0a45` 恢复被 P82 平台 squash
+覆盖/重复的 P82 证据聚合/平台记录与 P79/P80/P81 文档/索引，并统一规范编号
+（P79 V05-07 §3.41/§1.51、P79 平台 §3.42/§1.52、P80 V05-08 §3.43/§1.53、
+P80 平台 §3.44/§1.54、P81 采集 §3.45/§1.55、P81 平台 §3.46/§1.56、P82
+证据聚合 §3.47/§1.57、P82 平台 §3.48/§1.58、P83 平台 §3.49/§1.59），再
+在 0.5.0（Android `versionCode=8`）的干净工作区重跑 Windows/Android 平台
+验收并刷新 V05 平台矩阵：
+
+- [x] 重排恢复被 P82 平台 squash 覆盖的 V05 文档、记录与 schema/closure/
+      known-issues/验收与契约索引/设计 §5/§6 注记，修复重复的 P82
+      `RELEASE`/`ROADMAP` 章节，保留 P82 证据聚合 §3.47/§1.57 并把 P82 平台
+      固定为 §3.48/§1.58。
+- [x] Windows 构建机/打包冒烟 `PASS_WITH_BLOCKED`：25 个
+      `windows/amd64` 测试二进制、zip 4,833,568 B / 134 条目、14.18 s
+      单次墙钟，W7 `BLOCKED`、Wine `SKIP`。
+- [x] Android x86_64 模拟器 8 阶段 `PASS`：AAR 最终落盘 4,435,663 B /
+      脚本 4,435,634 B（7 条目双 ABI）、APK 8,693,109 B /
+      `versionCode=8`、`traffic_packets=3991` /
+      `reconnect_traffic_packets=1998`、stream-loss `send_errors=0`、
+      fd 110→117→119，68.92 s 单次墙钟；A9 `NOT RUN`、A10 `BLOCKED`。
+- [x] 新增 [`docs/acceptance/p83-par-platform.md`](acceptance/p83-par-platform.md)、
+      `TestP83ParPlatformContract` 与 `docs/benchmarks.md` §38（验收基线
+      观测，不是吞吐基准）；刷新 V05 设计 §5/§6 平台矩阵，补齐 P82
+      `report` 聚合报告“只聚合、不升级”的固定状态边界（`platform_status`
+      固定、`upgrades_status=false`、不进入 AAR/CLI）与 host-only
+      §33/§34/§35/§36/§37/§38 边界。
+- [x] 只改文档、验收记录、基准说明与契约测试；版本保持 `0.5.0` /
+      `versionCode=8`，不升级 W7/A9/A10，不声明真机 GA，只推
+      `p83-par-platform`。
+
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin
@@ -1715,7 +1748,13 @@ Cobalt target/interval，并交付 ACK filter；本迭代补上**运行期平滑
 > **P80 平台验收与 V05 矩阵刷新**（2026-12-19，见 §1.54 与
 > [`docs/acceptance/p80-par-platform.md`](acceptance/p80-par-platform.md)），
 > **P81 合并重排并刷新 Windows/Android 平台验收与 V05 矩阵**（2026-12-19，见
-> §1.55 与 [`docs/acceptance/p81-par-platform.md`](acceptance/p81-par-platform.md)）；
+> §1.56 与 [`docs/acceptance/p81-par-platform.md`](acceptance/p81-par-platform.md)），
+> **P82 补齐 V05-08 证据 bundle 聚合与闭环报告**（2026-12-19，见 §1.57 与
+> [`docs/acceptance/p82-v05-08-evidence-aggregation.md`](acceptance/p82-v05-08-evidence-aggregation.md)），
+> **P82 平台验收与 V05 矩阵刷新**（2026-12-19，见 §1.58 与
+> [`docs/acceptance/p82-par-platform.md`](acceptance/p82-par-platform.md)），
+> **P83 重排恢复并刷新 Windows/Android 平台验收与 V05 矩阵**（2026-12-19，见
+> §1.59 与 [`docs/acceptance/p83-par-platform.md`](acceptance/p83-par-platform.md)）；
 > V05-08 仍需 W7/A9/A10 目标机原始日志，W7/A9/A10 保持
 > `BLOCKED`/`NOT RUN`/`BLOCKED`。0.4.0 已发布的 trace 行为、
 > CLI flag 和事件词汇保持不变（新增 flag 为可选增量）；本节的未勾选条目

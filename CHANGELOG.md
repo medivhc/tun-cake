@@ -8,6 +8,41 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P83 Windows/Android platform acceptance and contract refresh (2026-12-19)**:
+  on `origin/main` `e38ebc3` (squash merge of the P82 platform branch on top of
+  P82 V05-08 evidence aggregation `62e036e`), reconciled the duplicate
+  P82/P81/P80/P79 headings and restored the clobbered V05 records/indexes at
+  the canonical numbering: P79 V05-07 `RELEASE` §3.41 / `ROADMAP` §1.51, P79
+  platform §3.42 / §1.52, P80 V05-08 tooling §3.43 / §1.53, P80 platform
+  §3.44 / §1.54, P81 V05-08 capture §3.45 / §1.55, P81 platform §3.46 / §1.56,
+  P82 V05-08 evidence aggregation §3.47 / §1.57, P82 platform §3.48 / §1.58
+  and P83 platform §3.49 / §1.59. The P83 verification ran on `e38ebc3` +
+  clean reconciliation commit `17f0a45` at `0.5.0` / Android `versionCode=8`:
+  Windows is `PASS_WITH_BLOCKED` (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`,
+  25 `windows/amd64` test binaries, 14.18 s single-run wall clock, zip
+  4,833,568 B / 134 entries / 11,571,385 B /
+  `a76ceccc7b154c6774328c2e41b11e52a1d32340f1256e29e8e2e848c0c7b281`,
+  `tun-cake.exe` 7,046,656 B, `tunbench.exe` 2,497,024 B); Android is
+  `PASS_WITH_BLOCKED` (A1/A2/A5 PASS, A8 8-stage PASS with
+  `traffic_packets=3991` / `reconnect_traffic_packets=1998`, stream-loss
+  `send_errors=0`, fd 110→117→119, 68.92 s single-run wall clock after
+  clearing `android/app/build`, AAR 7 entries / 4,435,663 B final on disk /
+  4,435,634 B in the script report / SHA-256
+  `dd5120d606a4b4c4eafa8e5451c560ea1763cc0c244b3242dbb5a5c599b671cd`, APK
+  8,693,109 B / SHA-256
+  `da43ecbdba48b05045835c2b8adfb4f03461d191a69e8a6c48904e8abcb00c19`,
+  `versionCode=8`, A10 `BLOCKED`, A9 `NOT RUN`). Refreshed
+  `docs/acceptance-windows.md` / `docs/acceptance-android.md`, added
+  `docs/acceptance/p83-par-platform.md` and `docs/benchmarks.md` §38, and
+  closed V05 design platform-matrix gaps in `docs/design/v05-m0.md` §5/§6 for
+  the restored P82 `report` aggregation boundary (`platform_status` fixed,
+  `upgrades_status=false`, tooling stays outside AAR/CLI) and the host-only
+  §33/§34/§35/§36/§37/§38 boundary; `TestP83ParPlatformContract` pins the
+  record, §38, matrix refresh and stable status/version invariants.
+  W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`; wall-clock timings are
+  single-run acceptance observations, not throughput benchmarks; version stays
+  `0.5.0`, `versionCode=8`.
+
 - **P82 Windows/Android platform acceptance and contract refresh (2026-12-19)**:
   on `origin/main` `e38ebc3` (squash merge of the P82 platform branch on top of
   P82 V05-08 evidence aggregation `62e036e`), reconciled the duplicate

@@ -1,7 +1,8 @@
 # tun-cake 已知问题清单
 
-> 更新：2026-12-19 · 版本 `0.5.0` · 基线 `main` `e38ebc3`（P82 V05-08 证据聚合 `62e036e` 与 P82 平台 squash 合入后；P83 重排）
-> 本轮复核：[`docs/acceptance/p82-par-platform.md`](acceptance/p82-par-platform.md)（P82 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §37、V05 编号恢复与 §5/§6 平台矩阵复核）
+> 更新：2026-12-19 · 版本 `0.5.0` · 基线 `main` `e38ebc3`（P82 平台 squash 与 P82 V05-08 证据聚合 `62e036e` 合入后；P83 重排提交 `17f0a45`）
+> 本轮复核：[`docs/acceptance/p83-par-platform.md`](acceptance/p83-par-platform.md)（P83 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §38、V05 编号恢复与 §5/§6 平台矩阵复核）
+> 同轮复核：[`docs/acceptance/p82-par-platform.md`](acceptance/p82-par-platform.md)（P82 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §37、V05 编号恢复与 §5/§6 平台矩阵复核）
 > 同轮复核：[`docs/acceptance/p82-v05-08-evidence-aggregation.md`](acceptance/p82-v05-08-evidence-aggregation.md)（P82 V05-08 证据 bundle 聚合与闭环报告：`report` 子命令，固定 `platform_status`、`upgrades_status=false`）
 > 同轮复核：[`docs/acceptance/p81-par-platform.md`](acceptance/p81-par-platform.md)（P81 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §36 与 V05 设计 §5/§6 平台矩阵复核）
 > 同轮复核：[`docs/acceptance/p81-v05-08-evidence-capture.md`](acceptance/p81-v05-08-evidence-capture.md)（P81 V05-08 目标机证据采集接入：emit + e2e `-EvidenceJson`/`--evidence-json`，已从 P81 平台 squash 覆盖中恢复）
@@ -350,6 +351,28 @@ PASS、W7 `BLOCKED`、Wine `SKIP`，25 个 `windows/amd64` 测试二进制，zip
 基准）。KI-01…KI-04 的目标机证据仍为空：KI-01/KI-02 继续 `BLOCKED`，
 KI-03/KI-04 继续 `NOT RUN`。记录见
 [`docs/acceptance/p82-par-platform.md`](acceptance/p82-par-platform.md)；
+本轮未重跑真实 TUN/soak，版本保持 `0.5.0`。
+
+P83 复核（基线 `e38ebc3` + 重排提交 `17f0a45`）：先恢复被 P82 平台 squash
+覆盖/重复的 P82 证据聚合/平台记录与 P79/P80/P81 V05 文档/索引，并统一规范
+编号为 P79 V05-07 §3.41/§1.51、P79 平台 §3.42/§1.52、P80 V05-08
+§3.43/§1.53、P80 平台 §3.44/§1.54、P81 V05-08 采集 §3.45/§1.55、P81
+平台 §3.46/§1.56、P82 证据聚合 §3.47/§1.57、P82 平台 §3.48/§1.58 与 P83
+平台 §3.49/§1.59；再在 0.5.0（Android `versionCode=8`）的干净工作区
+（`commit=17f0a45d8d4a`、Android `dirty=false`）重跑 Windows 构建机/打包与
+Android x86_64 模拟器关键路径。Windows 为 `PASS_WITH_BLOCKED`（W0–W6/W8
+PASS、W7 `BLOCKED`、Wine `SKIP`，25 个 `windows/amd64` 测试二进制，zip
+4,833,568 B / 134 条目，14.18 s）；Android x86_64 模拟器 8 阶段 PASS
+（`traffic_packets=3991`、`reconnect_traffic_packets=1998`、stream-loss
+`send_errors=0`、fd 110→117→119，AAR 7 条目 / 最终落盘 4,435,663 B / 脚本
+4,435,634 B、APK 8,693,109 B、`versionCode=8`，A10 `BLOCKED`、A9 `NOT RUN`，
+68.92 s）。V05 设计 §5/§6 平台矩阵补齐 P82 `report` 聚合报告固定状态边界
+（`platform_status` 固定为 W7 `BLOCKED` / A9 `NOT RUN` / A10 `BLOCKED`、
+`upgrades_status=false`、不自动回填台账、不进入 AAR/CLI）与 host-only
+§33/§34/§35/§36/§37/§38 观测口径；`docs/benchmarks.md` §38 为主机/模拟器
+验收基线观测（不是吞吐基准）。KI-01…KI-04 的目标机证据仍为空：KI-01/KI-02
+继续 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`。记录见
+[`docs/acceptance/p83-par-platform.md`](acceptance/p83-par-platform.md)；
 本轮未重跑真实 TUN/soak，版本保持 `0.5.0`。
 
 ## 2. 运行期 / 数据面限制（设计如此，不是缺陷）
