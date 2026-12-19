@@ -1,7 +1,8 @@
 # tun-cake 已知问题清单
 
-> 更新：2026-12-19 · 版本 `0.4.0` · 基线 `main` `f0d824f`（P71/P70 记录恢复 + W-I5 `i5-netlink` 合入后）
-> 本轮复核：[`docs/acceptance/p72-par-win-android-acceptance.md`](acceptance/p72-par-win-android-acceptance.md)（Windows/Android 跨平台验收与契约回归）
+> 更新：2026-12-19 · 版本 `0.4.0` · 基线 `main` `e144388`（P72 v0.5 M0 设计定稿与 P72 跨平台验收合入后）
+> 本轮复核：[`docs/acceptance/p73-par-win-android-contract-bench.md`](acceptance/p73-par-win-android-contract-bench.md)（Windows/Android 契约与基准基线，含 `docs/benchmarks.md` §27）
+> 上一轮复核：[`docs/acceptance/p72-par-win-android-acceptance.md`](acceptance/p72-par-win-android-acceptance.md)（Windows/Android 跨平台验收与契约回归）
 > 上一轮复核：[`docs/acceptance/p71-release-regression.md`](acceptance/p71-release-regression.md)（Windows / Android / TUN / soak 发布回归）
 > 上一轮复核：[`docs/acceptance/p70-product-flow.md`](acceptance/p70-product-flow.md)（安装到首次抓包产品走查）
 > 上一轮基准复核：[`docs/acceptance/p69-bench-iter.md`](acceptance/p69-bench-iter.md)（基准与索引整理）
@@ -63,6 +64,18 @@ Windows 为 `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`�
 A9 `NOT RUN`）。KI-01…KI-04 的目标机证据仍为空：KI-01/KI-02 继续
 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`。记录见
 [`docs/acceptance/p72-par-win-android-acceptance.md`](acceptance/p72-par-win-android-acceptance.md)。
+
+P73 复核（基线 `e144388`）：在 P72 M0 设计定稿与 P72 跨平台验收合入后的
+`main` 上重跑 Windows 构建机/打包与 Android x86_64 模拟器关键路径。
+Windows 为 `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，
+24 个 `windows/amd64` 测试二进制，zip 4,551,689 B / 111 条目）；Android
+x86_64 模拟器 8 阶段 PASS（`traffic_packets=1998`、
+`reconnect_traffic_packets=1998`，AAR 7 条目、APK 8,623,713 B、
+`versionCode=7`，A10 `BLOCKED`、A9 `NOT RUN`）。KI-01…KI-04 的目标机证据
+仍为空：KI-01/KI-02 继续 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`。记录见
+[`docs/acceptance/p73-par-win-android-contract-bench.md`](acceptance/p73-par-win-android-contract-bench.md)；
+墙钟耗时等验收基线见 `docs/benchmarks.md` §27（不是吞吐基准），本轮未重跑
+真实 TUN/soak。
 
 ## 2. 运行期 / 数据面限制（设计如此，不是缺陷）
 

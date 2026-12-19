@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63 / P64 / P65 / P66 / P67 / P68 / P69 / P70 / P71 / P72 / 深化-11 / tc-next-platform）
+# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63 / P64 / P65 / P66 / P67 / P68 / P69 / P70 / P71 / P72 / P73 / 深化-11 / tc-next-platform）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -28,6 +28,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - 平台收尾与 TUN 数据面回归（P70）：[p70-platform-closure.md](p70-platform-closure.md)
 - 发布回归 Windows / Android / TUN / soak（P71）：[p71-release-regression.md](p71-release-regression.md)
 - Windows/Android 跨平台验收与契约回归（P72）：[p72-par-win-android-acceptance.md](p72-par-win-android-acceptance.md)
+- Windows/Android 契约与基准基线（P73）：[p73-par-win-android-contract-bench.md](p73-par-win-android-contract-bench.md)
 - W-I5 网络全家桶 tun-cake 侧（issue #14）：[i5-netlink.md](i5-netlink.md)
 - 当前已知问题汇总（KI-01…KI-14）：[../known-issues.md](../known-issues.md)
 - Windows 冒烟验收记录（P56）：[../acceptance-windows.md](../acceptance-windows.md)
@@ -66,6 +67,16 @@ P72 在 `f0d824f`（P71/P70 记录恢复 + W-I5 `i5-netlink` 合入后）复核�
 `versionCode=7`，A10 `BLOCKED`、A9 `NOT RUN`）。本轮未重跑真实 TUN/soak；
 对比数字与边界见
 [`p72-par-win-android-acceptance.md`](p72-par-win-android-acceptance.md)。
+
+P73 在 `e144388`（P72 M0 设计定稿与 P72 验收合入后）复核同一看板：Windows
+构建机/打包仍 `PASS_WITH_BLOCKED`（zip 4,551,689 B / 111 条目、24 个
+`windows/amd64` 测试二进制、单次墙钟 12.872 s，W7 `BLOCKED`、Wine `SKIP`）；
+Android x86_64 模拟器 8 阶段 PASS（`traffic_packets=1998`、
+`reconnect_traffic_packets=1998`，AAR 7 条目、APK 8,623,713 B、
+`versionCode=7`，A10 `BLOCKED`、A9 `NOT RUN`，单次墙钟 96.666 s）。墙钟
+耗时是验收基线观测而非吞吐基准，见 [`docs/benchmarks.md`](../benchmarks.md)
+§27；本轮未重跑真实 TUN/soak；对比数字与边界见
+[`p73-par-win-android-contract-bench.md`](p73-par-win-android-contract-bench.md)。
 
 ## 场景
 

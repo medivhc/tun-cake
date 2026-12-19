@@ -8,6 +8,26 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P73 Windows/Android contract and benchmark baseline (2026-12-19)**: re-ran
+  the Windows build-host/package smoke and the Android x86_64 emulator path on
+  `origin/main` `e144388` (P72 M0 design + P72 Windows/Android acceptance) and
+  recorded both as the `docs/benchmarks.md` §27 cross-platform acceptance
+  baseline. Windows is `PASS_WITH_BLOCKED` (W0–W6/W8 PASS, W7 `BLOCKED`, Wine
+  `SKIP`, 24 `windows/amd64` test binaries, 12.872 s single-run wall clock, zip
+  4,551,689 B / 111 entries /
+  `718d724c2933b11ea77efad5e0f0eafcff567eff150beac042d827441eeec9c2`);
+  Android is `PASS_WITH_BLOCKED` (A1/A2/A5 PASS, A8 8-stage PASS with
+  `traffic_packets=1998` / `reconnect_traffic_packets=1998` and fd
+  112→114→120, 96.666 s single-run wall clock, AAR 7 entries / 4,393,718 B on
+  disk, APK 8,623,713 B /
+  `2bb7848356e314c4def335a1f5f9e74053953e8f99e62af644c8a6b7eb77c585`,
+  `versionCode=7`). The generated `docs/acceptance-windows.md` /
+  `docs/acceptance-android.md` were refreshed;
+  `docs/acceptance/p73-par-win-android-contract-bench.md` records the P72
+  comparison, and `TestP73PlatformContractsBenchContract` pins the record,
+  benchmarks §27 and the stable generated vocabulary. W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED`; wall-clock timings are single-run acceptance
+  observations, not throughput benchmarks, and version stays `0.4.0`.
 - **P72 Windows/Android cross-platform acceptance (2026-12-19)**: re-ran the
   Windows build-host/package smoke and the Android x86_64 emulator path on
   `origin/main` `f0d824f` (P71/P70 records + W-I5 `i5-netlink`). Windows is
