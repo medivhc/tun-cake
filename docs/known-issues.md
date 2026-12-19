@@ -2,6 +2,7 @@
 
 > 更新：2026-12-19 · 版本 `0.4.0` · 基线 `main` `51fb7b0`（P73 与 V05-01 合入后；恢复被 P73 squash 覆盖的 V05-01 文档条目，恢复提交 `42274b1`）
 > 本轮复核：[`docs/acceptance/p74-par-win-android-contract-docs.md`](acceptance/p74-par-win-android-contract-docs.md)（Windows/Android 契约与验收基线，含 `docs/benchmarks.md` §28）
+> 上一轮复核：[`docs/acceptance/p74-v05-02-trace-cache-observability.md`](acceptance/p74-v05-02-trace-cache-observability.md)（P74 V05-02 trace 缓存可观测，`status`/`/metrics` 计数与磁盘预算）
 > 上一轮复核：[`docs/acceptance/p73-par-win-android-contract-bench.md`](acceptance/p73-par-win-android-contract-bench.md)（Windows/Android 契约与基准基线，含 `docs/benchmarks.md` §27）
 > 上一轮复核：[`docs/acceptance/p73-v05-01-trace-cache-config.md`](acceptance/p73-v05-01-trace-cache-config.md)（V05-01 trace 缓存配置面）
 > 上一轮复核：[`docs/acceptance/p72-par-win-android-acceptance.md`](acceptance/p72-par-win-android-acceptance.md)（Windows/Android 跨平台验收与契约回归）
@@ -86,6 +87,15 @@ x86_64 模拟器 8 阶段 PASS（`traffic_packets=1998`、
 [`docs/acceptance/p73-par-win-android-contract-bench.md`](acceptance/p73-par-win-android-contract-bench.md)；
 墙钟耗时等验收基线见 `docs/benchmarks.md` §27（不是吞吐基准），本轮未重跑
 真实 TUN/soak。
+
+P74 V05-02 复核（基线 `51fb7b0`）：在 P73 平台基线合入后的 `main` 上把
+trace 缓存容量/已用/丢弃/截断/写入/写错误/拒绝/分段数与磁盘文件数/字节数
+接入 `status`（`trace` 对象）与 `/metrics`（13 个 `tun_cake_trace_*` 指标），
+计数与 `tracekit.Stats()` 对账；`-trace-dir ""` 时磁盘计数恒为 0，目录扫描
+只读且失败不阻塞快照。KI-09 的“轮转不自动删除旧段”仍是运维限制，文档给出
+磁盘预算与外部轮转口径；KI-01/KI-02 继续 `BLOCKED`，KI-03/KI-04 继续
+`NOT RUN`（W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`）。记录见
+[`docs/acceptance/p74-v05-02-trace-cache-observability.md`](acceptance/p74-v05-02-trace-cache-observability.md)。
 
 P74 复核（基线 `51fb7b0` + 恢复提交 `42274b1`）：先恢复被 P73 squash 合并
 覆盖的 V05-01 文档条目（`CHANGELOG`/`RELEASE`/`ROADMAP`/验收与契约索引），

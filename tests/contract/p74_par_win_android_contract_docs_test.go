@@ -152,7 +152,7 @@ func TestP74ParWinAndroidContractDocs(t *testing.T) {
 	for _, want := range []string{
 		"### 3.30 P73 V05-01 trace cache configuration",
 		"### 3.31 P73 Windows/Android contract and benchmark baseline",
-		"### 3.32 P74 Windows/Android contract and acceptance baseline",
+		"### 3.33 P74 Windows/Android contract and acceptance baseline",
 		"51fb7b0",
 		"42274b1",
 		"p74-par-win-android-contract-docs.md",
@@ -167,7 +167,7 @@ func TestP74ParWinAndroidContractDocs(t *testing.T) {
 	for _, want := range []string{
 		"## 1.40 当前迭代：P73 V05-01 trace 缓存配置面",
 		"## 1.41 当前迭代：P73 Windows/Android 契约与基准基线",
-		"## 1.42 当前迭代：P74 Windows/Android 跨平台契约与验收基线",
+		"## 1.43 当前迭代：P74 Windows/Android 跨平台契约与验收基线",
 		"p74-par-win-android-contract-docs.md",
 		"4,574,057",
 	} {

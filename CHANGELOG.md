@@ -8,6 +8,33 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P74 V05-02 trace cache observability (2026-12-19)**: on
+  `origin/main` `51fb7b0` (P73 platform baseline merged, P73 V05-01 records
+  restored alongside), exposed the tracekit ring and persistence counters in
+  `status` JSON (and HTTP `/status`) and `/metrics`. `status` gains a `trace`
+  object (`capacity`, `emitted`, `dropped`, `truncated`, `written`,
+  `write_errors`, `rejected`, `ring_len`, `segments`, `persist`, `closed`,
+  `segment_files`, `segment_bytes`) sampled into the immutable snapshot from
+  `tracekit.Stats()`; `/metrics` gains `tun_cake_trace_capacity`,
+  `tun_cake_trace_ring_len`, `tun_cake_trace_emitted_total`,
+  `tun_cake_trace_dropped_total`, `tun_cake_trace_truncated_total`,
+  `tun_cake_trace_written_total`, `tun_cake_trace_write_errors_total`,
+  `tun_cake_trace_rejected_total`, `tun_cake_trace_segments_total`,
+  `tun_cake_trace_persist`, `tun_cake_trace_closed`,
+  `tun_cake_trace_segment_files` and `tun_cake_trace_segment_bytes`.
+  Counters reconcile field-by-field with `tracekit.Stats()` (write errors
+  cover `WriteLine` and `Flush`); segment files/bytes are read-only host-side
+  scans of `tracekit-*.ndjson` in `-trace-dir`, and stay `0` in memory-only
+  mode (`-trace-dir ""`) or when a scan fails. The status table appends
+  `trace cache`/`trace disk` rows; no existing keys, defaults, event
+  vocabulary, NDJSON/runtime JSONL fields or version change. No trace metrics
+  appear before the first snapshot, and 0.4.0 defaults stay
+  `32768`/`100ms`/`./out` with 8 MiB rotation and no automatic deletion
+  (KI-09). `TestP74V0502TraceCacheObservabilityContract` pins the surface and
+  `docs/acceptance/p74-v05-02-trace-cache-observability.md` records the run;
+  V05-02 occupies 3.32/1.42 after P73 V05-01 (3.30/1.40) and P73 platform
+  baseline (3.31/1.41), shifting the P74 platform record to 3.33/1.43.
+  W7/A9/A10 remain `BLOCKED`/`NOT RUN`/`BLOCKED`; version stays `0.4.0`.
 - **P74 Windows/Android contract and acceptance baseline (2026-12-19)**:
   restored the V05-01 documentation entries clobbered by the P73 squash merge
   (`CHANGELOG`/`RELEASE`/`ROADMAP`/`known-issues`/acceptance and contract

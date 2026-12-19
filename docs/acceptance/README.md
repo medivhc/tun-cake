@@ -30,6 +30,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - Windows/Android 跨平台验收与契约回归（P72）：[p72-par-win-android-acceptance.md](p72-par-win-android-acceptance.md)
 - V05-01 trace 缓存配置面（P73）：[p73-v05-01-trace-cache-config.md](p73-v05-01-trace-cache-config.md)
 - Windows/Android 契约与基准基线（P73）：[p73-par-win-android-contract-bench.md](p73-par-win-android-contract-bench.md)
+- V05-02 trace 缓存可观测（P74）：[p74-v05-02-trace-cache-observability.md](p74-v05-02-trace-cache-observability.md)
 - Windows/Android 契约与验收基线（P74）：[p74-par-win-android-contract-docs.md](p74-par-win-android-contract-docs.md)
 - W-I5 网络全家桶 tun-cake 侧（issue #14）：[i5-netlink.md](i5-netlink.md)
 - 当前已知问题汇总（KI-01…KI-14）：[../known-issues.md](../known-issues.md)
@@ -85,6 +86,15 @@ Android x86_64 模拟器 8 阶段 PASS（`traffic_packets=1998`、
 耗时是验收基线观测而非吞吐基准，见 [`docs/benchmarks.md`](../benchmarks.md)
 §27；本轮未重跑真实 TUN/soak；对比数字与边界见
 [`p73-par-win-android-contract-bench.md`](p73-par-win-android-contract-bench.md)。
+
+P74 在 `51fb7b0`（P73 平台基线合入、V05-01 记录恢复后）上实现 V05-02：
+`status` 新增 `trace` 对象（`capacity`/`ring_len`/`emitted`/`dropped`/
+`truncated`/`written`/`write_errors`/`rejected`/`segments`/`persist`/
+`closed`/`segment_files`/`segment_bytes`），`/metrics` 新增 13 个
+`tun_cake_trace_*` 指标；计数与 `tracekit.Stats()` 对账，`-trace-dir ""`
+时磁盘计数恒为 0，无快照时仍只输出 build_info/up 0。未改数据面、既有指标
+或版本，W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`。记录见
+[`p74-v05-02-trace-cache-observability.md`](p74-v05-02-trace-cache-observability.md)。
 
 P74 在 `51fb7b0` + 恢复提交 `42274b1`（恢复被 P73 squash 覆盖的 V05-01
 文档条目）上复核同一看板：Windows 构建机/打包仍 `PASS_WITH_BLOCKED`（zip
