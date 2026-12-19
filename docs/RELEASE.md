@@ -1836,3 +1836,33 @@ The important ones for operators:
   allocation-free and the §13 numbers supersede the pre-W-15 §12 memory
   figures. The unshaped userspace ceiling and RSS still depend on CPU, packet
   size and direction.
+
+### 3.50 P84 V05-08 evidence report audit (2026-12-20)
+
+- Base: `origin/main` `4190752` (P83 V05-08 backfill `ea74430` squash-merged).
+- Tooling: `scripts/v05-platform-evidence.sh audit --report REPORT.json
+  [--packet BACKFILL.json] [--json PATH] [--markdown PATH]` re-checks a saved
+  `tun-cake.v05-platform-evidence-report/v1` report and optional
+  `tun-cake.v05-platform-evidence-backfill/v1` packet against bundle files on
+  disk. It records per-bundle existence/SHA-256 checks, detects hash drift and
+  unsafe report/packet invariants, and writes
+  `tun-cake.v05-platform-evidence-audit/v1` JSON and Markdown with
+  `audit_status=PASS|FAIL`, `platform_status` fixed at W7=BLOCKED/A9=NOT RUN/
+  A10=BLOCKED, `upgrades_status=false`, `applied=false` and
+  `review_required=true`. Clean closure-ready inputs return 0; drift, unsafe
+  or incomplete findings still write FAIL output and return 1; unreadable or
+  wrong-schema inputs return 2. Audit is read-only and never edits
+  `platform-smoke-matrix.md` or `platform-coverage-ledger.md`.
+- Docs: appended P84 records without altering existing numbering:
+  `docs/acceptance/p84-v05-08-evidence-audit.md`,
+  `docs/acceptance/v05-platform-evidence-schema.md` §7,
+  `docs/platform-closure.md` §9, `docs/design/v05-m0.md` P84 note,
+  CHANGELOG/ROADMAP/known-issues, and acceptance/contract indexes; pinned by
+  `TestP84V0508EvidenceAuditContract`.
+- Boundaries: no runtime data plane, CLI, metric, config schema or version
+  change (`0.5.0`, Android `versionCode=8`); no target-machine evidence was
+  produced on this Linux build host. Linux stays GA; Windows/Wintun and
+  Android VpnService stay preview; W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`
+  until raw target-machine bundles validate, are collected into a closure
+  report and are manually reviewed/backfilled into
+  `platform-smoke-matrix.md` / `platform-coverage-ledger.md`.

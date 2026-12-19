@@ -1866,3 +1866,27 @@ Cobalt target/interval，并交付 ACK filter；本迭代补上**运行期平滑
 3. `gofmt` 干净，`go build ./...`、`go vet ./...`、`go test -count=1 ./...`
    全绿；脚本通过 `bash -n`。
 4. 涉及发布物的改动同步 `CHANGELOG.md` 与 `docs/RELEASE.md`。
+
+## 1.60 当前迭代：P84 V05-08 证据报告审计
+
+- 分支/基线：`p84-next`，基于 `origin/main` `4190752`（P83 `ea74430` 合入
+  后）；版本保持 `0.5.0`、Android `versionCode=8`。
+- 交付：在既有 `preflight`/`emit`/`validate`/`report`/`backfill` 之外新增
+  `scripts/v05-platform-evidence.sh audit --report REPORT.json
+  [--packet BACKFILL.json] [--json PATH] [--markdown PATH]`。它离线核对
+  `tun-cake.v05-platform-evidence-report/v1` 报告与可选
+  `tun-cake.v05-platform-evidence-backfill/v1` 复核单：检查每个 bundle
+  是否存在、SHA-256 是否漂移，检查报告/复核单的固定基线、
+  `upgrades_status=false`、复核单 `applied=false`/`review_required=true`
+  以及 `source_report`/entries/bundle 引用一致性，输出
+  `tun-cake.v05-platform-evidence-audit/v1` JSON/Markdown；干净闭环输入
+  返回 0（`PASS`），漂移/不安全/不完整返回 1（仍写出 `FAIL` 输出），
+  不可读/schema 不符返回 2。审计只读，不修改矩阵、台账、报告或复核单。
+- 文档/测试：新增 `docs/acceptance/p84-v05-08-evidence-audit.md`，在
+  `docs/acceptance/v05-platform-evidence-schema.md`、`docs/platform-closure.md`、
+  `docs/design/v05-m0.md`、`CHANGELOG.md`、`docs/RELEASE.md` §3.50、
+  known-issues 与验收/契约索引末尾追加 P84 记录；固定用例
+  `TestP84V0508EvidenceAuditContract`。
+- 边界/状态：不改运行时、CLI、指标、配置 schema 或既有编号；本轮未生成
+  目标机证据，Linux 保持 GA，Windows/Android 保持 preview，W7/A9/A10 仍为
+  `BLOCKED`/`NOT RUN`/`BLOCKED`，`audit` 的 `PASS` 不升级平台状态。

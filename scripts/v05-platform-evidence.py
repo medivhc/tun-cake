@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""V05-08 (P80/P81/P82/P83) Windows/Android platform closure evidence helper.
+"""V05-08 (P80/P81/P82/P83/P84) Windows/Android platform closure evidence helper.
 
-This helper never marks W7/A9/A10 PASS on its own. It has five modes:
+This helper never marks W7/A9/A10 PASS on its own. It has six modes:
 
   preflight [--json PATH]
       Inspect the current host/device and report whether target-machine
@@ -40,9 +40,20 @@ This helper never marks W7/A9/A10 PASS on its own. It has five modes:
       closure_ready without errors; otherwise it still writes an INCOMPLETE
       packet for review and returns 1.
 
-Exit codes: 0 = ok (preflight ran, bundle emitted, bundle valid, report or
-ready-for-review backfill packet generated), 1 = validation/closure error,
-2 = usage/IO error.
+  audit --report REPORT.json [--packet BACKFILL.json] [--json PATH]
+        [--markdown PATH]
+      Re-check a saved closure report (and optional backfill review packet)
+      against the bundle files on disk: bundle existence/hash drift, report
+      safety invariants and packet/report consistency. Writes
+      tun-cake.v05-platform-evidence-audit/v1 JSON/Markdown, keeps
+      platform_status fixed at baseline and applied/upgrades_status=false.
+      Returns 0 only for a clean PASS audit; drift or unsafe invariants return
+      1 (still writing the audit output); unreadable/wrong-schema inputs
+      return 2.
+
+Exit codes: 0 = ok (preflight ran, bundle emitted, bundle valid, report,
+ready-for-review backfill packet or clean audit generated), 1 = validation/
+closure/drift error, 2 = usage/IO error.
 """
 from __future__ import annotations
 
@@ -61,6 +72,7 @@ from pathlib import Path
 SCHEMA = "tun-cake.v05-platform-evidence/v1"
 SCHEMA_REPORT = "tun-cake.v05-platform-evidence-report/v1"
 SCHEMA_BACKFILL = "tun-cake.v05-platform-evidence-backfill/v1"
+SCHEMA_AUDIT = "tun-cake.v05-platform-evidence-audit/v1"
 IDS = ("W7", "A9", "A10")
 BASELINE_STATUS = {"W7": "BLOCKED", "A9": "NOT RUN", "A10": "BLOCKED"}
 NON_PASS = {"BLOCKED", "NOT RUN", "NOT_RUN", "READY"}
@@ -914,9 +926,399 @@ def cmd_backfill(args: argparse.Namespace) -> int:
     return 0
 
 
+def _render_audit_markdown(audit: dict) -> str:
+    lines = [
+        "# V05-08 platform evidence audit",
+        "",
+        f"- Generated: `{audit['generated_at']}`",
+        f"- Audit status: `{audit['audit_status']}`",
+        "- Applied: `false` (manual review and backfill required)",
+        "- Repository platform status: W7=`{}` A9=`{}` A10=`{}` (upgrades_status=false)"
+        .format(
+            audit["platform_status"]["W7"],
+            audit["platform_status"]["A9"],
+            audit["platform_status"]["A10"],
+        ),
+        "- Source report: `{}` (sha256 `{}`)".format(
+            audit["source_report"]["path"], audit["source_report"]["file_sha256"]
+        ),
+    ]
+    if audit.get("backfill_packet"):
+        packet = audit["backfill_packet"]
+        lines.append(
+            "- Backfill packet: `{}` (sha256 `{}`)".format(
+                packet["path"], packet["file_sha256"]
+            )
+        )
+    lines.extend(
+        [
+            "",
+            "| ID | Path | Expected SHA-256 | Actual SHA-256 | OK |",
+            "|---|---|---|---|---|",
+        ]
+    )
+    for item in audit["bundles_checked"]:
+        lines.append(
+            "| {id} | `{path}` | `{exp}` | `{act}` | {ok} |".format(
+                id=item.get("id") or "?",
+                path=item.get("path", ""),
+                exp=item.get("expected_sha256", ""),
+                act=item.get("actual_sha256", "") or "-",
+                ok="yes" if item.get("ok") else "no",
+            )
+        )
+    if not audit["bundles_checked"]:
+        lines.append("| - | (no bundles in report) | - | - | no |")
+    lines.extend(["", "## Issues", ""])
+    if audit["issues"]:
+        for issue in audit["issues"]:
+            lines.append(f"- {issue}")
+    else:
+        lines.append("- none")
+    lines.extend(["", "## Note", "", audit["note"], ""])
+    return "\n".join(lines)
+
+
+def _read_json_object(path: Path) -> tuple[dict | None, bytes]:
+    raw_bytes = path.read_bytes()
+    value = json.loads(raw_bytes.decode("utf-8"))
+    if not isinstance(value, dict):
+        raise ValueError("root must be a JSON object")
+    return value, raw_bytes
+
+
+def cmd_audit(args: argparse.Namespace) -> int:
+    report_path = Path(args.report)
+    try:
+        report, report_bytes = _read_json_object(report_path)
+    except (OSError, UnicodeDecodeError, ValueError, json.JSONDecodeError) as exc:
+        print(
+            f"v05-evidence: ERROR: cannot read report {report_path}: {exc}",
+            file=sys.stderr,
+        )
+        return 2
+    assert report is not None
+    if report.get("schema") != SCHEMA_REPORT:
+        print(
+            f"v05-evidence: ERROR: report schema must be {SCHEMA_REPORT}",
+            file=sys.stderr,
+        )
+        return 2
+
+    packet = None
+    packet_bytes = b""
+    packet_path_str = ""
+    if args.packet:
+        packet_path_str = str(args.packet)
+        packet_path = Path(args.packet)
+        try:
+            packet, packet_bytes = _read_json_object(packet_path)
+        except (OSError, UnicodeDecodeError, ValueError, json.JSONDecodeError) as exc:
+            print(
+                f"v05-evidence: ERROR: cannot read backfill packet {packet_path}: {exc}",
+                file=sys.stderr,
+            )
+            return 2
+        assert packet is not None
+        if packet.get("schema") != SCHEMA_BACKFILL:
+            print(
+                f"v05-evidence: ERROR: backfill packet schema must be {SCHEMA_BACKFILL}",
+                file=sys.stderr,
+            )
+            return 2
+
+    issues: list[str] = []
+    if report.get("upgrades_status") is not False:
+        issues.append("report.upgrades_status must be false")
+    for field in ("baseline_status", "platform_status"):
+        if not _baseline_status_map(report.get(field)):
+            issues.append(
+                f"report.{field} must stay W7=BLOCKED/A9=NOT RUN/A10=BLOCKED"
+            )
+    evidence_raw = report.get("evidence_status")
+    evidence_status = dict(BASELINE_STATUS)
+    if not isinstance(evidence_raw, dict):
+        issues.append("report.evidence_status object is required")
+    else:
+        for pid in IDS:
+            value = _normalize_status(evidence_raw.get(pid, BASELINE_STATUS[pid]))
+            if value not in {"PASS", BASELINE_STATUS[pid]}:
+                issues.append(
+                    f"report.evidence_status[{pid}] must be PASS or {BASELINE_STATUS[pid]}"
+                )
+            else:
+                evidence_status[pid] = value
+    report_errors = report.get("errors") or []
+    if not isinstance(report_errors, list):
+        issues.append("report.errors must be an array")
+        report_errors = []
+    for err in report_errors:
+        issues.append(f"report error: {err}")
+    raw_bundles = report.get("bundles", [])
+    if not isinstance(raw_bundles, list):
+        issues.append("report.bundles must be an array")
+        raw_bundles = []
+
+    bundles_checked = []
+    report_refs: dict[str, list[tuple[str, str, bool, str]]] = {
+        pid: [] for pid in IDS
+    }
+    for item in raw_bundles:
+        if not isinstance(item, dict):
+            issues.append("report bundle entry must be an object")
+            continue
+        bid = str(item.get("id", "")).upper()
+        bundle_path = str(item.get("path", ""))
+        expected = str(item.get("file_sha256", ""))
+        item_status = str(item.get("status", ""))
+        item_valid = bool(item.get("valid"))
+        actual = ""
+        ok = False
+        if not bundle_path:
+            issues.append(f"report bundle for {bid or '?'} has empty path")
+        else:
+            try:
+                actual = hashlib.sha256(Path(bundle_path).read_bytes()).hexdigest()
+                ok = actual == expected
+                if not ok:
+                    issues.append(
+                        f"bundle hash drift for {bid or '?'} {bundle_path}: "
+                        f"expected {expected}, actual {actual}"
+                    )
+            except OSError as exc:
+                issues.append(f"cannot read bundle {bundle_path}: {exc}")
+        bundles_checked.append(
+            {
+                "id": bid,
+                "path": bundle_path,
+                "expected_sha256": expected,
+                "actual_sha256": actual,
+                "ok": ok,
+            }
+        )
+        if bid not in IDS:
+            issues.append(f"report bundle has unknown id {bid!r}")
+            continue
+        if bundle_path:
+            report_refs[bid].append((bundle_path, item_status, item_valid, expected))
+
+    for pid in IDS:
+        refs = report_refs[pid]
+        if len(refs) > 1:
+            issues.append(f"report has duplicate bundles for {pid}")
+        if evidence_status[pid] == "PASS":
+            if len(refs) != 1:
+                issues.append(
+                    f"report evidence_status[{pid}]=PASS requires exactly one valid bundle"
+                )
+            elif refs[0][1] != "PASS" or not refs[0][2]:
+                issues.append(
+                    f"report evidence_status[{pid}]=PASS conflicts with bundle status/valid"
+                )
+
+    report_closure_raw = report.get("closure_ready")
+    if not isinstance(report_closure_raw, bool):
+        issues.append("report.closure_ready must be a boolean")
+    report_closure_ready = (
+        report_closure_raw is True
+        and not report_errors
+        and all(evidence_status[pid] == "PASS" for pid in IDS)
+    )
+    if not report_closure_ready:
+        issues.append("report is not closure_ready")
+
+    packet_info = None
+    if packet is not None:
+        packet_info = {
+            "path": packet_path_str,
+            "file_sha256": hashlib.sha256(packet_bytes).hexdigest(),
+        }
+        if packet.get("upgrades_status") is not False:
+            issues.append("packet.upgrades_status must be false")
+        if packet.get("applied") is not False:
+            issues.append("packet.applied must be false")
+        if packet.get("review_required") is not True:
+            issues.append("packet.review_required must be true")
+        for field in ("baseline_status", "platform_status"):
+            if not _baseline_status_map(packet.get(field)):
+                issues.append(
+                    f"packet.{field} must stay W7=BLOCKED/A9=NOT RUN/A10=BLOCKED"
+                )
+        packet_evidence = packet.get("evidence_status")
+        if not isinstance(packet_evidence, dict):
+            issues.append("packet.evidence_status object is required")
+        else:
+            for pid in IDS:
+                if (
+                    _normalize_status(
+                        packet_evidence.get(pid, BASELINE_STATUS[pid])
+                    )
+                    != evidence_status[pid]
+                ):
+                    issues.append(
+                        f"packet.evidence_status[{pid}] does not match report"
+                    )
+        source = packet.get("source_report")
+        if not isinstance(source, dict):
+            issues.append("packet.source_report object is required")
+        else:
+            if source.get("schema") != SCHEMA_REPORT:
+                issues.append("packet.source_report.schema must be the report schema")
+            if source.get("file_sha256") != hashlib.sha256(report_bytes).hexdigest():
+                issues.append(
+                    "packet.source_report.file_sha256 does not match the supplied report"
+                )
+            if source.get("generated_at", "") != report.get("generated_at", ""):
+                issues.append(
+                    "packet.source_report.generated_at does not match the supplied report"
+                )
+            if source.get("closure_ready") is not report_closure_ready:
+                issues.append(
+                    "packet.source_report.closure_ready does not match the supplied report"
+                )
+            if source.get("errors") != [str(e) for e in report_errors]:
+                issues.append(
+                    "packet.source_report.errors does not match the supplied report"
+                )
+        want_review = "READY_FOR_REVIEW" if report_closure_ready else "INCOMPLETE"
+        if packet.get("review_status") != want_review:
+            issues.append(
+                f"packet.review_status must be {want_review} for this report"
+            )
+        if packet.get("closure_ready") is not report_closure_ready:
+            issues.append("packet.closure_ready does not match the supplied report")
+        entries = packet.get("entries")
+        if not isinstance(entries, list):
+            issues.append("packet.entries must be an array")
+            entries = []
+        seen_entries = set()
+        for entry in entries:
+            if not isinstance(entry, dict):
+                issues.append("packet entry must be an object")
+                continue
+            bid = str(entry.get("id", "")).upper()
+            if bid not in IDS:
+                issues.append(f"packet entry has unknown id {bid!r}")
+                continue
+            if bid in seen_entries:
+                issues.append(f"packet has duplicate entry for {bid}")
+                continue
+            seen_entries.add(bid)
+            ev = evidence_status[bid]
+            if entry.get("current_status") != BASELINE_STATUS[bid]:
+                issues.append(f"packet entry {bid} current_status must stay baseline")
+            if entry.get("evidence_status") != ev:
+                issues.append(f"packet entry {bid} evidence_status does not match report")
+            want_prop = "PASS" if ev == "PASS" else BASELINE_STATUS[bid]
+            if entry.get("proposed_status") != want_prop:
+                issues.append(f"packet entry {bid} proposed_status must be {want_prop}")
+            want_action = "manual-review-and-backfill" if ev == "PASS" else "keep-baseline"
+            if entry.get("action") != want_action:
+                issues.append(f"packet entry {bid} action must be {want_action}")
+            packet_bundles = entry.get("bundles") or []
+            if not isinstance(packet_bundles, list):
+                issues.append(f"packet entry {bid} bundles must be an array")
+                packet_bundles = []
+            refs = sorted(
+                (
+                    str(b.get("path", "")),
+                    str(b.get("status", "")),
+                    bool(b.get("valid")),
+                    str(b.get("file_sha256", "")),
+                )
+                for b in packet_bundles
+                if isinstance(b, dict)
+            )
+            if refs != sorted(report_refs[bid]):
+                issues.append(
+                    f"packet entry {bid} bundles do not match the supplied report"
+                )
+        for pid in IDS:
+            if pid not in seen_entries:
+                issues.append(f"packet is missing entry for {pid}")
+
+    audit_status = "PASS" if not issues else "FAIL"
+    audit = {
+        "schema": SCHEMA_AUDIT,
+        "generated_at": _dt.datetime.now(_dt.timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        ),
+        "audit_status": audit_status,
+        "source_report": {
+            "path": str(args.report),
+            "file_sha256": hashlib.sha256(report_bytes).hexdigest(),
+            "schema": report.get("schema"),
+            "generated_at": report.get("generated_at", ""),
+        },
+        "backfill_packet": packet_info,
+        "baseline_status": dict(BASELINE_STATUS),
+        "platform_status": dict(BASELINE_STATUS),
+        "evidence_status": evidence_status,
+        "upgrades_status": False,
+        "applied": False,
+        "review_required": True,
+        "closure_ready": report_closure_ready,
+        "bundles_checked": bundles_checked,
+        "issues": issues,
+        "note": (
+            "audit only re-checks a saved closure report (and optional backfill review packet) "
+            "against bundle files on disk; it never edits platform-smoke-matrix.md or "
+            "platform-coverage-ledger.md, keeps platform_status fixed at W7=BLOCKED/A9=NOT RUN/"
+            "A10=BLOCKED with upgrades_status=false and applied=false; only reviewed raw "
+            "target-machine logs can close W7/A9/A10"
+        ),
+    }
+    if args.json:
+        try:
+            json_path = Path(args.json)
+            json_path.parent.mkdir(parents=True, exist_ok=True)
+            json_path.write_text(
+                json.dumps(audit, indent=2, ensure_ascii=False) + "\n"
+            )
+        except OSError as exc:
+            print(
+                f"v05-evidence: ERROR: cannot write audit {args.json}: {exc}",
+                file=sys.stderr,
+            )
+            return 2
+    if args.markdown:
+        try:
+            md_path = Path(args.markdown)
+            md_path.parent.mkdir(parents=True, exist_ok=True)
+            md_path.write_text(_render_audit_markdown(audit))
+        except OSError as exc:
+            print(
+                f"v05-evidence: ERROR: cannot write audit {args.markdown}: {exc}",
+                file=sys.stderr,
+            )
+            return 2
+    print(
+        "v05-evidence: audit status={} issues={} (applied=false, upgrades_status=false)".format(
+            audit_status, len(issues)
+        )
+    )
+    print(
+        "v05-evidence: audit baseline W7={} A9={} A10={} evidence W7={} A9={} A10={}".format(
+            audit["platform_status"]["W7"],
+            audit["platform_status"]["A9"],
+            audit["platform_status"]["A10"],
+            evidence_status["W7"],
+            evidence_status["A9"],
+            evidence_status["A10"],
+        )
+    )
+    if args.json:
+        print(f"v05-evidence: audit-json={args.json}")
+    if args.markdown:
+        print(f"v05-evidence: audit-markdown={args.markdown}")
+    for issue in issues:
+        print(f"v05-evidence: FAIL: {issue}", file=sys.stderr)
+    return 0 if audit_status == "PASS" else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="tun-cake V05-08 platform closure evidence preflight/emit/validate/report/backfill"
+        description="tun-cake V05-08 platform closure evidence preflight/emit/validate/report/backfill/audit"
     )
     sub = parser.add_subparsers(dest="cmd", required=True)
     pre = sub.add_parser("preflight", help="inspect host/device prerequisites")
@@ -987,6 +1389,20 @@ def build_parser() -> argparse.ArgumentParser:
     back.add_argument("--json", help="write JSON review packet to PATH")
     back.add_argument("--markdown", help="write markdown review packet to PATH")
     back.set_defaults(func=cmd_backfill)
+    aud = sub.add_parser(
+        "audit", help="audit a saved closure report and optional backfill packet"
+    )
+    aud.add_argument(
+        "--report", required=True, help="tun-cake.v05-platform-evidence-report/v1 JSON"
+    )
+    aud.add_argument(
+        "--packet",
+        default="",
+        help="optional tun-cake.v05-platform-evidence-backfill/v1 JSON",
+    )
+    aud.add_argument("--json", help="write JSON audit to PATH")
+    aud.add_argument("--markdown", help="write markdown audit to PATH")
+    aud.set_defaults(func=cmd_audit)
     return parser
 
 

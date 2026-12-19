@@ -451,3 +451,20 @@ v0.5 的执行清单见 [`docs/ROADMAP.md`](ROADMAP.md) §3.1（V05-01…V05-08�
 
 维护规则：新增 KI 时同时决定它是否进入上表；状态升级只按 §1 的关闭规则
 执行，并在 `docs/acceptance/` 下留原始证据链接。
+
+## P84 复核（基线 `4190752`）
+
+P84 在 `origin/main` `4190752`（P83 `ea74430` 合入后）新增 V05-08 离线审计
+`scripts/v05-platform-evidence.sh audit --report REPORT.json
+[--packet BACKFILL.json] [--json PATH] [--markdown PATH]`：核对已保存的
+`tun-cake.v05-platform-evidence-report/v1` 报告与可选
+`tun-cake.v05-platform-evidence-backfill/v1` 复核单对应的 bundle 文件是否
+存在、SHA-256 是否漂移，并检查固定基线、`upgrades_status=false`、
+`applied=false`、`review_required=true` 与引用一致性，输出
+`tun-cake.v05-platform-evidence-audit/v1` JSON/Markdown；只读，不修改
+`platform-smoke-matrix.md` / `platform-coverage-ledger.md`。记录见
+[`docs/acceptance/p84-v05-08-evidence-audit.md`](acceptance/p84-v05-08-evidence-audit.md)。
+本轮未生成目标机证据，KI-01…KI-04 状态不变：KI-01/KI-02 仍 `BLOCKED`，
+KI-03/KI-04 仍 `NOT RUN`；版本保持 `0.5.0`、Android `versionCode=8`，
+Linux 保持 GA，Windows/Android 保持 preview，`audit` 的 `PASS` 不升级任何
+平台状态。

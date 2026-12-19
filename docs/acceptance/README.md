@@ -458,3 +458,11 @@ P56 的收敛记录见 [p56-platform-closure.md](p56-platform-closure.md)：19 �
 - `fair` 用三个源地址代表三个客户端，同一 tin 内由 DRR 字节公平服务。
 - 共享开发机的墙钟抖动会影响 pps/时延的绝对值；报告中的整形速率和
   sojourn 在多次运行间应保持同量级，异常时先看 `daemon.log` 和宿主负载。
+
+## P84 V05-08 证据报告审计（追加索引）
+
+| 日期 | 分支 | 记录 | 摘要 |
+|---|---|---|---|
+| 2026-12-20 | P84 / `p84-next` | [p84-v05-08-evidence-audit.md](p84-v05-08-evidence-audit.md) | V05-08 证据报告审计：基于 `origin/main` `4190752`（P83 `ea74430` 合入后），新增 `audit` 子命令离线核对已保存报告与可选复核单的 bundle 存在性/SHA-256 漂移及安全不变式，输出 `tun-cake.v05-platform-evidence-audit/v1` JSON/Markdown；干净闭环返回 0，漂移/不安全/不完整返回 1，坏输入返回 2；只读、保持 `upgrades_status=false`/`applied=false`/`review_required=true` 与固定基线，版本 0.5.0/versionCode=8，W7/A9/A10 仍 BLOCKED/NOT RUN/BLOCKED |
+
+P84 记录只追加在文件末尾，不改变既有编号或既有验收数据。

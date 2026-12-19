@@ -182,3 +182,50 @@ scripts/v05-platform-evidence.sh backfill --report /tmp/v05-evidence-report.json
   不完整报告仍写出 `INCOMPLETE` 复核单供审阅但返回 1。
 - 即使 `review_status=READY_FOR_REVIEW`，`platform_status` 与
   `upgrades_status=false`/`applied=false` 也不变，仍须按 §5 人工回填评审。
+
+## 7. 审计输出 JSON（P84）
+
+```sh
+scripts/v05-platform-evidence.sh audit --report REPORT.json \
+  [--packet BACKFILL.json] [--json PATH] [--markdown PATH]
+```
+
+`audit` 读取已保存的 `tun-cake.v05-platform-evidence-report/v1` 报告及可选
+`tun-cake.v05-platform-evidence-backfill/v1` 复核单，对照磁盘上的 bundle
+文件只读审计并输出 `tun-cake.v05-platform-evidence-audit/v1`（`--json PATH`）
+及可选 Markdown（`--markdown PATH`）：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `schema` | string | 固定 `tun-cake.v05-platform-evidence-audit/v1` |
+| `generated_at` | string | UTC 时间戳 |
+| `audit_status` | string | `PASS`（无 issues）或 `FAIL` |
+| `source_report` | object | 源报告 `path`/`file_sha256`/`schema`/`generated_at` |
+| `backfill_packet` | object/null | 可选复核单 `path`/`file_sha256` |
+| `baseline_status` / `platform_status` | object | 固定为 `{"W7":"BLOCKED","A9":"NOT RUN","A10":"BLOCKED"}` |
+| `evidence_status` | object | 从源报告转写；每个 ID 为 `PASS` 或基线值 |
+| `upgrades_status` / `applied` | bool | 固定 `false` |
+| `review_required` | bool | 固定 `true` |
+| `closure_ready` | bool | 源报告无错误且三 ID `evidence_status` 均为 `PASS` |
+| `bundles_checked` | array | 每个报告 bundle 的 `id`/`path`/`expected_sha256`/`actual_sha256`/`ok` |
+| `issues` | array | 缺失 bundle、hash drift、不安全不变式或报告/复核单不一致项 |
+| `note` | string | 说明审计只读、不升级平台状态 |
+
+规则：
+
+- `--report` 必填，`--packet` 可选；schema 不符或不可读退出 2，不写输出。
+- 报告检查：`upgrades_status=false`、固定 `platform_status`/`baseline_status`、
+  `evidence_status` 仅 `PASS` 或基线、`errors` 为空、`closure_ready` 为布尔且
+  三 ID 为 `PASS`；每个 `PASS` 必须对应唯一且 `status=PASS`/`valid=true`
+  的 bundle；缺失文件或 SHA-256 变化记入 `issues`（`hash drift`）并令
+  `audit_status=FAIL`。
+- 复核单检查：`upgrades_status=false`、`applied=false`、
+  `review_required=true`、固定基线；`evidence_status`、`source_report`
+  （schema/`file_sha256`/`generated_at`/`closure_ready`/`errors`）、
+  `review_status`（`READY_FOR_REVIEW`/`INCOMPLETE`）、`closure_ready` 以及
+  每个 entry 的状态、action 与 bundle 引用必须与源报告一致。
+- 退出码：0 仅用于无 `issues` 且 `closure_ready=true` 的干净 `PASS`；漂移、
+  不安全或 `INCOMPLETE` 仍写出 `FAIL` 审计输出并返回 1；用法/IO/schema
+  错误返回 2。审计不修改 `platform-smoke-matrix.md`、
+  `platform-coverage-ledger.md`、报告或复核单，`PASS` 也不是平台状态解除。
+- 记录见 [`p84-v05-08-evidence-audit.md`](p84-v05-08-evidence-audit.md)。

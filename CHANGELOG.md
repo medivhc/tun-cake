@@ -1684,3 +1684,32 @@ release packaging added by P7.
   sojourn proxies, not end-to-end TCP RTT.
 - The unshaped userspace ceiling on the benchmark host is about 2.0 Gbit/s at
   1200 B UDP; production capacity depends on CPU, packet size and direction.
+
+## P84 V05-08 evidence report audit (2026-12-20)
+
+- **P84 V05-08 evidence report audit (2026-12-20)**:
+  on `origin/main` `4190752` (P83 V05-08 backfill merged from `ea74430`),
+  appended the next V05-08 evidence increment:
+  `scripts/v05-platform-evidence.py audit`
+  (`scripts/v05-platform-evidence.sh audit`) re-checks a saved
+  `tun-cake.v05-platform-evidence-report/v1` report and optional
+  `tun-cake.v05-platform-evidence-backfill/v1` packet against bundle files on
+  disk. It detects missing bundles and SHA-256 hash drift, checks report/packet
+  safety invariants (`upgrades_status=false`, fixed W7=BLOCKED/A9=NOT RUN/
+  A10=BLOCKED, packet `applied=false`/`review_required=true`, matching
+  evidence/entries/bundle references), and writes
+  `tun-cake.v05-platform-evidence-audit/v1` JSON/Markdown with
+  `upgrades_status=false`, `applied=false`, `review_required=true` and fixed
+  baseline `platform_status`. It returns 0 only for a clean closure-ready PASS
+  audit, 1 for drift/unsafe/incomplete findings (still writing FAIL output),
+  and 2 for unreadable/wrong-schema inputs; it never edits
+  `platform-smoke-matrix.md`, `platform-coverage-ledger.md`, the report or
+  the packet. Added `docs/acceptance/p84-v05-08-evidence-audit.md`, appended
+  audit schema/closure/design and P84 index records, pinned by
+  `TestP84V0508EvidenceAuditContract`. Boundaries: no runtime, CLI, metric,
+  config schema or version change (`0.5.0`, Android `versionCode=8`); no
+  target-machine evidence was produced on this Linux build host. Linux stays
+  GA; Windows/Wintun and Android VpnService stay preview; W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED` until raw target-machine bundles validate and
+  are manually reviewed/backfilled into `platform-smoke-matrix.md` /
+  `platform-coverage-ledger.md`.

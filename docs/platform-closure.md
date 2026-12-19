@@ -186,3 +186,24 @@ GOOS/GOARCH、宿主可执行时的 `-version`，以及 Windows zip 不捆绑
 - 不在 P56 内伪造 Windows/Android 真机结果。
 - 不把 macOS 纳入 TUN 数据面闭环；当前仅 CLI/tunbench。
 - 不改变 0.x 与 1.x 的版本线规则；迁移语义仍以 `migration-0.3.0.md` 为准。
+
+## 9. P84 补充：报告与复核单离线审计
+
+P84 新增只读审计入口：
+
+```sh
+scripts/v05-platform-evidence.sh audit --report REPORT.json \
+  [--packet BACKFILL.json] [--json PATH] [--markdown PATH]
+```
+
+它核对已保存的 `tun-cake.v05-platform-evidence-report/v1` 报告及可选
+`tun-cake.v05-platform-evidence-backfill/v1` 复核单与磁盘 bundle 文件：
+检查 bundle 是否存在、SHA-256 是否漂移（hash drift）、报告/复核单是否保持
+W7 `BLOCKED` / A9 `NOT RUN` / A10 `BLOCKED`、`upgrades_status=false`、
+`applied=false`、`review_required=true`，以及 `closure_ready`、复核单
+`source_report`/entries/bundle 引用是否与源报告一致，并写出
+`tun-cake.v05-platform-evidence-audit/v1` JSON/Markdown。无问题的闭环输入
+返回 0（`PASS`）；漂移、不安全或未闭环仍写出 `FAIL` 审计并返回 1；不可读
+或 schema 错误返回 2。审计不修改 `platform-smoke-matrix.md`、
+`platform-coverage-ledger.md`、源报告或复核单；`PASS` 只证明保存的证据包
+与当前文件一致，仍须按 §5 人工回填评审，不能替代目标机原始日志。
