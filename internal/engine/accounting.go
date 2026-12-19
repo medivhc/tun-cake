@@ -45,8 +45,9 @@ func (e *Engine) recordAckDrop(tin *flowset.Tin, f *flowset.Flow, victim *pkt.Bu
 		Sojourn: now - victim.EnqueueTS,
 	}
 	if e.wantsConn() {
-		ev.Conn = connInfo(f, "ack_filter")
+		e.emitWithConn(ev, f, "ack_filter")
+	} else {
+		e.observer.OnEvent(ev)
 	}
-	e.observer.OnEvent(ev)
 	victim.Recycle()
 }

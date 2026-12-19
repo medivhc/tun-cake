@@ -347,6 +347,29 @@ trace 事件有“内存 ring → 可选 NDJSON 分段”两级缓存；配置�
 - `-trace-dir ""` 是零磁盘占用模式；仅内存 ring 的固定槽位由
   `-trace-capacity` 控制（默认 32768，上限 1048576）。
 
+**容量与内存上限（V05-06）**
+
+vendored tracekit 的 ring 槽位是固定大小槽位（64 位平台实测 360 B，
+包含互斥量、时间/位置/ID、事件名与 KV 缓冲）；`Init` 一次性预分配
+`capacity` 个槽位，热路径不再扩容。按 `-trace-capacity` 取整后的容量估算：
+
+| `-trace-capacity`（取整后） | 固定槽位预分配 | 约合 | 说明 |
+|---:|---:|---:|---|
+| `32768`（默认，`0` 同值） | 11,796,480 B | **11.25 MiB** | 0.4.0 默认；仅内存热路径 0 allocs/op |
+| `65536` | 23,592,960 B | **22.5 MiB** | 显式对齐 tracekit SDK 默认容量 |
+| `1048576`（`1<<20`，上限） | 377,487,360 B | **360 MiB** | 启动校验上限；超过启动失败退出码 `1` |
+
+上述为槽位数组本身，不含 Go runtime/GC、Tracer 小对象与 `lineBuf` 等固定
+开销；正值容量由 tracekit 向上取整到 2 的幂，实际占用随取整后容量线性
+增长。该上限用于防止误配置耗尽内存，不是推荐生产值：按事件保留窗口选择
+容量，磁盘预算仍受 8 MiB 轮转与 KI-09（不自动删除）约束。`-trace-dir ""`
+仅内存模式零磁盘、不启动后台 flush goroutine；`-trace-dir DIR` 才打开
+sink 并按 `-trace-flush` 后台 drain。V05-06 的 `TestPerfRegressionBudget`
+与 `TestTraceCapacityGuard` 固定 32768/65536 热路径 0 allocs/op、回绕
+前后计数对账与无 >10% 回退，详见
+[`docs/benchmarks.md` §32](../benchmarks.md) 与
+[`docs/acceptance/p78-v05-06-performance-capacity.md`](../acceptance/p78-v05-06-performance-capacity.md)。
+
 **可观测口径（V05-02）**
 
 V05-02 已把 trace 缓存计数接入 `status`（含 `status -json` 与 HTTP

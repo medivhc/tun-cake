@@ -29,28 +29,42 @@ func TestPerfRegressionBudget(t *testing.T) {
 		scale = parsed
 	}
 
-	noopStep := func(size int) func() (func() error, error) {
-		return func() (func() error, error) { return newNoopWorkload(size).step, nil }
+	noopStep := func(size int) func() (func() error, func(), error) {
+		return func() (func() error, func(), error) { return newNoopWorkload(size).step, nil, nil }
 	}
-	engineStep := func(flows, size int) func() (func() error, error) {
-		return func() (func() error, error) {
+	engineStep := func(flows, size int) func() (func() error, func(), error) {
+		return func() (func() error, func(), error) {
 			w, err := newEngineWorkload(flows, size)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
-			return w.step, nil
+			return w.step, nil, nil
 		}
 	}
-	classifyStep := func() (func() error, error) {
+	classifyStep := func() (func() error, func(), error) {
 		w := newClassifyWorkload()
-		return w.step, nil
+		return w.step, nil, nil
+	}
+	traceStep := func(flows, size, capacity int) func() (func() error, func(), error) {
+		return func() (func() error, func(), error) {
+			w, tr, err := newTracedEngineWorkload(flows, size, capacity)
+			if err != nil {
+				return nil, nil, err
+			}
+			cleanup := func() {
+				if tr != nil {
+					_ = tr.Close()
+				}
+			}
+			return w.step, cleanup, nil
+		}
 	}
 
 	cases := []struct {
 		name       string
 		maxNS      float64
 		iterations int
-		newStep    func() (func() error, error)
+		newStep    func() (func() error, func(), error)
 	}{
 		{"noop/64B", 250, 200_000, noopStep(64)},
 		{"noop/1500B", 350, 200_000, noopStep(1500)},
@@ -58,13 +72,18 @@ func TestPerfRegressionBudget(t *testing.T) {
 		{"engine/100flows/1500B", 3000, 100_000, engineStep(100, 1500)},
 		{"engine/256conns/1500B", 3500, 100_000, engineStep(256, 1500)},
 		{"parse-classify/1500B", 1500, 200_000, classifyStep},
+		{"engine/100flows/1500B+trace/32768", 6000, 100_000, traceStep(100, 1500, 32768)},
+		{"engine/100flows/1500B+trace/65536", 6000, 100_000, traceStep(100, 1500, 65536)},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			step, err := tc.newStep()
+			step, cleanup, err := tc.newStep()
 			if err != nil {
 				t.Fatal(err)
+			}
+			if cleanup != nil {
+				defer cleanup()
 			}
 			if step == nil {
 				t.Fatal("workload returned a nil step")

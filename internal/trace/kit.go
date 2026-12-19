@@ -1,7 +1,9 @@
 package trace
 
 import (
+	"net/netip"
 	"time"
+	"unsafe"
 
 	"github.com/medivhc/tun-cake/internal/aqm"
 	tk "medivhc/tracekit"
@@ -76,6 +78,7 @@ func (k *KitObserver) OnEvent(ev Event) {
 	}
 
 	var fields [16]tk.Field
+	var addrBufs [2][64]byte
 	n := 0
 	add := func(f tk.Field) {
 		if n < len(fields) {
@@ -114,17 +117,40 @@ func (k *KitObserver) OnEvent(ev Event) {
 		name = EventTinSelect
 		level = tk.LevelDebug
 		add(tk.Int("deficit", int64(ev.Deficit)))
-	case EvFlowNew:
-		name = EventFlowNew
-		addConn(add, ev)
-	case EvFlowClose:
-		name = EventFlowClose
-		addConn(add, ev)
-	case EvAckDrop:
-		name = EventAckFilter
-		add(tk.Int("len", int64(ev.Len)))
-		add(tk.Dur("sojourn", time.Duration(ev.Sojourn)))
-		addConn(add, ev)
+	case EvFlowNew, EvFlowClose, EvAckDrop:
+		switch ev.Kind {
+		case EvFlowNew:
+			name = EventFlowNew
+		case EvFlowClose:
+			name = EventFlowClose
+		case EvAckDrop:
+			name = EventAckFilter
+			add(tk.Int("len", int64(ev.Len)))
+			add(tk.Dur("sojourn", time.Duration(ev.Sojourn)))
+		}
+		// Connection fields are appended inline (not via a helper) so the
+		// address formatting buffers stay on the stack.
+		if c := ev.Conn; c != nil {
+			add(tk.Str("proto", protoName(c.Proto)))
+			if c.Src.IsValid() {
+				add(tk.Str("src", addrText(c.Src, addrBufs[0][:0])))
+			}
+			if c.Dst.IsValid() {
+				add(tk.Str("dst", addrText(c.Dst, addrBufs[1][:0])))
+			}
+			if c.Proto == 6 || c.Proto == 17 {
+				add(tk.Uint("sport", uint64(c.SPort)))
+				add(tk.Uint("dport", uint64(c.DPort)))
+			}
+			add(tk.Uint("packets", c.Packets))
+			add(tk.Uint("bytes", c.Bytes))
+			if c.FirstSeen != 0 || c.LastSeen != 0 {
+				add(tk.Dur("age", time.Duration(ev.At-c.FirstSeen)))
+			}
+			if c.State != "" {
+				add(tk.Str("state", c.State))
+			}
+		}
 	default:
 		return
 	}
@@ -132,30 +158,13 @@ func (k *KitObserver) OnEvent(ev Event) {
 	k.Tracer.EmitSpan(k.Span, level, name, fields[:n]...)
 }
 
-func addConn(add func(tk.Field), ev Event) {
-	if ev.Conn == nil {
-		return
-	}
-	c := ev.Conn
-	add(tk.Str("proto", protoName(c.Proto)))
-	if c.Src.IsValid() {
-		add(tk.Str("src", c.Src.String()))
-	}
-	if c.Dst.IsValid() {
-		add(tk.Str("dst", c.Dst.String()))
-	}
-	if c.Proto == 6 || c.Proto == 17 {
-		add(tk.Uint("sport", uint64(c.SPort)))
-		add(tk.Uint("dport", uint64(c.DPort)))
-	}
-	add(tk.Uint("packets", c.Packets))
-	add(tk.Uint("bytes", c.Bytes))
-	if c.FirstSeen != 0 || c.LastSeen != 0 {
-		add(tk.Dur("age", time.Duration(ev.At-c.FirstSeen)))
-	}
-	if c.State != "" {
-		add(tk.Str("state", c.State))
-	}
+// addrText formats addr into buf without allocating. The returned string is
+// consumed synchronously by tracekit's EmitSpan, which copies bytes into its
+// fixed ring slot before OnEvent returns; the caller's buffer must stay live
+// until then.
+func addrText(addr netip.Addr, buf []byte) string {
+	b := addr.AppendTo(buf)
+	return unsafe.String(unsafe.SliceData(b), len(b))
 }
 
 func protoName(proto uint8) string {
