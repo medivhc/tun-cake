@@ -41,7 +41,8 @@ P74 squash 合并覆盖了 V05-02 在以下文档中的条目：
 | P73 Windows/Android contract and benchmark baseline | §3.31 | §1.41 |
 | P74 V05-02 trace cache observability | §3.32 | §1.42 |
 | P74 Windows/Android contract and acceptance baseline | §3.33 | §1.43 |
-| P75 Windows/Android contract and benchmark baseline | §3.34 | §1.44 |
+| P75 V05-03 trace export | §3.34 | §1.44 |
+| P75 Windows/Android contract and benchmark baseline | §3.35 | §1.45 |
 
 恢复提交 `b38242b1730f` 后 `TestP73V0501TraceCacheConfigContract`、
 `TestP73PlatformContractsBenchContract`、`TestP74V0502TraceCacheObservabilityContract`

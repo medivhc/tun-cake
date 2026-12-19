@@ -111,6 +111,15 @@ P74 复核（基线 `51fb7b0` + 恢复提交 `42274b1`）：先恢复被 P73 squ
 墙钟耗时等验收基线见 `docs/benchmarks.md` §28（不是吞吐基准），本轮未重跑
 真实 TUN/soak。
 
+P75 V05-03 复核（基线 `2993d45`）：实现只读 `tun-cake trace export` 子命令，
+复用 tracekit `Files`/`QueryFilter`/`Scan` 语义单遍流式导出，支持
+`json-array`/`csv`/`logfmt`、过滤、时间窗、`--limit`/`--skip-bad` 与 `-o`；
+不修改输入文件或 mtime，`-o` 不覆盖输入分段。数据面、事件词汇、NDJSON/
+运行时 JSONL schema、默认值、版本 `0.4.0` 与 W7/A9/A10
+`BLOCKED`/`NOT RUN`/`BLOCKED` 均未改变；不实现 V05-04 聚合/golden 或
+V05-05 运行时 JSONL。记录见
+[`docs/acceptance/p75-v05-03-trace-export.md`](acceptance/p75-v05-03-trace-export.md)。
+
 P75 复核（基线 `2993d45` + 恢复提交 `b38242b`）：先恢复被 P74 squash 合并
 覆盖的 V05-02 文档条目（`CHANGELOG`/`RELEASE`/`ROADMAP`/验收与契约索引），
 再重跑 Windows 构建机/打包与 Android x86_64 模拟器关键路径。Windows 为

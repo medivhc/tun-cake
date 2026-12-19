@@ -1189,7 +1189,20 @@ defaults, metrics, configuration schema and the version stay unchanged.
   `TestP74ParWinAndroidContractDocs`; generated acceptance records only keep
   stable status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
 
-### 3.34 P75 Windows/Android contract and benchmark baseline (2026-12-19)
+### 3.34 P75 V05-03 trace export (2026-12-19)
+
+P75 implements v0.5 V05-03 on top of `origin/main` `2993d45`: the read-only
+`tun-cake trace export` subcommand with single-pass streaming
+`tracekit.Scan`, `QueryFilter`/`Files` selection semantics, time/ID/KV
+filters, `json-array|csv|logfmt` output, `--limit`, `--skip-bad` and `-o`.
+Usage errors exit `2`, runtime/IO/decode errors exit `1`; inputs are never
+modified and `-o` refuses to overwrite a selected segment. Existing defaults,
+data plane, event vocabulary, NDJSON/runtime JSONL schema, version `0.4.0`
+and W7/A9/A10 `BLOCKED`/`NOT RUN`/`BLOCKED` stay unchanged. Record:
+`docs/acceptance/p75-v05-03-trace-export.md`, pinned by
+`TestP75V0503TraceExportContract`.
+
+### 3.35 P75 Windows/Android contract and benchmark baseline (2026-12-19)
 
 P75 first restored the V05-02 documentation entries clobbered by the P74
 squash merge (commit `b38242b`): CHANGELOG/RELEASE/ROADMAP/known-issues,

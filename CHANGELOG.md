@@ -33,6 +33,25 @@ All notable changes to tun-cake are documented here. The format follows
   invariants. W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`; wall-clock timings
   are single-run acceptance observations, not throughput benchmarks, and
   version stays `0.4.0`.
+- **P75 V05-03 trace export (2026-12-19)**: on `origin/main` `2993d45`
+  (P74 Windows/Android baseline merged), added the read-only
+  `tun-cake trace export` subcommand implemented in
+  `internal/traceexport` and `cmd/tun-cake/trace.go` (with `trace`/`help`
+  routing). It reads tracekit NDJSON segments through a single streaming
+  `tracekit.Scan` pass without modifying inputs or mtimes; selection and
+  filtering reuse tracekit `Files`/`QueryFilter` semantics. Flags cover
+  `--dir`/`--file`, `--event`, `--level`, `--last`/`--from`/`--to`,
+  `--trace`/`--span`, repeatable `--kv` (`=`, `!=`, `~`, `!~`, `<`, `<=`,
+  `>`, `>=`, `exists`), `--format json-array|csv|logfmt` (default
+  `json-array`), `--limit`, `--skip-bad` and `-o`. Usage/validation errors
+  exit `2`, runtime/IO/decode errors exit `1`, and `-h` exits `0`; `-o`
+  refuses to overwrite an input segment and is not swept back into the scan.
+  The `json-array`/`csv`/`logfmt` contracts (CSV header, `parent=0` blank,
+  sorted logfmt kv, UTC RFC3339Nano, lowercase `0x` IDs) are pinned by
+  `TestP75V0503TraceExportContract`. Data plane, event vocabulary, NDJSON and
+  runtime JSONL schemas, CLI defaults, version `0.4.0` and W7/A9/A10
+  `BLOCKED`/`NOT RUN`/`BLOCKED` stay unchanged. Record:
+  `docs/acceptance/p75-v05-03-trace-export.md`.
 - **P74 V05-02 trace cache observability (2026-12-19)**: on
   `origin/main` `51fb7b0` (P73 platform baseline merged, P73 V05-01 records
   restored alongside), exposed the tracekit ring and persistence counters in

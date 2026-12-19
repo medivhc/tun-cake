@@ -1094,7 +1094,34 @@ P74 在 `main` `51fb7b0`（V05-01 与 P73 合入后）上先恢复被 P73 squash
 - [x] 版本仍为 `0.4.0`；只推 `p74-par-win-android-contract-docs`，不直接改
       `main`。
 
-## 1.44 当前迭代：P75 Windows/Android 契约与基准基线
+## 1.44 当前迭代：P75 V05-03 trace export
+
+P75 在 `origin/main` `2993d45`（P74 Windows/Android 基线合入后）上实现
+[`docs/design/v05-m0.md`](design/v05-m0.md) §3 的 V05-03 导出入口；只做
+V05-03，不实现 V05-04 聚合/golden、V05-05 运行时 JSONL 或后续工作包：
+
+- [x] 新增只读子命令 `tun-cake trace export`（`internal/traceexport` +
+      `cmd/tun-cake/trace.go`），复用 tracekit `Files`/`QueryFilter`/`Scan`
+      语义，单遍流式输出，不在内存中收集全部事件。
+- [x] 支持 `--dir`/`--file`（重复、逗号分隔、去重排序，显式 `--file` 不混入
+      默认 `./out`）、`--event`、`--level`、`--last`/`--from`/`--to`、
+      `--trace`/`--span`、可重复 `--kv`、`--format json-array|csv|logfmt`、
+      `--limit`、`--skip-bad` 与 `-o`；用法/校验错误退出 `2`，运行/IO/解码
+      错误退出 `1`，`-h` 退出 `0`。
+- [x] 输出契约：`json-array` 紧凑单数组、`csv` 固定表头与 `parent=0` 空串、
+      `logfmt` 按 key 排序的 kv 与 `parent=0` 省略；UTC RFC3339Nano、整数
+      数值、小写 `0x` ID；空目录/无匹配按格式输出空结果。
+- [x] 只读边界：不修改输入文件内容或 mtime；`-o` 先解析输入列表并拒绝覆盖
+      任一输入分段，避免新输出被重新扫入；单元测试与
+      `TestP75V0503TraceExportContract` 固定行为。
+- [x] 恢复被 P74 平台 squash 覆盖的 P74 V05-02 文档条目（`CHANGELOG`/
+      `RELEASE` §3.33/`ROADMAP` §1.43/known-issues/验收与契约索引），并同步
+      README、manual（cli/observability/troubleshooting）、RUNBOOK、contract、
+      验收记录 [docs/acceptance/p75-v05-03-trace-export.md](acceptance/p75-v05-03-trace-export.md)；
+      版本仍为 `0.4.0`，Android `versionCode=7`，W7/A9/A10 保持
+      `BLOCKED`/`NOT RUN`/`BLOCKED`；只推 `p75-v05-03-trace-export`。
+
+## 1.45 当前迭代：P75 Windows/Android 契约与基准基线
 
 P75 在 `main` `2993d45`（V05-02 与 P74 合入后）上先恢复被 P74 squash 合并
 覆盖的 V05-02 文档条目（恢复提交 `b38242b`；V05-01 保持 `RELEASE`
