@@ -6,7 +6,7 @@ verification records are in [docs/RELEASE.md](../RELEASE.md).
 
 | Version | Date | Type | Notes | Verification |
 |---|---|---|---|---|
-| [0.5.0](0.5.0.md) | 2026-12-19 | minor | V05-01…V05-07 trace cache/observability/export/runtime/capacity work packages, 0.5.0 docs/migration + tracekit v0.5.0 re-pin | [RELEASE.md §3.41](../RELEASE.md#341-p79-v05-07-docs-migration-release-and-tracekit-re-pin-2026-12-19) |
+| [0.5.0](0.5.0.md) | 2026-12-19 | minor | V05-01…V05-07 trace cache/observability/export/runtime/capacity work packages, 0.5.0 docs/migration + tracekit v0.5.0 re-pin | [RELEASE.md §3.42](../RELEASE.md#342-p79-v05-07-docs-migration-release-and-tracekit-re-pin-2026-12-19) |
 | [0.4.0](0.4.0.md) | 2026-12-13 | minor | P42–P56 platform smoke, Windows/Android acceptance records, 0.4.0 release finalize | [RELEASE.md §3.18](../RELEASE.md#318-p57-040-release-candidate-finalize-2026-12-13) |
 | [0.3.0](0.3.0.md) (draft) | 2026-12-13 | minor | P40/P41 platform smoke + install-smoke contracts, 0.3.0 prep and migration notes | [RELEASE.md §3.13](../RELEASE.md#313-p41-030-release-prep-and-install-smoke-contract-2026-12-13) |
 | [0.2.2](0.2.2.md) (draft) | 2026-12-13 | patch | P38 platform smoke checklist, 0.2.2 prep and local re-run, tag rehearsal | [RELEASE.md §3.12](../RELEASE.md#312-p39-022-release-prep-and-tag-flow-rehearsal-2026-12-13) |

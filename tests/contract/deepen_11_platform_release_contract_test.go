@@ -77,7 +77,7 @@ func TestDeepen11PlatformReleaseContract(t *testing.T) {
 
 	windows := readContractText(t, filepath.Join("docs", "acceptance-windows.md"))
 	for _, want := range []string{
-		"0.4.0",
+		"0.5.0",
 		"PASS_WITH_BLOCKED",
 		"| PASS | W5 | package |",
 		"| BLOCKED | W7 | real-wintun |",
@@ -89,7 +89,7 @@ func TestDeepen11PlatformReleaseContract(t *testing.T) {
 
 	android := readContractText(t, filepath.Join("docs", "acceptance-android.md"))
 	for _, want := range []string{
-		"0.4.0",
+		"0.5.0",
 		"PASS_WITH_BLOCKED",
 		"| PASS | A8 | android-emulator |",
 		"| BLOCKED | A10 | android-real-device |",

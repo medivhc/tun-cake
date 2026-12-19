@@ -259,7 +259,7 @@ func TestP78ParPlatformContract(t *testing.T) {
 	// baseline and artifact numbers in the P78 record above.
 	windows := readContractText(t, filepath.Join("docs", "acceptance-windows.md"))
 	for _, want := range []string{
-		"0.4.0",
+		"0.5.0",
 		"PASS_WITH_BLOCKED",
 		"| PASS | W5 | package |",
 		"| SKIP | W3/W6 | wine-tests |",
@@ -274,7 +274,7 @@ func TestP78ParPlatformContract(t *testing.T) {
 	}
 	android := readContractText(t, filepath.Join("docs", "acceptance-android.md"))
 	for _, want := range []string{
-		"0.4.0",
+		"0.5.0",
 		"PASS_WITH_BLOCKED",
 		"| PASS | A8 | android-emulator |",
 		"| BLOCKED | A10 | android-real-device |",

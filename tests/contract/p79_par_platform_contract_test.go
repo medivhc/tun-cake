@@ -27,9 +27,8 @@ import (
 //   - CHANGELOG / RELEASE / ROADMAP / known-issues / acceptance and contract
 //     indexes point at the P79 record while keeping the restored P78 platform
 //     and P78 V05-06 entries;
-//   - W7/A9/A10 stay BLOCKED/NOT RUN/BLOCKED; the P79 record keeps its
-//     historical 0.4.0/versionCode=7 observations while the live source is
-//     0.5.0/versionCode=8 (P80 moves P79 platform to §3.42/§1.52).
+//   - W7/A9/A10 stay BLOCKED/NOT RUN/BLOCKED; the P79 record stays at 0.4.0
+//     while the live source is 0.5.0/versionCode=8.
 func TestP79ParPlatformContract(t *testing.T) {
 	recordRel := filepath.Join("docs", "acceptance", "p79-par-platform.md")
 	if info, err := os.Stat(filepath.Join("..", "..", recordRel)); err != nil {
@@ -277,7 +276,7 @@ func TestP79ParPlatformContract(t *testing.T) {
 	// baseline and artifact numbers in the P79 record above.
 	windows := readContractText(t, filepath.Join("docs", "acceptance-windows.md"))
 	for _, want := range []string{
-		"0.4.0",
+		"0.5.0",
 		"PASS_WITH_BLOCKED",
 		"| PASS | W5 | package |",
 		"| SKIP | W3/W6 | wine-tests |",
@@ -292,7 +291,7 @@ func TestP79ParPlatformContract(t *testing.T) {
 	}
 	android := readContractText(t, filepath.Join("docs", "acceptance-android.md"))
 	for _, want := range []string{
-		"0.4.0",
+		"0.5.0",
 		"PASS_WITH_BLOCKED",
 		"| PASS | A8 | android-emulator |",
 		"| BLOCKED | A10 | android-real-device |",
