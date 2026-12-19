@@ -121,15 +121,22 @@ curl -fsS 127.0.0.1:9090/metrics | grep -E 'tun_cake_(up|packets_total|drops_tot
 
 # 导出到文件（拒绝覆盖任一输入分段，避免被扫入）
 ./tun-cake trace export --dir ./out --event 'queue.drop' --format csv -o drops.csv
+
+# V05-04 聚合：p95 前 5 / 按队列 count（输出 csv/logfmt/json-array）
+./tun-cake trace export --dir ./out --agg p95 --agg-field dur --group-by event --top 5
+./tun-cake trace export --dir ./out --agg count --group-by kv:queue --format csv
 ```
 
 - `--dir` 默认 `./out`；`--file` 可重复/逗号分隔；格式为 `json-array`/
   `csv`/`logfmt`；`--trace`/`--span`/`--kv`/`--event`/`--level`/`--from`/
   `--to`/`--last` 复用 tracekit 过滤语义。
+- 聚合：`--agg count/sum/avg/p95`、`--agg-field/--group-by/--top`，固定列
+  `agg,field,group_by,group,value,events,samples,skipped`，p95 为 nearest-rank；
+  golden 位于 `tests/contract/testdata/v05/golden/`，更新需显式 `-update`。
 - 只读：不修改输入文件或 mtime；用法/校验错误退出 `2`，运行/IO/解码错误
   退出 `1`，`-h` 退出 `0`；错误前缀 `tun-cake trace export: `。详见
   [manual/cli.md §3.3](manual/cli.md#33-trace-export只读离线导出) 与
-  [manual/observability.md §6](manual/observability.md#6-只读-trace-导出v05-03)。
+  [manual/observability.md §6](manual/observability.md#6-只读-trace-导出v05-03--v05-04)。
 
 ---
 

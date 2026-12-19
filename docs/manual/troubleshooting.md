@@ -340,6 +340,10 @@ tun-cake trace export --dir ./out --trace 0x10 --format logfmt
 
 # 遇到坏行默认失败退出 1；确认可忽略坏行时显式跳过
 tun-cake trace export --dir ./out --skip-bad --limit 100
+
+# 聚合：p95 / count / avg，按字段分组并取前 N
+tun-cake trace export --dir ./out --agg p95 --agg-field dur --group-by event --top 5
+tun-cake trace export --dir ./out --agg count --group-by kv:queue --format logfmt
 ```
 
 - 三种格式：`json-array`（默认，单数组，空 `[]`）、`csv`（固定表头
@@ -348,6 +352,12 @@ tun-cake trace export --dir ./out --skip-bad --limit 100
 - 用法/校验错误退出 `2`，运行/IO/解码错误退出 `1`，`-h` 退出 `0`；错误前缀
   `tun-cake trace export: `。缺失 `--dir`/`--file` 或 `--dir` 非目录属运行
   错误；空目录合法。
+- 聚合：`--agg count|sum|avg|p95`，`--agg-field` 默认 `dur`，
+  `--group-by level|event|trace|span|parent|kv:KEY`，`--top N`；输出固定
+  `agg,field,group_by,group,value,events,samples,skipped`，`p95` 为
+  nearest-rank；缺少 `--agg` 却传 `--agg-field`/`--group-by`/`--top` 退出 2。
+- golden：`tests/contract/testdata/v05/golden/` 固定三格式与聚合输出；普通
+  `go test` 只读比较，更新用显式 `-update`，归一化规则见 golden README。
 - 导出只读：不修改输入内容或 mtime，`-o` 拒绝覆盖任一输入分段。完整 flag
   见 [cli.md §3.3](cli.md#33-trace-export只读离线导出)。
 

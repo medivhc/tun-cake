@@ -1,0 +1,3 @@
+{"v":1,"ts":"2026-01-01T00:00:00Z","ts_ns":1767225600000000000,"level":"info","trace":"0x1","span":"0x2","parent":"0","event":"queue.enqueue","kv":{"dur":1000000,"queue":"inbound","len":64}}
+{"v":1,"ts":"2026-01-01T00:00:01.5Z","ts_ns":1767225601500000000,"level":"warn","trace":"0x1","span":"0x3","parent":"0x2","event":"queue.drop","kv":{"dur":"2ms","queue":"inbound","reason":"over limit"}}
+{"v":1,"ts":"2026-01-01T00:00:02Z","ts_ns":1767225602000000000,"level":"warn","trace":"0x2","span":"0x4","parent":"0","event":"queue.drop","kv":{"dur":3000000,"queue":"outbound"}}

@@ -1,0 +1,2 @@
+agg=p95 field=dur group_by=kv:queue group=(missing) value=5000000 events=1 samples=1 skipped=0
+agg=p95 field=dur group_by=kv:queue group=outbound value=4000000 events=2 samples=2 skipped=0

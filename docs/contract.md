@@ -121,6 +121,11 @@ CLI 外部表面的总表另由 `tests/contract/cli_surface_contract_test.go` �
 （`0`=全部，命中达上限停止扫描）；`--skip-bad` 跳过坏行（默认坏行失败）；
 `-o FILE` 默认 stdout，拒绝覆盖任一输入分段且不会被扫入。时间/KV/事件/
 级别/ID 过滤复用 tracekit 语义；`--last` 与 `--from`/`--to` 互斥。
+聚合选项：`--agg count|sum|avg|p95`、`--agg-field KEY`（默认 `dur`）、
+`--group-by level|event|trace|span|parent|kv:KEY`、`--top N`；行字段固定
+`agg,field,group_by,group,value,events,samples,skipped`，`p95` 为
+nearest-rank，分组按 value 降序、group 升序。`--agg-field`/`--group-by`/
+`--top` 未配合 `--agg` 时退出 `2`。
 
 - 退出码：用法/校验错误退出 `2`；运行/IO/解码错误退出 `1`；`-h` /
   `help trace export` 退出 `0`。诊断写 stderr，固定前缀
@@ -128,7 +133,12 @@ CLI 外部表面的总表另由 `tests/contract/cli_surface_contract_test.go` �
 - 空结果：`json-array` 输出 `[]\n`，`csv` 仍输出固定表头
   `ts,ts_ns,level,event,trace,span,parent,kv`，`logfmt` 输出为空。
 - 契约测试：`tests/contract/p75_v05_03_trace_export_contract_test.go` 的
-  `TestP75V0503TraceExportContract`。
+  `TestP75V0503TraceExportContract`；V05-04 聚合与 golden 由
+  `tests/contract/p76_v05_04_trace_export_golden_contract_test.go` 的
+  `TestP76V0504TraceExportGoldenContract` 固定。
+- golden：`tests/contract/testdata/v05/golden/` 逐字节比较，普通 `go test`
+  只读；只允许显式 `-update` 更新，归一化仅限设计 §4.3 明列项并在 golden
+  README 记录。
 
 ## 3. HTTP 契约
 

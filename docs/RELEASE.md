@@ -1227,6 +1227,35 @@ configuration schema and the version stay unchanged.
   `TestP75ParWinAndroidContractBench`; generated acceptance records only keep
   stable status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
 
+> 历史标题：原条目 `### 3.34 P75 V05-03 trace export (2026-12-19)` 与 P75
+> Windows/Android 平台基线同号；平台合并覆盖了本节，本轮在保留 §3.34
+> 平台基线标题的前提下恢复并顺延为 `3.35`，历史标题字符串继续保留。
+
+### 3.35 P75 V05-03 trace export (2026-12-19)
+
+P75 implements v0.5 V05-03 on top of `origin/main` `2993d45`: the read-only
+`tun-cake trace export` subcommand with single-pass streaming
+`tracekit.Scan`, `QueryFilter`/`Files` selection semantics, time/ID/KV
+filters, `json-array|csv|logfmt` output, `--limit`, `--skip-bad` and `-o`.
+Usage errors exit `2`, runtime/IO/decode errors exit `1`; inputs are never
+modified and `-o` refuses to overwrite a selected segment. Record:
+`docs/acceptance/p75-v05-03-trace-export.md`, pinned by
+`TestP75V0503TraceExportContract`.
+
+### 3.36 P76 V05-04 trace export golden (2026-12-19)
+
+P76 implements v0.5 V05-04 on top of `origin/main` `ce25132`: aggregation
+flags `--agg count|sum|avg|p95`, `--agg-field`, `--group-by` and `--top` on
+the existing read-only `tun-cake trace export` command, with
+tracekit-compatible `agg,field,group_by,group,value,events,samples,skipped`
+rows, nearest-rank p95, value-desc/group-asc ordering and the v0.5 golden
+corpus under `tests/contract/testdata/v05/golden/`. Existing event formats,
+defaults, data plane, event vocabulary, NDJSON/runtime JSONL schemas,
+version `0.4.0`, Android `versionCode=7` and W7/A9/A10
+`BLOCKED`/`NOT RUN`/`BLOCKED` stay unchanged. Record:
+`docs/acceptance/p76-v05-04-trace-export-golden.md`, pinned by
+`TestP76V0504TraceExportGoldenContract`.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to

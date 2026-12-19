@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63 / P64 / P65 / P66 / P67 / P68 / P69 / P70 / P71 / P72 / P73 / P74 / P75 / 深化-11 / tc-next-platform）
+# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63 / P64 / P65 / P66 / P67 / P68 / P69 / P70 / P71 / P72 / P73 / P74 / P75 / P76 / 深化-11 / tc-next-platform）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -31,6 +31,8 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - V05-01 trace 缓存配置面（P73）：[p73-v05-01-trace-cache-config.md](p73-v05-01-trace-cache-config.md)
 - Windows/Android 契约与基准基线（P73）：[p73-par-win-android-contract-bench.md](p73-par-win-android-contract-bench.md)
 - V05-02 trace 缓存可观测（P74）：[p74-v05-02-trace-cache-observability.md](p74-v05-02-trace-cache-observability.md)
+- V05-03 trace 只读导出（P75）：[p75-v05-03-trace-export.md](p75-v05-03-trace-export.md)
+- V05-04 trace 导出聚合与 golden（P76）：[p76-v05-04-trace-export-golden.md](p76-v05-04-trace-export-golden.md)
 - Windows/Android 契约与验收基线（P74）：[p74-par-win-android-contract-docs.md](p74-par-win-android-contract-docs.md)
 - Windows/Android 契约与基准基线（P75）：[p75-par-win-android-contract-bench.md](p75-par-win-android-contract-bench.md)
 - W-I5 网络全家桶 tun-cake 侧（issue #14）：[i5-netlink.md](i5-netlink.md)
@@ -119,6 +121,16 @@ W7 `BLOCKED`、Wine `SKIP`）；Android x86_64 模拟器 8 阶段 PASS
 对比数字与边界见
 [`p75-par-win-android-contract-bench.md`](p75-par-win-android-contract-bench.md)。
 
+P75 V05-03 记录：`2993d45` 上新增只读 `tun-cake trace export`，复用
+`tracekit.Scan` 单遍流式导出 `json-array`/`csv`/`logfmt`，输入只读、不改
+mtime；见 [`p75-v05-03-trace-export.md`](p75-v05-03-trace-export.md)。
+
+P76 V05-04 在 `ce25132` 上为 `tun-cake trace export` 增加聚合
+`count/sum/avg/p95`、`--agg-field/--group-by/--top` 与 v0.5 golden 语料，
+`p95` 使用 nearest-rank，高基数分组用 `--top` 截断；未改数据面、默认行为、
+版本 `0.4.0` 或 W7/A9/A10 `BLOCKED`/`NOT RUN`/`BLOCKED`；见
+[`p76-v05-04-trace-export-golden.md`](p76-v05-04-trace-export-golden.md)。
+
 ## 场景
 
 | 场景 | 用户故事 | 注入 | 核心断言 |
@@ -170,6 +182,8 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
+| 2026-12-19 | P76 / `p76-v05-04-trace-export-golden` | [p76-v05-04-trace-export-golden.md](p76-v05-04-trace-export-golden.md) | V05-04 导出格式与聚合 golden：`--agg count/sum/avg/p95`、`--agg-field/--group-by/--top`、三格式聚合输出与 golden 语料；恢复 V05-03 文档条目；版本 `0.4.0` 与 W7/A9/A10 状态未变 |
+| 2026-12-19 | P75 / `p75-v05-03-trace-export` | [p75-v05-03-trace-export.md](p75-v05-03-trace-export.md) | V05-03 trace export：只读 `tun-cake trace export` 入口与单遍 `tracekit.Scan` 流式导出；`json-array`/`csv`/`logfmt`、过滤/时间窗/KV/`--limit`/`--skip-bad`/`-o`、输入只读与 `-o` 重叠保护；版本 `0.4.0` 与 W7/A9/A10 状态未变 |
 | 2026-12-19 | P75 / `p75-par-win-android-contract-bench` | [p75-par-win-android-contract-bench.md](p75-par-win-android-contract-bench.md) | Windows/Android 跨平台契约与基准基线：先恢复被 P74 squash 覆盖的 V05-02 文档条目，再在 `2993d45`+`b38242b` 上复跑；Windows `PASS_WITH_BLOCKED`（zip 4,599,906 B / 115 条目、24 测试二进制、14.360 s，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（AAR 落盘 4,393,689 B、APK 8,623,721 B、`traffic_packets=561`/`reconnect_traffic_packets=1998`、113.277 s，A10 BLOCKED、A9 NOT RUN）；版本与目标机状态未变 |
 | 2026-12-19 | P74 / `p74-par-win-android-contract-docs` | [p74-par-win-android-contract-docs.md](p74-par-win-android-contract-docs.md) | Windows/Android 跨平台契约与验收基线：先恢复被 P73 squash 覆盖的 V05-01 文档条目，再在 `51fb7b0`+`42274b1` 上复跑；Windows `PASS_WITH_BLOCKED`（zip 4,574,057 B / 113 条目、24 测试二进制、13.840 s，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（APK 8,623,705 B、`traffic_packets=1998`/`reconnect_traffic_packets=1997`、96.828 s，A10 BLOCKED、A9 NOT RUN）；版本与目标机状态未变 |
 | 2026-12-19 | P73 / `p73-v05-01-trace-cache-config` | [p73-v05-01-trace-cache-config.md](p73-v05-01-trace-cache-config.md) | V05-01 trace 缓存配置面：新增 `-trace-capacity`（默认 32768）与 `-trace-flush`（默认 100ms）、启动前校验、仅内存/落盘生命周期与 8 MiB 轮转测试；数据面/指标/版本 `0.4.0` 与 W7/A9/A10 状态未变 |

@@ -1,0 +1,5 @@
+agg,field,group_by,group,value,events,samples,skipped
+sum,dur,event,engine.tick,5000000,1,1,0
+sum,dur,event,queue.drop,5000000,2,2,0
+sum,dur,event,flow.error,4000000,1,1,0
+sum,dur,event,queue.enqueue,1000000,1,1,0
