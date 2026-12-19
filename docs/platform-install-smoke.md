@@ -1,8 +1,10 @@
 # Windows / Android 安装冒烟清单（P41 契约 · P56 复核）
 
-> 日期：2026-12-14 · 分支 `tc-next-platform` · 基线 `origin/main` `d3abb86`
-> 版本：`0.4.0`（§3.5 / §4.5 是 0.4.0 本轮构建机证据；§3.2 / §4.2 保留
-> 0.3.0 历史实测，避免改写历史）
+> 日期：2026-12-19 · 分支 `p79-next` · 基线 `origin/main` `2f58f0c`
+> 版本：`0.5.0`（Android `versionCode=8`；§0 是本轮版本对齐。§3.5/§3.6 与
+> §4.5/§4.6 是 0.4.0 历史构建机证据，§3.2/§4.2 保留 0.3.0 历史实测，
+> 均不改写；§3.1/§4.1 仍是 0.4.0 历史检查清单，0.5.0 产物需在 clean
+> release-cut 上重跑）
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -11,7 +13,7 @@
 >
 > 用途：验证**从发布产物安装** Windows/Android 版本，而不是重复构建/数据面
 > 冒烟。构建、交叉编译和数据面证据仍在
-> [`platform-smoke.md`](platform-smoke.md)；本页只回答“拿到 0.4.0 产物后能否
+> [`platform-smoke.md`](platform-smoke.md)；本页只回答“拿到当前版本产物后能否
 > 完成安装、启动、升级和回滚”。逐行台账见
 > [`acceptance/platform-coverage-ledger.md`](acceptance/platform-coverage-ledger.md)
 > §4。
@@ -19,19 +21,22 @@
 > 本页由 `tests/contract/platform_install_smoke_contract_test.go` 固定结构、
 > 状态词和引用资产；任何一项安装步骤被删除或指向不存在的脚本都会让契约失败。
 
-## 0. 0.4.0 版本对齐（P57）
+## 0. 0.5.0 版本对齐（P79）
 
 | 项 | 值 |
 |---|---|
-| 当前代码版本 | `0.4.0`（`cmd/tun-cake/main.go`、`mobile/tuncake`、Android `versionName`） |
-| Android `versionCode` | `versionCode=7`（0.3.0 为 6） |
-| 0.4.0 安装证据 | `tc-next-platform` 在 `d3abb86` 复跑构建机检查（§3.5/§4.5）；目标机安装/升级/回滚项仍为 `NOT RUN` / `BLOCKED` |
-| 历史证据 | §3.2 / §4.2 保留 0.3.0 的 zip/AAR/APK 实测数字，避免改写历史 |
+| 当前代码版本 | `0.5.0`（`cmd/tun-cake/main.go`、`mobile/tuncake`、Android `versionName`） |
+| Android `versionCode` | `versionCode=8`（0.4.0 为 7，0.3.0 为 6） |
+| 0.5.0 安装证据 | P79 只做文档/版本/迁移对齐；0.5.0 构建机产物与目标机安装/升级/回滚为 `NOT RUN` / `BLOCKED`，需在 clean release-cut 上按 §3/§4 重跑 |
+| 0.4.0 历史证据 | §3.5/§3.6 与 §4.5/§4.6 保留 0.4.0 构建机数字，§3.1/§4.1 保留 0.4.0 检查清单，不改写历史 |
+| 0.3.0 历史证据 | §3.2/§4.2 保留 0.3.0 的 zip/AAR/APK 实测数字，避免改写历史 |
 
 本页的结构、状态词和版本证据由
-`tests/contract/platform_install_smoke_contract_test.go` 固定；0.4.0 的
+`tests/contract/platform_install_smoke_contract_test.go` 固定；0.5.0 的
 `versionName`/`versionCode` 必须与 `cmd/tun-cake/main.go` 和
-`android/app/build.gradle.kts` 同步。
+`android/app/build.gradle.kts` 同步。升级步骤与回滚细节见
+[`migration-0.5.0.md`](migration-0.5.0.md) 与
+[`release-notes/0.5.0.md`](release-notes/0.5.0.md)。
 
 ## 1. 状态口径
 
@@ -50,6 +55,10 @@
 `scripts/e2e-android.sh` 为准；本页只把“能否装上并启动”变成可核对的门禁。
 
 ## 2. 总览
+
+> 下表保留 **0.4.0** 发布轮的安装总览；0.5.0 的版本与坐标见 §0。0.5.0
+> 产物在 clean release-cut 重跑后按同样状态词回填，未重跑项视为
+> `NOT RUN`，不得沿用 0.4.0 的 PASS。
 
 | # | 平台 | 安装检查项 | 状态 | 证据 / 解除条件 |
 |---|---|---|---|---|
@@ -74,6 +83,9 @@
 ## 3. Windows 安装冒烟（issue #10）
 
 ### 3.1 检查清单
+
+> 本节是 **0.4.0** 历史检查清单；0.5.0 只需把 `0.4.0` 替换为 `0.5.0`
+> 并在 clean release-cut 上重跑，状态不得直接继承。
 
 | 步骤 | 检查 | 命令 / 入口 | 状态 | 证据/说明 |
 |---|---|---|---|---|
@@ -200,6 +212,9 @@ W7 写成 PASS；完整记录见
 ## 4. Android 安装冒烟（issue #11）
 
 ### 4.1 检查清单
+
+> 本节是 **0.4.0** 历史检查清单；0.5.0 的 `versionCode` 从 7 变为 8，
+> 需在 clean release-cut 上重跑并回填新数字。
 
 | 步骤 | 检查 | 命令 / 入口 | 状态 | 证据/说明 |
 |---|---|---|---|---|
@@ -376,8 +391,9 @@ A9 与 A10 仍为 `BLOCKED`/`NOT RUN`；本节只刷新 x86_64 模拟器证据�
 - `scripts/release-checklist.sh` 负责版本一致性、tarball/SHA256/manifest 和
   `vendor-pin`；它不能替代本页的目标机安装步骤。
 - tag 只应在 `main` 合入后创建；安装冒烟未完成的平台不得在 release notes
-  中写成“已验收”。迁移说明见
-  [`migration-0.3.0.md`](migration-0.3.0.md)。
+  中写成“已验收”。当前迁移说明见
+  [`migration-0.5.0.md`](migration-0.5.0.md)（历史版本排序仍见
+  [`migration-0.3.0.md`](migration-0.3.0.md)）。
 
 ## 6. 本轮环境
 

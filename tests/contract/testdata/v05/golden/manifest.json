@@ -1,5 +1,5 @@
 {
-  "tracekit_version": "0.3.0",
+  "tracekit_version": "0.5.0",
   "inputs": {
     "tests/contract/testdata/v05/input/tracekit-1.ndjson": "de9bde5bd7835eb4d6efe6382b83efde1b1104af04941ca8757e42f7cb07ecc5",
     "tests/contract/testdata/v05/input/tracekit-2.ndjson": "200362893005c5a66175a9dd00ca658ca835b06823030faf73b99e52d540cfea"

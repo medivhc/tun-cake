@@ -12,8 +12,8 @@
 #
 # Usage:
 #   scripts/verify-release-version.sh
-#   scripts/verify-release-version.sh --dir /tmp/tun-cake-0.4.0
-#   scripts/verify-release-version.sh --version 0.4.0 --report dist/version-report.md
+#   scripts/verify-release-version.sh --dir /tmp/tun-cake-0.5.0
+#   scripts/verify-release-version.sh --version 0.5.0 --report dist/version-report.md
 #
 # Exit codes: 0 = every executed check is PASS, 1 = at least one FAIL.
 set -euo pipefail

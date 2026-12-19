@@ -1,12 +1,13 @@
-# 0.4.0 发布前清单（0.4.x 线 · P55 / P56 / P57 / P58 / P65）
+# 0.5.0 发布前清单（0.5.x 线 · V05-07 / P79）
 
-> 日期：2026-12-14 · 分支 `p65-mainline-refresh`（P64 已合入 `main`）·
-> 基线 `origin/main` `6b02bff`
-> 当前代码版本：`0.4.0`；本页是 **0.4.x 发布门禁**。P57 完成版本对齐、
-> CHANGELOG、release notes 和发布物核对；P58 复跑正式发布核对并补齐
-> Windows 冒烟证据；P65 在 P64 合入后的最新 `main` 上复跑 Windows 冒烟与
-> Android x86_64 模拟器 E2E。tag 与目标机安装/升级项仍按 Gate 6/7 保持
-> `NOT RUN` / `BLOCKED`。
+> 日期：2026-12-19 · 分支 `p79-next`（V05-01…V05-06 已合入 `main`）·
+> 基线 `origin/main` `2f58f0c`
+> 当前代码版本：`0.5.0`；本页是 **0.5.x 发布门禁**。P79 完成 v0.5 的
+> V05-07 文档、迁移、发布收尾：同步 README/手册/observability/troubleshooting/
+> CLI、切 `docs/release-notes/0.5.0.md` 与 `docs/migration-0.5.0.md`、
+> 对齐源码/mobile/Android 版本，并把 vendored tracekit 重新固定到上游
+> `v0.5.0`。tag 与目标机安装/升级项仍按 Gate 6/7 保持 `NOT RUN` / `BLOCKED`。
+> 历史 0.4.x 线的检查清单与验收证据见本页 §11–§15，不改写。
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 > 闭环判据：[platform-closure.md](platform-closure.md)
@@ -15,9 +16,10 @@
 > [platform-acceptance.md](platform-acceptance.md)
 > 验收记录：[acceptance-windows.md](acceptance-windows.md)、
 > [acceptance-android.md](acceptance-android.md)
+> 迁移说明：[migration-0.5.0.md](migration-0.5.0.md)
 > 安装/升级/回滚：[install.md](install.md)（仓库路径 `docs/install.md`）、
 > [platform-install-smoke.md](platform-install-smoke.md)
-> 发布说明：[release-notes/0.4.0.md](release-notes/0.4.0.md)
+> 发布说明：[release-notes/0.5.0.md](release-notes/0.5.0.md)
 > 发布工程：[RELEASE.md](RELEASE.md)
 
 ## 1. 使用方式与状态口径
@@ -39,41 +41,42 @@
 Android arm64 真机授权/隧道或安装升级验收。`BLOCKED` / `NOT RUN` 不得被写成
 `PASS`。
 
-## 2. 当前结论（P58 / P65 / 深化-11 复跑）
+## 2. 当前结论（P79 / V05-07）
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| Windows 构建机冒烟 | **PASS（构建机 + 打包）** | P65 在 `6b02bff` 复跑 `scripts/acceptance-windows.sh`；W0–W6/W8 PASS，W7 BLOCKED，Wine SKIP，总结果 `PASS_WITH_BLOCKED`；P58 结果保持 |
-| Android 构建机冒烟 | **PASS（构建机）** | P65 复跑 `scripts/acceptance-android.sh --emulator`：`android/arm64` build/vet、测试编译、AAR 通过；A10 仍 BLOCKED |
-| Android 模拟器关键路径 | **PASS（模拟器，P65 重跑）** | Google ATD x86_64 / Android 15 / SDK 35，1 GiB data image，8 阶段 PASS；`traffic_packets=3196`、`reconnect_traffic_packets=1998` |
+| Windows 构建机冒烟 | **PASS（构建机 + 打包）** | 沿用 P78 在 `57fbf0e`+`a10c467` 的 `scripts/acceptance-windows.sh`：W0–W6/W8 PASS，W7 BLOCKED，Wine SKIP，总结果 `PASS_WITH_BLOCKED` |
+| Android 构建机冒烟 | **PASS（构建机）** | 沿用 P78 `scripts/acceptance-android.sh --emulator`：`android/arm64` build/vet、测试编译、AAR 通过；A10 仍 BLOCKED |
+| Android 模拟器关键路径 | **PASS（模拟器，P78 重跑）** | Google ATD x86_64 / Android 15 / SDK 35，8 阶段 PASS；`traffic_packets=1998`、`reconnect_traffic_packets=1998` |
 | Windows 真实 Wintun | **BLOCKED** | 需要 Windows 10/11、管理员、匹配架构 `wintun.dll` |
 | Android arm64 真机 | **BLOCKED** | 当前构建机没有 arm64 设备 |
-| 0.4.0 三处版本一致 | **PASS（P58）** | 源码、CHANGELOG、`release-manifest.txt` 与打包 `-version` 均为 `0.4.0` |
-| 0.4.0 版本对齐 / release notes | **PASS（P57）** | `0.4.0` / `versionCode=7`；`docs/release-notes/0.4.0.md` 与 CHANGELOG 已落成 |
-| 0.4.0 构建机产物 | **PASS（本机，见 §6）** | Linux/macOS/Windows/Android 产物与 `SHA256SUMS`/manifest 通过独立复核 |
-| 0.4.0 目标机安装/升级/回滚 | **NOT RUN / BLOCKED** | 缺 Windows/arm64 设备；见 Gate 4 |
-| 0.4.0 tag | **NOT RUN** | 等本分支合入后按 Gate 6 执行 |
+| 0.5.0 三处版本一致 | **PASS（P79，源码级）** | `cmd/tun-cake/main.go`、`mobile/tuncake`、Android `versionName=0.5.0` / `versionCode=8` 一致；`scripts/verify-release-version.sh` 源码/文档门禁通过 |
+| 0.5.0 版本对齐 / release notes | **PASS（P79）** | `0.5.0` / `versionCode=8`；`docs/release-notes/0.5.0.md`、`docs/migration-0.5.0.md` 与 CHANGELOG 已落成 |
+| 0.5.0 构建机产物 | **NOT RUN（本轮）** | 本轮只做文档/版本/契约；产物门禁按 §6 在 release-cut clean tree 上重跑 |
+| 0.5.0 目标机安装/升级/回滚 | **NOT RUN / BLOCKED** | 缺 Windows/arm64 设备；见 Gate 4 |
+| 0.5.0 tag | **NOT RUN** | 等本分支合入后按 Gate 6 执行 |
 
-**结论：0.4.0 的构建机与打包门禁通过，源码/CHANGELOG/产物版本一致；但不宣称
-目标平台 GA。** W7、A9、A10 和 Gate 4 的目标机项仍是发布后/后续迭代的阻塞。
+**结论：0.5.0 的源码、文档与契约门禁通过；但不宣称目标平台 GA。** W7、A9、
+A10 和 Gate 4 的目标机项仍是发布后/后续迭代的阻塞；产物门禁需在 clean
+release-cut 树上重跑。
 
-> P58 复核（2026-12-13）：`scripts/verify-release-version.sh` 18 项检查全 PASS，
-> `scripts/verify-release-artifacts.sh --strict` 对 6 个归档 PASS；Windows
-> 验收记录为 `PASS_WITH_BLOCKED`。`cmd/tun-cake/main.go`、`mobile/tuncake`、
-> `android/app/build.gradle.kts`（`versionName=0.4.0` / `versionCode=7`）、
+> P79 复核（2026-12-19）：`scripts/check-vendored-tracekit.sh` 报
+> `OK: third_party/tracekit matches tracekit v0.5.0`；既有 V05-04/V05-05
+> golden 输出不变；`cmd/tun-cake/main.go`、`mobile/tuncake`、
+> `android/app/build.gradle.kts`（`versionName=0.5.0` / `versionCode=8`）、
 > README、`docs/RELEASE.md`、`docs/release-notes/README.md` 与 CHANGELOG
-> 均一致为 `0.4.0`。
+> 均一致为 `0.5.0`。
 
 ## 3. Gate 0：分支、版本与变更日志
 
 | ID | 检查 | 命令 / 文件 | 通过判据 | 当前状态 |
 |---|---|---|---|---|
-| R0.1 | 从 `origin/main` 建 release-cut 分支 | `git switch -c <release-branch> origin/main` | 不直接改 `main` | PASS（`p57-rc-finalize`，基线 `632df96`） |
-| R0.2 | 版本对齐到 `0.4.0` | `cmd/tun-cake/main.go`、`mobile/tuncake/tuncake.go`、`android/app/build.gradle.kts` | 三处版本一致，Android `versionName=0.4.0`、`versionCode` 递增 | PASS（`0.4.0` / `versionCode=7`） |
-| R0.3 | CHANGELOG 增加 `## [0.4.0]` | `CHANGELOG.md` | 汇总 `Unreleased`，保留升级/已知限制 | PASS（`## [0.4.0] - 2026-12-13`） |
-| R0.4 | release notes | `docs/release-notes/0.4.0.md`、`docs/release-notes/README.md` | 文件、索引、版本号一致 | PASS（文件与索引行 `docs/release-notes/0.4.0.md` 与索引行存在） |
-| R0.5 | 破坏性变更迁移 | `docs/migration-0.4.0.md` | 配置/CLI/指标/接口变更逐项说明 | PASS（无破坏性变更；`docs/migration-0.4.0.md` 记录升级/回滚与沿用 `migration-0.3.0.md` 的版本排序规则） |
-| R0.6 | 发布说明引用 | `README.md`、`docs/RELEASE.md`、`docs/PLATFORMS.md` | 当前版本与 release notes 链接一致 | PASS（均指向 `release-notes/0.4.0.md`） |
+| R0.1 | 从 `origin/main` 建 release-cut 分支 | `git switch -c <release-branch> origin/main` | 不直接改 `main` | PASS（`p79-next`，基线 `2f58f0c`） |
+| R0.2 | 版本对齐到 `0.5.0` | `cmd/tun-cake/main.go`、`mobile/tuncake/tuncake.go`、`android/app/build.gradle.kts` | 三处版本一致，Android `versionName=0.5.0`、`versionCode` 递增 | PASS（`0.5.0` / `versionCode=8`） |
+| R0.3 | CHANGELOG 增加 `## [0.5.0]` | `CHANGELOG.md` | 汇总 `Unreleased`，保留升级/已知限制 | PASS（`## [0.5.0] - 2026-12-19`） |
+| R0.4 | release notes | `docs/release-notes/0.5.0.md`、`docs/release-notes/README.md` | 文件、索引、版本号一致 | PASS（文件与索引行 `docs/release-notes/0.5.0.md` 与索引行存在） |
+| R0.5 | 破坏性变更迁移 | `docs/migration-0.5.0.md` | 配置/CLI/指标/接口变更逐项说明 | PASS（无破坏性变更；`docs/migration-0.5.0.md` 记录新增 trace flag/export、升级/回滚与 `0.x` 版本排序） |
+| R0.6 | 发布说明引用 | `README.md`、`docs/RELEASE.md`、`docs/manual/README.md` | 当前版本与 release notes 链接一致 | PASS（均指向 `release-notes/0.5.0.md`） |
 
 版本对齐后先跑：
 
@@ -148,7 +151,7 @@ W7 解除条件：Windows 10/11 x64、管理员 PowerShell、与 `tun-cake.exe` 
 | A3 | 主机侧 fd → engine → fd | `go test ./mobile/tuncake ./tests/integration` | 关键路径/重连用例 PASS | PASS（主机） |
 | A4 | 断流 / 重连 / fd 代际重建 | 同上 | `Reconnect`/`Rebuild` 用例 PASS | PASS（主机） |
 | A5 | AAR 产物（arm64；模拟器需双 ABI） | `scripts/smoke-platforms.sh` / `scripts/build-android-aar.sh` | `classes.jar` + `libgojni.so` | PASS（打包） |
-| A6 | demo APK 构建 | `(cd android && ./gradlew :app:assembleDebug)` | `versionName`/`versionCode`/ABI 正确 | PASS（P57：`versionName=0.4.0`、`versionCode=7`、`arm64-v8a`） |
+| A6 | demo APK 构建 | `(cd android && ./gradlew :app:assembleDebug)` | `versionName`/`versionCode`/ABI 正确 | PASS（P79：`versionName=0.5.0`、`versionCode=8`、`arm64-v8a`+`x86_64`） |
 | A7 | 平台契约 | `go test ./tests/contract` | 0 FAIL | PASS（主机） |
 | A8 | x86_64 模拟器关键路径 | `scripts/smoke-platforms.sh --android-emulator` | 8 阶段 PASS | PASS（模拟器，沿用 P47；P55 未重跑） |
 | A9 | 单核 pps / Doze | 按 [PLATFORMS.md](PLATFORMS.md) §6 | 目标设备数据完整 | NOT RUN |
@@ -162,15 +165,15 @@ PASS 不覆盖厂商 ROM、屏幕授权弹窗、Doze 或性能。
 
 | ID | 检查 | 命令 | 通过判据 | 当前状态 |
 |---|---|---|---|---|
-| R3.1 | 全平台产物 | `make dist VERSION=0.4.0 ANDROID=1 OUT=/tmp/tun-cake-0.4.0` | Linux/macOS/Windows/Android 全部生成 | PASS（本机 6 个归档全部生成） |
-| R3.2 | 桌面产物清单 | `scripts/build-desktop.sh --out /tmp/tun-cake-0.4.0` | PE32+/Mach-O、成员、`wintun.dll` 排除通过 | PASS（`--check` 校验 3 个桌面归档） |
-| R3.3 | 校验和 | `(cd /tmp/tun-cake-0.4.0 && sha256sum -c SHA256SUMS)` | 全部 OK | PASS（6/6 成功） |
-| R3.4 | manifest | `release-manifest.txt`、`desktop-manifest.txt` | 版本/commit/sha 与产物一致 | PASS（`version=0.4.0`，6 个 artifact 条目） |
-| R3.5 | 可复现 | 同一树连续跑两次 `make dist` | Linux/macOS/Windows 归档 SHA-256 相同；AAR 校验成员/ABI | PASS（5/5 tar.gz/zip 逐字节一致；AAR 因 gomobile 归档元数据不逐字节稳定，成员与 ABI 一致） |
-| R3.6 | Android AAR/APK | AAR `classes.jar` + ABI；APK `versionName/versionCode` | 与 0.4.0 对齐 | PASS（AAR arm64；APK `versionCode=7`、`versionName=0.4.0`、`arm64-v8a`） |
-| R3.7 | 产物独立复核 | `scripts/verify-release-artifacts.sh --version 0.4.0 --strict` | 布局、摘要、内嵌 GOOS/GOARCH、`-version` 全 PASS | PASS（P58 对 0.4.0 全平台产物复核） |
+| R3.1 | 全平台产物 | `make dist VERSION=0.5.0 ANDROID=1 OUT=/tmp/tun-cake-0.5.0` | Linux/macOS/Windows/Android 全部生成 | NOT RUN（待 clean release-cut） |
+| R3.2 | 桌面产物清单 | `scripts/build-desktop.sh --out /tmp/tun-cake-0.5.0` | PE32+/Mach-O、成员、`wintun.dll` 排除通过 | NOT RUN（待 clean release-cut） |
+| R3.3 | 校验和 | `(cd /tmp/tun-cake-0.5.0 && sha256sum -c SHA256SUMS)` | 全部 OK | NOT RUN（待 clean release-cut） |
+| R3.4 | manifest | `release-manifest.txt`、`desktop-manifest.txt` | 版本/commit/sha 与产物一致 | NOT RUN（待 clean release-cut） |
+| R3.5 | 可复现 | 同一树连续跑两次 `make dist` | Linux/macOS/Windows 归档 SHA-256 相同；AAR 校验成员/ABI | NOT RUN（待 clean release-cut） |
+| R3.6 | Android AAR/APK | AAR `classes.jar` + ABI；APK `versionName/versionCode` | 与 0.5.0 对齐 | 待 clean release-cut：`versionCode=8`、`versionName=0.5.0`、双 ABI |
+| R3.7 | 产物独立复核 | `scripts/verify-release-artifacts.sh --version 0.5.0 --strict` | 布局、摘要、内嵌 GOOS/GOARCH、`-version` 全 PASS | NOT RUN（待 clean release-cut 产物） |
 | R3.8 | legacy 1.x 复核 | `scripts/verify-release-artifacts.sh --version 1.2.0` | 历史 1.x 包可审计，不误判为当前线 | PASS（P56 本机，见 `acceptance/p56-platform-closure.md`） |
-| R3.9 | 三处版本一致 | `scripts/verify-release-version.sh --dir <dist>` | 源码、CHANGELOG、产物 manifest/`-version` 一致 | PASS（P58 本机，见 `acceptance/p58-release-040.md`） |
+| R3.9 | 三处版本一致 | `scripts/verify-release-version.sh --dir <dist>` | 源码、CHANGELOG、产物 manifest/`-version` 一致 | PARTIAL（P79 源码/文档门禁 PASS；产物项待 clean release-cut） |
 
 `wintun.dll` 仍不进入 Windows zip；macOS 仍只验证 CLI/tunbench 构建启动，
 `tunio.Open` 的 utun 数据面不在 0.4.0 范围。
@@ -183,21 +186,21 @@ PASS 不覆盖厂商 ROM、屏幕授权弹窗、Doze 或性能。
 |---|---|---|
 | W-I1–W-I4 | Windows zip 校验、布局、DLL 说明、`-version` | 构建机可静态检查；目标机执行 NOT RUN |
 | W-I5–W-I7 | Windows 无驱动 smoke、管理员 Wintun、status/metrics | BLOCKED |
-| W-I8 | Windows 0.3.0 → 0.4.0 升级与回滚 | BLOCKED |
+| W-I8 | Windows 0.4.0 → 0.5.0 升级与回滚 | BLOCKED |
 | A-I1–A-I3 | AAR/APK 版本与 ABI、`adb install -r` | 构建机静态检查 PASS；真机 NOT RUN |
 | A-I4–A-I8 | VPN 授权、启动/转发、升级、回滚、卸载清理 | BLOCKED / NOT RUN |
 | A-I9 | 模拟器安装关键路径 | PASS（模拟器，沿用 P47） |
 
-真机安装、升级和回滚通过前，0.4.0 只能标记为“构建机与模拟器可交付”，不能
+真机安装、升级和回滚通过前，0.5.0 只能标记为“平台预览”，不能
 标记为目标平台 GA。
 
 ## 8. Gate 5：文档与用户可见变更
 
-- [x] `CHANGELOG.md` 的 `[0.4.0]` 覆盖 0.3.0 之后的全部用户可见变更
-- [x] `docs/release-notes/0.4.0.md` 与索引行存在，版本号一致
-- [x] `docs/RELEASE.md` 顶部 “Current release” 更新为 0.4.0
-- [x] `docs/PLATFORMS.md` 支持矩阵、安装/限制与 0.4.0 状态一致
-- [x] 配置/CLI/指标/wire 无破坏性变更；`docs/migration-0.4.0.md` 记录升级/回滚
+- [x] `CHANGELOG.md` 的 `[0.5.0]` 覆盖 0.4.0 之后的全部用户可见变更
+- [x] `docs/release-notes/0.5.0.md` 与索引行存在，版本号一致
+- [x] `docs/RELEASE.md` 顶部 “Current release” 更新为 0.5.0
+- [x] `docs/PLATFORMS.md` 支持矩阵、安装/限制与 0.5.0 状态一致
+- [x] 配置/CLI/指标/wire 无破坏性变更；`docs/migration-0.5.0.md` 记录升级/回滚
 - [x] `docs/platform-smoke.md`、`docs/platform-acceptance.md` 的 W7/A10 状态仍为 BLOCKED
 - [x] `go test ./tests/contract` 的 release-notes/docs-links/platform 契约通过
 - [x] 本清单的 §2、§5、§11 回填本轮实际结果
@@ -208,14 +211,14 @@ PASS 不覆盖厂商 ROM、屏幕授权弹窗、Doze 或性能。
 |---|---|---|---|---|
 | R6.1 | 分支 CI | push 后 GitHub Actions | 6/6 success | NOT RUN（P57 push 后复核；P55 `bebd3e7` 曾 6/6 PASS） |
 | R6.2 | 发布工作流演练 | `release.yml`（tag 触发） | 产物、SHA、manifest 上传成功 | NOT RUN |
-| R6.3 | 打 tag | `git tag -a v0.4.0 -m "tun-cake 0.4.0"` | tag 指向 release-cut 合并提交 | NOT RUN |
-| R6.4 | 推送 | `git push origin v0.4.0` | 远端 tag 可见，workflow 启动 | NOT RUN |
-| R6.5 | 不直接改 `main` | 分支/PR | 发布通过 PR 合入 | PASS（P57 只推 `p57-rc-finalize`） |
+| R6.3 | 打 tag | `git tag -a v0.5.0 -m "tun-cake 0.5.0"` | tag 指向 release-cut 合并提交 | NOT RUN |
+| R6.4 | 推送 | `git push origin v0.5.0` | 远端 tag 可见，workflow 启动 | NOT RUN |
+| R6.5 | 不直接改 `main` | 分支/PR | 发布通过 PR 合入 | PASS（P79 只推 `p79-next`） |
 
 ## 10. Gate 7：发布后
 
 - [ ] 下载 release 产物，按 `SHA256SUMS` 复核
-- [ ] `bin/tun-cake -version` 报告 0.4.0
+- [ ] `bin/tun-cake -version` 报告 0.5.0
 - [ ] Windows zip / Android AAR 的版本与 ABI 正确
 - [ ] 更新 `docs/ROADMAP.md`，关闭 issue #10/#11 中已完成范围
 - [ ] 记录仍未完成的 W7、A9、A10 和安装升级项，保留 BLOCKED/NOT RUN
@@ -396,3 +399,33 @@ scripts/soak-tun.sh
 验收记录：[`acceptance/tc-next-platform.md`](acceptance/tc-next-platform.md)、
 [`acceptance-windows.md`](acceptance-windows.md)、
 [`acceptance-android.md`](acceptance-android.md)。
+
+## 16. P79 V05-07 本轮证据（2026-12-19）
+
+执行：
+
+```sh
+gofmt -l .
+bash -n scripts/*.sh
+go build ./...
+go vet ./...
+go test -count=1 ./...
+go test ./tests/contract -count=1 -v
+scripts/check-vendored-tracekit.sh
+scripts/verify-release-version.sh
+```
+
+| 项 | 结果 |
+|---|---|
+| 基线 | `origin/main` `2f58f0c`，V05-01…V05-06 已合入 |
+| `gofmt` / `bash -n` / `go build` / `go vet` | PASS |
+| `go test -count=1 ./...` | PASS（0 FAIL） |
+| `go test ./tests/contract -count=1 -v` | PASS（0 FAIL） |
+| `scripts/check-vendored-tracekit.sh` | PASS（`OK: third_party/tracekit matches tracekit v0.5.0`） |
+| `scripts/verify-release-version.sh` | PASS（源码/CHANGELOG/release notes/checklist 对齐 `0.5.0`；产物项 SKIP） |
+| 版本 / Android | `0.5.0` / `versionCode=8` |
+| V05-04/V05-05 golden | PASS（输出不变） |
+| W7 / A9 / A10 | **BLOCKED / NOT RUN / BLOCKED**（没有升级） |
+| 版本 / tag | `0.5.0`；tag 仍 `NOT RUN` |
+
+验收记录：[`acceptance/p79-v05-07-docs-migration-release.md`](acceptance/p79-v05-07-docs-migration-release.md)。

@@ -458,7 +458,7 @@ func TestP75V0503TraceExportContract(t *testing.T) {
 
 	t.Run("version and docs indexes stay aligned", func(t *testing.T) {
 		stdout, stderr, code := runP75(t, work, "version")
-		if code != 0 || stderr != "" || stdout != "0.4.0\n" {
+		if code != 0 || stderr != "" || stdout != "0.5.0\n" {
 			t.Fatalf("version exit=%d stdout=%q stderr=%q", code, stdout, stderr)
 		}
 
@@ -574,12 +574,12 @@ func TestP75V0503TraceExportContract(t *testing.T) {
 		}
 
 		main := readContractText(t, filepath.Join("cmd", "tun-cake", "main.go"))
-		if !strings.Contains(main, `var version = "0.4.0"`) {
-			t.Error("cmd/tun-cake/main.go does not keep version 0.4.0")
+		if !strings.Contains(main, `var version = "0.5.0"`) {
+			t.Error("cmd/tun-cake/main.go does not keep version 0.5.0")
 		}
 		gradle := readContractText(t, filepath.Join("android", "app", "build.gradle.kts"))
-		if !strings.Contains(gradle, "versionCode = 7") || !strings.Contains(gradle, `versionName = "0.4.0"`) {
-			t.Error("android/app/build.gradle.kts does not keep versionCode=7/versionName=0.4.0")
+		if !strings.Contains(gradle, "versionCode = 8") || !strings.Contains(gradle, `versionName = "0.5.0"`) {
+			t.Error("android/app/build.gradle.kts does not keep versionCode=8/versionName=0.5.0")
 		}
 	})
 }

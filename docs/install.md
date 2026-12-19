@@ -1,7 +1,8 @@
 # 跨平台安装（Linux / Windows / Android / macOS）
 
-> 日期：2026-12-14 · 审查：P68 新用户上手走查 · 版本线 `0.x`（当前源码版本以
-> `cmd/tun-cake/main.go` 为准：`0.4.0`）
+> 日期：2026-12-19 · 审查：P68 新用户上手走查 + P79 V05-07 发布同步 ·
+> 版本线 `0.x`（当前源码版本以 `cmd/tun-cake/main.go` 为准：`0.5.0`，
+> Android `versionCode=8`）
 > 关联：[Issue #10 W-30 Windows/wintun](https://github.com/medivhc/tun-cake/issues/10)、
 > [Issue #11 W-31 Android VpnService fd](https://github.com/medivhc/tun-cake/issues/11)
 >
@@ -23,14 +24,15 @@
 
 所有平台共用同一条版本规则：`0.3.0` 起属于当前 `0.x` 发布线；它**取代**
 历史 `1.2.0` / `1.3.0`。不要用 semver 字符串排序自动“升级”回 1.x，升级规则
-见 [`migration-0.3.0.md`](migration-0.3.0.md)。
+见 [`migration-0.5.0.md`](migration-0.5.0.md)（历史版本排序细节仍见
+[`migration-0.3.0.md`](migration-0.3.0.md)）。
 
 ## 2. Linux 安装（GA）
 
 ### 2.1 下载与校验
 
 ```bash
-VERSION=0.4.0
+VERSION=0.5.0
 ARCH=amd64          # 或 arm64
 curl -LO "https://github.com/medivhc/tun-cake/releases/download/v${VERSION}/tun-cake-${VERSION}-linux-${ARCH}.tar.gz"
 curl -LO "https://github.com/medivhc/tun-cake/releases/download/v${VERSION}/SHA256SUMS"
@@ -74,7 +76,7 @@ sudo rm -f /usr/local/bin/tun-cake /usr/local/bin/tunbench
 ### 3.1 解压与放置 DLL
 
 ```powershell
-$VERSION = "0.4.0"
+$VERSION = "0.5.0"
 Expand-Archive ".\tun-cake-$VERSION-windows-amd64.zip" -DestinationPath .
 cd "tun-cake-$VERSION-windows-amd64"
 
@@ -245,7 +247,7 @@ adb exec-out screencap -p > p70-android-traffic.png
 ## 5. macOS 安装（CLI only）
 
 ```bash
-VERSION=0.4.0
+VERSION=0.5.0
 ARCH=arm64          # 或 amd64
 tar -xzf "tun-cake-${VERSION}-darwin-${ARCH}.tar.gz"
 "tun-cake-${VERSION}-darwin-${ARCH}/bin/tun-cake" -version
@@ -269,7 +271,7 @@ macOS 包当前只验证 CLI/tunbench 可启动；TUN 数据面未支持，不�
 发布包本身的布局、内嵌 GOOS/GOARCH、版本和摘要可以用一条命令独立复核：
 
 ```bash
-VERSION=0.4.0
+VERSION=0.5.0
 scripts/verify-release-artifacts.sh --version "${VERSION}"
 # 历史 1.x 包
 scripts/verify-release-artifacts.sh --version 1.2.0

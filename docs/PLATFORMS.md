@@ -1,19 +1,26 @@
 # 平台支持（PLATFORMS）
 
-> 更新：2026-12-14 · P63 发布前文档包（同步 `main` 的 P59–P62 回归、兼容矩阵
-> 与已知问题入口）
-> 历史：W-32 发布工程（macOS 打包 + `make dist`）；P47 桌面端打包清单
+> 更新：2026-12-19 · P79 V05-07 文档、迁移与发布（0.5.0）；
+> 同步 P59–P78 的发布后回归、兼容矩阵、平台验收与 v0.5 trace 工作包
+> 历史：2026-12-14 · P63 发布前文档包（同步 `main` 的 P59–P62 回归、兼容矩阵
+> 与已知问题入口）；W-32 发布工程（macOS 打包 + `make dist`）；P47 桌面端打包清单
 
 ## 1. 支持矩阵
 
 | 平台 | 架构 | 状态 | TUN 后端 |
 |---|---|---|---|
-| Linux | amd64 / arm64 | GA（0.4.0） | `wireguard/tun` + `/dev/net/tun` |
+| Linux | amd64 / arm64 | GA（0.5.0） | `wireguard/tun` + `/dev/net/tun` |
 | macOS | amd64 / arm64 | W-32 仅打包 | `tunio.Open` 返回 `ErrUnsupported` |
 | Android | arm64 | W-31 预览（P23 验收） | `VpnService.establish()` fd + `tunio.OpenFD` |
 | Android | armv7 / x86 | 未验证 | 同上，需自行交叉编译 |
 | Windows | amd64 | W-30 预览（P23 验收） | Wintun（`wintun.dll` 会话） |
 | 其他 | — | 不支持 | `tunio.Open` 返回 `ErrUnsupported` |
+
+当前源码/发布线为 **0.5.0**（Android `versionCode=8`），Linux 为 GA；
+Windows/Wintun 与 Android VpnService 仍是 **preview**。0.5.0 的新增
+`-trace-capacity`/`-trace-flush` 与只读 `trace export`（含 `--runtime`）不改变
+平台支持矩阵；V05 的导出/golden 与 vendored tracekit `v0.5.0`
+仍只影响可观测性/导出路径。
 
 Android 只支持 **fd 路径**：应用不能打开 `/dev/net/tun`，必须由
 `VpnService` 创建接口并把 `ParcelFileDescriptor` 交给 Go。Linux 的

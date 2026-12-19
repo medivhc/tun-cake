@@ -1,8 +1,9 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-19 · 当前迭代 P78 V05-06 性能与容量守卫
-> （基线 `origin/main` `57fbf0e`；此前 P77 V05-05 运行时 JSONL 对齐已合入；
-> 本轮更新 `docs/benchmarks.md` §32；数据面基线不变）
+> 更新：2026-12-19 · 当前迭代 P79 V05-07 文档、迁移、发布与 tracekit 重新固定
+> （基线 `origin/main` `2f58f0c`；V05-01…V05-06 已合入；本轮更新
+> `docs/release-notes/0.5.0.md`、`docs/migration-0.5.0.md` 与 vendored
+> tracekit `v0.5.0`；数据面基线不变）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -1279,7 +1280,47 @@ P77 在 `origin/main` `7ea2803`（P76 平台基线与 V05-04 聚合/golden 合�
 - [x] 版本仍为 `0.4.0`，Android `versionCode=7`；W7/A9/A10 保持
       `BLOCKED`/`NOT RUN`/`BLOCKED`；只推 `p77-next`，不直接改 `main`。
 
-## 1.49 当前迭代：P78 V05-06 性能与容量守卫
+## 1.49 当前迭代：P78 Windows/Android 平台验收与契约刷新
+
+P78 在 `origin/main` `57fbf0e`（P77 平台基线与 V05-05 运行时 JSONL 合入后）
+上先以恢复提交 `a10c467` 恢复被 V05-05 squash 合并覆盖的 P77 平台文档/索引
+条目（P77 平台回到 `RELEASE` §3.37 / `ROADMAP` §1.47，V05-05 顺延为 §3.38 /
+§1.48），再在恢复后的干净工作区重跑 Windows 构建机/打包与 Android x86_64
+模拟器关键路径，刷新生成验收记录并把同口径验收基线写入
+`docs/benchmarks.md` §32；同时复核 `docs/design/v05-m0.md` §6 平台矩阵并补齐
+V05-02、V05-05 `--runtime FILE`/`tun-cake.runtime/v1`/golden-runtime 与
+AAR/CLI 边界说明。不改运行时、CLI 默认值、指标名、配置 schema 或版本号：
+
+- [x] Windows 构建机/打包：`scripts/acceptance-windows.sh` 为
+      `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，25 个
+      `windows/amd64` 测试二进制，单次墙钟 13.452 s，zip 4,721,813 B /
+      121 条目 / SHA-256
+      `a1e1a09d4af0b52365731d441167f47402d79db8526f9176d6f4b186eabd061d`；
+      `tun-cake.exe` 7,035,904 B、`tunbench.exe` 2,497,024 B）。
+- [x] Android：`scripts/acceptance-android.sh --emulator` 为
+      `PASS_WITH_BLOCKED`（A1/A2/A5 PASS，A8 8 阶段 PASS，
+      `traffic_packets=1998`、`reconnect_traffic_packets=1998`，fd
+      112→114→119；单次墙钟 82.042 s；AAR 7 条目 / 最终落盘 4,393,614 B /
+      脚本 4,393,704 B，APK 8,623,417 B、`versionCode=7`；A10 `BLOCKED`、
+      A9 `NOT RUN`）。
+- [x] 与 P77（`7ea2803`）对比：zip +32,593 B（+0.69%）、条目 119→121，
+      `tun-cake.exe` +38,400 B（V05-05 运行时 JSONL CLI 代码），`tunbench.exe`
+      不变；APK -48 B、AAR 落盘 -176 B / 脚本 +52 B 来自重建/归档元数据；
+      `traffic_packets` 2096→1998、`reconnect_traffic_packets=1998` 持平，
+      stream-loss 探针 `send_errors=2000` 且 `forwarded=false`、无新包转发，
+      8 阶段全 PASS；墙钟差异为共享宿主单次观测。
+- [x] 刷新 `docs/acceptance-windows.md` / `docs/acceptance-android.md`；新增
+      [`docs/acceptance/p78-par-platform.md`](acceptance/p78-par-platform.md)
+      与 `TestP78ParPlatformContract`，更新
+      [`docs/benchmarks.md`](benchmarks.md) §32，刷新
+      [`docs/design/v05-m0.md`](design/v05-m0.md) §6 平台矩阵缺口，并同步
+      CHANGELOG/RELEASE/验收索引/已知问题/契约测试索引。
+- [x] W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；墙钟耗时仅作验收基线
+      观测，不是吞吐基准，也不进入性能门禁；本轮未重跑真实 TUN/soak，沿用
+      P71 与 benchmarks §26–§30 数据面证据。
+- [x] 版本仍为 `0.4.0`；只推 `p78-par-platform`，不直接改 `main`。
+
+## 1.50 当前迭代：P78 V05-06 性能与容量守卫
 
 P78 在 `origin/main` `57fbf0e`（P77 V05-05 合入后）上实现
 [`docs/design/v05-m0.md`](design/v05-m0.md) §2.5/§5 的 V05-06
@@ -1304,7 +1345,7 @@ P78 在 `origin/main` `57fbf0e`（P77 V05-05 合入后）上实现
 - [x] 文档：`docs/manual/observability.md` §5 增加容量/内存上限
       （固定槽位 360 B：32768≈11.25 MiB、65536≈22.5 MiB、上限
       `1<<20`≈360 MiB；`-trace-dir ""` 零磁盘/无 flush goroutine）；
-      新增 `docs/benchmarks.md` §32 与
+      新增 `docs/benchmarks.md` §33 与
       [`docs/acceptance/p78-v05-06-performance-capacity.md`](acceptance/p78-v05-06-performance-capacity.md)，
       同步 `docs/design/v05-m0.md` §5 进度注记及 CHANGELOG/RELEASE/
       known-issues/验收与契约索引。
@@ -1313,6 +1354,38 @@ P78 在 `origin/main` `57fbf0e`（P77 V05-05 合入后）上实现
       版本 `0.4.0`/`versionCode=7` 与 W7/A9/A10 状态。
 - [x] 版本仍为 `0.4.0`，Android `versionCode=7`；W7/A9/A10 保持
       `BLOCKED`/`NOT RUN`/`BLOCKED`；只推 `p78-next`，不直接改 `main`。
+
+## 1.51 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定
+
+P79 在 `origin/main` `2f58f0c`（V05-01…V05-06 合入后）上完成
+[`docs/design/v05-m0.md`](design/v05-m0.md) §5 与本节 §3.1 的 V05-07
+**文档、迁移与发布**：功能冻结后统一同步 trace 文档、切 0.5.0 发布说明/
+迁移页，并把 vendored tracekit 从预发布 `0.3.0` 快照重新固定到上游
+`v0.5.0`。不改数据面、事件词汇、NDJSON/运行时 schema 或目标平台状态：
+
+- [x] 文档：`README.md`、`docs/manual/observability.md`、
+      `docs/manual/troubleshooting.md`、`docs/manual/cli.md`、
+      `docs/manual/README.md`、`docs/PLATFORMS.md` 与
+      `docs/platform-install-smoke.md` 统一描述
+      `-trace-capacity`/`-trace-flush`、`status.trace`/`tun_cake_trace_*`、
+      `trace export --runtime`、容量/内存上限与 tracekit v0.5.0 additive
+      library-only 快照；README/手册/CHANGELOG/迁移四处口径一致。
+- [x] 发布：新增 `docs/release-notes/0.5.0.md` 与
+      [`docs/migration-0.5.0.md`](migration-0.5.0.md)，更新
+      release-notes 索引、README/RELEASE/manual 链接、
+      CHANGELOG `[0.5.0] - 2026-12-19` 与 0.5.0 发布前清单
+      （`versionName=0.5.0`、`versionCode=8`）。
+- [x] tracekit：`third_party/tracekit` 与上游 tag `v0.5.0`
+      (`2b84863672e6506101ecdc40b175b30f8fccb9f3`) 一致；既有 V05-04
+      golden 输出不变，`scripts/check-vendored-tracekit.sh` 通过。
+- [x] 新增
+      [`docs/acceptance/p79-v05-07-docs-migration-release.md`](acceptance/p79-v05-07-docs-migration-release.md)
+      与 `TestP79V0507DocsMigrationReleaseContract`，同步
+      CHANGELOG/RELEASE/known-issues/验收与契约索引和
+      `docs/design/v05-m0.md` §5 进度注记。
+- [x] Linux 为 GA；Windows/Wintun 与 Android VpnService 仍为 preview；
+      W7/A9/A10 保持 `BLOCKED`/`NOT RUN`/`BLOCKED`，不声明真机 GA；
+      只推 `p79-next`，不直接改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
@@ -1381,9 +1454,11 @@ Cobalt target/interval，并交付 ACK filter；本迭代补上**运行期平滑
 > [`docs/acceptance/p77-par-platform.md`](acceptance/p77-par-platform.md)），
 > **V05-05 已由 P77 实现**（2026-12-19，见 §1.48 与
 > [`docs/acceptance/p77-v05-05-runtime-jsonl.md`](acceptance/p77-v05-05-runtime-jsonl.md)），
-> **V05-06 已由 P78 实现**（2026-12-19，见 §1.49 与
+> **V05-06 已由 P78 实现**（2026-12-19，见 §1.50 与
 > [`docs/acceptance/p78-v05-06-performance-capacity.md`](acceptance/p78-v05-06-performance-capacity.md)），
-> V05-07…V05-08 尚未开始，仍按里程碑拆解推进。0.4.0 已发布的 trace 行为、
+> **V05-07 已由 P79 实现**（2026-12-19，见 §1.51 与
+> [`docs/acceptance/p79-v05-07-docs-migration-release.md`](acceptance/p79-v05-07-docs-migration-release.md)），
+> V05-08 仍按平台轨道推进。0.4.0 已发布的 trace 行为、
 > CLI flag 和事件词汇保持不变（新增 flag 为可选增量）；本节的未勾选条目
 > 进入 v0.5 候选。
 
@@ -1450,7 +1525,7 @@ Cobalt target/interval，并交付 ACK filter；本迭代补上**运行期平滑
 | V05-04 | P0 | 格式/聚合 golden | V05-03 | `json-array`/`csv`/`logfmt`；`count/sum/avg/p95` + `--agg-field/--group-by/--top`；golden 文件与归一化规则 | 与固定版本 tracekit CLI 输出逐字节一致（或按显式规则归一化） |
 | V05-05 | P1 | 运行时 JSONL 对齐 | V05-03、V05-04 | `-export-json` 快照批量导出；按 `trace_id`/时间窗与 trace 事件对齐；重置与序号断档用例 | 流式处理；导出字段顺序与 CSV 表头由 golden 固定 |
 | V05-06 | P1 | 性能与容量守卫（P78 已实现） | V05-01…V05-05 | 32768/65536 容量热路径复测；trace 开关前后基准；容量/内存上限说明 | `TestPerfRegressionBudget` 通过，无 >10% 回退；热路径 0 allocs/op |
-| V05-07 | P1 | 文档、迁移与发布 | V05-01…V05-06 | `observability.md`、README、troubleshooting、`migration-0.5.0.md`、0.5.0 release notes、vendored tracekit 重新固定 | README/手册/CHANGELOG/迁移四处口径一致；发布门禁全绿 |
+| V05-07 | P1 | 文档、迁移与发布（P79 已实现） | V05-01…V05-06 | `observability.md`、README、troubleshooting、`migration-0.5.0.md`、0.5.0 release notes、vendored tracekit 重新固定 | README/手册/CHANGELOG/迁移四处口径一致；发布门禁全绿 |
 | V05-08 | P0（平行） | 平台闭环证据 | W7/A9/A10 设备 | Windows 真实 Wintun、Android arm64 真机、Doze/性能 Evidence 与回填 | 只有目标机原始日志可把 W7/A9/A10 改为 PASS；构建机 PASS 不解除 |
 
 **里程碑与退出准则**

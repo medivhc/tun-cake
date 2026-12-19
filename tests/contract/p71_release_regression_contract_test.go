@@ -17,7 +17,7 @@ import (
 //     soak PASS are not target-device or 24 h full-soak PASS;
 //   - CHANGELOG / RELEASE / ROADMAP / known-issues / the acceptance and
 //     contract indexes point at the P71 record;
-//   - the version stays 0.4.0 and Android versionCode stays 7.
+//   - the record stays at 0.4.0 while the live source is 0.5.0/versionCode=8.
 func TestP71ReleaseRegressionContract(t *testing.T) {
 	recordRel := filepath.Join("docs", "acceptance", "p71-release-regression.md")
 	if info, err := os.Stat(filepath.Join("..", "..", recordRel)); err != nil {
@@ -150,11 +150,11 @@ func TestP71ReleaseRegressionContract(t *testing.T) {
 	}
 
 	main := readContractText(t, filepath.Join("cmd", "tun-cake", "main.go"))
-	if m := regexp.MustCompile(`(?m)^var version = "([^"]+)"`).FindStringSubmatch(main); m == nil || m[1] != "0.4.0" {
-		t.Errorf("cmd/tun-cake/main.go version = %v, want 0.4.0", m)
+	if m := regexp.MustCompile(`(?m)^var version = "([^"]+)"`).FindStringSubmatch(main); m == nil || m[1] != "0.5.0" {
+		t.Errorf("cmd/tun-cake/main.go version = %v, want 0.5.0", m)
 	}
 	gradle := readContractText(t, filepath.Join("android", "app", "build.gradle.kts"))
-	if !strings.Contains(gradle, "versionCode = 7") || !strings.Contains(gradle, `versionName = "0.4.0"`) {
-		t.Errorf("android/app/build.gradle.kts does not keep versionCode=7/versionName=0.4.0")
+	if !strings.Contains(gradle, "versionCode = 8") || !strings.Contains(gradle, `versionName = "0.5.0"`) {
+		t.Errorf("android/app/build.gradle.kts does not keep versionCode=8/versionName=0.5.0")
 	}
 }

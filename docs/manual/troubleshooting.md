@@ -6,8 +6,9 @@
 [parameters.md](parameters.md)，告警阈值与决策树见
 [../RUNBOOK.md](../RUNBOOK.md)。
 
-> 版本：与 `main` 0.4.0 + P13 指标 + P14 指标契约 + W-10 TUN 帧统计同步。
-> 指标族名、类型、必需标签由
+> 版本：与 `main` 0.5.0 同步（含 V05-01…V05-07 trace 缓存/可观测/导出/运行时
+> JSONL/性能容量工作包与 vendored tracekit `v0.5.0`；P13 指标 + P14 指标契约 +
+> W-10 TUN 帧统计）。指标族名、类型、必需标签由
 > [`tests/contract/metrics_contract_test.go`](../../tests/contract/metrics_contract_test.go)
 > 固定；trace 事件名由 `internal/trace/kit.go` 的常量和
 > `internal/trace/kit_test.go` 固定。
@@ -375,6 +376,10 @@ tun-cake trace export --runtime ./runtime.jsonl --agg sum --agg-field queue.dept
 - 导出只读：不修改输入内容或 mtime，`-o` 拒绝覆盖任一输入分段或 runtime
   输入文件。完整 flag 见
   [cli.md §3.3](cli.md#33-trace-export只读离线导出)。
+- 版本口径：0.5.0 的 `third_party/tracekit` 固定到上游 tag `v0.5.0`
+  (library-only)；NDJSON 事件词汇与 schema 与 0.4.0 相同，既有导出命令
+  无需改动。既有 V05-04/V05-05 golden 输出不变，漂移由
+  `scripts/check-vendored-tracekit.sh` 检查。
 
 ## 8. 收集诊断包
 

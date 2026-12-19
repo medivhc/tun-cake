@@ -306,11 +306,14 @@ tracekit 事件词汇（与 `internal/trace/kit.go` 一致；`flow`/`tin` 为引
 `ack.filter` 与全局指标 `tun_cake_drop_reasons_total{reason="ack"}` 同源；需要
 按连接核对时可先看指标是否增长，再用 tracekit 按 `flow` 查单条轨迹。
 
-> `third_party/tracekit` 是**仅库**的固定副本（便于离线构建），固定为
-> tracekit **v0.3.0**（见 `third_party/tracekit/VERSION`），不含
-> `cmd/tracekit`。查询 CLI 需从
-> [tracekit 仓库](https://github.com/medivhc/tracekit) 构建或使用发布版；
-> tun-cake 自身提供只读离线导出 `tun-cake trace export`，见 §6。
+> `third_party/tracekit` 是**仅库**的固定副本（便于离线构建）；V05-07 起
+> 固定到上游 tag tracekit **v0.5.0**
+> (`2b84863672e6506101ecdc40b175b30f8fccb9f3`，见
+> `third_party/tracekit/VERSION`/`UPSTREAM`），不含 `cmd/tracekit`。查询 CLI
+> 需从 [tracekit 仓库](https://github.com/medivhc/tracekit) 构建或使用发布版；
+> tun-cake 自身提供只读离线导出 `tun-cake trace export`，见 §6。既有的 V05-04
+> golden 与 V05-05 golden-runtime 输出在 v0.5.0 下保持不变，漂移门禁为
+> `scripts/check-vendored-tracekit.sh`。
 
 ## 5. trace 缓存配置与磁盘预算
 
@@ -319,7 +322,7 @@ trace 事件有“内存 ring → 可选 NDJSON 分段”两级缓存；配置�
 
 | flag | 默认 | 取值与校验 | 作用 |
 |---|---|---|---|
-| `-trace-capacity` | `32768` | `0`=32768；负值或 `>1048576` 启动失败；正值由 tracekit 向上取整到 2 的幂 | 预分配的内存 ring 槽位数；保持 0.4.0 默认，显式 `65536` 对齐 tracekit SDK 默认 |
+| `-trace-capacity` | `32768` | `0`=32768；负值或 `>1048576` 启动失败；正值由 tracekit 向上取整到 2 的幂 | 预分配的内存 ring 槽位数；默认与 0.4.0 相同，显式 `65536` 对齐 tracekit SDK 默认 |
 | `-trace-flush` | `100ms` | `0`=100ms；负值或 `>10s` 启动失败；非零 `<1ms` 钳到 `1ms` 并告警 | 后台 drain ring 并 flush sink 的周期 |
 
 两个 flag 都支持环境变量 `PLTN_TUNCAKE_TRACE_CAPACITY` /
@@ -355,7 +358,7 @@ vendored tracekit 的 ring 槽位是固定大小槽位（64 位平台实测 360 
 
 | `-trace-capacity`（取整后） | 固定槽位预分配 | 约合 | 说明 |
 |---:|---:|---:|---|
-| `32768`（默认，`0` 同值） | 11,796,480 B | **11.25 MiB** | 0.4.0 默认；仅内存热路径 0 allocs/op |
+| `32768`（默认，`0` 同值） | 11,796,480 B | **11.25 MiB** | 0.4.0 起相同默认；仅内存热路径 0 allocs/op |
 | `65536` | 23,592,960 B | **22.5 MiB** | 显式对齐 tracekit SDK 默认容量 |
 | `1048576`（`1<<20`，上限） | 377,487,360 B | **360 MiB** | 启动校验上限；超过启动失败退出码 `1` |
 
@@ -367,7 +370,7 @@ vendored tracekit 的 ring 槽位是固定大小槽位（64 位平台实测 360 
 sink 并按 `-trace-flush` 后台 drain。V05-06 的 `TestPerfRegressionBudget`
 与 `TestTraceCapacityGuard` 固定 32768/65536 热路径 0 allocs/op、回绕
 前后计数对账与无 >10% 回退，详见
-[`docs/benchmarks.md` §32](../benchmarks.md) 与
+[`docs/benchmarks.md` §33](../benchmarks.md) 与
 [`docs/acceptance/p78-v05-06-performance-capacity.md`](../acceptance/p78-v05-06-performance-capacity.md)。
 
 **可观测口径（V05-02）**
@@ -391,7 +394,7 @@ V05-02 已把 trace 缓存计数接入 `status`（含 `status -json` 与 HTTP
 - 指标只在首份快照发布后出现；无快照时 `/metrics` 仍只输出
   `tun_cake_build_info` 与 `tun_cake_up 0`。`status` 表格在原有内容后追加
   `trace cache` / `trace disk` 行，不改变既有键、文本输出或 NDJSON/JSONL
-  字段；0.4.0 默认值与版本保持 `0.4.0`。
+  字段；默认值与版本保持 `0.5.0`。
 - 磁盘预算仍按上面的公式与 8 MiB/不自动删除（KI-09）口径执行；运维可用
   `tun_cake_trace_segment_bytes` 与 `tun_cake_trace_segment_files` 观察当前
   占用和段数，并据此配置外部 logrotate（`copytruncate`）或定期移动目录。
@@ -482,5 +485,5 @@ tun-cake trace export --runtime ./runtime.jsonl --agg sum --agg-field queue.dept
   顺序、CSV 表头、空结果、过滤与运行时聚合输出；`manifest.json` 记录
   `tun-cake.runtime/v1` 与输入 SHA-256。普通 `go test` 只读比较，更新须
   显式 `V05_RUNTIME_GOLDEN_UPDATE=1` 或 `-update-v05-runtime-golden`；详见
-  golden README。V05-05 不修改运行时 JSONL schema、trace 事件、默认 trace
-  行为或版本 `0.4.0`。
+  golden README。V05-05 不修改运行时 JSONL schema、trace 事件或默认 trace
+  行为；当前版本为 `0.5.0`。

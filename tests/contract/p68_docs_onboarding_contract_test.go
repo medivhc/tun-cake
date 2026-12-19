@@ -9,7 +9,8 @@ import (
 
 // TestP68DocsOnboardingContract pins the P68 new-user documentation walk:
 //
-//   - the install page tracks the current 0.4.0 artifacts (versions, manifest
+//   - the P68 record stays at 0.4.0 while the live install page tracks the
+//     current 0.5.0 artifacts (versions, manifest
 //     location and the real Android demo APK path/package);
 //   - the CLI page documents the status fields the daemon actually prints;
 //   - the quickstart/manual status lines and release indexes mention P68;
@@ -47,8 +48,8 @@ func TestP68DocsOnboardingContract(t *testing.T) {
 
 	install := readContractText(t, filepath.Join("docs", "install.md"))
 	for _, want := range []string{
-		"VERSION=0.4.0",
-		`$VERSION = "0.4.0"`,
+		"VERSION=0.5.0",
+		`$VERSION = "0.5.0"`,
 		"cat release-manifest.txt",
 		"com.medivhc.tuncake.demo",
 		"android/app/build/outputs/apk/debug/app-debug.apk",
@@ -153,8 +154,8 @@ func TestP68DocsOnboardingContract(t *testing.T) {
 	}
 
 	for file, want := range map[string]string{
-		filepath.Join("cmd", "tun-cake", "main.go"):      `var version = "0.4.0"`,
-		filepath.Join("mobile", "tuncake", "tuncake.go"): `const Version = "0.4.0"`,
+		filepath.Join("cmd", "tun-cake", "main.go"):      `var version = "0.5.0"`,
+		filepath.Join("mobile", "tuncake", "tuncake.go"): `const Version = "0.5.0"`,
 	} {
 		source := readContractText(t, file)
 		if !strings.Contains(source, want) {

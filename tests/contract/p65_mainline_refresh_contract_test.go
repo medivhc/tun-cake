@@ -13,7 +13,8 @@ import (
 //     rerun on origin/main 6b02bff after P64 merged;
 //   - the generated acceptance records and 0.4.x release checklist carry the
 //     new baseline, the A8 PASS evidence and the traffic counters;
-//   - W7/A9/A10 stay BLOCKED/NOT RUN/BLOCKED and the version stays 0.4.0.
+//   - W7/A9/A10 stay BLOCKED/NOT RUN/BLOCKED; the record stays at 0.4.0
+//     while the live source version is 0.5.0.
 func TestP65MainlineRefreshContract(t *testing.T) {
 	recordRel := filepath.Join("docs", "acceptance", "p65-mainline-refresh.md")
 	if info, err := os.Stat(filepath.Join("..", "..", recordRel)); err != nil {
@@ -203,7 +204,7 @@ func TestP65MainlineRefreshContract(t *testing.T) {
 	}
 
 	daemon := readContractText(t, filepath.Join("cmd", "tun-cake", "main.go"))
-	if !strings.Contains(daemon, `var version = "0.4.0"`) {
-		t.Error(`cmd/tun-cake/main.go must keep var version = "0.4.0"`)
+	if !strings.Contains(daemon, `var version = "0.5.0"`) {
+		t.Error(`cmd/tun-cake/main.go must keep var version = "0.5.0"`)
 	}
 }

@@ -15,7 +15,8 @@ import (
 //   - the README CLI quick reference matches the actual soak/release scripts
 //     (quick is the default, full requires SOAK_PROFILE=full);
 //   - the run record and documentation indexes stay linked;
-//   - W7/A9/A10 stay BLOCKED/NOT RUN/BLOCKED and the version stays 0.4.0.
+//   - W7/A9/A10 stay BLOCKED/NOT RUN/BLOCKED; the P67 record stays at 0.4.0
+//     while the live source version is 0.5.0.
 func TestP67MainlineIterContract(t *testing.T) {
 	recordRel := filepath.Join("docs", "acceptance", "p67-mainline-iter.md")
 	if info, err := os.Stat(filepath.Join("..", "..", recordRel)); err != nil {
@@ -180,8 +181,8 @@ func TestP67MainlineIterContract(t *testing.T) {
 	}
 
 	for file, want := range map[string]string{
-		filepath.Join("cmd", "tun-cake", "main.go"):      `var version = "0.4.0"`,
-		filepath.Join("mobile", "tuncake", "tuncake.go"): `const Version = "0.4.0"`,
+		filepath.Join("cmd", "tun-cake", "main.go"):      `var version = "0.5.0"`,
+		filepath.Join("mobile", "tuncake", "tuncake.go"): `const Version = "0.5.0"`,
 	} {
 		source := readContractText(t, file)
 		if !strings.Contains(source, want) {

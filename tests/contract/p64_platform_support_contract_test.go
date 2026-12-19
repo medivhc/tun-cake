@@ -15,7 +15,7 @@ import (
 //   - host tests pin the known GUID value and Windows GUID field layout;
 //   - PLATFORMS/matrix/ROADMAP/CHANGELOG/acceptance index describe the
 //     identity guarantee without upgrading W-S3/W-S8 or W7/A9/A10;
-//   - the daemon version stays at 0.4.0.
+//   - the record stays at 0.4.0 while the live daemon version is 0.5.0.
 func TestP64PlatformSupportContract(t *testing.T) {
 	recordRel := filepath.Join("docs", "acceptance", "p64-platform-support.md")
 	if info, err := os.Stat(filepath.Join("..", "..", recordRel)); err != nil {
@@ -203,7 +203,7 @@ func TestP64PlatformSupportContract(t *testing.T) {
 	}
 
 	daemon := readContractText(t, filepath.Join("cmd", "tun-cake", "main.go"))
-	if !strings.Contains(daemon, `var version = "0.4.0"`) {
-		t.Error(`cmd/tun-cake/main.go must keep var version = "0.4.0"`)
+	if !strings.Contains(daemon, `var version = "0.5.0"`) {
+		t.Error(`cmd/tun-cake/main.go must keep var version = "0.5.0"`)
 	}
 }

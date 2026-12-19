@@ -1,6 +1,6 @@
 # tun-cake 用户手册
 
-> 状态：与 `main` 0.4.0 同步（含 P27/P29 Android E2E、P29 Windows 冒烟、P31 tracekit v0.3.0、P38/P40 平台冒烟清单、P41 安装冒烟契约、P56 平台验收记录、P57 发布收尾，以及 P59–P62 的发布后回归、兼容矩阵与已知问题；P63 文档包同步入口；P64–P67 补齐 Wintun 身份、主线回归与 CLI/HTTP 契约；P68 走查新用户上手路径并修正安装与 CLI 文档漂移）；W-15 端到端门禁已合入，发布验收用
+> 状态：与 `main` 0.5.0 同步（含 P27/P29 Android E2E、P29 Windows 冒烟、P31 tracekit 历史版本、P38/P40 平台冒烟清单、P41 安装冒烟契约、P56 平台验收记录、P57 发布收尾、P59–P62 发布后回归/兼容矩阵/已知问题、P63–P68（含 P67 CLI/HTTP 契约）文档与契约收尾、P73–P78 的 V05-01…V05-06 trace 缓存/可观测/导出/运行时 JSONL/性能容量工作包，以及 P79 的 V05-07 文档、迁移、0.5.0 发布与 vendored tracekit `v0.5.0` 重新固定）；W-15 端到端门禁已合入，发布验收用
 > `scripts/e2e-tun.sh acceptance`（shape/rtt/ecn/buffer），完整门禁用
 > `scripts/release-checklist.sh --full`；出包用 `make dist`。
 > Linux 为 GA；Windows/wintun 与 Android VpnService 为 preview，真机验收
@@ -20,10 +20,10 @@
 | [ops-runbook.md](ops-runbook.md) | 专项 runbook：TUN 权限/命名空间、缓冲预算、AQM/整形调参 | 值班、调参 |
 | [parameters.md](parameters.md) | CLI 参数与 `config.Config` 字段总表、单位与默认值 | 开发、调参 |
 
-发布打包、版本注入与 0.4.0 一键发布门禁见
-[../RELEASE.md](../RELEASE.md)；0.4.0 的发布说明与升级步骤见
-[../release-notes/0.4.0.md](../release-notes/0.4.0.md)，版本排序迁移见
-[../migration-0.3.0.md](../migration-0.3.0.md)，Windows/Android 安装与回滚见
+发布打包、版本注入与 0.5.0 发布门禁见
+[../RELEASE.md](../RELEASE.md)；0.5.0 的发布说明与升级步骤见
+[../release-notes/0.5.0.md](../release-notes/0.5.0.md)，版本排序与升级/回滚迁移见
+[../migration-0.5.0.md](../migration-0.5.0.md)，Windows/Android 安装与回滚见
 [../platform-install-smoke.md](../platform-install-smoke.md)。值班分诊、关键指标
 速查与升级/回滚流程见
 [../ops.md](../ops.md)。
@@ -40,7 +40,7 @@
 | HTTP 指标/健康检查 | 已有 | `-metrics-listen`，见 [observability.md](observability.md) |
 | 运行时 JSONL 导出 | 已有 | `-export-json`/`-export-interval`；队列时延、丢弃、DRR、conntrack，见 [observability.md §3](observability.md#3-运行时-jsonl-导出)；只读批量导出用 `trace export --runtime`（V05-05） |
 | trace 只读导出 | 已有 | `tun-cake trace export` 支持 tracekit NDJSON 与 `tun-cake.runtime/v1`（`--runtime`），三格式与聚合、golden 见 [cli.md §3.3](cli.md#33-trace-export只读离线导出) |
-| tracekit 接入 | **已合入 main** | `-trace-dir`/`-trace-level`/`-trace-capacity`/`-trace-flush`；缓存与磁盘预算见 [observability.md §5](observability.md#5-trace-缓存配置与磁盘预算)，事件与字段见 [troubleshooting.md §7](troubleshooting.md#7-trace-接入点核对) |
+| tracekit 接入 | **已合入 main（v0.5.0 library-only）** | `-trace-dir`/`-trace-level`/`-trace-capacity`/`-trace-flush`；缓存/容量/磁盘预算见 [observability.md §5](observability.md#5-trace-缓存配置与磁盘预算)，事件与字段见 [troubleshooting.md §7](troubleshooting.md#7-trace-接入点核对)；vendored 副本固定上游 `v0.5.0` |
 | 真实 TUN 冒烟 | 已有 | `scripts/e2e-tun.sh`（netns + UDP 灌流 + shaper 断言） |
 | DRR++ / 精确整形（W-13） | **已合入 main** | sparse/bulk 提升、host-load quantum、shaper 边界 |
 | RTT 自适应 / ACK filter（W-14） | **已合入 main** | per-tin target/interval、dual-src host 计数、ACK filter（默认关闭） |

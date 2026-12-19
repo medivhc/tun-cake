@@ -64,7 +64,7 @@ func TestP55ReleasePrepContract(t *testing.T) {
 
 	checklist := readContractText(t, filepath.Join("docs", "release-checklist.md"))
 	for _, want := range []string{
-		"# 0.4.0 发布前清单",
+		"# 0.5.0 发布前清单",
 		"issue #10",
 		"issue #11",
 		"## 3. Gate 0",
@@ -79,13 +79,13 @@ func TestP55ReleasePrepContract(t *testing.T) {
 		"platform-smoke-report.md",
 		"platform-smoke-report.json",
 		"platform-install-smoke.md",
-		"release-notes/0.4.0.md",
+		"release-notes/0.5.0.md",
 		"versionCode",
 		"NOT RUN",
 		"BLOCKED",
 		"W7",
 		"A10",
-		"v0.4.0",
+		"v0.5.0",
 	} {
 		if !strings.Contains(checklist, want) {
 			t.Errorf("docs/release-checklist.md is missing %q", want)

@@ -25,7 +25,7 @@ import (
 //   - CHANGELOG / RELEASE / ROADMAP / known-issues / acceptance and contract
 //     indexes point at the P74 record, and the generated acceptance records
 //     keep the stable status vocabulary;
-//   - the version stays 0.4.0 and Android versionCode stays 7.
+//   - the record stays at 0.4.0 while the live source is 0.5.0/versionCode=8.
 func TestP74ParWinAndroidContractDocs(t *testing.T) {
 	recordRel := filepath.Join("docs", "acceptance", "p74-par-win-android-contract-docs.md")
 	if info, err := os.Stat(filepath.Join("..", "..", recordRel)); err != nil {
@@ -215,11 +215,11 @@ func TestP74ParWinAndroidContractDocs(t *testing.T) {
 	}
 
 	main := readContractText(t, filepath.Join("cmd", "tun-cake", "main.go"))
-	if m := regexp.MustCompile(`(?m)^var version = "([^"]+)"`).FindStringSubmatch(main); m == nil || m[1] != "0.4.0" {
-		t.Errorf("cmd/tun-cake/main.go version = %v, want 0.4.0", m)
+	if m := regexp.MustCompile(`(?m)^var version = "([^"]+)"`).FindStringSubmatch(main); m == nil || m[1] != "0.5.0" {
+		t.Errorf("cmd/tun-cake/main.go version = %v, want 0.5.0", m)
 	}
 	gradle := readContractText(t, filepath.Join("android", "app", "build.gradle.kts"))
-	if !strings.Contains(gradle, "versionCode = 7") || !strings.Contains(gradle, `versionName = "0.4.0"`) {
-		t.Errorf("android/app/build.gradle.kts does not keep versionCode=7/versionName=0.4.0")
+	if !strings.Contains(gradle, "versionCode = 8") || !strings.Contains(gradle, `versionName = "0.5.0"`) {
+		t.Errorf("android/app/build.gradle.kts does not keep versionCode=8/versionName=0.5.0")
 	}
 }

@@ -61,8 +61,11 @@ func TestP62CompatRoadmapContract(t *testing.T) {
 	}
 
 	daemon := readContractText(t, filepath.Join("cmd", "tun-cake", "main.go"))
-	if !strings.Contains(daemon, `var version = "`+snap.Version+`"`) {
-		t.Fatalf("cmd/tun-cake/main.go does not declare version %q (P62 must not bump the version)", snap.Version)
+	if snap.Version != "0.4.0" {
+		t.Fatalf("P62 snapshot version = %q, want historical 0.4.0", snap.Version)
+	}
+	if !strings.Contains(daemon, `var version = "0.5.0"`) {
+		t.Error(`cmd/tun-cake/main.go does not declare live version "0.5.0" (P62 snapshot stays 0.4.0)`)
 	}
 
 	matrix := readContractText(t, filepath.Join("docs", "platform-smoke-matrix.md"))

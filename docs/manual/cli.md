@@ -72,7 +72,7 @@ trace 缓存 flag 在 dry-run（不加 `-run`）和 `-run` 下都先于打开 TU
 `-trace-capacity` 为负、超过 `1048576`，或 `-trace-flush` 为负、超过 `10s`
 时以退出码 `1` 失败。`-trace-dir ""` 只分配内存 ring，不建目录、不写文件、
 不启动后台 flush；非空目录由 tracekit 按默认 `8 MiB` 分段轮转且不自动删除。
-默认容量保持 0.4.0 的 `32768`；需要对齐 tracekit SDK 默认容量时显式传
+默认容量与 0.4.0 相同，为 `32768`；需要对齐 tracekit SDK 默认容量时显式传
 `-trace-capacity 65536`。`-trace-capacity` / `-trace-flush` 也可由
 `PLTN_TUNCAKE_TRACE_CAPACITY` / `PLTN_TUNCAKE_TRACE_FLUSH` 提供，显式 CLI
 参数优先。磁盘预算与轮转细节见
@@ -170,7 +170,7 @@ tun-cake status -socket /run/tun-cake.sock
 
 ```
 tun-cake status
-  version       0.4.0
+  version       0.5.0
   pid           4242
   uptime        1m30s
   snapshot      2026-12-13T10:01:30.000000000+08:00
@@ -198,7 +198,7 @@ TIN  BACKLOG  SENT  BYTES    DROPS  ACKDROPS  ECN  HIT%    ACTIVE(S/B/D)  AVG DE
 `active_queues`、`queue_depth_packets`、`queue_depth_bytes`、`rtt_histogram`、
 `tun_frames`、`flow_count`、`active_flows`、`classify_hit_rate`、
 `connections`（`new`/`closed`/`abnormal` 连接生命周期计数）、`trace`。
-`trace` 对象与 `/metrics` 的 trace 指标同源，字段为 `capacity`、`emitted`、
+`trace` 对象与 `/metrics` 的 `tun_cake_trace_*` 指标同源，字段为 `capacity`、`emitted`、
 `dropped`、`truncated`、`written`、`write_errors`、`rejected`、`ring_len`、
 `segments`、`persist`、`closed`、`segment_files`、`segment_bytes`（均为
 tracekit `Stats()` 对账值加宿侧只读目录扫描的磁盘计数；仅内存模式或扫描失败
