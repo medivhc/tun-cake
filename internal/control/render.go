@@ -68,6 +68,13 @@ func WriteStatus(w io.Writer, st *Status, format string) error {
 		st.ActiveQueues, st.FlowCount, st.ActiveFlows))
 	writeKV(tw, "connections", fmt.Sprintf("new=%d closed=%d abnormal=%d",
 		st.Connections.New, st.Connections.Closed, st.Connections.Abnormal))
+	writeKV(tw, "trace cache", fmt.Sprintf("capacity=%d ring_len=%d emitted=%d dropped=%d truncated=%d rejected=%d written=%d write_errors=%d segments=%d",
+		st.Trace.Capacity, st.Trace.RingLen, st.Trace.Emitted, st.Trace.Dropped,
+		st.Trace.Truncated, st.Trace.Rejected, st.Trace.Written,
+		st.Trace.WriteErrors, st.Trace.Segments))
+	writeKV(tw, "trace disk", fmt.Sprintf("persist=%t closed=%t segment_files=%d segment_bytes=%s",
+		st.Trace.Persist, st.Trace.Closed, st.Trace.SegmentFiles,
+		humanBytes(st.Trace.SegmentBytes)))
 	if err := tw.Flush(); err != nil {
 		return err
 	}

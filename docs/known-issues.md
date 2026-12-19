@@ -1,8 +1,10 @@
 # tun-cake 已知问题清单
 
-> 更新：2026-12-19 · 版本 `0.4.0` · 基线 `main` `e144388`（P72 v0.5 M0 设计定稿与 P72 跨平台验收合入后）
-> 本轮复核：[`docs/acceptance/p73-par-win-android-contract-bench.md`](acceptance/p73-par-win-android-contract-bench.md)（Windows/Android 契约与基准基线，含 `docs/benchmarks.md` §27）
-> 上一轮复核：[`docs/acceptance/p72-par-win-android-acceptance.md`](acceptance/p72-par-win-android-acceptance.md)（Windows/Android 跨平台验收与契约回归）
+> 更新：2026-12-19 · 版本 `0.4.0` · 基线 `main` `51fb7b0`（P73 平台基线合入、P73 V05-01 记录恢复后）
+> 本轮复核：[`docs/acceptance/p74-v05-02-trace-cache-observability.md`](acceptance/p74-v05-02-trace-cache-observability.md)（P74 V05-02 trace 缓存可观测，`status`/`/metrics` 计数与磁盘预算）
+> 上一轮复核：[`docs/acceptance/p73-par-win-android-contract-bench.md`](acceptance/p73-par-win-android-contract-bench.md)（P73 Windows/Android 契约与基准基线，含 `docs/benchmarks.md` §27）
+> 上一轮复核：[`docs/acceptance/p73-v05-01-trace-cache-config.md`](acceptance/p73-v05-01-trace-cache-config.md)（P73 V05-01 trace 缓存配置面，基线 `e144388`）
+> 上一轮复核：[`docs/acceptance/p72-par-win-android-acceptance.md`](acceptance/p72-par-win-android-acceptance.md)（P72 Windows/Android 跨平台验收与契约回归）
 > 上一轮复核：[`docs/acceptance/p71-release-regression.md`](acceptance/p71-release-regression.md)（Windows / Android / TUN / soak 发布回归）
 > 上一轮复核：[`docs/acceptance/p70-product-flow.md`](acceptance/p70-product-flow.md)（安装到首次抓包产品走查）
 > 上一轮基准复核：[`docs/acceptance/p69-bench-iter.md`](acceptance/p69-bench-iter.md)（基准与索引整理）
@@ -77,6 +79,23 @@ x86_64 模拟器 8 阶段 PASS（`traffic_packets=1998`、
 墙钟耗时等验收基线见 `docs/benchmarks.md` §27（不是吞吐基准），本轮未重跑
 真实 TUN/soak。
 
+P73 V05-01 复核（基线 `e144388`）：在 P72 合入后的 `main` 上实现 v0.5 M0 的
+V05-01 trace 缓存配置面（`-trace-capacity` 默认 32768、`-trace-flush` 默认
+100ms、启动前校验、仅内存/落盘生命周期与 8 MiB 轮转测试）。当时不实现
+V05-02 的 `status`/`/metrics` 计数；KI-01…KI-04 目标机证据仍为空，
+KI-01/KI-02 继续 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`，KI-09 的“不自动删除
+旧段”仍是运维限制。记录见
+[`docs/acceptance/p73-v05-01-trace-cache-config.md`](acceptance/p73-v05-01-trace-cache-config.md)。
+
+P74 V05-02 复核（基线 `51fb7b0`）：在 P73 平台基线合入后的 `main` 上把
+trace 缓存容量/已用/丢弃/截断/写入/写错误/拒绝/分段数与磁盘文件数/字节数
+接入 `status`（`trace` 对象）与 `/metrics`（13 个 `tun_cake_trace_*` 指标），
+计数与 `tracekit.Stats()` 对账；`-trace-dir ""` 时磁盘计数恒为 0，目录扫描
+只读且失败不阻塞快照。KI-09 的“轮转不自动删除旧段”仍是运维限制，文档给出
+磁盘预算与外部轮转口径；KI-01/KI-02 继续 `BLOCKED`，KI-03/KI-04 继续
+`NOT RUN`（W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`）。记录见
+[`docs/acceptance/p74-v05-02-trace-cache-observability.md`](acceptance/p74-v05-02-trace-cache-observability.md)。
+
 ## 2. 运行期 / 数据面限制（设计如此，不是缺陷）
 
 | ID | 范围 | 现象 / 限制 | 运维建议 | 状态 |
@@ -147,7 +166,7 @@ v0.5 的执行清单见 [`docs/ROADMAP.md`](ROADMAP.md) §3.1（V05-01…V05-08�
 
 | v0.5 工作包 | 关联 KI | 说明 |
 |---|---|---|
-| V05-01 / V05-02（trace 缓存配置与可观测） | KI-09 | 缓存容量/flush/丢弃计数进 `status` 与 `/metrics` 后，KI-09 的“轮转不自动删除”仍是运维限制，需在文档里给出磁盘预算 |
+| V05-01 / V05-02（trace 缓存配置与可观测） | KI-09 | V05-01 已实现配置面、V05-02 已把容量/flush/丢弃/写错误/分段计数接入 `status` 与 `/metrics` 并用 `segment_files`/`segment_bytes` 观察磁盘占用；KI-09 的“轮转不自动删除”仍是运维限制，文档给出磁盘预算与外部轮转口径 |
 | V05-03 / V05-04 / V05-05（导出入口与格式） | KI-06、KI-08 | 导出只读、流式扫描；不得改变队列预算或吞吐口径 |
 | V05-06（性能与容量守卫） | KI-08 | 以 `TestPerfRegressionBudget` + §26 的 5 次均值为回归基线，>10% 回退必须显式归因 |
 | V05-07（文档、迁移与发布） | KI-05、KI-14 | 迁移页需延续单向整形与 `0.x` 版本序列说明；不得把 0.5.0 写成 1.x |

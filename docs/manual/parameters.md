@@ -53,7 +53,8 @@
 > `-trace-level`、`-trace-capacity` 和 `-trace-flush` 是进程级观测开关，
 > 不属于 `config.Config`，通过命令行、`PLTN_TUNCAKE_*` 环境变量或服务单元
 > 传入；JSON 配置文件不识别这些键。trace 缓存的默认值/校验见
-> [cli.md](cli.md#1-参数速查守护进程)。
+> [cli.md](cli.md#1-参数速查守护进程)，暴露到 `status`/`/metrics` 的计数与磁盘
+> 口径见 [observability.md §5](observability.md#5-trace-缓存配置与磁盘预算)。
 
 ## 3. 枚举取值
 

@@ -117,6 +117,19 @@ sudo ./tun-cake -run -metrics-listen 127.0.0.1:9090
 | `tun_cake_tin_active_flows` | gauge | `tin`,`state` | `sparse\|bulk\|decaying` |
 | `tun_cake_rtt_seconds` | histogram | — | 全局 RTT 代理直方图（入队→出队驻留） |
 | `tun_cake_tin_rtt_seconds` | histogram | `tin` | 每 tin RTT 代理直方图 |
+| `tun_cake_trace_capacity` | gauge | — | tracekit ring 配置容量（槽位；正值由 tracekit 向上取整到 2 的幂） |
+| `tun_cake_trace_ring_len` | gauge | — | tracekit ring 当前保留的事件数 |
+| `tun_cake_trace_emitted_total` | counter | — | 已被 ring 接受的事件数（写位置） |
+| `tun_cake_trace_dropped_total` | counter | — | ring 覆盖或槽位竞争导致未保留的事件数 |
+| `tun_cake_trace_truncated_total` | counter | — | 名称或 kv 负载未完整放入槽位而被截断的事件数 |
+| `tun_cake_trace_written_total` | counter | — | 成功写入 NDJSON sink 的事件行数 |
+| `tun_cake_trace_write_errors_total` | counter | — | trace sink 的写入与 flush 错误数（`WriteLine` 与 `Flush`） |
+| `tun_cake_trace_rejected_total` | counter | — | tracer 关闭后 `Emit` 被拒绝的事件数 |
+| `tun_cake_trace_segments_total` | counter | — | tracekit sink 已创建的分段数 |
+| `tun_cake_trace_persist` | gauge | — | 是否启用落盘（1=NDJSON sink，0=仅内存） |
+| `tun_cake_trace_closed` | gauge | — | tracer 是否已关闭（1=已关闭） |
+| `tun_cake_trace_segment_files` | gauge | — | trace 目录中现有 `tracekit-*.ndjson` 常规文件数（仅内存或扫描失败为 0） |
+| `tun_cake_trace_segment_bytes` | gauge | — | trace 目录中现有 `tracekit-*.ndjson` 常规文件总字节数（仅内存或扫描失败为 0） |
 
 计数语义与 `status`/`flows` 完全一致：`drops` 是各类丢弃的聚合，
 `drop_reasons_total` 是可归因明细；二者不重复相加。`ack` 只有在
@@ -330,5 +343,30 @@ trace 事件有“内存 ring → 可选 NDJSON 分段”两级缓存；配置�
   估算单个 flush 批次写入量，按“事件速率 × 每行字节 × 保留时长”估算磁盘
   预算；再配置外部 logrotate（`copytruncate`）或定期移动目录。
 - `-trace-dir ""` 是零磁盘占用模式；仅内存 ring 的固定槽位由
-  `-trace-capacity` 控制（默认 32768，上限 1048576）。容量、已用、丢弃、写
-  错误与分段计数的 `status`/`/metrics` 暴露归 V05-02，本轮尚未新增指标。
+  `-trace-capacity` 控制（默认 32768，上限 1048576）。
+
+**可观测口径（V05-02）**
+
+V05-02 已把 trace 缓存计数接入 `status`（含 `status -json` 与 HTTP
+`/status` 的 `trace` 对象）和 `/metrics`：
+
+- 数据来源冻结为 `tracekit.Stats()`：`capacity`、`emitted`、`dropped`、
+  `truncated`、`written`、`write_errors`、`rejected`、`ring_len`、`segments`、
+  `persist`、`closed` 与对应 `tun_cake_trace_*` 指标逐字段对账；`write_errors`
+  同时覆盖 `WriteLine` 与 `Flush` 错误。`dropped` 是 ring 覆盖/槽位竞争的
+  可观测丢弃，不是数据面丢包。
+- `segment_files` / `segment_bytes` 与 `tun_cake_trace_segment_files` /
+  `tun_cake_trace_segment_bytes` 由宿侧只读扫描 `-trace-dir` 下
+  `tracekit-*.ndjson` 常规文件得到（不创建、不修改、不删除文件），用于补齐
+  tracekit API 未直接提供的当前磁盘占用。扫描失败只让这两个磁盘值保持 `0`，
+  不阻塞快照发布或数据面。仅内存模式（`tracekit.Stats().Persist=false` 或空
+  `-trace-dir`）下磁盘计数恒为 `0`；非空目录中的磁盘计数是当前目录快照，
+  与 `tun_cake_trace_segments_total`（sink 累计创建段数）口径不同，目录中
+  其它匹配命名文件也会被计入。
+- 指标只在首份快照发布后出现；无快照时 `/metrics` 仍只输出
+  `tun_cake_build_info` 与 `tun_cake_up 0`。`status` 表格在原有内容后追加
+  `trace cache` / `trace disk` 行，不改变既有键、文本输出或 NDJSON/JSONL
+  字段；0.4.0 默认值与版本保持 `0.4.0`。
+- 磁盘预算仍按上面的公式与 8 MiB/不自动删除（KI-09）口径执行；运维可用
+  `tun_cake_trace_segment_bytes` 与 `tun_cake_trace_segment_files` 观察当前
+  占用和段数，并据此配置外部 logrotate（`copytruncate`）或定期移动目录。

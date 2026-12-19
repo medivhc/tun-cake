@@ -333,6 +333,9 @@ func runDaemon() {
 	var snapshotSinks []func(stats.Snapshot)
 	if *f.socketPath != "" || *f.metricsListen != "" {
 		pub = control.NewPublisher(cfg, *f.socketPath, version, os.Getpid())
+		pub.SetTraceProvider(func() control.TraceStatus {
+			return control.TraceStatusFromStats(tr.Stats(), traceCfg.Dir)
+		})
 		snapshotSinks = append(snapshotSinks, pub.Publish)
 	}
 	if exp != nil {

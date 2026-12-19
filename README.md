@@ -380,7 +380,8 @@ curl -fsS 127.0.0.1:9090/healthz
 curl -fsS 127.0.0.1:9090/status | jq '.config, .global'
 ```
 
-`/metrics` 导出全局/每 tin 计数器、队列深度、丢弃比例和 RTT sojourn 直方图；
+`/metrics` 导出全局/每 tin 计数器、队列深度、丢弃比例、RTT sojourn 直方图与
+trace 缓存计数（`tun_cake_trace_*`，仅首份快照后出现）；
 `/healthz` 在首份快照发布前返回 503；`/status` 与 `tun-cake status -json`
 同源。`-rtt-auto` 会把每 tin sojourn 的 EWMA 反馈给 Cobalt
 target/interval，在 `[target/4, target]` 内收紧/恢复；默认关闭，保持内核
@@ -426,9 +427,12 @@ ls ./out/tracekit-*.ndjson
 | `-trace-capacity` | `32768` | 内存 ring 槽位；`0`=32768，上限 1048576，正值向上取整到 2 的幂 |
 | `-trace-flush` | `100ms` | 后台 drain/flush 周期；`0`=100ms，范围 1ms…10s，非零 `<1ms` 钳到 1ms 并告警 |
 
-`-trace-dir ""` 仅保留内存 ring（不建目录、不写文件、不启动后台 flush）；
+`-trace-dir ""` 仅保留内存 ring（不建目录、不写文件、不启动后台 flush），
+`status` 的 `trace` 对象与 `/metrics` 的 `tun_cake_trace_*` 磁盘计数恒为 0；
 非空目录按 tracekit 默认 8 MiB 分段轮转，但**不会自动删除旧段**，生产需外部
-保留策略。默认容量 32768 保持 0.4.0 行为，显式 `-trace-capacity 65536` 才
+保留策略。ring 容量/已用/丢弃/写错误/分段与磁盘文件数/字节数从 `status`
+（`trace` 对象）和 `/metrics` 可观测，口径见
+[docs/manual/observability.md §5](docs/manual/observability.md#5-trace-缓存配置与磁盘预算)。默认容量 32768 保持 0.4.0 行为，显式 `-trace-capacity 65536` 才
 对齐 tracekit SDK 默认；非法值在打开 TUN 前直接失败。两个开关支持
 `PLTN_TUNCAKE_TRACE_CAPACITY` / `PLTN_TUNCAKE_TRACE_FLUSH`，显式 CLI 优先。
 
@@ -656,7 +660,9 @@ P70 分开记录平台收尾与“安装到首次抓包”的产品走查；P71 
 E2E 与 platoon G-INT 注入仍为 `BLOCKED`。P72 复核 Windows 构建机/打包与
 Android x86_64 模拟器验收并固定对比记录；P73 实现 v0.5 V05-01 的
 `-trace-capacity` / `-trace-flush` 缓存配置面与启动校验，默认仍为
-32768 槽 / 100ms、版本仍为 0.4.0。这些迭代都不改变版本或目标机状态。
+32768 槽 / 100ms；P74 实现 V05-02，把 trace 缓存容量/已用/丢弃/写错误/分段
+与磁盘占用接入 `status` 和 `/metrics`，版本仍为 0.4.0。这些迭代都不改变
+版本或目标机状态。
 
 ```bash
 make dist
