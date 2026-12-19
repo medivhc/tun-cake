@@ -1433,7 +1433,40 @@ consumed strings) and the engine connection snapshot (`Engine.connScratch`
   default trace behavior or CLI default changed; version stays `0.4.0`,
   Android `versionCode=7`, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
 
-### 3.41 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)
+### 3.41 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)
+
+P79 completes v0.5 V05-07 (`docs/design/v05-m0.md` §5, `docs/ROADMAP.md` §3.1)
+on `origin/main` `2f58f0c` (V05-01…V05-06 merged): synchronized the user-facing
+trace documentation, cut the **0.5.0** release notes/migration page and
+re-pinned `third_party/tracekit` from the pre-tag `0.3.0` library snapshot to
+upstream tag `v0.5.0` (`2b84863672e6506101ecdc40b175b30f8fccb9f3`).
+
+- Docs: `README.md`, `docs/manual/observability.md`,
+  `docs/manual/troubleshooting.md`, `docs/manual/cli.md`,
+  `docs/manual/README.md`, `docs/PLATFORMS.md` and
+  `docs/platform-install-smoke.md` now describe the V05-01…V05-06 surface as
+  one consistent story: `-trace-capacity`/`-trace-flush`, `status.trace` /
+  `tun_cake_trace_*`, `trace export` with `--runtime`, capacity/memory bounds,
+  tracekit v0.5.0 being an additive library-only snapshot, and 0.x version
+  ordering/rollback.
+- Release: added `docs/release-notes/0.5.0.md` and
+  `docs/migration-0.5.0.md`, wired them into the release-notes index,
+  README/RELEASE/manual, CHANGELOG `[0.5.0] - 2026-12-19` and the 0.5.0
+  release checklist (`versionName=0.5.0`, `versionCode=8`). The daemon,
+  mobile facade and Android app all report `0.5.0`.
+- tracekit: vendored library snapshot matches upstream `v0.5.0`
+  (`third_party/tracekit/VERSION`, `UPSTREAM`, `README.tun-cake.md`); the
+  existing V05-04 golden outputs still match byte-for-byte and
+  `scripts/check-vendored-tracekit.sh` reports
+  `OK: third_party/tracekit matches tracekit v0.5.0`.
+- Record: `docs/acceptance/p79-v05-07-docs-migration-release.md`, pinned by
+  `TestP79V0507DocsMigrationReleaseContract`.
+- Boundaries: no data-plane classification/queue/shaping/ACK-filter/RTT
+  behavior, event vocabulary or NDJSON/runtime schema changed. Linux stays GA;
+  Windows/Wintun and Android VpnService stay preview, and W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED` — 0.5.0 makes no real-device GA claim.
+
+### 3.42 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)
 
 P79 restored the P78 platform documentation/index entries clobbered by the
 P78 V05-06 squash merge in commit `2d6ae38` (P78 platform returns to §3.39 /
@@ -1475,6 +1508,38 @@ version changed.
 - Record: `docs/acceptance/p79-par-platform.md`, pinned by
   `TestP79ParPlatformContract`; generated acceptance records only keep stable
   status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
+- Restored renumbering (P80, 2026-12-19): P79 V05-07 keeps `RELEASE`
+  §3.41 / `ROADMAP` §1.51; this P79 platform record moves to §3.42 / §1.52;
+  `docs/benchmarks.md` §34 is unchanged.
+
+### 3.43 P80 V05-08 Windows/Android platform closure evidence tooling (2026-12-19)
+
+P80 restores the P79 V05-07 records clobbered by the P79 platform squash
+merge in `0b579d3` and adds the V05-08 evidence pipeline without claiming
+target-machine execution on the Linux build host. P79 V05-07 returns to
+`RELEASE` §3.41 / `ROADMAP` §1.51 (and `CHANGELOG` `[0.5.0]`), P79 platform
+moves to §3.42 / §1.52, and `docs/benchmarks.md` §34 stays unchanged.
+
+- Tooling: `scripts/v05-platform-evidence.sh` wraps
+  `scripts/v05-platform-evidence.py`. `preflight [--json PATH]` inspects the
+  host (Windows + elevated + `wintun.dll`, arm64 adb device) and reports
+  READY/BLOCKED/NOT RUN while keeping repository status
+  W7=BLOCKED / A9=NOT RUN / A10=BLOCKED. `validate --file BUNDLE.json`
+  validates a target-machine evidence bundle against
+  `docs/acceptance/v05-platform-evidence-schema.md`; PASS requires machine,
+  artifact version `0.5.0` + 64-hex SHA-256, command, ISO timestamp and raw
+  log tokens for W7 (e2e-windows PASS/adapter/packets/mtu/Wintun), A10
+  (start/tunnel/traffic PASS, forwarded=true, rebuild fd, stopped
+  running=false, arm64) or A9 (taskset/Perfetto/Doze/p50/p99, arm64).
+  Synthetic PASS bundles are rejected unless `--allow-synthetic` is explicit.
+- Record: `docs/acceptance/p80-v05-08-platform-evidence.md` and
+  `docs/acceptance/v05-platform-evidence-schema.md`, pinned by
+  `TestP80V0508PlatformEvidenceContract`.
+- Boundaries: no runtime, CLI, metrics, schema, version (`0.5.0`,
+  `versionCode=8`) or target status change; W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED` until raw target-machine logs pass
+  validation and are reconciled with the coverage ledger. Linux stays GA;
+  Windows/Wintun and Android VpnService stay preview.
 
 ## 4. Problems found during clean-room testing (and fixes)
 

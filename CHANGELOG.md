@@ -8,6 +8,24 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P80 V05-08 Windows/Android platform closure evidence tooling (2026-12-19)**:
+  on `origin/main` `0b579d3`, restored the P79 V05-07 `CHANGELOG` `[0.5.0]`
+  section / `RELEASE` §3.41 / `ROADMAP` §1.51 / known-issues / acceptance
+  and design entries clobbered by the P79 platform squash merge (P79 platform
+  moves to `RELEASE` §3.42 / `ROADMAP` §1.52 while `docs/benchmarks.md` §34
+  stays unchanged), then added the V05-08 target-machine evidence pipeline:
+  `scripts/v05-platform-evidence.sh` (`scripts/v05-platform-evidence.py`)
+  with `preflight` (host/device readiness -> READY/BLOCKED/NOT RUN, never
+  PASS) and `validate` (JSON evidence bundle schema checks: machine, artifact
+  `0.5.0` + SHA-256, command, timestamp and raw-log tokens for W7 Windows
+  Wintun, A10 Android arm64 device and A9 performance/Doze; synthetic PASS
+  bundles are rejected by default). Added
+  `docs/acceptance/v05-platform-evidence-schema.md` and
+  `docs/acceptance/p80-v05-08-platform-evidence.md`, pinned by
+  `TestP80V0508PlatformEvidenceContract`. No runtime, CLI, schema or version
+  change; W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`, and Linux stays GA
+  while Windows/Android remain preview.
+
 - **P79 Windows/Android platform acceptance and contract refresh (2026-12-19)**:
   on `origin/main` `2f58f0c` (P78 V05-06 performance/capacity guard merged),
   restored the P78 platform documentation/index entries clobbered by the
@@ -26,19 +44,47 @@ All notable changes to tun-cake are documented here. The format follows
   `android/app/build`, AAR 7 entries / 4,394,374 B final on disk / 4,394,413 B
   in the script report, APK 8,624,161 B /
   `3433989ccad583629de4222b4d85351fec7c53a8ee6c4b5c8b683e9d3767c85a`,
-  `versionCode=7`, A10 `BLOCKED`, A9 `NOT RUN`). Refreshed
-  `docs/acceptance-windows.md` / `docs/acceptance-android.md`, added
-  `docs/acceptance/p79-par-platform.md` and `docs/benchmarks.md` §34, and
-  closed V05 design platform-matrix gaps in `docs/design/v05-m0.md` §6 for
-  delivered V05-06 (zero-alloc `KitObserver`/engine snapshot, `-trace-capacity`
-  / `-trace-flush`, 32768≈11.25 MiB / 65536≈22.5 MiB / cap `1<<20`≈360 MiB,
-  `-trace-dir ""` memory-only, §33 host-only benchmark boundary, AAR compiles
-  engine/trace but excludes CLI flags/export/runtime/golden) and the open
-  V05-08 platform track (W7/A9/A10); `TestP79ParPlatformContract` pins the
-  record, §34, matrix refresh and stable status/reset invariants.
-  W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`; wall-clock timings are
-  single-run acceptance observations, not throughput benchmarks, and version
-  stays `0.4.0`.
+  `versionCode=7` recorded on the pre-P79-V05-07 tree, A10 `BLOCKED`,
+  A9 `NOT RUN`). Refreshed `docs/acceptance-windows.md` /
+  `docs/acceptance-android.md`, added `docs/acceptance/p79-par-platform.md`
+  and `docs/benchmarks.md` §34, and closed V05 design platform-matrix gaps
+  in `docs/design/v05-m0.md` §6 for delivered V05-06 and the open V05-08
+  platform track; `TestP79ParPlatformContract` pins the record, §34, matrix
+  refresh and stable status/reset invariants. W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED`; wall-clock timings are single-run acceptance
+  observations, not throughput benchmarks. P80 restored this entry's
+  numbering to `RELEASE` §3.42 / `ROADMAP` §1.52 after the P79 V05-07 squash
+  merge clobbered the 0.5.0 records.
+
+- (no unreleased changes; 0.5.0 was cut on 2026-12-19)
+
+## [0.5.0] - 2026-12-19
+
+### Added
+
+- **P79 V05-07 docs, migration, release and tracekit v0.5.0 re-pin (2026-12-19)**:
+  on `origin/main` `2f58f0c` (V05-01…V05-06 merged) synchronized the v0.5 trace
+  story across `README.md`, `docs/manual/observability.md`,
+  `docs/manual/troubleshooting.md`, `docs/manual/cli.md`,
+  `docs/manual/README.md`, `docs/PLATFORMS.md` and
+  `docs/platform-install-smoke.md`: `-trace-capacity`/`-trace-flush`,
+  `status.trace` / `tun_cake_trace_*`, `trace export` with `--runtime`,
+  capacity/memory bounds and the tracekit v0.5.0 library-only snapshot are
+  documented with one consistent vocabulary. Added
+  `docs/release-notes/0.5.0.md` and `docs/migration-0.5.0.md`, wired them into
+  the release-notes index and README/RELEASE/manual links, added
+  `## [0.5.0] - 2026-12-19`, and moved the source/mobile/Android version to
+  `0.5.0` (`versionCode=8`). Re-pinned `third_party/tracekit` from the pre-tag
+  `0.3.0` snapshot to upstream tag `v0.5.0`
+  (`2b84863672e6506101ecdc40b175b30f8fccb9f3`); existing V05-04 golden
+  outputs still match and `scripts/check-vendored-tracekit.sh` passes. Added
+  `docs/acceptance/p79-v05-07-docs-migration-release.md`, pinned by
+  `TestP79V0507DocsMigrationReleaseContract`. No data-plane classification/
+  queue/shaping/ACK-filter/RTT behavior, event vocabulary or
+  NDJSON/runtime schema changed; Linux stays GA, Windows/Wintun and Android
+  VpnService stay preview, and W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED` (no real-device GA claim).
+
 - **P78 Windows/Android platform acceptance and contract refresh (2026-12-19)**:
   on `origin/main` `57fbf0e` (P77 platform baseline plus V05-05 runtime JSONL
   merged), restored the P77 platform documentation/index entries clobbered by
@@ -67,9 +113,7 @@ All notable changes to tun-cake are documented here. The format follows
   matrix refresh and stable status/reset invariants. W7/A9/A10 stay
   `BLOCKED`/`NOT RUN`/`BLOCKED`; wall-clock timings are single-run acceptance
   observations, not throughput benchmarks, and version stays `0.4.0`.
-  Restored here after the P78 V05-06 squash merge clobbered this entry;
-  P78 platform keeps `RELEASE` §3.39 / `ROADMAP` §1.49 and P78 V05-06 moves
-  to §3.40 / §1.50.
+
 - **P78 V05-06 performance and capacity guard (2026-12-19)**: on
   `origin/main` `57fbf0e` (P77 V05-05 merged), added trace-off/on
   `BenchmarkTraceHotPath` cases at 32768/65536 capacities plus a
@@ -139,8 +183,8 @@ All notable changes to tun-cake are documented here. The format follows
   wall-clock timings are single-run acceptance observations, not throughput
   benchmarks, and version stays `0.4.0`. (Restored here after the P77 V05-05
   squash merge clobbered this entry; P77 platform stays `RELEASE` §3.37 /
-  `ROADMAP` §1.47, P77 V05-05 moves to §3.38 / §1.48, P78 platform
-  moves to §3.39 / §1.49, and P78 V05-06 uses §3.40 / §1.50.)
+  `ROADMAP` §1.47, P77 V05-05 moves to §3.38 / §1.48, P78 platform uses
+  §3.39 / §1.49, and P78 V05-06 moves to §3.40 / §1.50.)
 - **P76 Windows/Android contract and benchmark baseline (2026-12-19)**: on
   `origin/main` `ce25132` (P75 platform baseline merged), restored the
   V05-03 documentation entries clobbered by the P75 squash merge

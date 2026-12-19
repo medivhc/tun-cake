@@ -27,8 +27,9 @@ import (
 //   - CHANGELOG / RELEASE / ROADMAP / known-issues / acceptance and contract
 //     indexes point at the P79 record while keeping the restored P78 platform
 //     and P78 V05-06 entries;
-//   - W7/A9/A10 stay BLOCKED/NOT RUN/BLOCKED, and the version stays 0.4.0
-//     with Android versionCode 7.
+//   - W7/A9/A10 stay BLOCKED/NOT RUN/BLOCKED; the P79 record keeps its
+//     historical 0.4.0/versionCode=7 observations while the live source is
+//     0.5.0/versionCode=8 (P80 moves P79 platform to §3.42/§1.52).
 func TestP79ParPlatformContract(t *testing.T) {
 	recordRel := filepath.Join("docs", "acceptance", "p79-par-platform.md")
 	if info, err := os.Stat(filepath.Join("..", "..", recordRel)); err != nil {
@@ -231,7 +232,7 @@ func TestP79ParPlatformContract(t *testing.T) {
 	for _, want := range []string{
 		"### 3.39 P78 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 		"### 3.40 P78 V05-06 performance and capacity guard (2026-12-19)",
-		"### 3.41 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)",
+		"### 3.42 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 		"2f58f0c",
 		"2d6ae38",
 		"p79-par-platform.md",
@@ -247,7 +248,7 @@ func TestP79ParPlatformContract(t *testing.T) {
 	for _, want := range []string{
 		"## 1.49 当前迭代：P78 Windows/Android 平台验收与契约刷新",
 		"## 1.50 当前迭代：P78 V05-06 性能与容量守卫",
-		"## 1.51 当前迭代：P79 Windows/Android 平台验收与契约刷新",
+		"## 1.52 当前迭代：P79 Windows/Android 平台验收与契约刷新",
 		"2f58f0c",
 		"2d6ae38",
 		"p79-par-platform.md",
@@ -305,11 +306,11 @@ func TestP79ParPlatformContract(t *testing.T) {
 	}
 
 	main := readContractText(t, filepath.Join("cmd", "tun-cake", "main.go"))
-	if m := regexp.MustCompile(`(?m)^var version = "([^"]+)"`).FindStringSubmatch(main); m == nil || m[1] != "0.4.0" {
-		t.Errorf("cmd/tun-cake/main.go version = %v, want 0.4.0", m)
+	if m := regexp.MustCompile(`(?m)^var version = "([^"]+)"`).FindStringSubmatch(main); m == nil || m[1] != "0.5.0" {
+		t.Errorf("cmd/tun-cake/main.go version = %v, want 0.5.0", m)
 	}
 	gradle := readContractText(t, filepath.Join("android", "app", "build.gradle.kts"))
-	if !strings.Contains(gradle, "versionCode = 7") || !strings.Contains(gradle, `versionName = "0.4.0"`) {
-		t.Errorf("android/app/build.gradle.kts does not keep versionCode=7/versionName=0.4.0")
+	if !strings.Contains(gradle, "versionCode = 8") || !strings.Contains(gradle, `versionName = "0.5.0"`) {
+		t.Errorf("android/app/build.gradle.kts does not keep versionCode=8/versionName=0.5.0")
 	}
 }
