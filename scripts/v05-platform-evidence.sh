@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# V05-08 (P80) Windows / Android platform closure evidence helper.
+#
+#   scripts/v05-platform-evidence.sh preflight [--json PATH]
+#   scripts/v05-platform-evidence.sh validate --file BUNDLE.json [--allow-synthetic]
+#
+# preflight inspects the host (Windows/admin/wintun.dll, arm64 adb device) and
+# reports READY/BLOCKED/NOT RUN; it never marks W7/A9/A10 PASS. validate checks
+# a target-machine evidence bundle (see docs/acceptance/v05-platform-evidence-schema.md)
+# and refuses PASS unless raw target-machine logs and artifact metadata match.
+set -euo pipefail
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+PYTHON=${PYTHON:-python3}
+command -v "$PYTHON" >/dev/null 2>&1 || {
+  echo "v05-evidence: ERROR: python3 is required" >&2
+  exit 2
+}
+exec "$PYTHON" "$ROOT/scripts/v05-platform-evidence.py" "$@"

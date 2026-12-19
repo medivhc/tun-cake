@@ -1,7 +1,9 @@
 # tun-cake 已知问题清单
 
-> 更新：2026-12-19 · 版本 `0.4.0` · 基线 `main` `2f58f0c`（P78 V05-06 性能与容量守卫合入后；P79 恢复提交 `2d6ae38`）
-> 本轮复核：[`docs/acceptance/p79-par-platform.md`](acceptance/p79-par-platform.md)（P79 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §34 与 V05 设计 §6 平台矩阵复核）
+> 更新：2026-12-19 · 版本 `0.5.0` · 基线 `main` `2f58f0c`（V05-01…V05-06 合入后；P79/P80 恢复 P79 V05-07 的 0.5.0 记录）
+> 本轮复核：[`docs/acceptance/p80-v05-08-platform-evidence.md`](acceptance/p80-v05-08-platform-evidence.md)（P80 V05-08 Windows/Android 平台闭环证据 preflight/validator 工具；W7/A9/A10 仍 `BLOCKED`/`NOT RUN`/`BLOCKED`）
+> 同轮复核：[`docs/acceptance/p79-v05-07-docs-migration-release.md`](acceptance/p79-v05-07-docs-migration-release.md)（恢复 P79 V05-07 文档、迁移、发布与 vendored tracekit `v0.5.0` 重新固定记录）
+> 上一轮复核：[`docs/acceptance/p79-par-platform.md`](acceptance/p79-par-platform.md)（P79 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §34 与 V05 设计 §6 平台矩阵复核）
 > 上一轮复核：[`docs/acceptance/p78-par-platform.md`](acceptance/p78-par-platform.md)（P78 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §32 与 V05 设计 §6 平台矩阵复核）
 > 上一轮复核：[`docs/acceptance/p78-v05-06-performance-capacity.md`](acceptance/p78-v05-06-performance-capacity.md)（P78 V05-06 性能与容量守卫，含 `docs/benchmarks.md` §33）
 > 同轮复核：[`docs/acceptance/p77-par-platform.md`](acceptance/p77-par-platform.md)（恢复被 P77 V05-05 squash 覆盖的 P77 Windows/Android 平台验收与契约刷新记录，含 `docs/benchmarks.md` §31 与 V05 设计 §6 平台矩阵复核）
@@ -180,6 +182,31 @@ tracekit `.ndjson` 扫描；按 `trace_id` 与时间窗对齐，保留 `counter_
 [`docs/acceptance/p77-v05-05-runtime-jsonl.md`](acceptance/p77-v05-05-runtime-jsonl.md)。
 版本保持 `0.4.0`，W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；本轮未运行
 目标机，KI-01…KI-04 状态不变，导出仍为只读且不改变队列预算/吞吐口径。
+
+P79 V05-07 复核（基线 `2f58f0c`）：V05-01…V05-06 已由 P73–P78 实现。
+P79 在功能冻结后统一同步文档并切 0.5.0：README、`observability.md`、
+`troubleshooting.md`、`cli.md`、manual 索引、`PLATFORMS.md` 与
+`platform-install-smoke.md` 使用同一套 trace 口径；新增
+[`docs/release-notes/0.5.0.md`](release-notes/0.5.0.md)、
+[`docs/migration-0.5.0.md`](migration-0.5.0.md) 与 0.5.0 发布前清单；
+`third_party/tracekit` 从预发布 `0.3.0` 快照重新固定到上游 tag `v0.5.0`
+(`2b84863672e6506101ecdc40b175b30f8fccb9f3`)，既有 V05-04 golden 输出不变。
+版本为 `0.5.0`、Android `versionCode=8`；Linux 仍为 GA，Windows/Wintun 与
+Android VpnService 仍为 preview，W7/A9/A10 保持
+`BLOCKED`/`NOT RUN`/`BLOCKED`，KI-01…KI-04 状态不变。
+
+P80 复核（基线 `0b579d3`）：先恢复被 P79 平台 squash 合并覆盖的 P79
+V05-07 记录（`CHANGELOG` `[0.5.0]` / `RELEASE` §3.41 / `ROADMAP` §1.51 /
+验收与设计索引），P79 平台顺延为 `RELEASE` §3.42 / `ROADMAP` §1.52，
+`docs/benchmarks.md` §34 不变。随后新增 V05-08 目标机证据工具
+`scripts/v05-platform-evidence.sh`（`preflight` 只报告 READY/BLOCKED/NOT RUN，
+`validate` 校验目标机 bundle 的机器/产物 SHA-256/命令/原始日志 token，默认
+拒绝 synthetic PASS）与
+[`docs/acceptance/v05-platform-evidence-schema.md`](acceptance/v05-platform-evidence-schema.md)；
+记录见 [`docs/acceptance/p80-v05-08-platform-evidence.md`](acceptance/p80-v05-08-platform-evidence.md)。
+版本仍为 `0.5.0`、`versionCode=8`；Linux 仍为 GA，Windows/Wintun 与
+Android VpnService 仍为 preview，W7/A9/A10 保持
+`BLOCKED`/`NOT RUN`/`BLOCKED`，KI-01…KI-04 状态不变。
 
 P78 复核（基线 `57fbf0e` + 恢复提交 `a10c467`）：先恢复被 P77 V05-05
 squash 合并覆盖的 P77 平台文档/索引条目（P77 平台回到 `RELEASE` §3.37 /

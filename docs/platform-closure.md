@@ -106,13 +106,18 @@ GitHub 上 issue #10/#11 虽已标记 `closed/completed`，仓库内目标机口
 
 | 缺口 | 解除条件 | 执行入口 | 回填位置 |
 |---|---|---|---|
-| W7 | Windows 10/11 x64、管理员 PowerShell、匹配架构 `wintun.dll`、空闲 `10.99.0.0/24` | `scripts/e2e-windows.ps1` | `platform-smoke.md` W7、`acceptance/p29-windows-e2e.md` Evidence |
-| A9 | arm64 真机/AVD、`taskset`、Perfetto、Doze 场景 | `PLATFORMS.md` §6 口径 | 性能报告 + 硬件/ROM/内核信息 |
-| A10 | arm64 真机或 arm64 AVD、adb、可人工确认的 VPN 授权 | `scripts/e2e-android.sh --serial <arm64>` | `android-e2e.md` §6 Evidence |
+| W7 | Windows 10/11 x64、管理员 PowerShell、匹配架构 `wintun.dll`、空闲 `10.99.0.0/24` | `scripts/e2e-windows.ps1` + `scripts/v05-platform-evidence.sh preflight` / `validate --file BUNDLE.json` | `platform-smoke.md` W7、`acceptance/p29-windows-e2e.md` Evidence、[`acceptance/v05-platform-evidence-schema.md`](acceptance/v05-platform-evidence-schema.md) |
+| A9 | arm64 真机/AVD、`taskset`、Perfetto、Doze 场景 | `PLATFORMS.md` §6 口径 + `scripts/v05-platform-evidence.sh preflight` / `validate --file BUNDLE.json` | 性能报告 + 硬件/ROM/内核信息 + [`acceptance/v05-platform-evidence-schema.md`](acceptance/v05-platform-evidence-schema.md) |
+| A10 | arm64 真机或 arm64 AVD、adb、可人工确认的 VPN 授权 | `scripts/e2e-android.sh --serial <arm64>` + `scripts/v05-platform-evidence.sh preflight` / `validate --file BUNDLE.json` | `android-e2e.md` §6 Evidence、[`acceptance/v05-platform-evidence-schema.md`](acceptance/v05-platform-evidence-schema.md) |
 
 回填时必须写清：设备型号/OS 版本、产物版本与 SHA-256、执行命令、关键日志
-token、通过/失败判据。只有目标机证据才能把 `BLOCKED` 改为 `PASS`；仅重跑
-构建机脚本不算解除。
+token、通过/失败判据。P80 的工具
+`scripts/v05-platform-evidence.sh preflight [--json PATH]` 只检测宿主/设备
+就绪度并输出 READY/BLOCKED/NOT RUN（绝不输出 PASS）；`validate --file BUNDLE.json`
+按 [`acceptance/v05-platform-evidence-schema.md`](acceptance/v05-platform-evidence-schema.md)
+校验证据 bundle，默认拒绝 synthetic PASS。只有目标机原始日志通过校验并回填
+台账后，才能把 `BLOCKED`/`NOT RUN` 改为 `PASS`；仅重跑构建机脚本或
+preflight 不算解除。
 
 ## 6. 发布物复核（含 legacy 1.x）
 

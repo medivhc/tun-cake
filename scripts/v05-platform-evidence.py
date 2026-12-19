@@ -1,0 +1,375 @@
+#!/usr/bin/env python3
+"""V05-08 (P80) Windows/Android platform closure evidence preflight + validator.
+
+This helper never marks W7/A9/A10 PASS on its own. It has two modes:
+
+  preflight [--json PATH]
+      Inspect the current host/device and report whether target-machine
+      evidence can be collected. Even when all prerequisites are present the
+      status is READY, never PASS: only validated raw target-machine logs can
+      upgrade the repository status.
+
+  validate --file FILE [--allow-synthetic]
+      Validate one target-machine evidence bundle (JSON) for W7 (Windows
+      Wintun), A9 (Android performance/Doze) or A10 (Android arm64 device).
+      A PASS bundle must carry machine, artifact (0.5.0 + SHA-256), command,
+      timestamp and the required raw log tokens. Synthetic bundles are
+      rejected unless --allow-synthetic is given explicitly.
+
+Exit codes: 0 = ok (preflight ran, or bundle valid), 1 = bundle invalid,
+2 = usage/IO error.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as _dt
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+SCHEMA = "tun-cake.v05-platform-evidence/v1"
+IDS = ("W7", "A9", "A10")
+NON_PASS = {"BLOCKED", "NOT RUN", "NOT_RUN", "READY"}
+REQUIRED_VERSION = "0.5.0"
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}([T ][0-9:.+-Z]+)?$")
+
+
+def _run(cmd: list[str], timeout: int = 10) -> tuple[int, str]:
+    try:
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=timeout, check=False
+        )
+    except (OSError, subprocess.SubprocessError):
+        return 1, ""
+    return proc.returncode, (proc.stdout or "").strip()
+
+
+def _android_device() -> dict:
+    adb = os.environ.get("ADB") or shutil.which("adb") or "adb"
+    if not shutil.which(adb) and not Path(adb).exists():
+        return {"available": False, "reason": "adb not found"}
+    serial = os.environ.get("ANDROID_SERIAL", "")
+    base = [adb]
+    if serial:
+        base += ["-s", serial]
+    code, out = _run(base + ["get-state"])
+    if code != 0 or out.strip() != "device":
+        # Fall back to the first attached device when ANDROID_SERIAL is unset.
+        code, out = _run([adb, "devices"])
+        devices = []
+        for line in out.splitlines()[1:]:
+            parts = line.split()
+            if len(parts) >= 2 and parts[1] == "device":
+                devices.append(parts[0])
+        if not devices:
+            return {"available": False, "reason": "no attached adb device"}
+        serial = serial or devices[0]
+        base = [adb, "-s", serial]
+    _, abi = _run(base + ["shell", "getprop", "ro.product.cpu.abi"])
+    _, model = _run(base + ["shell", "getprop", "ro.product.model"])
+    _, release = _run(base + ["shell", "getprop", "ro.build.version.release"])
+    _, sdk = _run(base + ["shell", "getprop", "ro.build.version.sdk"])
+    return {
+        "available": True,
+        "serial": serial,
+        "abi": abi.strip(),
+        "model": model.strip(),
+        "os": f"Android {release.strip()} (SDK {sdk.strip()})",
+    }
+
+
+def cmd_preflight(args: argparse.Namespace) -> int:
+    system = platform.system()
+    is_windows = system == "Windows"
+    is_admin = False
+    if is_windows:
+        try:
+            import ctypes  # type: ignore
+
+            is_admin = bool(ctypes.windll.shell32.IsUserAnAdmin())  # type: ignore[attr-defined]
+        except Exception:
+            is_admin = False
+    wintun = os.environ.get("WINTUN_DLL") or str(
+        Path(__file__).resolve().parent.parent / "wintun.dll"
+    )
+    wintun_present = Path(wintun).is_file()
+
+    w7_reasons: list[str] = []
+    if not is_windows:
+        w7_reasons.append(f"host OS is {system}, need Windows 10/11 x64")
+    if is_windows and not is_admin:
+        w7_reasons.append("PowerShell is not elevated")
+    if is_windows and not wintun_present:
+        w7_reasons.append(f"wintun.dll not found at {wintun}")
+    w7_status = "READY" if not w7_reasons else "BLOCKED"
+
+    device = _android_device()
+    a10_reasons: list[str] = []
+    a9_reasons: list[str] = []
+    if not device.get("available"):
+        a10_reasons.append(device.get("reason", "no adb device"))
+        a9_reasons.append(device.get("reason", "no adb device"))
+    else:
+        abi = device.get("abi", "")
+        if abi != "arm64-v8a":
+            msg = f"attached device ABI is {abi or 'unknown'}, need arm64-v8a"
+            a10_reasons.append(msg)
+            a9_reasons.append(msg)
+        if abi == "arm64-v8a":
+            # A10 also needs a human-granted VPN permission dialog; the
+            # preflight can only say the device is ready to receive the run.
+            pass
+    a10_status = "READY" if not a10_reasons else "BLOCKED"
+    a9_status = "READY" if not a9_reasons else "NOT RUN"
+
+    report = {
+        "schema": SCHEMA,
+        "generated_at": _dt.datetime.now(_dt.timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        ),
+        "host": {
+            "system": system,
+            "arch": platform.machine(),
+            "is_windows": is_windows,
+            "elevated": is_admin,
+            "wintun_dll": wintun_present,
+            "adb_available": bool(device.get("available")),
+        },
+        "platform_status": {"W7": "BLOCKED", "A9": "NOT RUN", "A10": "BLOCKED"},
+        "upgrades_status": False,
+        "preflight": {
+            "W7": {"status": w7_status, "reasons": w7_reasons},
+            "A9": {"status": a9_status, "reasons": a9_reasons},
+            "A10": {"status": a10_status, "reasons": a10_reasons},
+        },
+        "note": (
+            "preflight only reports READY/BLOCKED/NOT RUN; only target-machine "
+            "evidence bundles validated by 'validate' may upgrade W7/A9/A10 to PASS"
+        ),
+    }
+    if device.get("available"):
+        report["device"] = device
+
+    path = args.json
+    if path:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        Path(path).write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
+    print(f"v05-evidence: host={system}/{platform.machine()}")
+    for pid in IDS:
+        item = report["preflight"][pid]
+        detail = "; ".join(item["reasons"]) if item["reasons"] else "prerequisites present"
+        print(f"v05-evidence: {pid} preflight={item['status']} ({detail})")
+    print("v05-evidence: repository status W7=BLOCKED A9=NOT RUN A10=BLOCKED (no upgrade)")
+    if path:
+        print(f"v05-evidence: report={path}")
+    return 0
+
+
+def _as_text(value) -> str:
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        return "\n".join(str(v) for v in value)
+    return ""
+
+
+def _require(cond: bool, errors: list[str], msg: str) -> None:
+    if not cond:
+        errors.append(msg)
+
+
+def validate_bundle(bundle: dict, allow_synthetic: bool) -> tuple[bool, list[str]]:
+    errors: list[str] = []
+    bundle_id = str(bundle.get("id", "")).upper()
+    status = str(bundle.get("status", "")).upper().replace("_", " ")
+    if bundle_id not in IDS:
+        errors.append(f"id must be one of {', '.join(IDS)}")
+    if not status:
+        errors.append("status is required")
+        return False, errors
+    if status in NON_PASS:
+        return True, [
+            f"{bundle_id} status is {status}; bundle is informational and does not upgrade platform status"
+        ]
+    if status != "PASS":
+        errors.append(f"status {status!r} must be PASS, BLOCKED, NOT RUN or READY")
+        return False, errors
+
+    if bundle.get("synthetic") is True and not allow_synthetic:
+        errors.append(
+            "synthetic evidence cannot be marked PASS without --allow-synthetic"
+        )
+
+    machine = bundle.get("machine")
+    artifact = bundle.get("artifact")
+    if not isinstance(machine, dict):
+        errors.append("machine object is required")
+        machine = {}
+    if not isinstance(artifact, dict):
+        errors.append("artifact object is required")
+        artifact = {}
+
+    _require(
+        bool(str(machine.get("model", "")).strip()), errors, "machine.model is required"
+    )
+    _require(
+        bool(str(machine.get("os", "")).strip()), errors, "machine.os is required"
+    )
+    _require(
+        bool(str(machine.get("arch", "")).strip()), errors, "machine.arch is required"
+    )
+    _require(
+        bool(str(artifact.get("name", "")).strip()), errors, "artifact.name is required"
+    )
+    _require(
+        str(artifact.get("version", "")) == REQUIRED_VERSION,
+        errors,
+        f"artifact.version must be {REQUIRED_VERSION}",
+    )
+    sha = str(artifact.get("sha256", "")).lower()
+    _require(
+        bool(SHA256_RE.match(sha)),
+        errors,
+        "artifact.sha256 must be a 64-char lowercase hex digest",
+    )
+    _require(
+        bool(str(bundle.get("command", "")).strip()), errors, "command is required"
+    )
+    executed_at = str(bundle.get("executed_at", ""))
+    _require(
+        bool(ISO_DATE_RE.match(executed_at)),
+        errors,
+        "executed_at must be an ISO date/timestamp",
+    )
+
+    raw = _as_text(bundle.get("raw_log"))
+    _require(bool(raw.strip()), errors, "raw_log must contain the target-machine logs")
+    low = raw.lower()
+
+    def need_token(token: str, label: str | None = None) -> None:
+        _require(token.lower() in low, errors, f"raw_log is missing {label or token!r}")
+
+    if bundle_id == "W7":
+        _require(
+            "windows" in str(machine.get("os", "")).lower(),
+            errors,
+            "W7 machine.os must identify Windows",
+        )
+        _require(
+            str(machine.get("arch", "")).lower() in {"amd64", "x86_64", "x64"},
+            errors,
+            "W7 machine.arch must be amd64/x64",
+        )
+        for token in ("e2e-windows: pass", "adapter=", "packets=", "mtu="):
+            need_token(token)
+        _require(
+            "wintun" in low and ("wintun.dll" in low or "wintun" in low),
+            errors,
+            "W7 raw_log is missing Wintun evidence",
+        )
+        _require(
+            "tun_cake_packets_total" in low or "packets=" in low,
+            errors,
+            "W7 raw_log is missing packet counter evidence",
+        )
+    elif bundle_id == "A10":
+        _require(
+            "android" in str(machine.get("os", "")).lower(),
+            errors,
+            "A10 machine.os must identify Android",
+        )
+        abi = str(machine.get("abi", "") or machine.get("arch", "")).lower()
+        _require(
+            "arm64" in abi or "aarch64" in abi,
+            errors,
+            "A10 machine.abi/arch must be arm64",
+        )
+        for token in (
+            "pass start",
+            "pass tunnel",
+            "pass traffic",
+            "rebuilt engine around fd=",
+            "stopped engine running=false",
+        ):
+            need_token(token)
+        _require(
+            "forwarded=true" in low,
+            errors,
+            "A10 raw_log is missing forwarded=true evidence",
+        )
+    elif bundle_id == "A9":
+        _require(
+            "android" in str(machine.get("os", "")).lower(),
+            errors,
+            "A9 machine.os must identify Android",
+        )
+        abi = str(machine.get("abi", "") or machine.get("arch", "")).lower()
+        _require(
+            "arm64" in abi or "aarch64" in abi,
+            errors,
+            "A9 machine.abi/arch must be arm64",
+        )
+        for token in ("taskset", "perfetto", "doze", "p50", "p99"):
+            need_token(token)
+
+    return (not errors), errors
+
+
+def cmd_validate(args: argparse.Namespace) -> int:
+    path = Path(args.file)
+    try:
+        bundle = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"v05-evidence: ERROR: cannot read bundle {path}: {exc}", file=sys.stderr)
+        return 2
+    if not isinstance(bundle, dict):
+        print("v05-evidence: ERROR: bundle root must be a JSON object", file=sys.stderr)
+        return 2
+    ok, messages = validate_bundle(bundle, args.allow_synthetic)
+    if ok:
+        for msg in messages:
+            print(f"v05-evidence: {msg}")
+        if not messages:
+            print(
+                f"v05-evidence: PASS bundle {bundle.get('id')} validated "
+                f"({bundle.get('artifact', {}).get('name', '?')}, "
+                f"sha256={str(bundle.get('artifact', {}).get('sha256', ''))[:12]}…)"
+            )
+        return 0
+    for msg in messages:
+        print(f"v05-evidence: FAIL: {msg}", file=sys.stderr)
+    return 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="tun-cake V05-08 platform closure evidence preflight/validator"
+    )
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    pre = sub.add_parser("preflight", help="inspect host/device prerequisites")
+    pre.add_argument("--json", help="write machine-readable report to PATH")
+    pre.set_defaults(func=cmd_preflight)
+    val = sub.add_parser("validate", help="validate one evidence bundle JSON file")
+    val.add_argument("--file", required=True, help="evidence bundle JSON")
+    val.add_argument(
+        "--allow-synthetic",
+        action="store_true",
+        help="allow synthetic PASS bundles (tests only)",
+    )
+    val.set_defaults(func=cmd_validate)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
