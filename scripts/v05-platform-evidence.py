@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""V05-08 (P80/P81) Windows/Android platform closure evidence helper.
+"""V05-08 (P80/P81/P82/P83) Windows/Android platform closure evidence helper.
 
-This helper never marks W7/A9/A10 PASS on its own. It has four modes:
+This helper never marks W7/A9/A10 PASS on its own. It has five modes:
 
   preflight [--json PATH]
       Inspect the current host/device and report whether target-machine
@@ -30,8 +30,18 @@ This helper never marks W7/A9/A10 PASS on its own. It has four modes:
       bundles validated as PASS and closure_ready requires all three IDs.
       Backfilling the coverage ledger remains a manual, reviewed step.
 
-Exit codes: 0 = ok (preflight ran, bundle emitted, bundle valid or report
-generated without bundle errors), 1 = bundle/report validation error,
+  backfill --report REPORT.json [--json PATH] [--markdown PATH]
+      Turn an existing tun-cake.v05-platform-evidence-report/v1 report into a
+      review packet (tun-cake.v05-platform-evidence-backfill/v1). The packet
+      lists per-ID evidence status, bundle paths and file hashes, and a manual
+      checklist. It never edits the coverage ledger or platform matrix,
+      keeps platform_status fixed at the baseline and sets applied=false and
+      upgrades_status=false. It returns 0 only when the source report is
+      closure_ready without errors; otherwise it still writes an INCOMPLETE
+      packet for review and returns 1.
+
+Exit codes: 0 = ok (preflight ran, bundle emitted, bundle valid, report or
+ready-for-review backfill packet generated), 1 = validation/closure error,
 2 = usage/IO error.
 """
 from __future__ import annotations
@@ -50,6 +60,7 @@ from pathlib import Path
 
 SCHEMA = "tun-cake.v05-platform-evidence/v1"
 SCHEMA_REPORT = "tun-cake.v05-platform-evidence-report/v1"
+SCHEMA_BACKFILL = "tun-cake.v05-platform-evidence-backfill/v1"
 IDS = ("W7", "A9", "A10")
 BASELINE_STATUS = {"W7": "BLOCKED", "A9": "NOT RUN", "A10": "BLOCKED"}
 NON_PASS = {"BLOCKED", "NOT RUN", "NOT_RUN", "READY"}
@@ -663,9 +674,249 @@ def cmd_report(args: argparse.Namespace) -> int:
     return 0 if not errors else 1
 
 
+def _baseline_status_map(value) -> bool:
+    if not isinstance(value, dict):
+        return False
+    return all(str(value.get(pid, "")) == BASELINE_STATUS[pid] for pid in IDS)
+
+
+def _render_backfill_markdown(packet: dict) -> str:
+    source = packet["source_report"]
+    evidence = packet["evidence_status"]
+    lines = [
+        "# V05-08 platform evidence backfill review packet",
+        "",
+        f"- Generated: `{packet['generated_at']}`",
+        f"- Source report: `{source['path']}` (sha256 `{source['file_sha256']}`)",
+        f"- Review status: `{packet['review_status']}`",
+        "- Applied: `false` (manual review and backfill required)",
+        "- Repository platform status: W7=`{}` A9=`{}` A10=`{}` (upgrades_status=false)"
+        .format(
+            packet["platform_status"]["W7"],
+            packet["platform_status"]["A9"],
+            packet["platform_status"]["A10"],
+        ),
+        "- Evidence status: W7=`{}` A9=`{}` A10=`{}`".format(
+            evidence["W7"], evidence["A9"], evidence["A10"]
+        ),
+        f"- Closure ready: `{str(packet['closure_ready']).lower()}`",
+        "",
+        "## Review checklist",
+        "",
+    ]
+    for item in packet["checklist"]:
+        lines.append(f"- [ ] {item}")
+    lines.extend(
+        [
+            "",
+            "## Entries",
+            "",
+            "| ID | Current | Evidence | Proposed | Action | Bundles |",
+            "|---|---|---|---|---|---|",
+        ]
+    )
+    for entry in packet["entries"]:
+        bundles = entry.get("bundles") or []
+        if bundles:
+            detail = "<br>".join(
+                "`{}` ({}, sha256 `{}`)".format(
+                    b.get("path", "?"),
+                    "valid" if b.get("valid") else "invalid",
+                    str(b.get("file_sha256", ""))[:12],
+                )
+                for b in bundles
+            )
+        else:
+            detail = "(no bundle supplied)"
+        lines.append(
+            "| {id} | {cur} | {ev} | {prop} | {action} | {detail} |".format(
+                id=entry["id"],
+                cur=entry["current_status"],
+                ev=entry["evidence_status"],
+                prop=entry["proposed_status"],
+                action=entry["action"],
+                detail=detail,
+            )
+        )
+    if packet["source_report"].get("errors"):
+        lines.extend(["", "## Source report errors", ""])
+        for err in packet["source_report"]["errors"]:
+            lines.append(f"- {err}")
+    lines.extend(["", "## Note", "", packet["note"], ""])
+    return "\n".join(lines)
+
+
+def cmd_backfill(args: argparse.Namespace) -> int:
+    path = Path(args.report)
+    try:
+        raw_bytes = path.read_bytes()
+        report = json.loads(raw_bytes.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        print(
+            f"v05-evidence: ERROR: cannot read report {path}: {exc}",
+            file=sys.stderr,
+        )
+        return 2
+    if not isinstance(report, dict) or report.get("schema") != SCHEMA_REPORT:
+        print(
+            f"v05-evidence: ERROR: report schema must be {SCHEMA_REPORT}",
+            file=sys.stderr,
+        )
+        return 2
+    if report.get("upgrades_status") is not False:
+        print(
+            "v05-evidence: ERROR: report upgrades_status must be false; refusing unsafe backfill packet",
+            file=sys.stderr,
+        )
+        return 2
+    for field in ("baseline_status", "platform_status"):
+        if not _baseline_status_map(report.get(field)):
+            print(
+                f"v05-evidence: ERROR: report {field} must stay W7=BLOCKED/A9=NOT RUN/A10=BLOCKED",
+                file=sys.stderr,
+            )
+            return 2
+    evidence_raw = report.get("evidence_status")
+    if not isinstance(evidence_raw, dict):
+        print("v05-evidence: ERROR: report evidence_status object is required", file=sys.stderr)
+        return 2
+    evidence_status = {}
+    for pid in IDS:
+        value = _normalize_status(evidence_raw.get(pid, BASELINE_STATUS[pid]))
+        if value not in {"PASS", BASELINE_STATUS[pid]}:
+            print(
+                f"v05-evidence: ERROR: report evidence_status[{pid}] must be PASS or {BASELINE_STATUS[pid]}",
+                file=sys.stderr,
+            )
+            return 2
+        evidence_status[pid] = value
+    report_errors = [str(e) for e in (report.get("errors") or [])]
+    if not isinstance(report.get("bundles", []), list):
+        print("v05-evidence: ERROR: report bundles must be an array", file=sys.stderr)
+        return 2
+    closure_ready = (
+        bool(report.get("closure_ready"))
+        and not report_errors
+        and all(evidence_status[pid] == "PASS" for pid in IDS)
+    )
+    review_status = "READY_FOR_REVIEW" if closure_ready else "INCOMPLETE"
+    entries = []
+    for pid in IDS:
+        matched = []
+        for item in report.get("bundles", []):
+            if not isinstance(item, dict) or str(item.get("id", "")).upper() != pid:
+                continue
+            matched.append(
+                {
+                    "path": str(item.get("path", "")),
+                    "status": str(item.get("status", "")),
+                    "valid": bool(item.get("valid")),
+                    "file_sha256": str(item.get("file_sha256", "")),
+                }
+            )
+        ev = evidence_status[pid]
+        entries.append(
+            {
+                "id": pid,
+                "current_status": BASELINE_STATUS[pid],
+                "evidence_status": ev,
+                "proposed_status": "PASS" if ev == "PASS" else BASELINE_STATUS[pid],
+                "action": "manual-review-and-backfill" if ev == "PASS" else "keep-baseline",
+                "bundles": matched,
+            }
+        )
+    packet = {
+        "schema": SCHEMA_BACKFILL,
+        "generated_at": _dt.datetime.now(_dt.timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        ),
+        "source_report": {
+            "path": str(args.report),
+            "file_sha256": hashlib.sha256(raw_bytes).hexdigest(),
+            "schema": report.get("schema"),
+            "generated_at": report.get("generated_at", ""),
+            "closure_ready": closure_ready,
+            "errors": report_errors,
+        },
+        "baseline_status": dict(BASELINE_STATUS),
+        "platform_status": dict(BASELINE_STATUS),
+        "evidence_status": evidence_status,
+        "upgrades_status": False,
+        "applied": False,
+        "review_required": True,
+        "closure_ready": closure_ready,
+        "review_status": review_status,
+        "entries": entries,
+        "checklist": [
+            "Confirm every bundle is raw target-machine output and matches the artifact version/SHA-256.",
+            "Re-run validate/report on the bundle files and confirm bundle path/hash matches this packet.",
+            "Confirm platform-smoke-matrix.md and platform-coverage-ledger.md are updated in the same reviewed change.",
+            "Keep W7/A9/A10 at BLOCKED/NOT RUN/BLOCKED until review is complete; this packet applies no status change.",
+        ],
+        "note": (
+            "backfill is a manual review packet only; it never edits platform-smoke-matrix.md "
+            "or platform-coverage-ledger.md, keeps platform_status fixed at W7=BLOCKED/A9=NOT RUN/"
+            "A10=BLOCKED with upgrades_status=false and applied=false; only reviewed raw target-machine "
+            "logs can close W7/A9/A10"
+        ),
+    }
+    if args.json:
+        try:
+            json_path = Path(args.json)
+            json_path.parent.mkdir(parents=True, exist_ok=True)
+            json_path.write_text(
+                json.dumps(packet, indent=2, ensure_ascii=False) + "\n"
+            )
+        except OSError as exc:
+            print(
+                f"v05-evidence: ERROR: cannot write backfill packet {args.json}: {exc}",
+                file=sys.stderr,
+            )
+            return 2
+    if args.markdown:
+        try:
+            md_path = Path(args.markdown)
+            md_path.parent.mkdir(parents=True, exist_ok=True)
+            md_path.write_text(_render_backfill_markdown(packet))
+        except OSError as exc:
+            print(
+                f"v05-evidence: ERROR: cannot write backfill packet {args.markdown}: {exc}",
+                file=sys.stderr,
+            )
+            return 2
+    print(
+        "v05-evidence: backfill review_status={} (applied=false, upgrades_status=false)".format(
+            review_status
+        )
+    )
+    print(
+        "v05-evidence: backfill baseline W7={} A9={} A10={} evidence W7={} A9={} A10={}".format(
+            packet["platform_status"]["W7"],
+            packet["platform_status"]["A9"],
+            packet["platform_status"]["A10"],
+            evidence_status["W7"],
+            evidence_status["A9"],
+            evidence_status["A10"],
+        )
+    )
+    if args.json:
+        print(f"v05-evidence: backfill-json={args.json}")
+    if args.markdown:
+        print(f"v05-evidence: backfill-markdown={args.markdown}")
+    if review_status != "READY_FOR_REVIEW":
+        for err in report_errors:
+            print(f"v05-evidence: FAIL: {err}", file=sys.stderr)
+        print(
+            "v05-evidence: backfill packet is INCOMPLETE; keep W7/A9/A10 at baseline",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="tun-cake V05-08 platform closure evidence preflight/emit/validate/report"
+        description="tun-cake V05-08 platform closure evidence preflight/emit/validate/report/backfill"
     )
     sub = parser.add_subparsers(dest="cmd", required=True)
     pre = sub.add_parser("preflight", help="inspect host/device prerequisites")
@@ -727,6 +978,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="allow synthetic PASS bundles (tests/drills only)",
     )
     rep.set_defaults(func=cmd_report)
+    back = sub.add_parser(
+        "backfill", help="render a manual review packet from a closure report"
+    )
+    back.add_argument(
+        "--report", required=True, help="tun-cake.v05-platform-evidence-report/v1 JSON"
+    )
+    back.add_argument("--json", help="write JSON review packet to PATH")
+    back.add_argument("--markdown", help="write markdown review packet to PATH")
+    back.set_defaults(func=cmd_backfill)
     return parser
 
 

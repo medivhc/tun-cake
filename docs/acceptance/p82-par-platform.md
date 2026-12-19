@@ -15,10 +15,10 @@ P82 在 `origin/main` `5970d31`（P81 平台 squash 合入后）上先以重排�
 [`p81-v05-08-evidence-capture.md`](p81-v05-08-evidence-capture.md)、
 `CHANGELOG` P81 V05-08 采集条目、known-issues P81 采集复核、验收/契约索引、
 `docs/design/v05-m0.md` §5/§6 注记与 P80 V05-08 记录编号说明，并把重复/错位
-编号统一为 P79 V05-07 `RELEASE` §3.41 / `ROADMAP` §1.51、P79 平台
+编号保持规范顺序：P79 平台 `RELEASE` §3.41 / `ROADMAP` §1.51、P79 V05-07
 §3.42 / §1.52、P80 V05-08 工具 §3.43 / §1.53、P80 平台 §3.44 / §1.54、
-P81 V05-08 采集 §3.45 / §1.55、P81 平台 §3.46 / §1.56 与 P82 平台
-§3.47 / §1.57；随后在重排后的
+P81 V05-08 采集 §3.45 / §1.55、P81 平台 §3.46 / §1.56、P82 V05-08 聚合
+§3.47 / §1.57 与 P82 平台 §3.48 / §1.58（P83 恢复规范编号后）；随后在重排后的
 干净工作区（`commit=ebfb4a2adcc6`、Android `dirty=false`）重跑 Windows
 构建机/打包冒烟与 Android x86_64 模拟器 8 阶段关键路径（清空
 `android/app/build` 后重建），把本轮单次墙钟、产物规模/条目、测试二进制
@@ -38,7 +38,7 @@ host-only §33/§34/§35/§36/§37 边界与仍未关闭的 V05-08 目标机证�
 | 项 | 值 |
 |---|---|
 | `origin/main` | `5970d31`（P81 平台 squash 合入后；P81 V05-08 采集 `bb9b4cb` 已在主线） |
-| 重排提交 | `ebfb4a2`（恢复被 P81 平台 squash 覆盖的 P81 V05-08 采集记录/索引；统一编号：P79 V05-07 §3.41/§1.51、P79 平台 §3.42/§1.52、P80 V05-08 §3.43/§1.53、P80 平台 §3.44/§1.54、P81 采集 §3.45/§1.55、P81 平台 §3.46/§1.56） |
+| 重排提交 | `ebfb4a2`（恢复被 P81 平台 squash 覆盖的 P81 V05-08 采集记录/索引；规范编号：P79 平台 §3.41/§1.51、P79 V05-07 §3.42/§1.52、P80 V05-08 §3.43/§1.53、P80 平台 §3.44/§1.54、P81 采集 §3.45/§1.55、P81 平台 §3.46/§1.56、P82 聚合 §3.47/§1.57、P82 平台 §3.48/§1.58，P83 恢复） |
 | 本轮分支 | `p82-par-platform`（从 `origin/main` `5970d31` 创建；验收在干净工作区执行；验收记录显示 `commit=ebfb4a2adcc6`、Android `dirty=false`） |
 | 版本 | `0.5.0`；Android `versionName=0.5.0`、`versionCode=8`、包名 `com.medivhc.tuncake.demo` |
 | Go | `go1.23.1 linux/amd64` |
@@ -163,12 +163,12 @@ host-only §33–§37 边界尚未写入矩阵。发现并修正如下：
 
 | 缺口 | P82 修正 |
 |---|---|
-| `5970d31` 覆盖 P81 V05-08 采集的 `CHANGELOG`/`RELEASE`/`ROADMAP`/known-issues/验收索引/设计 §5/§6 记录并留下编号错位 | 重排提交 `ebfb4a2` 恢复 `p81-v05-08-evidence-capture.md`、P80 V05-08 编号说明与全部索引记录；统一为 P79 V05-07 §3.41/§1.51、P79 平台 §3.42/§1.52、P80 V05-08 §3.43/§1.53、P80 平台 §3.44/§1.54、P81 采集 §3.45/§1.55、P81 平台 §3.46/§1.56 |
+| `5970d31` 覆盖 P81 V05-08 采集的 `CHANGELOG`/`RELEASE`/`ROADMAP`/known-issues/验收索引/设计 §5/§6 记录并留下编号错位 | 重排提交 `ebfb4a2` 恢复 `p81-v05-08-evidence-capture.md`、P80 V05-08 编号说明与全部索引记录；保持规范编号：P79 平台 §3.41/§1.51、P79 V05-07 §3.42/§1.52、P80 V05-08 §3.43/§1.53、P80 平台 §3.44/§1.54、P81 采集 §3.45/§1.55、P81 平台 §3.46/§1.56、P82 聚合 §3.47/§1.57、P82 平台 §3.48/§1.58（P83 恢复） |
 | V05-08 采集入口（`emit` 与 e2e 脚本证据 JSON）未写入平台矩阵 | §6 明确 `scripts/v05-platform-evidence.py emit`、`scripts/e2e-windows.ps1 -EvidenceJson` 与 `scripts/e2e-android.sh --evidence-json` 仅在目标机 PASS 时生成 `tun-cake.v05-platform-evidence/v1` bundle，仍由 `validate` 校验原始日志 token（validator 默认拒绝 `synthetic: true` 的合成 PASS）；不升级任何状态 |
 | 采集脚本是否改变 AAR/CLI、`OpenFD`、fd CLOEXEC 或目标机边界未说明 | 明确采集/校验脚本只是宿主/目标机脚本，不进入 AAR/APK，不打包 CLI/`trace export`/`--runtime`/聚合/golden，不改 `OpenFD`、fd CLOEXEC、session 重建或数据面；Linux 保持 GA，Windows/Wintun 与 Android VpnService 保持 preview |
 | 验收基线容易混入目标机性能/容量/Doze 证据 | 明确 `docs/benchmarks.md` §33（V05-06 trace host 基准）与 §34/§35/§36/§37（平台验收基线观测）均为主机侧/模拟器单次观测，不是 Windows/Android 目标机吞吐、容量或 Doze 承诺，也不替代 §26 真实 TUN 数字 |
 | V05-08 平台闭环轨道与 W7/A9/A10 状态未随本轮刷新 | 保留并更新 V05-08 缺口说明：Windows 真实 Wintun（W7）仍 `BLOCKED`、Android arm64 真机 A10 仍 `BLOCKED`、Doze/性能 A9 仍 `NOT RUN`；只有目标机原始日志通过 `validate` 并回填矩阵/台账才可升级；主机 `preflight`、`emit` 或构建机/模拟器 PASS 均不解除 |
-| §5 进度注记与 §6 注记未覆盖 P82 重排/验收口径 | 恢复 P81 V05-08 进度注记与平台矩阵注记，追加 P82 重排与平台矩阵复核注记，统一指向 §34/§35/§36/§37 与 §3.41–§3.46 / §1.51–§1.56 |
+| §5 进度注记与 §6 注记未覆盖 P82 重排/验收口径 | 恢复 P81 V05-08 进度注记与平台矩阵注记，追加 P82 重排与平台矩阵复核注记，统一指向 §34/§35/§36/§37 与 §3.41–§3.48 / §1.51–§1.58 |
 
 平台状态不变：W7 `BLOCKED`、A9 `NOT RUN`、A10 `BLOCKED`，KI-01…KI-14
 保持原状；只有目标机原始日志可解除阻塞。V05-08 的采集/校验工具已由

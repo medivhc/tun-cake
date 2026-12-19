@@ -60,8 +60,8 @@ func TestP82ParPlatformContract(t *testing.T) {
 		"§1.55",
 		"§3.46",
 		"§1.56",
-		"§3.47",
-		"§1.57",
+		"§3.48",
+		"§1.58",
 		"§33",
 		"§34",
 		"§36",
@@ -262,13 +262,14 @@ func TestP82ParPlatformContract(t *testing.T) {
 
 	release := readContractText(t, filepath.Join("docs", "RELEASE.md"))
 	for _, want := range []string{
-		"### 3.41 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)",
-		"### 3.42 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)",
+		"### 3.41 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)",
+		"### 3.42 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)",
 		"### 3.43 P80 V05-08 Windows/Android platform closure evidence tooling (2026-12-19)",
 		"### 3.44 P80 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 		"### 3.45 P81 V05-08 target-machine evidence capture integration (2026-12-19)",
 		"### 3.46 P81 Windows/Android platform acceptance and contract refresh (2026-12-19)",
-		"### 3.47 P82 Windows/Android platform acceptance and contract refresh (2026-12-19)",
+		"### 3.47 P82 V05-08 evidence bundle aggregation and closure report (2026-12-19)",
+		"### 3.48 P82 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 		"5970d31",
 		"ebfb4a2",
 		"p82-par-platform.md",
@@ -282,13 +283,14 @@ func TestP82ParPlatformContract(t *testing.T) {
 		}
 	}
 	for _, h := range []string{
-		"### 3.41 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)",
-		"### 3.42 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)",
+		"### 3.41 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)",
+		"### 3.42 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)",
 		"### 3.43 P80 V05-08 Windows/Android platform closure evidence tooling (2026-12-19)",
 		"### 3.44 P80 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 		"### 3.45 P81 V05-08 target-machine evidence capture integration (2026-12-19)",
 		"### 3.46 P81 Windows/Android platform acceptance and contract refresh (2026-12-19)",
-		"### 3.47 P82 Windows/Android platform acceptance and contract refresh (2026-12-19)",
+		"### 3.47 P82 V05-08 evidence bundle aggregation and closure report (2026-12-19)",
+		"### 3.48 P82 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 	} {
 		if c := strings.Count(release, h); c != 1 {
 			t.Errorf("docs/RELEASE.md heading %q appears %d times, want 1", h, c)
@@ -297,13 +299,14 @@ func TestP82ParPlatformContract(t *testing.T) {
 
 	roadmap := readContractText(t, filepath.Join("docs", "ROADMAP.md"))
 	for _, want := range []string{
-		"## 1.51 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定",
-		"## 1.52 当前迭代：P79 Windows/Android 平台验收与契约刷新",
+		"## 1.51 当前迭代：P79 Windows/Android 平台验收与契约刷新",
+		"## 1.52 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定",
 		"## 1.53 当前迭代：P80 V05-08 Windows/Android 平台闭环证据工具",
 		"## 1.54 当前迭代：P80 Windows/Android 平台验收与契约刷新",
 		"## 1.55 当前迭代：P81 V05-08 目标机证据采集接入",
 		"## 1.56 当前迭代：P81 Windows/Android 平台验收与契约刷新",
-		"## 1.57 当前迭代：P82 Windows/Android 平台验收与契约刷新",
+		"## 1.57 当前迭代：P82 V05-08 证据 bundle 聚合与闭环报告",
+		"## 1.58 当前迭代：P82 Windows/Android 平台验收与契约刷新",
 		"5970d31",
 		"ebfb4a2",
 		"p82-par-platform.md",
@@ -316,13 +319,14 @@ func TestP82ParPlatformContract(t *testing.T) {
 		}
 	}
 	for _, h := range []string{
-		"## 1.51 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定",
-		"## 1.52 当前迭代：P79 Windows/Android 平台验收与契约刷新",
+		"## 1.51 当前迭代：P79 Windows/Android 平台验收与契约刷新",
+		"## 1.52 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定",
 		"## 1.53 当前迭代：P80 V05-08 Windows/Android 平台闭环证据工具",
 		"## 1.54 当前迭代：P80 Windows/Android 平台验收与契约刷新",
 		"## 1.55 当前迭代：P81 V05-08 目标机证据采集接入",
 		"## 1.56 当前迭代：P81 Windows/Android 平台验收与契约刷新",
-		"## 1.57 当前迭代：P82 Windows/Android 平台验收与契约刷新",
+		"## 1.57 当前迭代：P82 V05-08 证据 bundle 聚合与闭环报告",
+		"## 1.58 当前迭代：P82 Windows/Android 平台验收与契约刷新",
 	} {
 		if c := strings.Count(roadmap, h); c != 1 {
 			t.Errorf("docs/ROADMAP.md heading %q appears %d times, want 1", h, c)

@@ -82,9 +82,9 @@ func validP80Bundle(id string) map[string]any {
 
 // TestP80V0508PlatformEvidenceContract pins the P80 V05-08 deliverable:
 //
-//   - P79 V05-07 records restored by P80 remain pinned (RELEASE §3.41 /
-//     ROADMAP §1.51 / CHANGELOG [0.5.0]); P79 platform moves to §3.42/§1.52
-//     and docs/benchmarks.md §34 stays unchanged;
+//   - P79 platform keeps RELEASE §3.41 / ROADMAP §1.51; P79 V05-07 records
+//     restored by P80 remain pinned at RELEASE §3.42 / ROADMAP §1.52 /
+//     CHANGELOG [0.5.0]; docs/benchmarks.md §34 stays unchanged;
 //   - scripts/v05-platform-evidence.sh preflight reports only READY/BLOCKED/
 //     NOT RUN, keeps platform_status W7=BLOCKED/A9=NOT RUN/A10=BLOCKED and
 //     upgrades_status=false, and never prints PASS;
@@ -278,9 +278,10 @@ func TestP80V0508PlatformEvidenceContract(t *testing.T) {
 		}
 		release := readContractText(t, filepath.Join("docs", "RELEASE.md"))
 		for _, want := range []string{
-			"### 3.41 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)",
-			"### 3.42 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)",
+			"### 3.41 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)",
+			"### 3.42 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)",
 			"### 3.43 P80 V05-08 Windows/Android platform closure evidence tooling (2026-12-19)",
+			"### 3.44 P80 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 			"scripts/v05-platform-evidence.sh",
 			"TestP80V0508PlatformEvidenceContract",
 		} {
@@ -290,9 +291,10 @@ func TestP80V0508PlatformEvidenceContract(t *testing.T) {
 		}
 		roadmap := readContractText(t, filepath.Join("docs", "ROADMAP.md"))
 		for _, want := range []string{
-			"## 1.51 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定",
-			"## 1.52 当前迭代：P79 Windows/Android 平台验收与契约刷新",
+			"## 1.51 当前迭代：P79 Windows/Android 平台验收与契约刷新",
+			"## 1.52 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定",
 			"## 1.53 当前迭代：P80 V05-08 Windows/Android 平台闭环证据工具",
+			"## 1.54 当前迭代：P80 Windows/Android 平台验收与契约刷新",
 			"V05-07 已由 P79 实现",
 			"P80 已补齐 V05-08 目标机证据 preflight/validator 工具",
 			"scripts/v05-platform-evidence.sh",
