@@ -1,7 +1,7 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-14 · 当前迭代 `i5-netlink`（W-I5 网络全家桶 tun-cake 侧：
-> 车队健康/指标面、trace 串联、`netlink` 链检查与契约排练）
+> 更新：2026-12-19 · 当前迭代 P73 V05-01（trace 缓存配置面：`-trace-capacity`/
+> `-trace-flush`、启动前校验、仅内存/落盘生命周期与磁盘预算）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -964,6 +964,31 @@ P72 在 `main` `f0d824f`（P71/P70 记录恢复 + W-I5 `i5-netlink` 合入后）
 - [x] 版本仍为 `0.4.0`；只推 `p72-par-win-android-acceptance`，不直接改
       `main`。
 
+## 1.40 当前迭代：P73 V05-01 trace 缓存配置面
+
+P73 在 `origin/main` `e144388`（P72 合入后）上实现
+[`docs/design/v05-m0.md`](design/v05-m0.md) §2 的 V05-01 缓存配置面；不实现
+V05-02 可观测指标/V05-03 导出入口，不改数据面、事件词汇、NDJSON 字段、
+dry-run 输出或版本：
+
+- [x] 新增 `-trace-capacity`（int，默认 `32768`；`0`=32768，正值由 tracekit
+      向上取整到 2 的幂，上限 `1048576`）与 `-trace-flush`（duration，默认
+      `100ms`；`0`=100ms，合法 `1ms…10s`，非零 `<1ms` 钳到 `1ms` 并告警）。
+- [x] 启动顺序保持“解析 flag → 校验 → 打开 TUN → `initTrace`”：负容量、
+      超上限、负 flush、超 `10s`、非法 `-trace-level` 在 dry-run 和 `-run`
+      都在打开 TUN 之前以退出码 `1` 失败；支持
+      `PLTN_TUNCAKE_TRACE_CAPACITY`/`PLTN_TUNCAKE_TRACE_FLUSH` 且 CLI 优先。
+- [x] 验证仅内存/落盘生命周期：`-trace-dir ""` 不建目录/不写文件/不启动
+      flush goroutine，只保留 ring 与 `Snapshot()`；非空目录按默认 8 MiB
+      轮转、`Close()` drain/flush/关段，不自动删除旧段（KI-09）。
+- [x] 单元测试与契约测试：`TestResolveTraceConfigDefaultsAndValidation`、
+      `TestInitTraceLifecycle`（含 1000→1024 取整、40,000 事件→2 段轮转）、
+      env 覆盖测试，以及 `TestP73V0501TraceCacheConfigContract`；同步
+      cli/parameters/observability/troubleshooting/RUNBOOK/README 与
+      CHANGELOG/RELEASE/known-issues/验收索引。
+- [x] 版本仍为 `0.4.0`、Android `versionCode=7`；W7/A9/A10 保持
+      `BLOCKED`/`NOT RUN`/`BLOCKED`；只推 `p73-v05-01-trace-cache-config`。
+
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin
@@ -1020,9 +1045,12 @@ Cobalt target/interval，并交付 ACK filter；本迭代补上**运行期平滑
 ### 3.1 v0.5 规划草案：trace SDK 缓存与批量导出（P59 起草 / P62 拆解）
 
 > 状态：**M0 设计定稿已完成（P72，2026-12-19）**，设计见
-> [`docs/design/v05-m0.md`](design/v05-m0.md)；V05-01…V05-08 的实现尚未开始，
-> 仍按里程碑拆解推进。0.4.0 已发布的 trace 行为、CLI flag 和事件词汇保持
-> 不变；本节的未勾选条目进入 v0.5 候选。
+> [`docs/design/v05-m0.md`](design/v05-m0.md)；**V05-01 已由 P73 实现**
+> （2026-12-19，见 §1.40 与
+> [`docs/acceptance/p73-v05-01-trace-cache-config.md`](acceptance/p73-v05-01-trace-cache-config.md)），
+> V05-02…V05-08 尚未开始，仍按里程碑拆解推进。0.4.0 已发布的 trace 行为、
+> CLI flag 和事件词汇保持不变（新增 flag 为可选增量）；本节的未勾选条目
+> 进入 v0.5 候选。
 
 **背景**
 

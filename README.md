@@ -423,6 +423,14 @@ ls ./out/tracekit-*.ndjson
 | --- | --- | --- |
 | `-trace-dir` | `./out` | NDJSON 目录；空字符串表示只留在内存 |
 | `-trace-level` | `info` | 最低级别（`trace`/`debug`/`info`/`warn`/`error`/`fatal`） |
+| `-trace-capacity` | `32768` | 内存 ring 槽位；`0`=32768，上限 1048576，正值向上取整到 2 的幂 |
+| `-trace-flush` | `100ms` | 后台 drain/flush 周期；`0`=100ms，范围 1ms…10s，非零 `<1ms` 钳到 1ms 并告警 |
+
+`-trace-dir ""` 仅保留内存 ring（不建目录、不写文件、不启动后台 flush）；
+非空目录按 tracekit 默认 8 MiB 分段轮转，但**不会自动删除旧段**，生产需外部
+保留策略。默认容量 32768 保持 0.4.0 行为，显式 `-trace-capacity 65536` 才
+对齐 tracekit SDK 默认；非法值在打开 TUN 前直接失败。两个开关支持
+`PLTN_TUNCAKE_TRACE_CAPACITY` / `PLTN_TUNCAKE_TRACE_FLUSH`，显式 CLI 优先。
 
 每行带 `trace`、`span`、`parent` id；启动日志会打印
 `msg="trace session started" trace_id=0x...`。事件类别：
@@ -645,7 +653,10 @@ P70 分开记录平台收尾与“安装到首次抓包”的产品走查；P71 
 重跑 Windows 构建机/打包、Android x86_64 模拟器 8 阶段、真实 TUN 四场景和
 600 s quick soak，并与 P70 对比确认无功能回归。W-I5 在 `i5-netlink` 分支增加车队
 健康/指标面、`PLTN_*` trace 串联和 `netlink check|demo` 链检查；真实跨仓库
-E2E 与 platoon G-INT 注入仍为 `BLOCKED`。这些迭代都不改变版本或目标机状态。
+E2E 与 platoon G-INT 注入仍为 `BLOCKED`。P72 复核 Windows 构建机/打包与
+Android x86_64 模拟器验收并固定对比记录；P73 实现 v0.5 V05-01 的
+`-trace-capacity` / `-trace-flush` 缓存配置面与启动校验，默认仍为
+32768 槽 / 100ms、版本仍为 0.4.0。这些迭代都不改变版本或目标机状态。
 
 ```bash
 make dist

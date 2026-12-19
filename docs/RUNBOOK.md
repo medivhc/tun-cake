@@ -556,6 +556,8 @@ JSON 不支持注释；把所有键列在这里，按需删减。默认值见 §
 | `-log-format` | `text\|json` |
 | `-trace-dir` | tracekit NDJSON 目录；空=仅内存 |
 | `-trace-level` | `trace\|debug\|info\|warn\|error\|fatal` |
+| `-trace-capacity` | 内存 ring 槽位；默认 `32768`，`0`=32768，上限 `1048576`，正值向上取整到 2 的幂 |
+| `-trace-flush` | 后台 drain/flush 周期；默认 `100ms`，`0`=100ms，`1ms…10s`，非零 `<1ms` 钳到 `1ms` 并告警 |
 | `-version` | 打印版本后退出 |
 
 ### 4.4 场景样例
@@ -1184,7 +1186,10 @@ WantedBy=multi-user.target
 > `-socket /run/tun-cake.sock` 要求 `/run` 可写；示例用 `ProtectSystem=full`
 > 保留 `/run` 的可写性。若改用 `ProtectSystem=strict`，需要把 socket 放进
 > `RuntimeDirectory` 并同步修改所有查询命令的 `-socket` 路径。
-> `-trace-dir` 不会从环境变量自动推导；需要时显式传参，或设为空字符串关闭。
+> 所有守护进程 flag（`-config` 除外）都可用 `PLTN_TUNCAKE_<UPPER_SNAKE_FLAG>`
+> 覆盖，例如 `PLTN_TUNCAKE_TRACE_CAPACITY=65536`、
+> `PLTN_TUNCAKE_TRACE_FLUSH=250ms`、`PLTN_TUNCAKE_TRACE_DIR=/var/lib/tun-cake/trace`；
+> 显式 CLI 参数优先于环境变量。
 
 ### 6.3 回滚
 
@@ -1208,9 +1213,20 @@ curl -fsS 127.0.0.1:9090/healthz
 
 - 进程日志：交给 journald/日志平台；生产用 `-log-format json`。
 - tracekit NDJSON：按天/会话分文件；默认每 8 MiB 分段，但**不会自动删除旧
-  段**。高 pps 下体积大，建议只在排障窗口开启，并配置外部轮转/保留策略。
-- soak、基准和 CI 一律使用 `-trace-dir ""`（只保留内存 ring），避免把磁盘
-  写满误判成内存问题。
+  段**。高 pps 下体积大，建议只在排障窗口开启，并配置外部轮转
+  （`copytruncate`）或定期移动目录的保留策略。
+- 缓存配置：`-trace-capacity` 默认 `32768`（保持 0.4.0；显式 `65536` 对齐
+  tracekit SDK 默认，上限 `1048576`），`-trace-flush` 默认 `100ms`（范围
+  `1ms…10s`，`0` 表示默认）。非法值或负值在打开 TUN 前直接失败；非零
+  `<1ms` 的 flush 会钳到 `1ms` 并告警。
+- 磁盘预算：每个 flush 周期写入量约为“事件速率 × 每行字节 × flush 周期”，
+  保留总量约为“事件速率 × 每行字节 × 保留时长”；flush 周期不改变事件总量，
+  但会影响后台落盘批次。高 pps 链路先估算日增量再加外部保留，绝不依赖进程
+  自动清理旧段。
+- 仅内存：`-trace-dir ""` 不建目录、不写文件、不启动后台 flush，只保留
+  `-trace-capacity` 个固定槽位（热路径零分配）；ring 满时 tracekit 丢弃并计数，
+  不阻塞数据面。soak、基准和 CI 一律使用该模式，避免把磁盘写满误判成内存
+  问题。
 - 指标：Prometheus 保留至少覆盖一个业务周期；告警规则与 dashboard 随版本
   管理。
 - 变更记录：配置版本、二进制版本、rate/target/tin/flow 变更、观察结果、
@@ -1293,7 +1309,7 @@ CoDel 时延上界；口径、阈值和实测数字见
 | `ingress` 不计入 `drops_total` | 只看 `drops_total` 会漏掉入口丢包 | 总丢包率同时算两者 |
 | `overlimit` 不是丢包 | 容易被误读为丢包 | 看语义：整形门未开事件 |
 | DRR 极端 host 负载下份额近似 | 单 host 大量 bulk 流时选择循环有扫描上限，服务轮转但 per-host 份额不精确 | 监控 CPU、`snapshot_age` 与 p99 |
-| tracekit 不自动清理旧段 | 长时间开启 NDJSON 会占满磁盘 | soak/基准用 `-trace-dir ""`；生产加外部轮转 |
+| tracekit 不自动清理旧段 | 长时间开启 NDJSON 会占满磁盘；`-trace-capacity`/`-trace-flush` 只调缓存与落盘节奏，不提供保留策略 | soak/基准用 `-trace-dir ""`；生产按事件速率×行字节估算日增量并加外部轮转 |
 | HTTP `/metrics` 60s 空闲超时 | keep-alive 连接会被回收 | 抓取客户端自动重连即可 |
 | 不支持热更新 | 改配置必须重启 | 维护窗口/滚动重启 |
 | Engine 单 goroutine | 单核瓶颈；高 pps 可能入口丢包 | 监控 CPU/`ingress`；必要时分方向/分实例 |

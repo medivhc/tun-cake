@@ -2,6 +2,7 @@ package main
 
 import (
 	"testing"
+	"time"
 
 	"github.com/medivhc/tun-cake/internal/config"
 )
@@ -48,5 +49,25 @@ func TestParseTraceSelection(t *testing.T) {
 	}
 	if _, _, err := parseTraceSelection("nope", ""); err == nil {
 		t.Fatal("invalid trace id accepted")
+	}
+}
+
+func TestApplyEnvDefaultsTraceCacheFlags(t *testing.T) {
+	t.Setenv("PLTN_TUNCAKE_TRACE_CAPACITY", "65536")
+	t.Setenv("PLTN_TUNCAKE_TRACE_FLUSH", "250ms")
+
+	cfg := config.Default()
+	fs, f := newDaemonFlagSet(&cfg, "")
+	if err := applyEnvDefaults(fs); err != nil {
+		t.Fatal(err)
+	}
+	if *f.traceCapacity != 65536 || *f.traceFlush != 250*time.Millisecond {
+		t.Fatalf("env trace cache flags = capacity %d flush %s, want 65536/250ms", *f.traceCapacity, *f.traceFlush)
+	}
+	if err := fs.Parse([]string{"-trace-capacity", "1024", "-trace-flush", "5ms"}); err != nil {
+		t.Fatal(err)
+	}
+	if *f.traceCapacity != 1024 || *f.traceFlush != 5*time.Millisecond {
+		t.Fatalf("CLI did not override env: capacity %d flush %s", *f.traceCapacity, *f.traceFlush)
 	}
 }

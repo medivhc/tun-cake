@@ -296,3 +296,39 @@ tracekit 事件词汇（与 `internal/trace/kit.go` 一致；`flow`/`tin` 为引
 > tracekit **v0.3.0**（见 `third_party/tracekit/VERSION`），不含
 > `cmd/tracekit`。查询 CLI 需从
 > [tracekit 仓库](https://github.com/medivhc/tracekit) 构建或使用发布版。
+
+## 5. trace 缓存配置与磁盘预算
+
+trace 事件有“内存 ring → 可选 NDJSON 分段”两级缓存；配置只在启动时读取一次，
+写入不可变的 `tracekit.Config`，不进入 emit/dequeue 热路径。
+
+| flag | 默认 | 取值与校验 | 作用 |
+|---|---|---|---|
+| `-trace-capacity` | `32768` | `0`=32768；负值或 `>1048576` 启动失败；正值由 tracekit 向上取整到 2 的幂 | 预分配的内存 ring 槽位数；保持 0.4.0 默认，显式 `65536` 对齐 tracekit SDK 默认 |
+| `-trace-flush` | `100ms` | `0`=100ms；负值或 `>10s` 启动失败；非零 `<1ms` 钳到 `1ms` 并告警 | 后台 drain ring 并 flush sink 的周期 |
+
+两个 flag 都支持环境变量 `PLTN_TUNCAKE_TRACE_CAPACITY` /
+`PLTN_TUNCAKE_TRACE_FLUSH`，显式 CLI 优先；dry-run 与 `-run` 都在打开 TUN
+之前校验，非法值直接以退出码 `1` 失败。
+
+**两级生命周期**
+
+- `-trace-dir ""`：只分配内存 ring；不 `MkdirAll`、不打开文件、不启动后台
+  flush goroutine。`Close()` 只停 ring，进程退出即丢失；可查内存 `Snapshot()`。
+- `-trace-dir DIR`（默认 `./out`）：启动时 `MkdirAll(DIR)`；后台每
+  `-trace-flush` drain ring；关闭时先停后台、drain、flush、关闭当前段。
+  非空目录下分段文件名为 `tracekit-<startNS>-<seq>.ndjson`，按名字排序即时间
+  顺序。
+- ring 满时覆盖最旧槽位并计数丢弃（不阻塞数据面）；磁盘写失败由 tracekit
+  累计写错误并继续，不下沉到热路径。
+
+**分段轮转与磁盘预算**
+
+- 分段阈值沿用 tracekit 默认 **8 MiB**，轮转在后台 writer 写入前发生；没有
+  `-trace-segment-bytes` 开关。
+- **不自动删除旧分段**（KI-09）。运维按“事件速率 × 每行字节 × flush 周期”
+  估算单个 flush 批次写入量，按“事件速率 × 每行字节 × 保留时长”估算磁盘
+  预算；再配置外部 logrotate（`copytruncate`）或定期移动目录。
+- `-trace-dir ""` 是零磁盘占用模式；仅内存 ring 的固定槽位由
+  `-trace-capacity` 控制（默认 32768，上限 1048576）。容量、已用、丢弃、写
+  错误与分段计数的 `status`/`/metrics` 暴露归 V05-02，本轮尚未新增指标。

@@ -59,6 +59,8 @@ ls -l out/tracekit-*.ndjson 2>/dev/null | tail -3
 | `attached` 成功但 netns 内计数不动 | TUN 与守护进程不在同一 netns；进程会在自己的 netns 新建同名设备 | 用 `ip netns exec` 启动；`ip netns identify <pid>` 核对 |
 | `config: ...` / `invalid value ...` | 配置校验失败、枚举拼错、`target > interval` | 按报错修；`-config` 文件与 flag 冲突时注意优先级 |
 | `tracekit: invalid level "..."` | `-trace-level` 拼写错误 | 用 `trace\|debug\|info\|warn\|error\|fatal` |
+| `trace-capacity must be >= 0` / `<= 1048576` | `-trace-capacity` 越界 | 用 `0`（默认 32768）或 `1…1048576`；正值由 tracekit 向上取整到 2 的幂 |
+| `trace-flush must be >= 0` / `<= 10s` | `-trace-flush` 越界 | 用 `0`（默认 100ms）或 `1ms…10s`；非零 `<1ms` 会钳到 `1ms` 并告警 |
 | `tracekit: ... permission denied` | `-trace-dir` 不可写 | 改目录权限，或 `-trace-dir ''` 只保留内存环 |
 | `metrics listen ...: address already in use` | 端口被占用 | 换端口；看是否已有实例 |
 | `control: listen ...: address already in use` | socket 残留或已有实例 | 停旧实例或换 `-socket` |
@@ -255,7 +257,9 @@ journalctl -u tun-cake -o cat | jq -r 'select(.msg=="trace session started") | .
 trace 默认写到 `./out/tracekit-<时间戳>-<分段>.ndjson`，`-trace-dir ''`
 时只在内存环中保留。每行固定带 `v`、`ts`、`ts_ns`、`level`、`trace`、
 `span`、`parent`、`event`、`kv`；duration 字段（如 `sojourn`、`uptime`、
-`age`）以**纳秒整数**写入 `kv`。
+`age`）以**纳秒整数**写入 `kv`。缓存默认 `-trace-capacity 32768`、
+`-trace-flush 100ms`，仅在非法值启动时失败；配置与磁盘预算见
+[observability.md §5](observability.md#5-trace-缓存配置与磁盘预算)。
 
 ### 7.1 事件词汇（与 `internal/trace/kit.go` 一致）
 
