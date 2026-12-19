@@ -1541,46 +1541,13 @@ moves to §3.42 / §1.52, and `docs/benchmarks.md` §34 stays unchanged.
   validation and are reconciled with the coverage ledger. Linux stays GA;
   Windows/Wintun and Android VpnService stay preview.
 
-### 3.42 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)
-
-P79 completes v0.5 V05-07 (`docs/design/v05-m0.md` §5, `docs/ROADMAP.md` §3.1)
-on `origin/main` `2f58f0c` (V05-01…V05-06 merged): synchronized the user-facing
-trace documentation, cut the **0.5.0** release notes/migration page and
-re-pinned `third_party/tracekit` from the pre-tag `0.3.0` library snapshot to
-upstream tag `v0.5.0` (`2b84863672e6506101ecdc40b175b30f8fccb9f3`).
-
-- Docs: `README.md`, `docs/manual/observability.md`,
-  `docs/manual/troubleshooting.md`, `docs/manual/cli.md`,
-  `docs/manual/README.md`, `docs/PLATFORMS.md` and
-  `docs/platform-install-smoke.md` now describe the V05-01…V05-06 surface as
-  one consistent story: `-trace-capacity`/`-trace-flush`, `status.trace` /
-  `tun_cake_trace_*`, `trace export` with `--runtime`, capacity/memory bounds,
-  tracekit v0.5.0 being an additive library-only snapshot, and 0.x version
-  ordering/rollback.
-- Release: added `docs/release-notes/0.5.0.md` and
-  `docs/migration-0.5.0.md`, wired them into the release-notes index,
-  README/RELEASE/manual, CHANGELOG `[0.5.0] - 2026-12-19` and the 0.5.0
-  release checklist (`versionName=0.5.0`, `versionCode=8`). The daemon,
-  mobile facade and Android app all report `0.5.0`.
-- tracekit: vendored library snapshot matches upstream `v0.5.0`
-  (`third_party/tracekit/VERSION`, `UPSTREAM`, `README.tun-cake.md`); the
-  existing V05-04 golden outputs still match byte-for-byte and
-  `scripts/check-vendored-tracekit.sh` reports
-  `OK: third_party/tracekit matches tracekit v0.5.0`.
-- Record: `docs/acceptance/p79-v05-07-docs-migration-release.md`, pinned by
-  `TestP79V0507DocsMigrationReleaseContract`.
-- Boundaries: no data-plane classification/queue/shaping/ACK-filter/RTT
-  behavior, event vocabulary or NDJSON/runtime schema changed. Linux stays GA;
-  Windows/Wintun and Android VpnService stay preview, and W7/A9/A10 stay
-  `BLOCKED`/`NOT RUN`/`BLOCKED` — 0.5.0 makes no real-device GA claim.
-
-P80 restored this section as §3.42 after the P79 platform squash merge
-clobbered it; P79 platform keeps §3.41 and P80 uses §3.43.
-
-### 3.43 P80 Windows/Android platform acceptance and contract refresh (2026-12-19)
+### 3.44 P80 Windows/Android platform acceptance and contract refresh (2026-12-19)
 
 P80 starts from `origin/main` `0b579d3` (P79 platform squash merged; P79
-V05-07 merged in `776100f`). The P79 platform squash clobbered the P79 V05-07
+V05-07 merged in `776100f`). P81 reconciled the squash-merge numbering with
+V05-08 on `main` `131ce62`: P79 V05-07 is `RELEASE` §3.41 / `ROADMAP` §1.51,
+P79 platform §3.42 / §1.52, P80 V05-08 §3.43 / §1.53, and this P80 platform
+record is §3.44 / §1.54 (P81 uses §3.45 / §1.55). The P79 platform squash clobbered the P79 V05-07
 documentation/index entries, so restoration commit `15a5bb3` restores the
 P79 V05-07 record at `RELEASE` §3.42 / `ROADMAP` §1.52, the
 `[0.5.0] - 2026-12-19` CHANGELOG heading, known-issues, design §5 progress

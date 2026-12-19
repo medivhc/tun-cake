@@ -8,6 +8,25 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P80 V05-08 Windows/Android platform closure evidence tooling (2026-12-19)**:
+  on `origin/main` `0b579d3`, restored the P79 V05-07 `CHANGELOG` `[0.5.0]`
+  section / `RELEASE` §3.41 / `ROADMAP` §1.51 / known-issues / acceptance
+  and design entries clobbered by the P79 platform squash merge (P79 platform
+  moves to `RELEASE` §3.42 / `ROADMAP` §1.52 while `docs/benchmarks.md` §34
+  stays unchanged), then added the V05-08 target-machine evidence pipeline:
+  `scripts/v05-platform-evidence.sh` (`scripts/v05-platform-evidence.py`)
+  with `preflight` (host/device readiness -> READY/BLOCKED/NOT RUN, never
+  PASS) and `validate` (JSON evidence bundle schema checks: machine, artifact
+  `0.5.0` + SHA-256, command, timestamp and raw-log tokens for W7 Windows
+  Wintun, A10 Android arm64 device and A9 performance/Doze; synthetic PASS
+  bundles are rejected by default). Added
+  `docs/acceptance/v05-platform-evidence-schema.md` and
+  `docs/acceptance/p80-v05-08-platform-evidence.md`, pinned by
+  `TestP80V0508PlatformEvidenceContract`. No runtime, CLI, schema or version
+  change; W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`, and Linux stays GA
+  while Windows/Android remain preview.
+
+
 - **P80 Windows/Android platform acceptance and contract refresh (2026-12-19)**:
   on `origin/main` `0b579d3` (P79 platform squash merged; P79 V05-07 merged in
   `776100f`), first restored the P79 V05-07 documentation/index entries

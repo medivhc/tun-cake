@@ -195,6 +195,19 @@ P79 在功能冻结后统一同步文档并切 0.5.0：README、`observability.m
 Android VpnService 仍为 preview，W7/A9/A10 保持
 `BLOCKED`/`NOT RUN`/`BLOCKED`，KI-01…KI-04 状态不变。
 
+P80 复核（基线 `0b579d3`）：先恢复被 P79 平台 squash 合并覆盖的 P79
+V05-07 记录（`CHANGELOG` `[0.5.0]` / `RELEASE` §3.41 / `ROADMAP` §1.51 /
+验收与设计索引），P79 平台顺延为 `RELEASE` §3.42 / `ROADMAP` §1.52，
+`docs/benchmarks.md` §34 不变。随后新增 V05-08 目标机证据工具
+`scripts/v05-platform-evidence.sh`（`preflight` 只报告 READY/BLOCKED/NOT RUN，
+`validate` 校验目标机 bundle 的机器/产物 SHA-256/命令/原始日志 token，默认
+拒绝 synthetic PASS）与
+[`docs/acceptance/v05-platform-evidence-schema.md`](acceptance/v05-platform-evidence-schema.md)；
+记录见 [`docs/acceptance/p80-v05-08-platform-evidence.md`](acceptance/p80-v05-08-platform-evidence.md)。
+版本仍为 `0.5.0`、`versionCode=8`；Linux 仍为 GA，Windows/Wintun 与
+Android VpnService 仍为 preview，W7/A9/A10 保持
+`BLOCKED`/`NOT RUN`/`BLOCKED`，KI-01…KI-04 状态不变。
+
 P78 复核（基线 `57fbf0e` + 恢复提交 `a10c467`）：先恢复被 P77 V05-05
 squash 合并覆盖的 P77 平台文档/索引条目（P77 平台回到 `RELEASE` §3.37 /
 `ROADMAP` §1.47，V05-05 顺延为 §3.38 / §1.48），再在干净工作区重跑
@@ -243,7 +256,7 @@ V05 设计 §6 平台矩阵已补齐 V05-06 零分配/容量/flush/仅内存边�
 墙钟耗时等验收基线见 `docs/benchmarks.md` §34（不是吞吐基准），本轮未重跑
 真实 TUN/soak。
 
-P80 复核（基线 `0b579d3` + 恢复提交 `15a5bb3`）：先恢复被 P79 平台 squash
+P80 平台复核（基线 `0b579d3` + 恢复提交 `15a5bb3`）：先恢复被 P79 平台 squash
 覆盖的 P79 V05-07 文档/索引条目（P79 平台保持 `RELEASE` §3.41 /
 `ROADMAP` §1.51 / `docs/benchmarks.md` §34，V05-07 顺延为 §3.42 / §1.52），
 再在 0.5.0（Android `versionCode=8`）的干净工作区（`commit=15a5bb3f05fa`、
