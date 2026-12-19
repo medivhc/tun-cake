@@ -23,6 +23,7 @@ ACTIVITY="${PKG}/.MainActivity"
 APK="${ROOT}/android/app/build/outputs/apk/debug/app-debug.apk"
 ADB="${ADB:-adb}"
 SERIAL="${ANDROID_SERIAL:-}"
+PYTHON="${PYTHON:-python3}"
 TIMEOUT=180
 TRAFFIC_TIMEOUT=60
 SKIP_BUILD=0
@@ -31,6 +32,8 @@ DO_RECONNECT=1
 DO_REBUILD=1
 DO_STOP=1
 AUTO_GRANT=0
+EVIDENCE_JSON=""
+ORIGINAL_ARGS=("$@")
 
 usage() {
     cat <<'EOF'
@@ -48,12 +51,15 @@ Options:
   --no-stop             leave the VPN running at the end
   --auto-grant          best-effort `appops set PKG ACTIVATE_VPN allow` before
                         starting; may not work on every ROM
+  --evidence-json <p>   on PASS write an A10 evidence bundle JSON to <p>
+                        (validate with scripts/v05-platform-evidence.sh)
   -h, --help            show this help
 
 Environment:
   ANDROID_HOME or ANDROID_SDK_ROOT   required unless --skip-build/--apk is used
   ANDROID_SERIAL                     optional default device serial
   ADB                                adb binary (default: adb)
+  PYTHON                             python3 binary (default: python3)
 
 Critical-path evidence (logcat tags TunCakeVpnService / TunCakeDemo):
   started engine around fd=...        Start() returned
@@ -125,6 +131,11 @@ while (($#)); do
             AUTO_GRANT=1
             shift
             ;;
+        --evidence-json)
+            [[ $# -ge 2 ]] || fail "--evidence-json needs a path"
+            EVIDENCE_JSON="$2"
+            shift 2
+            ;;
         -h|--help)
             usage
             exit 0
@@ -157,6 +168,17 @@ fi
 
 adb_cmd() {
     "$ADB" "${ADB_ARGS[@]}" "$@"
+}
+
+sha256_file() {
+    local file="$1"
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$file" | awk '{print $1}'
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$file" | awk '{print $1}'
+    else
+        "$PYTHON" -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$file"
+    fi
 }
 
 logcat_dump() {
@@ -194,7 +216,8 @@ adb_cmd get-state >/dev/null 2>&1 || \
 model="$(adb_cmd shell getprop ro.product.model | tr -d '\r')"
 release="$(adb_cmd shell getprop ro.build.version.release | tr -d '\r')"
 sdk="$(adb_cmd shell getprop ro.build.version.sdk | tr -d '\r')"
-echo "==> device: ${model:-unknown} Android ${release:-?} (SDK ${sdk:-?})"
+abi="$(adb_cmd shell getprop ro.product.cpu.abi | tr -d '\r')"
+echo "==> device: ${model:-unknown} Android ${release:-?} (SDK ${sdk:-?}), ABI ${abi:-unknown}"
 
 echo "==> installing $APK"
 adb_cmd install -r "$APK" >/dev/null
@@ -229,9 +252,12 @@ tunnel="$(wait_log 'tunnel ready' "$TIMEOUT")" || {
 echo "PASS tunnel: $tunnel"
 
 traffic_packets=0
+traffic=""
 disconnected=""
 reconnected=""
 reconnect_traffic_packets=0
+rebuilt=""
+stopped=""
 if [[ $DO_TRAFFIC -eq 1 ]]; then
     echo "==> generating traffic into 10.8.0.0/24"
     start_activity "${PKG}.SMOKE_TRAFFIC"
@@ -383,3 +409,36 @@ traffic_packets=${traffic_packets} reconnect_traffic_packets=${reconnect_traffic
     rebuild:    ${rebuilt:-skipped}
     stop:       ${stopped:-skipped}
 EOF
+
+if [[ -n "$EVIDENCE_JSON" ]]; then
+    apk_sha="$(sha256_file "$APK")"
+    original_cmd="scripts/e2e-android.sh"
+    if ((${#ORIGINAL_ARGS[@]})); then
+        for arg in "${ORIGINAL_ARGS[@]}"; do
+            original_cmd+=" $(printf '%q' "$arg")"
+        done
+    fi
+    evidence_args=(
+        emit --id A10 --status PASS --output "$EVIDENCE_JSON"
+        --machine-model "${model:-unknown}"
+        --machine-os "Android ${release:-?} (SDK ${sdk:-?})"
+        --machine-arch "${abi:-unknown}"
+        --machine-abi "${abi:-unknown}"
+        --artifact-name "$(basename "$APK")"
+        --artifact-version "0.5.0"
+        --artifact-sha256 "$apk_sha"
+        --command "$original_cmd"
+        --raw-log "PASS start: $started"
+        --raw-log "PASS tunnel: $tunnel"
+    )
+    if [[ -n "$traffic" ]]; then
+        evidence_args+=(--raw-log "PASS traffic: $traffic")
+    fi
+    if [[ -n "$rebuilt" ]]; then
+        evidence_args+=(--raw-log "PASS rebuild: $rebuilt")
+    fi
+    if [[ -n "$stopped" ]]; then
+        evidence_args+=(--raw-log "PASS stop: $stopped")
+    fi
+    "${ROOT}/scripts/v05-platform-evidence.sh" "${evidence_args[@]}"
+fi

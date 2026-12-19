@@ -1,7 +1,7 @@
 # P80 Windows / Android 跨平台验收、契约与文档刷新（2026-12-19）
 
 > 分支：`p80-par-platform` · 基线：`origin/main` `0b579d3`（P79 平台与 V05-07 合入后）
-> · 恢复提交：`15a5bb3`（恢复被 P79 平台 squash 覆盖的 P79 V05-07 文档/索引条目，并把 V05-07 顺延为 §3.42 / §1.52 / `ROADMAP` §1.52）· 版本：`0.5.0`（未变更）· 固定用例：`TestP80ParPlatformContract`
+> · 恢复提交：`15a5bb3`（恢复被 P79 平台 squash 覆盖的 P79 V05-07 文档/索引条目；P81 恢复规范编号：P79 平台 §3.41/§1.51、P79 V05-07 §3.42/§1.52、P80 V05-08 工具 §3.43/§1.53、P80 平台从重复的 §3.43/§1.53 移至 §3.44/§1.54）· 版本：`0.5.0`（未变更）· 固定用例：`TestP80ParPlatformContract`
 > (`tests/contract/p80_par_platform_contract_test.go`)
 > 关联：[P79 平台验收与契约刷新](p79-par-platform.md)、
 > [P79 V05-07 文档/迁移/发布](p79-v05-07-docs-migration-release.md)、
@@ -12,7 +12,8 @@ P80 在 `origin/main` `0b579d3`（P79 平台 squash 合入后；P79 V05-07 已�
 `776100f` 合入）上先以恢复提交 `15a5bb3` 恢复被 P79 平台 squash 覆盖的
 P79 V05-07 文档/索引条目：P79 平台保持 `RELEASE` §3.41 / `ROADMAP` §1.51 /
 `docs/benchmarks.md` §34，P79 V05-07 顺延为 `RELEASE` §3.42 / `ROADMAP`
-§1.52（文档/迁移/发布/tracekit v0.5.0 重新固定）；随后在恢复后的干净工作区
+§1.52（文档/迁移/发布/tracekit v0.5.0 重新固定；P81 保持规范编号，P80
+平台去重后为 §3.44 / §1.54）；随后在恢复后的干净工作区
 （`commit=15a5bb3f05fa`、Android `dirty=false`）重跑 Windows 构建机/打包
 冒烟与 Android x86_64 模拟器 8 阶段关键路径（清空 `android/app/build` 后
 重建，版本 `0.5.0` / Android `versionCode=8`），把本轮单次墙钟、产物规模/
@@ -35,7 +36,7 @@ Windows/Android、AAR/CLI 与 Linux 主机构建机上的验证口径，明确 �
 | 项 | 值 |
 |---|---|
 | `origin/main` | `0b579d3`（P78 V05-06、P79 V05-07 `776100f` 与 P79 平台 squash 合入后） |
-| 恢复提交 | `15a5bb3`（恢复被 P79 平台 squash 覆盖的 P79 V05-07 文档/索引条目；P79 平台保持 `RELEASE` §3.41 / `ROADMAP` §1.51 / `docs/benchmarks.md` §34，P79 V05-07 顺延为 §3.42 / §1.52） |
+| 恢复提交 | `15a5bb3`（恢复被 P79 平台 squash 覆盖的 P79 V05-07 文档/索引条目；P79 平台保持 `RELEASE` §3.41 / `ROADMAP` §1.51 / `docs/benchmarks.md` §34，P79 V05-07 顺延为 §3.42 / §1.52；P81 保持规范编号，P80 平台去重后为 §3.44 / §1.54） |
 | 本轮分支 | `p80-par-platform`（从 `origin/main` `0b579d3` 创建；验收在干净工作区执行；验收记录显示 `commit=15a5bb3f05fa`、Android `dirty=false`） |
 | 版本 | `0.5.0`；Android `versionName=0.5.0`、`versionCode=8`、包名 `com.medivhc.tuncake.demo` |
 | Go | `go1.23.1 linux/amd64` |
@@ -166,7 +167,7 @@ arm64 真机、厂商 ROM/内核差异、屏幕授权弹窗和 Doze。模拟器 
 | V05-07 交付后 §5 进度注记仍写“V05-07 尚未开始” | 恢复 P79 V05-07 进度注记并补 P80 平台复核注记：V05-01…V05-07 已交付，只余 V05-08 平台证据轨道；W7/A9/A10 仍 `BLOCKED`/`NOT RUN`/`BLOCKED`，0.5.0 不声明真机 GA |
 | 主机基准容易被误读为目标机性能/容量证据 | 明确 `docs/benchmarks.md` §33（V05-06 trace host 基准）与 §34/§35（平台验收基线观测）均为主机侧/模拟器单次观测，不是 Windows/Android 目标机吞吐、容量或 Doze 承诺，也不替代 §26 真实 TUN 数据面数字 |
 | V05-08 平台闭环轨道未随 0.5.0 更新 | 保留并更新 V05-08 缺口说明：Windows 真实 Wintun（W7）仍 `BLOCKED`、Android arm64 真机（A10）仍 `BLOCKED`、Doze/性能（A9）仍 `NOT RUN`；只有目标机原始日志可升级状态 |
-| 文档/基准编号在恢复后发生顺延 | 矩阵与记录统一指向恢复后的编号：P78 平台 §32、P78 V05-06 §33、P79 平台 §34、P80 §35；P79 平台保持 `RELEASE` §3.41 / `ROADMAP` §1.51，P79 V05-07 顺延为 §3.42 / §1.52，P80 使用 §3.43 / §1.53 |
+| 文档/基准编号在恢复后发生顺延 | 矩阵与记录统一指向规范编号：P78 平台 §32、P78 V05-06 §33、P79 平台 §34、P80 §35；P79 平台保持 `RELEASE` §3.41 / `ROADMAP` §1.51，P79 V05-07 为 §3.42 / §1.52，P80 V05-08 工具 §3.43 / §1.53，P80 平台去重后为 §3.44 / §1.54 |
 
 平台状态不变：W7 `BLOCKED`、A9 `NOT RUN`、A10 `BLOCKED`，KI-01…KI-14
 保持原状；只有目标机原始日志可解除阻塞。V05-07 的文档/迁移/发布与 tracekit

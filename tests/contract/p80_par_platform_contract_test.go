@@ -223,7 +223,7 @@ func TestP80ParPlatformContract(t *testing.T) {
 	for _, want := range []string{
 		"### 3.41 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 		"### 3.42 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)",
-		"### 3.43 P80 Windows/Android platform acceptance and contract refresh (2026-12-19)",
+		"### 3.44 P80 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 		"0b579d3",
 		"15a5bb3",
 		"p80-par-platform.md",
@@ -239,7 +239,7 @@ func TestP80ParPlatformContract(t *testing.T) {
 	for _, want := range []string{
 		"## 1.51 当前迭代：P79 Windows/Android 平台验收与契约刷新",
 		"## 1.52 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定",
-		"## 1.53 当前迭代：P80 Windows/Android 平台验收与契约刷新",
+		"## 1.54 当前迭代：P80 Windows/Android 平台验收与契约刷新",
 		"0b579d3",
 		"15a5bb3",
 		"p80-par-platform.md",

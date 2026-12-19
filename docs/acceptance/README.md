@@ -41,6 +41,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - V05-07 文档、迁移、发布与 tracekit v0.5.0（P79）：[p79-v05-07-docs-migration-release.md](p79-v05-07-docs-migration-release.md)
 - V05-08 平台闭环证据工具（P80）：[p80-v05-08-platform-evidence.md](p80-v05-08-platform-evidence.md)
 - V05-08 证据 bundle 格式：[v05-platform-evidence-schema.md](v05-platform-evidence-schema.md)
+- V05-08 目标机证据采集接入（P81）：[p81-v05-08-evidence-capture.md](p81-v05-08-evidence-capture.md)
 - Windows/Android 契约与验收基线（P74）：[p74-par-win-android-contract-docs.md](p74-par-win-android-contract-docs.md)
 - V05-03 trace 只读导出（P75）：[p75-v05-03-trace-export.md](p75-v05-03-trace-export.md)
 - Windows/Android 契约与基准基线（P75）：[p75-par-win-android-contract-bench.md](p75-par-win-android-contract-bench.md)
@@ -215,9 +216,18 @@ GA，Windows/Wintun 与 Android VpnService 仍为 preview，W7/A9/A10 保持
 `BLOCKED`/`NOT RUN`/`BLOCKED`，不声明真机 GA。记录见
 [`p79-v05-07-docs-migration-release.md`](p79-v05-07-docs-migration-release.md)。
 
+P81 在 `origin/main` `131ce62` 上清理合并产生的重复 P79/P80 章节，恢复
+规范编号：P79 平台 §3.41/§1.51、P79 V05-07 §3.42/§1.52、P80 V05-08 工具
+§3.43/§1.53、P80 平台从重复的 §3.43/§1.53 移至 §3.44/§1.54，并恢复
+P80 V05-08 记录；新增
+`scripts/v05-platform-evidence.py emit` 与 `scripts/e2e-windows.ps1
+-EvidenceJson` / `scripts/e2e-android.sh --evidence-json` 采集入口，使目标机
+PASS 可直接生成 W7/A10 证据 bundle 再交给 `validate`。记录见
+[`p81-v05-08-evidence-capture.md`](p81-v05-08-evidence-capture.md)。
+
 P80 在 `origin/main` `0b579d3` 上恢复被 P79 平台 squash 覆盖的 P79
-V05-07 记录（`CHANGELOG` `[0.5.0]` / `RELEASE` §3.41 / `ROADMAP` §1.51 /
-验收与设计索引），P79 平台顺延为 `RELEASE` §3.42 / `ROADMAP` §1.52；新增
+V05-07 记录（`CHANGELOG` `[0.5.0]` / `RELEASE` §3.42 / `ROADMAP` §1.52 /
+验收与设计索引），P79 平台保持 `RELEASE` §3.41 / `ROADMAP` §1.51；新增
 V05-08 目标机证据工具 `scripts/v05-platform-evidence.sh`
 （`scripts/v05-platform-evidence.py`）与
 [`v05-platform-evidence-schema.md`](v05-platform-evidence-schema.md)：`preflight`
@@ -305,6 +315,8 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
+| 2026-12-19 | P81 / `p81-next` | [p81-v05-08-evidence-capture.md](p81-v05-08-evidence-capture.md) | V05-08 证据采集接入：清理 P79/P80 重复章节并恢复规范编号（P79 平台 §3.41/§1.51、P79 V05-07 §3.42/§1.52、P80 V05-08 §3.43/§1.53、P80 平台 §3.44/§1.54），新增 emit 子命令与 e2e 脚本证据 JSON 输出；版本 0.5.0/versionCode=8，W7/A9/A10 仍 BLOCKED/NOT RUN/BLOCKED |
+| 2026-12-19 | P80 / `p80-next` | [p80-v05-08-platform-evidence.md](p80-v05-08-platform-evidence.md) | V05-08 平台闭环证据工具：恢复 P79 V05-07 记录（P79 平台保持 §3.41/§1.51、P79 V05-07 为 §3.42/§1.52），新增 preflight/evidence validator 与 bundle schema，默认拒绝 synthetic PASS；Linux GA，版本仍 0.5.0/versionCode=8，W7/A9/A10 保持 BLOCKED/NOT RUN/BLOCKED |
 | 2026-12-19 | P80 / `p80-par-platform` | [p80-par-platform.md](p80-par-platform.md) | Windows/Android 平台验收与契约刷新：先恢复被 P79 平台 squash 覆盖的 P79 V05-07 文档/索引（V05-07 顺延 §3.42/§1.52），在 `0b579d3`+`15a5bb3` 上以 0.5.0/`versionCode=8` 重跑；Windows `PASS_WITH_BLOCKED`（zip 4,776,464 B / 127 条目、25 测试二进制、15.791 s，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（AAR 最终落盘 4,435,613 B / 脚本 4,435,746 B、APK 8,693,077 B、`traffic_packets=3969`/`reconnect_traffic_packets=1998`、fd 110→117→119、78.137 s，A10 BLOCKED、A9 NOT RUN）；V05 设计 §5/§6 平台矩阵补 V05-07 0.5.0/迁移/发布/tracekit v0.5.0 与 V05-08 轨道，版本未变、目标机状态未升级 |
 | 2026-12-19 | P78 / `p78-par-platform` | [p78-par-platform.md](p78-par-platform.md) | Windows/Android 平台验收与契约刷新：恢复被 V05-05 squash 覆盖的 P77 平台文档/索引，在 `57fbf0e`+`a10c467` 上重跑；Windows `PASS_WITH_BLOCKED`（zip 4,721,813 B / 121 条目、25 测试二进制、13.452 s，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（AAR 最终落盘 4,393,614 B / 脚本 4,393,704 B、APK 8,623,417 B、`traffic_packets=1998`/`reconnect_traffic_packets=1998`、fd 112→114→119、82.042 s，A10 BLOCKED、A9 NOT RUN）；V05 设计 §6 平台矩阵补 V05-02/V05-05 与 AAR/CLI 边界，版本与目标机状态未变 |
 | 2026-12-19 | P79 / `p79-next` | [p79-v05-07-docs-migration-release.md](p79-v05-07-docs-migration-release.md) | V05-07 文档、迁移、发布与 tracekit 重新固定：统一 README/手册/troubleshooting/CLI 的 trace 口径；新增 `release-notes/0.5.0.md`、`migration-0.5.0.md` 与 0.5.0 清单（`versionCode=8`）；vendored tracekit 固定到上游 `v0.5.0`，既有 golden 输出不变；Linux GA，W7/A9/A10 仍 BLOCKED/NOT RUN/BLOCKED |

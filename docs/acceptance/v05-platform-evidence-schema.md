@@ -19,14 +19,25 @@
 scripts/v05-platform-evidence.sh preflight
 scripts/v05-platform-evidence.sh preflight --json /tmp/v05-preflight.json
 
+# 从显式输入生成 bundle（P81：e2e 脚本在 PASS 时调用）
+scripts/v05-platform-evidence.sh emit --id W7 --output /path/to/w7.json \
+  --machine-model ... --machine-os ... --machine-arch amd64 \
+  --artifact-name tun-cake.exe --artifact-version 0.5.0 --artifact-sha256 <64hex> \
+  --command "scripts/e2e-windows.ps1" --executed-at 2026-12-19T10:00:00Z \
+  --raw-log "..." [--raw-log "..."] [--raw-log-file daemon.log]
+
 # 校验一个目标机证据 bundle；非法或缺少证据返回非 0
 scripts/v05-platform-evidence.sh validate --file /path/to/w7.json
 scripts/v05-platform-evidence.sh validate --file /path/to/a10.json
 scripts/v05-platform-evidence.sh validate --file /path/to/a9.json
 ```
 
-`--allow-synthetic` 只用于测试/演练 synthetic bundle；正常目标机证据不要
-使用该开关。
+`emit` 只负责把机器/产物/命令/原始日志写成 bundle，不会自动升级状态，
+也不会跳过 `validate`。`scripts/e2e-windows.ps1 -EvidenceJson PATH` 与
+`scripts/e2e-android.sh --evidence-json PATH`（P81）在 PASS 时调用 `emit`
+写出 W7/A10 bundle；目标机运行结束后仍需执行 `validate --file PATH` 并回填
+台账。`--allow-synthetic` 只用于测试/演练 synthetic bundle；正常目标机证据
+不要使用该开关。
 
 ## 2. Bundle JSON
 
