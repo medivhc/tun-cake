@@ -68,8 +68,8 @@
 | `/flows` | `tun-cake flows`（Unix socket） | 连接/队列级 | 找大象流、单流丢包、哈希冲突 |
 | 进程日志 | 默认 stderr | 生命周期/错误 | 启动失败、Runner 错误 |
 | tracekit NDJSON | `-trace-dir ./out` | 每包事件 | 单包轨迹、AQM 状态复现 |
-| `tun-cake trace export` | 只读扫描 NDJSON（默认 `--dir ./out`） | 单事件流 `json-array`/`csv`/`logfmt` | 离线筛选、导出与脚本消费；不改输入 |
-| 运行时 JSONL | `-export-json <path>` | 固定间隔聚合+增量 | 离线分析、无 Prometheus 环境、与 tracekit 对齐 |
+| `tun-cake trace export` | 只读扫描 NDJSON（默认 `--dir ./out`）或 `--runtime FILE` | 单事件流/运行时快照 `json-array`/`csv`/`logfmt` | 离线筛选、导出与脚本消费；不改输入 |
+| 运行时 JSONL | `-export-json <path>` | 固定间隔聚合+增量 | 离线分析、无 Prometheus 环境、与 tracekit 对齐；可用 `trace export --runtime` 只读批量导出 |
 
 控制面与指标端点彼此独立：`-socket ""` 只关闭 Unix socket，`-metrics-listen`
 仍可工作；两者都为空时不会创建 Publisher。
@@ -125,6 +125,10 @@ curl -fsS 127.0.0.1:9090/metrics | grep -E 'tun_cake_(up|packets_total|drops_tot
 # V05-04 聚合：p95 前 5 / 按队列 count（输出 csv/logfmt/json-array）
 ./tun-cake trace export --dir ./out --agg p95 --agg-field dur --group-by event --top 5
 ./tun-cake trace export --dir ./out --agg count --group-by kv:queue --format csv
+
+# V05-05 运行时 JSONL：单独 --runtime 输入，按 trace_id/时间窗对齐
+./tun-cake trace export --runtime ./runtime.jsonl --trace 0x10 --last 10m --format csv
+./tun-cake trace export --runtime ./runtime.jsonl --agg sum --agg-field queue.depth_bytes --group-by trace
 ```
 
 - `--dir` 默认 `./out`；`--file` 可重复/逗号分隔；格式为 `json-array`/
@@ -132,11 +136,19 @@ curl -fsS 127.0.0.1:9090/metrics | grep -E 'tun_cake_(up|packets_total|drops_tot
   `--to`/`--last` 复用 tracekit 过滤语义。
 - 聚合：`--agg count/sum/avg/p95`、`--agg-field/--group-by/--top`，固定列
   `agg,field,group_by,group,value,events,samples,skipped`，p95 为 nearest-rank；
-  golden 位于 `tests/contract/testdata/v05/golden/`，更新需显式 `-update`。
+  事件 golden 位于 `tests/contract/testdata/v05/golden/`，更新需显式
+  `-update-v05-golden`。
+- 运行时 JSONL（V05-05）：`--runtime FILE` 只读导出 `tun-cake.runtime/v1`，
+  单独选择 schema、不与 `--dir`/`--file` 混扫；按 `trace_id` 与时间窗对齐，
+  保留 `counter_reset` 并标注 `sequence_gap`/`sequence_missing`（跨文件、
+  过滤前按 `trace_id` 计算）。支持 `--limit`/`--skip-bad`/`-o` 与
+  `--agg`（默认字段 `global.packets`，`--group-by trace|sequence|version|schema|kv:KEY`）；
+  runtime golden 位于 `tests/contract/testdata/v05/golden-runtime/`，更新用
+  `-update-v05-runtime-golden` 或 `V05_RUNTIME_GOLDEN_UPDATE=1`。
 - 只读：不修改输入文件或 mtime；用法/校验错误退出 `2`，运行/IO/解码错误
   退出 `1`，`-h` 退出 `0`；错误前缀 `tun-cake trace export: `。详见
   [manual/cli.md §3.3](manual/cli.md#33-trace-export只读离线导出) 与
-  [manual/observability.md §6](manual/observability.md#6-只读-trace-导出v05-03--v05-04)。
+  [manual/observability.md §6](manual/observability.md#6-只读-trace-导出v05-03--v05-04--v05-05)。
 
 ---
 

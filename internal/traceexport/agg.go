@@ -192,13 +192,17 @@ type aggAccumulator struct {
 }
 
 func (a *aggAccumulator) add(mode, field string, ev tk.Event) {
+	a.addKV(mode, field, ev.KV)
+}
+
+func (a *aggAccumulator) addKV(mode, field string, kv map[string]any) {
 	a.res.Events++
 	if mode == AggCount {
 		a.res.Samples++
 		a.sum++
 		return
 	}
-	raw, ok := ev.KV[field]
+	raw, ok := kv[field]
 	if !ok {
 		a.res.Skipped++
 		return

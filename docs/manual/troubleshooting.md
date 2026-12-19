@@ -344,6 +344,10 @@ tun-cake trace export --dir ./out --skip-bad --limit 100
 # 聚合：p95 / count / avg，按字段分组并取前 N
 tun-cake trace export --dir ./out --agg p95 --agg-field dur --group-by event --top 5
 tun-cake trace export --dir ./out --agg count --group-by kv:queue --format logfmt
+
+# V05-05 运行时 JSONL：单独 --runtime 输入，按 trace_id/时间窗对齐
+tun-cake trace export --runtime ./runtime.jsonl --trace 0x10 --last 10m --format csv
+tun-cake trace export --runtime ./runtime.jsonl --agg sum --agg-field queue.depth_bytes --group-by trace
 ```
 
 - 三种格式：`json-array`（默认，单数组，空 `[]`）、`csv`（固定表头
@@ -356,10 +360,21 @@ tun-cake trace export --dir ./out --agg count --group-by kv:queue --format logfm
   `--group-by level|event|trace|span|parent|kv:KEY`，`--top N`；输出固定
   `agg,field,group_by,group,value,events,samples,skipped`，`p95` 为
   nearest-rank；缺少 `--agg` 却传 `--agg-field`/`--group-by`/`--top` 退出 2。
-- golden：`tests/contract/testdata/v05/golden/` 固定三格式与聚合输出；普通
-  `go test` 只读比较，更新用显式 `-update`，归一化规则见 golden README。
-- 导出只读：不修改输入内容或 mtime，`-o` 拒绝覆盖任一输入分段。完整 flag
-  见 [cli.md §3.3](cli.md#33-trace-export只读离线导出)。
+- 运行时 JSONL：`--runtime FILE` 只读取 `tun-cake.runtime/v1`，不能与
+  `--dir`/`--file` 混用，也不支持 `--event`/`--level`/`--span`/`--kv`。
+  按 `trace_id` 与 `--from`/`--to`/`--last` 对齐；保留 `counter_reset` 并
+  标注 `sequence_gap`/`sequence_missing`（按 `trace_id` 跨文件、过滤前计算）。
+  坏行报 `FILE:LINE`（`--skip-bad` 跳过），schema 不匹配/缺失文件/目录来源
+  退出 1；`-o` 拒绝覆盖 runtime 输入。聚合默认字段 `global.packets`，支持
+  `queue.depth_bytes` 等点分路径，`--group-by trace|sequence|version|schema|kv:KEY`。
+- golden：事件导出固定在 `tests/contract/testdata/v05/golden/`（更新
+  `-update-v05-golden`），运行时导出固定在
+  `tests/contract/testdata/v05/golden-runtime/`（更新
+  `-update-v05-runtime-golden` 或 `V05_RUNTIME_GOLDEN_UPDATE=1`）；普通
+  `go test` 只读比较，归一化规则见各自 golden README。
+- 导出只读：不修改输入内容或 mtime，`-o` 拒绝覆盖任一输入分段或 runtime
+  输入文件。完整 flag 见
+  [cli.md §3.3](cli.md#33-trace-export只读离线导出)。
 
 ## 8. 收集诊断包
 

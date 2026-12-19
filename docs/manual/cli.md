@@ -289,9 +289,11 @@ JSON 输出为：
 ### 3.3 `trace export`（只读离线导出）
 
 `tun-cake trace export` 复用 tracekit 的 `Files`/`QueryFilter`/`Scan` 语义，
-按文件名顺序单遍流式读取 `tracekit-*.ndjson` 分段；它**只读**输入，不修改
-文件内容或 mtime，不删除分段，也不启动守护进程或 TUN。内存只保留当前事件
-与输出缓冲，不把全部事件收集到内存。
+按文件名顺序单遍流式读取 `tracekit-*.ndjson` 分段；`--runtime FILE` 则单独
+选择 `tun-cake.runtime/v1` 运行时 JSONL 输入并按文件名单遍流式读取。它
+**只读**输入，不修改文件内容或 mtime，不删除输入，也不启动守护进程或 TUN。
+内存只保留当前行/事件与输出缓冲，不把全部数据收集到内存；运行时 JSONL 与
+tracekit `.ndjson` 不会混入同一次扫描。
 
 ```sh
 tun-cake trace export --dir ./out --event 'queue.*' --level warn
@@ -299,12 +301,15 @@ tun-cake trace export --dir ./out --last 10m --format csv -o recent.csv
 tun-cake trace export --file ./out/tracekit-1.ndjson --kv 'reason=over limit' --format logfmt
 tun-cake trace export --dir ./out --agg p95 --agg-field dur --group-by event --top 5
 tun-cake trace export --dir ./out --agg count --group-by kv:queue --format csv
+tun-cake trace export --runtime ./runtime.jsonl --trace 0x10 --from 2026-12-19T10:00:00Z --to 2026-12-19T10:05:00Z --format csv
+tun-cake trace export --runtime ./runtime.jsonl --agg sum --agg-field queue.depth_bytes --group-by trace --format csv
 ```
 
 | 开关 | 默认 | 作用 |
 |---|---|---|
-| `--dir` | `./out` | tracekit NDJSON 目录；显式提供 `--file` 且未显式 `--dir` 时不会混入默认 `./out` |
-| `--file` | 空 | 分段文件或目录；可重复、逗号分隔，复用 tracekit 目录展开/去重/按名排序；不支持 stdin `-` |
+| `--dir` | `./out` | tracekit NDJSON 目录；显式提供 `--file` 且未显式 `--dir` 时不会混入默认 `./out`；与 `--runtime` 互斥 |
+| `--file` | 空 | 分段文件或目录；可重复、逗号分隔，复用 tracekit 目录展开/去重/按名排序；不支持 stdin `-`；与 `--runtime` 互斥 |
+| `--runtime` | 空 | `tun-cake.runtime/v1` JSONL 快照文件；可重复、逗号分隔、去重并按文件名排序；独立 schema，不与 `--dir`/`--file` 混扫，不支持 stdin `-` |
 | `--event` | 空 | 事件名精确匹配或 glob（如 `queue.*`、`*drop*`） |
 | `--level` | 空 | 最低级别：`trace\|debug\|info\|warn\|error\|fatal` |
 | `--last` | 空 | 相对时间窗（duration 或浮点秒），等价 `--from now-D --to now`；与 `--from`/`--to` 互斥 |
@@ -317,8 +322,8 @@ tun-cake trace export --dir ./out --agg count --group-by kv:queue --format csv
 | `--skip-bad` | `false` | 跳过坏行；默认遇坏行失败并退出 1 |
 | `-o` | 空 | 输出到文件（默认 stdout）；拒绝覆盖任一输入分段，且不会被重新扫入 |
 | `--agg` | 空 | 聚合模式：`count\|sum\|avg\|p95`；空=不聚合，保持事件流输出 |
-| `--agg-field` | `dur` | `sum`/`avg`/`p95` 使用的数值 kv 字段（count 忽略；显式空值退出 2） |
-| `--group-by` | 空 | 聚合分组：`level\|event\|trace\|span\|parent\|kv:KEY`；缺失 kv 归入 `(missing)` |
+| `--agg-field` | trace=`dur`；runtime=`global.packets` | `sum`/`avg`/`p95` 使用的数值字段（count 忽略；显式空值退出 2）；runtime 支持 `queue.depth_bytes` 等点分路径 |
+| `--group-by` | 空 | trace 聚合分组：`level\|event\|trace\|span\|parent\|kv:KEY`；runtime 聚合分组：`trace\|sequence\|version\|schema\|kv:KEY`；缺失字段归入 `(missing)` |
 | `--top` | `0` | 仅保留 value 降序、group 升序的前 N 组；`0`=全部，非 0 需配合 `--group-by` |
 
 输出契约：
@@ -340,15 +345,40 @@ tun-cake trace export --dir ./out --agg count --group-by kv:queue --format csv
   固定表头与行，`logfmt` 输出 `agg=... [field=...] [group_by=... group=...]
   value=... events=... samples=... skipped=...`。`--agg-field`/`--group-by`/
   `--top` 脱离 `--agg` 时报错退出 2。
-- v0.5 golden 语料固定在 `tests/contract/testdata/v05/golden/`，默认逐字节
-  比较，只允许 §4.3 明列的 LF/单个末尾换行等归一化；更新必须显式 `-update`。
+- 运行时 JSONL（`--runtime`，V05-05）：每行必须为 `tun-cake.runtime/v1`，
+  校验 `schema`/`ts`/`sequence`/`export_interval_ns`/`trace_id`；坏行报
+  `FILE:LINE` 并退出 1（`--skip-bad` 跳过）。`--trace` 按规范化 `trace_id`
+  对齐，`--from`/`--to`/`--last` 按时间窗对齐；不支持 `--event`/`--level`/
+  `--span`/`--kv`，与 `--dir`/`--file` 混用或 stdin `-` 均退出 2。
+- 运行时输出字段顺序固定为
+  `schema,ts,ts_ns,sequence,version,trace_id,export_interval_ns,counter_reset,sequence_gap,sequence_missing,global,delta,queue,latency,drops,conntrack,drr,tins`；
+  `json-array` 对象键顺序与 `csv` 表头一致，嵌套对象/数组列为紧凑 JSON，
+  `logfmt` 同序输出。`ts` 为 UTC RFC3339Nano，`ts_ns` 为 Unix 纳秒，
+  `trace_id` 为小写 `0x` hex（缺失为空串），`counter_reset` 原样保留。
+- 连续性标注按 `trace_id` 跨文件在过滤前计算：`sequence > prev+1` 时
+  `sequence_gap=true`、`sequence_missing=sequence-prev-1`；重复或倒退序号
+  同样 `sequence_gap=true`（`sequence_missing=0`）。空结果仍按格式输出
+  `[]\n`、CSV 表头或空 logfmt。
+- 运行时聚合默认 `global.packets`，支持点分路径（如 `queue.depth_bytes`、
+  `tins.0.sent_bytes`），布尔/缺失/非数值字段计入 `skipped`；`--group-by`
+  接受 `trace`、`sequence`、`version`、`schema` 或 `kv:KEY`（按扁平化路径
+  读取，例如 `kv:counter_reset` 分组值为 `true`/`false`）。输出列/格式与
+  事件聚合同为 `agg,field,group_by,group,value,events,samples,skipped`。
+- v0.5 golden 语料：事件导出固定在
+  `tests/contract/testdata/v05/golden/`，运行时导出固定在
+  `tests/contract/testdata/v05/golden-runtime/`；默认逐字节比较，只允许设计
+  §4.3 与各 golden README 明列的 LF/单个末尾换行等归一化。事件 golden
+  更新用 `-update-v05-golden`（或 `V05_GOLDEN_UPDATE=1`），runtime golden
+  更新用 `-update-v05-runtime-golden`（或 `V05_RUNTIME_GOLDEN_UPDATE=1`）。
 
 退出语义：用法/校验错误（含 `--format`、`--level`、`--kv`、时间窗、ID、
-`--limit` 负数、`--agg`/`--agg-field`/`--group-by`/`--top` 组合、extra
-参数、未知 flag）退出 `2`；运行期错误（缺失
-`--dir`/`--file`、`--dir` 非目录、坏行且未 `--skip-bad`、IO/解码或 `-o`
-失败）退出 `1`；`tun-cake trace export -h` 退出 `0`。错误写 stderr，固定前缀
-`tun-cake trace export: `。空目录是合法输入，按各格式输出空结果。
+`--limit` 负数、`--runtime` 空路径/与其他输入或事件过滤混用、
+`--agg`/`--agg-field`/`--group-by`/`--top` 组合、extra 参数、未知 flag）
+退出 `2`；运行期错误（缺失 `--dir`/`--file`/`--runtime`、`--dir` 非目录、
+`--runtime` 指向目录、坏行且未 `--skip-bad`、schema 不匹配、IO/解码或 `-o`
+失败）退出 `1`；`tun-cake trace export -h` 退出 `0`。错误写 stderr，固定
+前缀 `tun-cake trace export: `。空目录是合法输入，按各格式输出空结果；
+`-o` 对 runtime 输入同样拒绝覆盖任一输入文件。
 
 ## 4. 行为与退出语义
 

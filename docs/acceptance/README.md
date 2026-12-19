@@ -33,6 +33,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - V05-02 trace 缓存可观测（P74）：[p74-v05-02-trace-cache-observability.md](p74-v05-02-trace-cache-observability.md)
 - V05-03 trace 只读导出（P75）：[p75-v05-03-trace-export.md](p75-v05-03-trace-export.md)
 - V05-04 trace 导出聚合与 golden（P76）：[p76-v05-04-trace-export-golden.md](p76-v05-04-trace-export-golden.md)
+- V05-05 运行时 JSONL 对齐（P77）：[p77-v05-05-runtime-jsonl.md](p77-v05-05-runtime-jsonl.md)
 - Windows/Android 契约与验收基线（P74）：[p74-par-win-android-contract-docs.md](p74-par-win-android-contract-docs.md)
 - V05-03 trace 只读导出（P75）：[p75-v05-03-trace-export.md](p75-v05-03-trace-export.md)
 - Windows/Android 契约与基准基线（P75）：[p75-par-win-android-contract-bench.md](p75-par-win-android-contract-bench.md)
@@ -144,17 +145,15 @@ W7 `BLOCKED`、Wine `SKIP`）；Android x86_64 模拟器 8 阶段 PASS
 对比数字与边界见
 [`p76-par-win-android-contract-bench.md`](p76-par-win-android-contract-bench.md)。
 
-P77 在 `7ea2803`（P76 与 V05-04 合入后）上复核同一看板：Windows 构建机/
-打包仍 `PASS_WITH_BLOCKED`（zip 4,689,220 B / 119 条目、25 个
-`windows/amd64` 测试二进制、单次墙钟 15.221 s，W7 `BLOCKED`、Wine `SKIP`）；
-Android x86_64 模拟器 8 阶段仍 PASS（`traffic_packets=2096`、
-`reconnect_traffic_packets=1998`，AAR 7 条目 / 落盘 4,393,790 B、APK
-8,623,465 B、`versionCode=7`，A10 `BLOCKED`、A9 `NOT RUN`，单次墙钟
-64.688 s）。同时复核 V05 设计 §6 平台矩阵并补齐 V05-01/V05-03/V05-04、
-AAR 与 CLI/export、Android x86_64 模拟器及 Linux/arm64、macOS、未验证 ABI
-说明。墙钟耗时是验收基线观测而非吞吐基准，见
-[`docs/benchmarks.md`](../benchmarks.md) §31；本轮未重跑真实 TUN/soak；
-对比数字与边界见 [`p77-par-platform.md`](p77-par-platform.md)。
+P77 V05-05 在 `7ea2803` 上实现运行时 JSONL 对齐：只读
+`tun-cake trace export --runtime FILE` 单独选择 `tun-cake.runtime/v1`
+JSONL，按 `trace_id` 与时间窗对齐，保留 `counter_reset` 并标注
+`sequence_gap`/`sequence_missing`，复用 `json-array`/`csv`/`logfmt` 与
+`count/sum/avg/p95` 聚合；字段顺序与 CSV 表头由
+`tests/contract/testdata/v05/golden-runtime/` golden 固定。未改数据面、
+事件词汇、NDJSON/运行时 schema、版本 `0.4.0` 或 W7/A9/A10 状态（仍为
+`BLOCKED`/`NOT RUN`/`BLOCKED`）。记录见
+[`p77-v05-05-runtime-jsonl.md`](p77-v05-05-runtime-jsonl.md)。
 
 ## 场景
 

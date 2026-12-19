@@ -117,7 +117,7 @@ Windows W7、Android A10 仍 `BLOCKED`，Android A9 `NOT RUN`。构建机 PASS
 | 启动数据面 | `sudo ./bin/tun-cake -run -config examples/edge-100mbit.json -socket /run/tun-cake.sock -metrics-listen 127.0.0.1:9090` | 读写已存在的 TUN |
 | 查运行快照 | `./bin/tun-cake status -socket /run/tun-cake.sock` | 加 `-json` 输出机器可读 |
 | 查连接表 | `./bin/tun-cake flows -active -sort qlen -limit 20` | 支持 `-state`/`-hash`/`-json` |
-| 只读导出 trace | `./bin/tun-cake trace export --dir ./out --event 'queue.*' --format logfmt` | 不启动 daemon；支持 `json-array`/`csv`/`logfmt` 与 `--agg count/sum/avg/p95 --group-by ... --top N`，不改输入 |
+| 只读导出 trace | `./bin/tun-cake trace export --dir ./out --event 'queue.*' --format logfmt` | 不启动 daemon；支持 `json-array`/`csv`/`logfmt` 与 `--agg count/sum/avg/p95 --group-by ... --top N`；`--runtime FILE` 单独导出 `tun-cake.runtime/v1` JSONL，不改输入 |
 | 抓指标/健康检查 | `curl -fsS 127.0.0.1:9090/metrics`、`curl -fsS 127.0.0.1:9090/healthz` | 需 `-metrics-listen` |
 | 真机 TUN 验收 | `sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/e2e-tun.sh acceptance` | 独立 netns，退出自动清理 |
 | 用户故事验收 | `sudo TUNCAKE_BIN=$PWD/bin/tun-cake scripts/user-acceptance.sh call bloat` | 报告写到 `dist/` |
@@ -404,6 +404,12 @@ tail -n 1 /var/lib/tun-cake/runtime.jsonl | jq .
 规模和每 tin DRR 分配。写盘在独立 goroutine，磁盘卡住时丢样本而不是阻塞
 数据面；schema 与轮转见
 [docs/manual/observability.md §3](docs/manual/observability.md#3-运行时-jsonl-导出)。
+需要离线批量导出该文件时，用独立只读入口（不与 tracekit NDJSON 混扫）：
+
+```bash
+./bin/tun-cake trace export --runtime /var/lib/tun-cake/runtime.jsonl \
+  --last 10m --format csv -o runtime.csv
+```
 
 <a name="tracing"></a>
 #### 3.5.4 tracekit 事件
@@ -420,6 +426,10 @@ tun-cake trace export --dir ./out --event 'queue.*' --level warn
 tun-cake trace export --dir ./out --last 10m --format csv -o recent.csv
 tun-cake trace export --dir ./out --trace 0x10 --format logfmt
 tun-cake trace export --dir ./out --agg p95 --agg-field dur --group-by event --top 5
+
+# 运行时 JSONL（tun-cake.runtime/v1）单独选择输入并按 trace_id/时间窗对齐
+tun-cake trace export --runtime /var/lib/tun-cake/runtime.jsonl --trace 0x10 --last 10m --format csv
+tun-cake trace export --runtime /var/lib/tun-cake/runtime.jsonl --agg sum --agg-field queue.depth_bytes --group-by trace
 
 # 也可用外部 tracekit CLI 查询（在 tracekit 仓库里构建）
 (cd /path/to/tracekit && go build -o /tmp/tracekit ./cmd/tracekit)
@@ -473,7 +483,10 @@ tracekit 仓库构建。tun-cake 内置只读 `tun-cake trace export` 子命令�
 导出 `json-array`/`csv`/`logfmt`（`--skip-bad` 跳过坏行，`--limit` 命中上限
 即停止扫描，`-o` 拒绝覆盖输入分段），并支持 `--agg count|sum|avg|p95`、
 `--agg-field`、`--group-by`、`--top` 聚合；golden 语料位于
-`tests/contract/testdata/v05/golden/`。无外部依赖且不修改输入文件。
+`tests/contract/testdata/v05/golden/`。`--runtime FILE` 单独读取
+`tun-cake.runtime/v1` JSONL，按 `trace_id` 与时间窗对齐，保留
+`counter_reset` 并标注 `sequence_gap`/`sequence_missing`，golden 位于
+`tests/contract/testdata/v05/golden-runtime/`。无外部依赖且不修改输入文件。
 `tracekit.Emit` 使用预分配 ring 和后台 writer，ring 满时
 事件会被丢弃并计入 `Tracer.Stats()`，不会阻塞 engine goroutine。NDJSON
 分段不会自动删除，高 pps 链路请自行做容量/轮转。
