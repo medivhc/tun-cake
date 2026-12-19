@@ -1,9 +1,10 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-19 · 当前迭代 P80 Windows/Android 平台验收与契约刷新
-> （基线 `origin/main` `0b579d3`（P79 平台 squash 合入后；P79 V05-07 已在
-> `776100f` 合入）；本轮恢复被 P79 平台 squash 覆盖的 V05-07 文档/索引
-> 条目并顺延为 §3.42 / §1.52，更新 `docs/benchmarks.md` §35 与 V05 平台
+> 更新：2026-12-19 · 当前迭代 P81 Windows/Android 平台验收与契约刷新
+> （基线 `origin/main` `131ce62`（P80 平台 squash 与 V05-08 合入后）；
+> 重排提交 `069d913` 恢复被 P80 平台 squash 覆盖的 V05-08 文档/索引并统一
+> P79 V05-07、P79 平台、P80 V05-08、P80 平台与 P81 的
+> `RELEASE`/`ROADMAP` 编号，更新 `docs/benchmarks.md` §36 与 V05 平台
 > 矩阵；数据面基线不变）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
@@ -1506,6 +1507,38 @@ V05 平台矩阵：
       `versionCode=8`，不升级 W7/A9/A10，不声明真机 GA，只推
       `p80-par-platform`。
 
+## 1.55 当前迭代：P81 Windows/Android 平台验收与契约刷新
+
+P81 在 `origin/main` `131ce62`（P80 平台 squash 与 V05-08 `392fa90`
+合入后）上先以重排提交 `069d913` 恢复被 P80 平台 squash 覆盖的 V05-08
+文档/索引并统一重复编号（P79 V05-07 §3.41/§1.51、P79 平台 §3.42/§1.52、
+P80 V05-08 §3.43/§1.53、P80 平台 §3.44/§1.54、P81 §3.45/§1.55），再在
+0.5.0（Android `versionCode=8`）的干净工作区重跑 Windows/Android 平台验收
+并刷新 V05 平台矩阵：
+
+- [x] 重排恢复被 P80 平台 squash 覆盖的 V05-08 工具记录、schema 链接、
+      `CHANGELOG`/known-issues/验收与契约索引/设计 §5/§6 注记，并消除
+      `RELEASE`/`ROADMAP` 中重复的 P79 V05-07 与 P80 编号；P79 V05-07
+      回到 §3.41/§1.51，P79 平台 §3.42/§1.52，P80 V05-08 §3.43/§1.53，
+      P80 平台 §3.44/§1.54。
+- [x] Windows 构建机/打包冒烟 `PASS_WITH_BLOCKED`：25 个
+      `windows/amd64` 测试二进制、zip 4,796,409 B / 130 条目、16.236 s
+      单次墙钟，W7 `BLOCKED`、Wine `SKIP`。
+- [x] Android x86_64 模拟器 8 阶段 `PASS`：AAR 最终落盘 4,435,653 B /
+      脚本 4,435,587 B（7 条目双 ABI）、APK 8,693,085 B /
+      `versionCode=8`、`traffic_packets=1998` /
+      `reconnect_traffic_packets=1998`、fd 112→111→119，98.818 s 单次墙钟；
+      A9 `NOT RUN`、A10 `BLOCKED`。
+- [x] 新增 [`docs/acceptance/p81-par-platform.md`](acceptance/p81-par-platform.md)、
+      `TestP81ParPlatformContract` 与 `docs/benchmarks.md` §36（验收基线
+      观测，不是吞吐基准）；刷新 V05 设计 §5/§6 平台矩阵，补齐 V05-08
+      证据 preflight/validator 口径（只报告 READY/BLOCKED/NOT RUN、不输出
+      PASS，默认拒绝 synthetic PASS，不进入 AAR/CLI）与 host-only
+      §33/§34/§35/§36 边界。
+- [x] 只改文档、验收记录、基准说明与契约测试；版本保持 `0.5.0` /
+      `versionCode=8`，不升级 W7/A9/A10，不声明真机 GA，只推
+      `p81-par-platform`。
+
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin
@@ -1583,7 +1616,9 @@ Cobalt target/interval，并交付 ACK filter；本迭代补上**运行期平滑
 > §1.53 与
 > [`docs/acceptance/p80-v05-08-platform-evidence.md`](acceptance/p80-v05-08-platform-evidence.md)），
 > **P80 平台验收与 V05 矩阵刷新**（2026-12-19，见 §1.54 与
-> [`docs/acceptance/p80-par-platform.md`](acceptance/p80-par-platform.md)）；
+> [`docs/acceptance/p80-par-platform.md`](acceptance/p80-par-platform.md)），
+> **P81 合并重排并刷新 Windows/Android 平台验收与 V05 矩阵**（2026-12-19，见
+> §1.55 与 [`docs/acceptance/p81-par-platform.md`](acceptance/p81-par-platform.md)）；
 > V05-08 仍需 W7/A9/A10 目标机原始日志，W7/A9/A10 保持
 > `BLOCKED`/`NOT RUN`/`BLOCKED`。0.4.0 已发布的 trace 行为、
 > CLI flag 和事件词汇保持不变（新增 flag 为可选增量）；本节的未勾选条目

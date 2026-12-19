@@ -274,8 +274,6 @@ func TestP80ParPlatformContract(t *testing.T) {
 	windows := readContractText(t, filepath.Join("docs", "acceptance-windows.md"))
 	for _, want := range []string{
 		"0.5.0",
-		"15a5bb3f05fa",
-		"p80-par-platform",
 		"PASS_WITH_BLOCKED",
 		"| PASS | W5 | package |",
 		"| SKIP | W3/W6 | wine-tests |",
@@ -291,8 +289,6 @@ func TestP80ParPlatformContract(t *testing.T) {
 	android := readContractText(t, filepath.Join("docs", "acceptance-android.md"))
 	for _, want := range []string{
 		"0.5.0",
-		"15a5bb3f05fa",
-		"p80-par-platform",
 		"| 工作区 dirty（运行前） | false |",
 		"PASS_WITH_BLOCKED",
 		"| PASS | A8 | android-emulator |",
