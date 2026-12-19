@@ -8,6 +8,34 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P78 Windows/Android platform acceptance and contract refresh (2026-12-19)**:
+  on `origin/main` `57fbf0e` (P77 platform baseline plus V05-05 runtime JSONL
+  merged), restored the P77 platform documentation/index entries clobbered by
+  the V05-05 squash merge in commit `a10c467` (P77 platform returns to
+  `RELEASE` §3.37 / `ROADMAP` §1.47 while V05-05 moves to §3.38 / §1.48), then
+  re-ran the Windows build-host/package smoke and Android x86_64 emulator
+  critical path on a clean working tree. Windows is `PASS_WITH_BLOCKED`
+  (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 25 `windows/amd64` test binaries,
+  13.452 s single-run wall clock, zip 4,721,813 B / 121 entries /
+  `a1e1a09d4af0b52365731d441167f47402d79db8526f9176d6f4b186eabd061d`,
+  `tun-cake.exe` 7,035,904 B, `tunbench.exe` 2,497,024 B); Android is
+  `PASS_WITH_BLOCKED` (A1/A2/A5 PASS, A8 8-stage PASS with
+  `traffic_packets=1998` / `reconnect_traffic_packets=1998` and fd
+  112→114→119, 82.042 s single-run wall clock after clearing
+  `android/app/build`, AAR 7 entries / 4,393,614 B final on disk / 4,393,704 B
+  in the script report, APK 8,623,417 B /
+  `203f7d22f1a43241aa033c66ad60bcbe32d7c89f8aa51bf452b73afa7a3ecc9c`,
+  `versionCode=7`, A10 `BLOCKED`, A9 `NOT RUN`). Refreshed
+  `docs/acceptance-windows.md` / `docs/acceptance-android.md`, added
+  `docs/acceptance/p78-par-platform.md` and `docs/benchmarks.md` §32, and
+  closed V05 design platform-matrix gaps in `docs/design/v05-m0.md` §6
+  (V05-02 observability, V05-05 `--runtime FILE` / `tun-cake.runtime/v1` /
+  `counter_reset` / `sequence_gap` / `sequence_missing` / golden-runtime,
+  AAR/APK excluding the CLI export and runtime JSONL paths, A8 not standing in
+  for device-side export); `TestP78ParPlatformContract` pins the record, §32,
+  matrix refresh and stable status/reset invariants. W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED`; wall-clock timings are single-run acceptance
+  observations, not throughput benchmarks, and version stays `0.4.0`.
 - **P77 V05-05 runtime JSONL batch export (2026-12-19)**: on `origin/main`
   `7ea2803`, extended the read-only `tun-cake trace export` pipeline with the
   separate `--runtime FILE` input schema for `tun-cake.runtime/v1` JSONL
@@ -29,6 +57,29 @@ All notable changes to tun-cake are documented here. The format follows
   vocabulary, NDJSON/runtime schema, default trace behavior, CLI defaults,
   version (`0.4.0`), Android `versionCode=7` or platform status changed;
   W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
+- **P77 Windows/Android platform acceptance and contract refresh (2026-12-19)**: on
+  `origin/main` `7ea2803` (P76 platform baseline plus V05-04 merged), re-ran
+  the Windows build-host/package smoke and Android x86_64 emulator critical
+  path on a clean working tree. Windows is `PASS_WITH_BLOCKED` (W0–W6/W8 PASS,
+  W7 `BLOCKED`, Wine `SKIP`, 25 `windows/amd64` test binaries, 15.221 s
+  single-run wall clock, zip 4,689,220 B / 119 entries /
+  `fe660253d2db35ec8fb3c8b528c4676bccccf956726fd7e01c2485970d71408f`,
+  `tun-cake.exe` 6,997,504 B, `tunbench.exe` 2,497,024 B); Android is
+  `PASS_WITH_BLOCKED` (A1/A2/A5 PASS, A8 8-stage PASS with
+  `traffic_packets=2096` / `reconnect_traffic_packets=1998` and fd
+  110→110→119, 64.688 s single-run wall clock, AAR 7 entries / 4,393,790 B on
+  disk / 4,393,652 B in the script report, APK 8,623,465 B /
+  `04ef2952809fd1153c552f28ab41236f02ba8c690b7eb9248874d0d7ca58f565`,
+  `versionCode=7`, A10 `BLOCKED`, A9 `NOT RUN`). Refreshed
+  `docs/acceptance-windows.md` / `docs/acceptance-android.md`, added
+  `docs/acceptance/p77-par-platform.md` and `docs/benchmarks.md` §31, and
+  closed V05 design platform-matrix gaps in `docs/design/v05-m0.md` §6
+  (V05-01/V05-03/V05-04 pure-Go coverage, AAR excludes CLI/export, Android
+  x86_64 emulator row, Linux/arm64/macOS/unverified-ABI boundaries);
+  `TestP77ParPlatformContract` pins the record, §31, matrix refresh and stable
+  status/reset invariants. W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`;
+  wall-clock timings are single-run acceptance observations, not throughput
+  benchmarks, and version stays `0.4.0`.
 - **P76 Windows/Android contract and benchmark baseline (2026-12-19)**: on
   `origin/main` `ce25132` (P75 platform baseline merged), restored the
   V05-03 documentation entries clobbered by the P75 squash merge

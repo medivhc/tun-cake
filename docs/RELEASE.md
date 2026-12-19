@@ -1281,7 +1281,47 @@ version stay unchanged.
   `TestP76ParWinAndroidContractBench`; generated acceptance records only keep
   stable status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
 
-### 3.37 P77 V05-05 runtime JSONL (2026-12-19)
+### 3.37 P77 Windows/Android platform acceptance and contract refresh (2026-12-19)
+
+P77 re-ran the Windows build-host/package smoke and Android x86_64 emulator
+critical path on clean `main` `7ea2803` (P76 platform baseline plus V05-04
+aggregated export/golden merged), refreshing the generated acceptance
+records and adding `docs/benchmarks.md` §31. It is an acceptance baseline,
+not a throughput benchmark; no runtime code, CLI defaults, metrics,
+configuration schema or version changed. It also refreshed the platform
+matrix in `docs/design/v05-m0.md` §6 to cover V05-01/V05-03/V05-04 pure-Go
+effects, clarify that the AAR ships the VpnService data-plane library without
+the CLI/export subcommand, and add explicit Android x86_64 emulator,
+Linux/arm64, macOS and unverified-ABI boundaries.
+
+- Windows: `scripts/acceptance-windows.sh` is `PASS_WITH_BLOCKED`
+  (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 25 `windows/amd64` test
+  binaries, 15.221 s single-run wall clock, zip 4,689,220 B / 119 entries /
+  SHA-256 `fe660253d2db35ec8fb3c8b528c4676bccccf956726fd7e01c2485970d71408f`,
+  `tun-cake.exe` 6,997,504 B, `tunbench.exe` 2,497,024 B).
+- Android: `scripts/acceptance-android.sh --emulator` is `PASS_WITH_BLOCKED`
+  (A1/A2/A5 PASS, A8 8-stage PASS with `traffic_packets=2096` /
+  `reconnect_traffic_packets=1998` and fd 110→110→119, 64.688 s single-run
+  wall clock, A10 `BLOCKED`, A9 `NOT RUN`; AAR 7 entries / 4,393,790 B on
+  disk / 4,393,652 B in the script report, APK 8,623,465 B / SHA-256
+  `04ef2952809fd1153c552f28ab41236f02ba8c690b7eb9248874d0d7ca58f565`,
+  `versionCode=7`, `versionName=0.4.0`, package
+  `com.medivhc.tuncake.demo`). Stream-loss probe recorded `send_errors=2000`
+  on the failed interface while `packets` stayed 2096 and `forwarded=false`;
+  all 8 stages PASS, and reconnect/rebuild probes had `send_errors=0`.
+- Versus P76 (`ce25132` + restoration `1e4d520`): the zip grows
+  4,655,909→4,689,220 B (+0.72%) and 117→119 entries (the two new packaged
+  P76 acceptance records); `tun-cake.exe` grows 42,496 B for the V05-04
+  aggregation/golden code while `tunbench.exe` stays unchanged; the 25 test
+  binaries are unchanged; APK shrinks 32 B and AAR on-disk grows 344 B /
+  script 243 B from rebuild metadata with dual ABI and 7 AAR entries intact;
+  `reconnect_traffic_packets` reads 1998 (+41 packets), first
+  `traffic_packets` reads 2096, and fd is 110→110→119.
+- Record: `docs/acceptance/p77-par-platform.md`, pinned by
+  `TestP77ParPlatformContract`; generated acceptance records only keep stable
+  status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
+
+### 3.38 P77 V05-05 runtime JSONL (2026-12-19)
 
 P77 implements v0.5 V05-05 (`docs/design/v05-m0.md` §3.4/§5) on `origin/main`
 `7ea2803`: `tun-cake trace export --runtime FILE` selects the
@@ -1310,6 +1350,48 @@ defaults to `global.packets`, accepts dotted paths (for example
   data plane, event vocabulary, NDJSON/runtime schema, default trace behavior
   or CLI default changed; version stays `0.4.0`, Android `versionCode=7`, and
   W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
+
+### 3.39 P78 Windows/Android platform acceptance and contract refresh (2026-12-19)
+
+P78 re-ran the Windows build-host/package smoke and Android x86_64 emulator
+critical path on `origin/main` `57fbf0e` (P77 platform baseline plus V05-05
+runtime JSONL merged) after commit `a10c467` restored the P77 platform
+documentation/index entries clobbered by the V05-05 squash merge (P77 platform
+returns to §3.37 / `ROADMAP` §1.47; V05-05 moves to §3.38 / §1.48). It
+refreshed the generated acceptance records, added `docs/benchmarks.md` §32 and
+refreshed the platform matrix in `docs/design/v05-m0.md` §6 for V05-02
+observability and V05-05 `--runtime FILE` / `tun-cake.runtime/v1` /
+`counter_reset` / `sequence_gap` / `sequence_missing` / golden-runtime,
+including the AAR/APK versus CLI/export boundary. It is an acceptance
+baseline, not a throughput benchmark; no runtime code, CLI defaults, metrics,
+configuration schema or version changed.
+
+- Windows: `scripts/acceptance-windows.sh` is `PASS_WITH_BLOCKED`
+  (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 25 `windows/amd64` test
+  binaries, 13.452 s single-run wall clock, zip 4,721,813 B / 121 entries /
+  SHA-256 `a1e1a09d4af0b52365731d441167f47402d79db8526f9176d6f4b186eabd061d`,
+  `tun-cake.exe` 7,035,904 B, `tunbench.exe` 2,497,024 B).
+- Android: `scripts/acceptance-android.sh --emulator` is `PASS_WITH_BLOCKED`
+  (A1/A2/A5 PASS, A8 8-stage PASS with `traffic_packets=1998` /
+  `reconnect_traffic_packets=1998` and fd 112→114→119, 82.042 s single-run
+  wall clock after clearing `android/app/build`, A10 `BLOCKED`, A9 `NOT RUN`;
+  AAR 7 entries / 4,393,614 B final on disk / 4,393,704 B in the script
+  report, APK 8,623,417 B / SHA-256
+  `203f7d22f1a43241aa033c66ad60bcbe32d7c89f8aa51bf452b73afa7a3ecc9c`,
+  `versionCode=7`, `versionName=0.4.0`, package
+  `com.medivhc.tuncake.demo`). Stream-loss probe recorded `send_errors=2000`
+  on the failed interface while `packets` stayed 1998 and `forwarded=false`;
+  all 8 stages PASS, and reconnect/rebuild probes had `send_errors=0`.
+- Versus P77 (`7ea2803`): the zip grows 4,689,220→4,721,813 B (+0.69%) and
+  119→121 entries; `tun-cake.exe` grows 38,400 B for the V05-05 runtime JSONL
+  CLI code while `tunbench.exe` stays unchanged; the 25 test binaries are
+  unchanged; APK shrinks 48 B and AAR on-disk shrinks 176 B / script grows
+  52 B from rebuild metadata with dual ABI and 7 AAR entries intact;
+  `traffic_packets` reads 1998 with `reconnect_traffic_packets=1998`, and fd
+  is 112→114→119.
+- Record: `docs/acceptance/p78-par-platform.md`, pinned by
+  `TestP78ParPlatformContract`; generated acceptance records only keep stable
+  status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
 
 ## 4. Problems found during clean-room testing (and fixes)
 

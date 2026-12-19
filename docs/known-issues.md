@@ -1,7 +1,9 @@
 # tun-cake 已知问题清单
 
-> 更新：2026-12-19 · 版本 `0.4.0` · 基线 `main` `7ea2803`（P76 平台基线与 V05-04 聚合/golden 合入后）
-> 本轮复核：[`docs/acceptance/p77-v05-05-runtime-jsonl.md`](acceptance/p77-v05-05-runtime-jsonl.md)（P77 V05-05 运行时 JSONL 只读批量导出与对齐，含 golden 语料）
+> 更新：2026-12-19 · 版本 `0.4.0` · 基线 `main` `57fbf0e`（P77 平台基线与 V05-05 运行时 JSONL 合入后）
+> 本轮复核：[`docs/acceptance/p78-par-platform.md`](acceptance/p78-par-platform.md)（P78 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §32 与 V05 设计 §6 平台矩阵复核）
+> 上一轮复核：[`docs/acceptance/p77-par-platform.md`](acceptance/p77-par-platform.md)（Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §31 与 V05 设计 §6 平台矩阵复核）
+> 上一轮复核：[`docs/acceptance/p77-v05-05-runtime-jsonl.md`](acceptance/p77-v05-05-runtime-jsonl.md)（P77 V05-05 运行时 JSONL 只读批量导出与对齐，含 golden 语料）
 > 上一轮复核：[`docs/acceptance/p76-par-win-android-contract-bench.md`](acceptance/p76-par-win-android-contract-bench.md)（Windows/Android 契约与基准基线，含 `docs/benchmarks.md` §30）
 > 上一轮复核：[`docs/acceptance/p75-par-win-android-contract-bench.md`](acceptance/p75-par-win-android-contract-bench.md)（Windows/Android 契约与基准基线，含 `docs/benchmarks.md` §29）
 > 上一轮复核：[`docs/acceptance/p75-v05-03-trace-export.md`](acceptance/p75-v05-03-trace-export.md)（P75 V05-03 trace export）
@@ -152,6 +154,21 @@ x86_64 模拟器 8 阶段 PASS（`traffic_packets=1718`、
 墙钟耗时等验收基线见 `docs/benchmarks.md` §30（不是吞吐基准），本轮未重跑
 真实 TUN/soak。
 
+P77 复核（基线 `7ea2803`，P76 与 V05-04 合入后）：在干净工作区重跑
+Windows 构建机/打包与 Android x86_64 模拟器关键路径。Windows 为
+`PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，25 个
+`windows/amd64` 测试二进制，zip 4,689,220 B / 119 条目，15.221 s）；
+Android x86_64 模拟器 8 阶段 PASS（`traffic_packets=2096`、
+`reconnect_traffic_packets=1998`，AAR 7 条目 / 落盘 4,393,790 B / 脚本
+4,393,652 B、APK 8,623,465 B、`versionCode=7`，A10 `BLOCKED`、A9
+`NOT RUN`，64.688 s）。V05 设计 §6 平台矩阵补齐 V05-01/V05-03/V05-04
+纯 Go 边界、AAR 不打包 CLI/export、x86_64 模拟器行与 Linux/arm64、macOS、
+未验证 ABI 说明。KI-01…KI-04 的目标机证据仍为空：KI-01/KI-02 继续
+`BLOCKED`，KI-03/KI-04 继续 `NOT RUN`。记录见
+[`docs/acceptance/p77-par-platform.md`](acceptance/p77-par-platform.md)；
+墙钟耗时等验收基线见 `docs/benchmarks.md` §31（不是吞吐基准），本轮未重跑
+真实 TUN/soak。
+
 P77 V05-05 实现复核（基线 `7ea2803`）：V05-05 已由 P77 实现，
 `tun-cake trace export --runtime FILE` 单独读取 `tun-cake.runtime/v1` JSONL，
 复用 V05-03/V05-04 的只读流式导出、过滤与聚合，不把运行时 JSONL 混入
@@ -161,6 +178,22 @@ tracekit `.ndjson` 扫描；按 `trace_id` 与时间窗对齐，保留 `counter_
 [`docs/acceptance/p77-v05-05-runtime-jsonl.md`](acceptance/p77-v05-05-runtime-jsonl.md)。
 版本保持 `0.4.0`，W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；本轮未运行
 目标机，KI-01…KI-04 状态不变，导出仍为只读且不改变队列预算/吞吐口径。
+
+P78 复核（基线 `57fbf0e` + 恢复提交 `a10c467`）：先恢复被 P77 V05-05
+squash 合并覆盖的 P77 平台文档/索引条目（P77 平台回到 `RELEASE` §3.37 /
+`ROADMAP` §1.47，V05-05 顺延为 §3.38 / §1.48），再在干净工作区重跑
+Windows 构建机/打包与 Android x86_64 模拟器关键路径。Windows 为
+`PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，25 个
+`windows/amd64` 测试二进制，zip 4,721,813 B / 121 条目，13.452 s）；Android
+x86_64 模拟器 8 阶段 PASS（`traffic_packets=1998`、
+`reconnect_traffic_packets=1998`、fd 112→114→119，AAR 7 条目 / 最终落盘
+4,393,614 B / 脚本 4,393,704 B、APK 8,623,417 B、`versionCode=7`，A10
+`BLOCKED`、A9 `NOT RUN`，82.042 s）。KI-01…KI-04 的目标机证据仍为空：
+KI-01/KI-02 继续 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`。记录见
+[`docs/acceptance/p78-par-platform.md`](acceptance/p78-par-platform.md)；
+墙钟耗时等验收基线见 `docs/benchmarks.md` §32（不是吞吐基准），本轮未重跑
+真实 TUN/soak。V05 设计 §6 平台矩阵已补齐 V05-02、V05-05 `--runtime FILE`/
+`tun-cake.runtime/v1`/golden-runtime 与 AAR/CLI 边界说明，目标机状态未变。
 
 ## 2. 运行期 / 数据面限制（设计如此，不是缺陷）
 
