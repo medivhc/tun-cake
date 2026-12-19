@@ -69,3 +69,4 @@ go test ./tests/contract -count=1 -v
 
 CLI 测试在 `TestMain` 中构建两个二进制；`-h`/未知 flag 的退出码与 Go
 `flag` 包的默认语义一致（`0` / `2`），配置错误统一为 `1`。
+| `p76_v05_04_golden_corpus_local_test.go` | P76 V05-04 本地 golden harness：校验 `tests/contract/testdata/v05/golden/manifest.json` 的 vendored tracekit `0.3.0`/输入 SHA-256，按 `.cmd` 运行真实二进制逐字节比较 `json-array`/`csv`/`logfmt` 与 `count/sum/avg/p95` golden（显式 `V05_GOLDEN_UPDATE=1` 或 `-update-v05-golden` 更新），并覆盖 `--agg-field/--group-by/--top` 校验与退出码；文档契约见 `p76_v05_04_trace_export_golden_contract_test.go` |

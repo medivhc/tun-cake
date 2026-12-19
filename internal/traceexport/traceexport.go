@@ -44,14 +44,26 @@ type Options struct {
 	Limit   int
 	SkipBad bool
 
+	// Aggregation options (V05-04). AggFieldSet distinguishes an explicit
+	// --agg-field from the default "dur" when --agg is absent.
+	Agg         string
+	AggField    string
+	AggFieldSet bool
+	GroupBy     string
+	Top         int
+
 	// Now is the clock used for relative time forms. Nil selects time.Now.
 	Now func() time.Time
 }
 
 // Plan is a validated filter and output format ready to stream.
 type Plan struct {
-	Filter tk.QueryFilter
-	Format string
+	Filter   tk.QueryFilter
+	Format   string
+	Agg      string
+	AggField string
+	GroupBy  string
+	Top      int
 }
 
 // Build validates Options and maps them onto tracekit's QueryFilter. Every
@@ -72,6 +84,46 @@ func Build(o Options) (Plan, error) {
 
 	if o.Limit < 0 {
 		return p, errors.New("--limit must be >= 0")
+	}
+
+	agg := o.Agg
+	if agg == "" {
+		if o.AggFieldSet || o.AggField != "" {
+			return p, errors.New("--agg-field requires --agg")
+		}
+		if o.GroupBy != "" {
+			return p, errors.New("--group-by requires --agg")
+		}
+		if o.Top != 0 {
+			return p, errors.New("--top requires --agg")
+		}
+	} else {
+		if err := validateAgg(agg); err != nil {
+			return p, err
+		}
+		if o.Top < 0 {
+			return p, errors.New("--top: must be >= 0 (0 = all groups)")
+		}
+		if o.Top != 0 && strings.TrimSpace(o.GroupBy) == "" {
+			return p, errors.New("--top requires --group-by")
+		}
+		group, err := normalizeGroupBy(o.GroupBy)
+		if err != nil {
+			return p, err
+		}
+		field := strings.TrimSpace(o.AggField)
+		if agg != AggCount {
+			if field == "" {
+				if o.AggFieldSet {
+					return p, errors.New("--agg-field: field name must not be empty")
+				}
+				field = "dur"
+			}
+		}
+		p.Agg = agg
+		p.AggField = field
+		p.GroupBy = group
+		p.Top = o.Top
 	}
 
 	files := splitFiles(o.Files)
@@ -304,6 +356,9 @@ func parseKVFilter(s string) (tk.KVFilter, error) {
 func Export(w io.Writer, p Plan) error {
 	if w == nil {
 		return errors.New("trace export: nil writer")
+	}
+	if p.Agg != "" {
+		return exportAgg(w, p)
 	}
 	bw := newBufferedWriter(w)
 	enc, err := newFormatWriter(bw, p.Format)

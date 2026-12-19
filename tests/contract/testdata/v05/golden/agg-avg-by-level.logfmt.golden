@@ -1,0 +1,4 @@
+agg=avg field=dur group_by=level group=debug value=5000000 events=1 samples=1 skipped=0
+agg=avg field=dur group_by=level group=error value=4000000 events=1 samples=1 skipped=0
+agg=avg field=dur group_by=level group=warn value=2500000 events=2 samples=2 skipped=0
+agg=avg field=dur group_by=level group=info value=1000000 events=1 samples=1 skipped=0

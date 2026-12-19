@@ -1135,6 +1135,46 @@ CLI 默认值、指标名、配置 schema 或版本号：
 - [x] 版本仍为 `0.4.0`；只推 `p75-par-win-android-contract-bench`，不直接改
       `main`。
 
+## 1.45 当前迭代：P75 V05-03 trace export
+
+> 历史标题：原条目 `## 1.44 当前迭代：P75 V05-03 trace export` 与 P75
+> Windows/Android 平台基线同号；平台合并覆盖了本节，本轮在保留 §1.44
+> 平台基线标题的前提下恢复并顺延为 `1.45`，历史标题字符串继续保留。
+
+P75 在 `origin/main` `2993d45` 上实现 V05-03 只读导出入口（详见
+[`docs/acceptance/p75-v05-03-trace-export.md`](acceptance/p75-v05-03-trace-export.md)）：
+新增 `tun-cake trace export`，复用 `Files`/`QueryFilter`/`Scan` 单遍流式
+导出，支持 `json-array`/`csv`/`logfmt`、过滤/时间窗/KV、`--limit`/
+`--skip-bad` 与 `-o`；输入只读、不修改 mtime，`-o` 拒绝覆盖输入分段；
+`TestP75V0503TraceExportContract` 固定行为与版本不变式。
+
+## 1.46 当前迭代：P76 V05-04 trace export golden 格式与聚合
+
+P76 在 `origin/main` `ce25132`（P75 平台基线与 V05-03 合入后）上实现
+[`docs/design/v05-m0.md`](design/v05-m0.md) §4 的 V05-04 trace export golden；恢复被 P75 平台
+squash 覆盖的 V05-03 文档条目，不改数据面、事件词汇、NDJSON/运行时 JSONL
+schema、默认 trace 行为或版本：
+
+- [x] 在同一 `tun-cake trace export` 入口增加 `--agg count|sum|avg|p95`、
+      `--agg-field KEY`（默认 `dur`，count 忽略）、`--group-by
+      level|event|trace|span|parent|kv:KEY`、`--top N`；校验与错误退出码
+      对齐 V05-03（用法/校验退出 `2`）。
+- [x] 聚合输出与固定 tracekit v0.5.0 语义逐字节一致：
+      `agg,field,group_by,group,value,events,samples,skipped`；`p95` 使用
+      nearest-rank；按 value 降序、group 升序排序，`--top` 截断；数值/ID/
+      group key 与 CLI 规则一致；`json-array`/`csv`/`logfmt` 三格式固定。
+- [x] 新增 golden 语料与 harness：`tests/contract/testdata/v05/golden/`
+      保存输入 SHA-256、tracekit 版本、`.cmd` 与 `.golden`，普通 `go test`
+      只读比较，`-update` 或脚本显式更新；归一化仅限 LF/单末尾换行等设计
+      §4.3 允许项并写入 golden README。
+- [x] 新增 `TestP76V0504TraceExportGoldenContract` 与单元测试；恢复 V05-03
+      被覆盖文档条目，同步 CHANGELOG/RELEASE/ROADMAP/known-issues/验收与
+      契约测试索引及 CLI/observability/troubleshooting/RUNBOOK/contract/
+      README。
+- [x] 版本仍为 `0.4.0`、Android `versionCode=7`；W7/A9/A10 保持
+      `BLOCKED`/`NOT RUN`/`BLOCKED`；只推 `p76-v05-04-trace-export-golden`，
+      不直接改 `main`。
+
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin
@@ -1196,7 +1236,9 @@ Cobalt target/interval，并交付 ACK filter；本迭代补上**运行期平滑
 > [`docs/acceptance/p73-v05-01-trace-cache-config.md`](acceptance/p73-v05-01-trace-cache-config.md)），
 > **V05-02 已由 P74 实现**（2026-12-19，见 §1.42 与
 > [`docs/acceptance/p74-v05-02-trace-cache-observability.md`](acceptance/p74-v05-02-trace-cache-observability.md)），
-> V05-03…V05-08 尚未开始，仍按里程碑拆解推进。0.4.0 已发布的 trace 行为、
+> **V05-03 已由 P75 实现**（2026-12-19，见 [`docs/acceptance/p75-v05-03-trace-export.md`](acceptance/p75-v05-03-trace-export.md)），
+> **V05-04 已由 P76 实现**（2026-12-19，见 [`docs/acceptance/p76-v05-04-trace-export-golden.md`](acceptance/p76-v05-04-trace-export-golden.md)），
+> V05-05…V05-08 尚未开始，仍按里程碑拆解推进。0.4.0 已发布的 trace 行为、
 > CLI flag 和事件词汇保持不变（新增 flag 为可选增量）；本节的未勾选条目
 > 进入 v0.5 候选。
 

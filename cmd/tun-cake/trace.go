@@ -31,6 +31,7 @@ json-array (default), csv, or logfmt. Input segments are opened read-only.
 Examples:
   tun-cake trace export --dir ./out --last 10m --event 'queue.*'
   tun-cake trace export --file ./out/tracekit-1.ndjson --format csv -o traces.csv
+  tun-cake trace export --dir ./out --agg p95 --agg-field dur --group-by event --top 5
 
 Flags:
 `
@@ -92,20 +93,24 @@ func (k *exportKVs) Set(v string) error {
 }
 
 type traceExportFlags struct {
-	dir     *string
-	files   exportFiles
-	event   *string
-	level   *string
-	last    *string
-	from    *string
-	to      *string
-	trace   *string
-	span    *string
-	kvs     exportKVs
-	format  *string
-	limit   *int
-	skipBad *bool
-	output  *string
+	dir      *string
+	files    exportFiles
+	event    *string
+	level    *string
+	last     *string
+	from     *string
+	to       *string
+	trace    *string
+	span     *string
+	kvs      exportKVs
+	format   *string
+	limit    *int
+	skipBad  *bool
+	output   *string
+	agg      *string
+	aggField *string
+	groupBy  *string
+	top      *int
 }
 
 // newTraceExportFlagSet is shared by traceExportCommandTo and `help trace
@@ -114,18 +119,22 @@ func newTraceExportFlagSet() (*flag.FlagSet, *traceExportFlags) {
 	fs := flag.NewFlagSet("trace export", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	f := &traceExportFlags{
-		dir:     fs.String("dir", traceexport.DefaultDir, "tracekit NDJSON directory"),
-		event:   fs.String("event", "", "event name or glob (e.g. queue.* or *drop*)"),
-		level:   fs.String("level", "", "minimum level: trace|debug|info|warn|error|fatal"),
-		last:    fs.String("last", "", "relative time window, shorthand for --from now-D --to now"),
-		from:    fs.String("from", "", "lower time bound: RFC3339, date, Unix, or relative duration"),
-		to:      fs.String("to", "", "inclusive upper time bound (same forms as --from)"),
-		trace:   fs.String("trace", "", "trace id (decimal or 0x hex)"),
-		span:    fs.String("span", "", "span id (decimal or 0x hex)"),
-		format:  fs.String("format", traceexport.FormatJSONArray, "output format: json-array|csv|logfmt"),
-		limit:   fs.Int("limit", 0, "maximum matching events (0 = all); stops scanning once reached"),
-		skipBad: fs.Bool("skip-bad", false, "skip malformed lines instead of failing"),
-		output:  fs.String("o", "", "write output to this file instead of stdout"),
+		dir:      fs.String("dir", traceexport.DefaultDir, "tracekit NDJSON directory"),
+		event:    fs.String("event", "", "event name or glob (e.g. queue.* or *drop*)"),
+		level:    fs.String("level", "", "minimum level: trace|debug|info|warn|error|fatal"),
+		last:     fs.String("last", "", "relative time window, shorthand for --from now-D --to now"),
+		from:     fs.String("from", "", "lower time bound: RFC3339, date, Unix, or relative duration"),
+		to:       fs.String("to", "", "inclusive upper time bound (same forms as --from)"),
+		trace:    fs.String("trace", "", "trace id (decimal or 0x hex)"),
+		span:     fs.String("span", "", "span id (decimal or 0x hex)"),
+		format:   fs.String("format", traceexport.FormatJSONArray, "output format: json-array|csv|logfmt"),
+		limit:    fs.Int("limit", 0, "maximum matching events (0 = all); stops scanning once reached"),
+		skipBad:  fs.Bool("skip-bad", false, "skip malformed lines instead of failing"),
+		output:   fs.String("o", "", "write output to this file instead of stdout"),
+		agg:      fs.String("agg", "", "aggregate: count|sum|avg|p95"),
+		aggField: fs.String("agg-field", "dur", "numeric kv field for --agg (ignored by count)"),
+		groupBy:  fs.String("group-by", "", "group aggregates by level|event|trace|span|parent|kv:KEY"),
+		top:      fs.Int("top", 0, "keep the top N aggregate groups ranked by value (0 = all)"),
 	}
 	fs.Var(&f.files, "file", "segment file or directory (repeatable/comma-separated)")
 	fs.Var(&f.kvs, "kv", "kv filter: k=v, k!=v, k~substr, k>=n, k exists (repeatable)")
@@ -158,9 +167,13 @@ func traceExportCommandTo(args []string, stdout, stderr io.Writer) int {
 	// not silently also scan ./out. Explicit --dir + --file still combine via
 	// tracekit.Files semantics.
 	dirSet := false
+	aggFieldSet := false
 	fs.Visit(func(fl *flag.Flag) {
-		if fl.Name == "dir" {
+		switch fl.Name {
+		case "dir":
 			dirSet = true
+		case "agg-field":
+			aggFieldSet = true
 		}
 	})
 	dir := *f.dir
@@ -168,20 +181,29 @@ func traceExportCommandTo(args []string, stdout, stderr io.Writer) int {
 		dir = ""
 	}
 
+	aggField := ""
+	if aggFieldSet {
+		aggField = *f.aggField
+	}
 	plan, err := traceexport.Build(traceexport.Options{
-		Dir:     dir,
-		Files:   []string(f.files),
-		Event:   *f.event,
-		Level:   *f.level,
-		Last:    *f.last,
-		From:    *f.from,
-		To:      *f.to,
-		Trace:   *f.trace,
-		Span:    *f.span,
-		KV:      []string(f.kvs),
-		Format:  *f.format,
-		Limit:   *f.limit,
-		SkipBad: *f.skipBad,
+		Dir:         dir,
+		Files:       []string(f.files),
+		Event:       *f.event,
+		Level:       *f.level,
+		Last:        *f.last,
+		From:        *f.from,
+		To:          *f.to,
+		Trace:       *f.trace,
+		Span:        *f.span,
+		KV:          []string(f.kvs),
+		Format:      *f.format,
+		Limit:       *f.limit,
+		SkipBad:     *f.skipBad,
+		Agg:         *f.agg,
+		AggField:    aggField,
+		AggFieldSet: aggFieldSet,
+		GroupBy:     *f.groupBy,
+		Top:         *f.top,
 	})
 	if err != nil {
 		fmt.Fprintf(stderr, "tun-cake trace export: %v\n", err)

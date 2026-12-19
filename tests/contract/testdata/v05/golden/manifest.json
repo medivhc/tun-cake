@@ -1,0 +1,17 @@
+{
+  "tracekit_version": "0.3.0",
+  "inputs": {
+    "tests/contract/testdata/v05/input/tracekit-1.ndjson": "de9bde5bd7835eb4d6efe6382b83efde1b1104af04941ca8757e42f7cb07ecc5",
+    "tests/contract/testdata/v05/input/tracekit-2.ndjson": "200362893005c5a66175a9dd00ca658ca835b06823030faf73b99e52d540cfea"
+  },
+  "cases": [
+    {"name": "events", "format": "json-array", "golden": "events.json-array.golden", "cmd": "events.json-array.cmd"},
+    {"name": "events", "format": "csv", "golden": "events.csv.golden", "cmd": "events.csv.cmd"},
+    {"name": "events", "format": "logfmt", "golden": "events.logfmt.golden", "cmd": "events.logfmt.cmd"},
+    {"name": "empty", "format": "json-array", "golden": "empty.json-array.golden", "cmd": "empty.json-array.cmd"},
+    {"name": "agg-count", "format": "json-array", "golden": "agg-count.json-array.golden", "cmd": "agg-count.json-array.cmd"},
+    {"name": "agg-sum-by-event", "format": "csv", "golden": "agg-sum-by-event.csv.golden", "cmd": "agg-sum-by-event.csv.cmd"},
+    {"name": "agg-avg-by-level", "format": "logfmt", "golden": "agg-avg-by-level.logfmt.golden", "cmd": "agg-avg-by-level.logfmt.cmd"},
+    {"name": "agg-p95-by-queue", "format": "logfmt", "golden": "agg-p95-by-queue.logfmt.golden", "cmd": "agg-p95-by-queue.logfmt.cmd"}
+  ]
+}

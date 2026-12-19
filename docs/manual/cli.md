@@ -297,6 +297,8 @@ JSON 输出为：
 tun-cake trace export --dir ./out --event 'queue.*' --level warn
 tun-cake trace export --dir ./out --last 10m --format csv -o recent.csv
 tun-cake trace export --file ./out/tracekit-1.ndjson --kv 'reason=over limit' --format logfmt
+tun-cake trace export --dir ./out --agg p95 --agg-field dur --group-by event --top 5
+tun-cake trace export --dir ./out --agg count --group-by kv:queue --format csv
 ```
 
 | 开关 | 默认 | 作用 |
@@ -314,6 +316,10 @@ tun-cake trace export --file ./out/tracekit-1.ndjson --kv 'reason=over limit' --
 | `--limit` | `0` | 最多输出 N 条匹配事件；`0`=全部，命中达到上限即停止扫描 |
 | `--skip-bad` | `false` | 跳过坏行；默认遇坏行失败并退出 1 |
 | `-o` | 空 | 输出到文件（默认 stdout）；拒绝覆盖任一输入分段，且不会被重新扫入 |
+| `--agg` | 空 | 聚合模式：`count\|sum\|avg\|p95`；空=不聚合，保持事件流输出 |
+| `--agg-field` | `dur` | `sum`/`avg`/`p95` 使用的数值 kv 字段（count 忽略；显式空值退出 2） |
+| `--group-by` | 空 | 聚合分组：`level\|event\|trace\|span\|parent\|kv:KEY`；缺失 kv 归入 `(missing)` |
+| `--top` | `0` | 仅保留 value 降序、group 升序的前 N 组；`0`=全部，非 0 需配合 `--group-by` |
 
 输出契约：
 
@@ -326,9 +332,20 @@ tun-cake trace export --file ./out/tracekit-1.ndjson --kv 'reason=over limit' --
   [truncated=true] kv...`；`kv` 按 key 排序，`parent=0` 省略；空结果为空。
 - 数值保持整数；trace/span/parent 为小写 `0x` 十六进制（0 输出 `0`）；`ts`
   为 UTC RFC3339Nano；`--from`/`--to` 只用于筛选，不改变输出时区。
+- 聚合（`--agg`）：输出列/字段固定为
+  `agg,field,group_by,group,value,events,samples,skipped`；`value` 以最短十进制
+  浮点文本输出，`p95` 使用 nearest-rank（空/少样本为最大值或 0），`count`
+  的 `field` 为空且每个匹配事件计 1 sample；`avg`/`sum`/`p95` 缺失或非数值
+  的字段计入 `skipped`。`json-array` 输出聚合行数组（空 `[]`），`csv` 输出
+  固定表头与行，`logfmt` 输出 `agg=... [field=...] [group_by=... group=...]
+  value=... events=... samples=... skipped=...`。`--agg-field`/`--group-by`/
+  `--top` 脱离 `--agg` 时报错退出 2。
+- v0.5 golden 语料固定在 `tests/contract/testdata/v05/golden/`，默认逐字节
+  比较，只允许 §4.3 明列的 LF/单个末尾换行等归一化；更新必须显式 `-update`。
 
 退出语义：用法/校验错误（含 `--format`、`--level`、`--kv`、时间窗、ID、
-`--limit` 负数、extra 参数、未知 flag）退出 `2`；运行期错误（缺失
+`--limit` 负数、`--agg`/`--agg-field`/`--group-by`/`--top` 组合、extra
+参数、未知 flag）退出 `2`；运行期错误（缺失
 `--dir`/`--file`、`--dir` 非目录、坏行且未 `--skip-bad`、IO/解码或 `-o`
 失败）退出 `1`；`tun-cake trace export -h` 退出 `0`。错误写 stderr，固定前缀
 `tun-cake trace export: `。空目录是合法输入，按各格式输出空结果。

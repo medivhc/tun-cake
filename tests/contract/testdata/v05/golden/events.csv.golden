@@ -1,0 +1,6 @@
+ts,ts_ns,level,event,trace,span,parent,kv
+2026-01-01T00:00:00Z,1767225600000000000,info,queue.enqueue,0x1,0x2,,"{""dur"":1000000,""len"":64,""queue"":""inbound""}"
+2026-01-01T00:00:01.5Z,1767225601500000000,warn,queue.drop,0x1,0x3,0x2,"{""dur"":""2ms"",""queue"":""inbound"",""reason"":""over limit""}"
+2026-01-01T00:00:02Z,1767225602000000000,warn,queue.drop,0x2,0x4,,"{""dur"":3000000,""queue"":""outbound""}"
+2026-01-01T00:00:03Z,1767225603000000000,error,flow.error,0x2,0x5,0x4,"{""dur"":4000000,""queue"":""outbound"",""reason"":""reset""}"
+2026-01-01T00:00:04Z,1767225604000000000,debug,engine.tick,0x3,0x6,,"{""dur"":5000000}"

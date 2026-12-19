@@ -125,6 +125,16 @@ KI-01…KI-04 的目标机证据仍为空：KI-01/KI-02 继续 `BLOCKED`，KI-03
 墙钟耗时等验收基线见 `docs/benchmarks.md` §29（不是吞吐基准），本轮未重跑
 真实 TUN/soak。
 
+P75 V05-03 复核（基线 `2993d45`）：新增只读 `tun-cake trace export`，复用
+`tracekit.Scan` 单遍流式导出 `json-array`/`csv`/`logfmt`，不改输入或 mtime；
+记录见 [`docs/acceptance/p75-v05-03-trace-export.md`](acceptance/p75-v05-03-trace-export.md)。
+
+P76 V05-04 复核（基线 `ce25132`）：`trace export` 增加
+`count/sum/avg/p95` 聚合、`--agg-field/--group-by/--top` 与 v0.5 golden
+语料；`p95` 为 nearest-rank，高基数分组仍受 `--top` 约束，聚合只读、流式
+扫描且不改变队列预算（KI-06/KI-08）；记录见
+[`docs/acceptance/p76-v05-04-trace-export-golden.md`](acceptance/p76-v05-04-trace-export-golden.md)。
+
 ## 2. 运行期 / 数据面限制（设计如此，不是缺陷）
 
 | ID | 范围 | 现象 / 限制 | 运维建议 | 状态 |
@@ -196,7 +206,7 @@ v0.5 的执行清单见 [`docs/ROADMAP.md`](ROADMAP.md) §3.1（V05-01…V05-08�
 | v0.5 工作包 | 关联 KI | 说明 |
 |---|---|---|
 | V05-01 / V05-02（trace 缓存配置与可观测） | KI-09 | V05-01 已实现配置面、V05-02 已把容量/flush/丢弃/写错误/分段计数接入 `status` 与 `/metrics` 并用 `segment_files`/`segment_bytes` 观察磁盘占用；KI-09 的“轮转不自动删除”仍是运维限制，文档给出磁盘预算与外部轮转口径 |
-| V05-03 / V05-04 / V05-05（导出入口与格式） | KI-06、KI-08 | 导出只读、流式扫描；不得改变队列预算或吞吐口径 |
+| V05-03 / V05-04 / V05-05（导出入口与格式） | KI-06、KI-08 | V05-03 已实现只读导出、V05-04 已实现聚合与 golden；导出只读、流式扫描，不得改变队列预算或吞吐口径 |
 | V05-06（性能与容量守卫） | KI-08 | 以 `TestPerfRegressionBudget` + §26 的 5 次均值为回归基线，>10% 回退必须显式归因 |
 | V05-07（文档、迁移与发布） | KI-05、KI-14 | 迁移页需延续单向整形与 `0.x` 版本序列说明；不得把 0.5.0 写成 1.x |
 | V05-08（平台闭环证据） | KI-01、KI-02、KI-03、KI-04、KI-10、KI-11、KI-12、KI-13 | 只有目标机原始日志能把 W7/A9/A10 改为 PASS；AAR 逐字节复现仍按 KI-13 的成员布局校验 |

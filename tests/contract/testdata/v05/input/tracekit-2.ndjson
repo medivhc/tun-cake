@@ -1,0 +1,2 @@
+{"v":1,"ts":"2026-01-01T00:00:03Z","ts_ns":1767225603000000000,"level":"error","trace":"0x2","span":"0x5","parent":"0x4","event":"flow.error","kv":{"dur":4000000,"queue":"outbound","reason":"reset"}}
+{"v":1,"ts":"2026-01-01T00:00:04Z","ts_ns":1767225604000000000,"level":"debug","trace":"0x3","span":"0x6","parent":"0","event":"engine.tick","kv":{"dur":5000000}}

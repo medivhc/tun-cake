@@ -373,7 +373,7 @@ V05-02 已把 trace 缓存计数接入 `status`（含 `status -json` 与 HTTP
   `tun_cake_trace_segment_bytes` 与 `tun_cake_trace_segment_files` 观察当前
   占用和段数，并据此配置外部 logrotate（`copytruncate`）或定期移动目录。
 
-## 6. 只读 trace 导出（V05-03）
+## 6. 只读 trace 导出（V05-03 / V05-04）
 
 `tun-cake trace export` 是内置的只读离线导出入口，不启动数据面、不打开
 TUN，也不依赖外部 `tracekit` CLI 或 shell。它直接复用 tracekit 的
@@ -393,6 +393,10 @@ tun-cake trace export --dir ./out --trace 0x10 --format logfmt
 
 # 上限与坏行策略
 tun-cake trace export --dir ./out --limit 100 --skip-bad
+
+# V05-04 聚合：事件 p95 前 5、按队列计数
+tun-cake trace export --dir ./out --agg p95 --agg-field dur --group-by event --top 5
+tun-cake trace export --dir ./out --agg count --group-by kv:queue --format csv
 ```
 
 - 输入：`--dir` 默认 `./out`；`--file` 可重复/逗号分隔，显式 `--file` 且
@@ -407,5 +411,13 @@ tun-cake trace export --dir ./out --limit 100 --skip-bad
 - 错误：用法/校验错误退出 `2`，运行/IO/解码错误退出 `1`，`-h` 退出 `0`，
   错误前缀 `tun-cake trace export: `。`--skip-bad` 跳过坏行，默认遇坏行失败；
   `--limit` 命中达到上限后停止扫描。
+- 聚合：`--agg count|sum|avg|p95`、`--agg-field`（默认 `dur`）、
+  `--group-by level|event|trace|span|parent|kv:KEY`、`--top N`；行字段固定
+  `agg,field,group_by,group,value,events,samples,skipped`，`p95` 为
+  nearest-rank，分组按 value 降序、group 升序并用 `--top` 截断。聚合仍在
+  单遍 `tracekit.Scan` 中完成，只保留累加器与（p95）样本。
+- golden：`tests/contract/testdata/v05/golden/` 固定三格式与聚合输出，普通
+  `go test` 只读比较，更新须显式 `-update`；归一化仅限设计 §4.3 允许的
+  LF/末尾换行等，详见 golden README。
 - 边界：`-o` 先固定输入分段列表，拒绝覆盖任一输入分段，避免输出文件被
-  重新扫入；不实现 V05-04 聚合/golden 或 V05-05 运行时 JSONL 导出。
+  重新扫入；不实现 V05-05 运行时 JSONL 导出。

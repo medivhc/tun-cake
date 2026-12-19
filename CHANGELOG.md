@@ -8,6 +8,29 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P76 V05-04 trace export golden: formats and aggregation (2026-12-19)**:
+  added read-only aggregation to `tun-cake trace export` (`--agg
+  count|sum|avg|p95`, `--agg-field KEY` default `dur`, `--group-by
+  level|event|trace|span|parent|kv:KEY`, `--top N`) with tracekit-compatible
+  `agg,field,group_by,group,value,events,samples,skipped` JSON/CSV/logfmt
+  output and nearest-rank p95. Added the v0.5 golden corpus under
+  `tests/contract/testdata/v05/golden/` (commands, tracekit version/input
+  SHA-256 metadata, explicit LF/trailing-newline normalization rules) and
+  `TestP76V0504TraceExportGoldenContract`. Restored the P75 V05-03 trace
+  export documentation entries clobbered by the P75 Windows/Android squash
+  merge. Data plane, event vocabulary, NDJSON/runtime JSONL schemas, CLI
+  defaults, version `0.4.0`, Android `versionCode=7` and W7/A9/A10
+  `BLOCKED`/`NOT RUN`/`BLOCKED` stay unchanged. Record:
+  `docs/acceptance/p76-v05-04-trace-export-golden.md`.
+- **P75 V05-03 trace export (2026-12-19)**: on `origin/main` `2993d45`
+  (P74 Windows/Android baseline merged), added the read-only
+  `tun-cake trace export` subcommand implemented in `internal/traceexport`
+  and `cmd/tun-cake/trace.go`; it streams tracekit NDJSON through
+  `tracekit.Scan` without modifying inputs or mtimes and supports
+  `json-array`/`csv`/`logfmt`, filters, `--limit`, `--skip-bad` and `-o`.
+  Contract: `TestP75V0503TraceExportContract`; record:
+  `docs/acceptance/p75-v05-03-trace-export.md`. W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED`; version stays `0.4.0`.
 - **P75 Windows/Android contract and benchmark baseline (2026-12-19)**: on
   `origin/main` `2993d45` (V05-02 trace cache observability and P74
   cross-platform acceptance merged), restored the V05-02 documentation entries
