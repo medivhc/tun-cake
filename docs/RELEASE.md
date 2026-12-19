@@ -1428,6 +1428,49 @@ consumed strings) and the engine connection snapshot (`Engine.connScratch`
   default trace behavior or CLI default changed; version stays `0.4.0`,
   Android `versionCode=7`, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
 
+### 3.41 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)
+
+P79 restored the P78 platform documentation/index entries clobbered by the
+P78 V05-06 squash merge in commit `2d6ae38` (P78 platform returns to §3.39 /
+`ROADMAP` §1.49 / `docs/benchmarks.md` §32; P78 V05-06 moves to §3.40 /
+§1.50 / §33), then re-ran the Windows build-host/package smoke and Android
+x86_64 emulator critical path on `origin/main` `2f58f0c` (P78 V05-06 merged)
+with a clean working tree. It refreshed the generated acceptance records,
+added `docs/benchmarks.md` §34 and refreshed `docs/design/v05-m0.md` §6 for
+delivered V05-06 (zero-alloc `KitObserver`/engine snapshot, capacity/flush
+bounds, memory-only mode, host-only §33 benchmark boundary, AAR compiles
+engine/trace but excludes CLI flags/export/runtime/golden) and the open
+V05-08 platform track. It is an acceptance baseline, not a throughput
+benchmark; no runtime code, CLI defaults, metrics, configuration schema or
+version changed.
+
+- Windows: `scripts/acceptance-windows.sh` is `PASS_WITH_BLOCKED`
+  (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 25 `windows/amd64` test
+  binaries, 19.380 s single-run wall clock, zip 4,744,420 B / 123 entries /
+  SHA-256 `99bcacd40b847ceab85051a522c55302cbf246ef1e0a95d6bdd96d9fe66a9535`,
+  `tun-cake.exe` 7,035,904 B, `tunbench.exe` 2,497,024 B).
+- Android: `scripts/acceptance-android.sh --emulator` is `PASS_WITH_BLOCKED`
+  (A1/A2/A5 PASS, A8 8-stage PASS with `traffic_packets=1998` /
+  `reconnect_traffic_packets=1998` and fd 112→115→121, 108.323 s single-run
+  wall clock after clearing `android/app/build`, A10 `BLOCKED`, A9 `NOT RUN`;
+  AAR 7 entries / 4,394,374 B final on disk / 4,394,413 B in the script
+  report, APK 8,624,161 B / SHA-256
+  `3433989ccad583629de4222b4d85351fec7c53a8ee6c4b5c8b683e9d3767c85a`,
+  `versionCode=7`, `versionName=0.4.0`, package
+  `com.medivhc.tuncake.demo`). Stream-loss probe recorded `send_errors=0`
+  while `packets` stayed 1998 and `forwarded=false`; all 8 stages PASS, and
+  reconnect/rebuild probes had `send_errors=0`.
+- Versus P78 (`57fbf0e` + restoration `a10c467`): the zip grows
+  4,721,813→4,744,420 B (+0.48%) and 121→123 entries; `tun-cake.exe` and
+  `tunbench.exe` byte sizes are unchanged while content includes the V05-06
+  trace/engine refactor; the 25 test binaries are unchanged; APK grows 744 B
+  and AAR on-disk grows 760 B / script 709 B with dual ABI and 7 AAR entries
+  intact; `traffic_packets` reads 1998 with `reconnect_traffic_packets=1998`,
+  and fd is 112→115→121.
+- Record: `docs/acceptance/p79-par-platform.md`, pinned by
+  `TestP79ParPlatformContract`; generated acceptance records only keep stable
+  status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to

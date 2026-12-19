@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63 / P64 / P65 / P66 / P67 / P68 / P69 / P70 / P71 / P72 / P73 / P74 / P75 / P76 / P77 / P78 / 深化-11 / tc-next-platform）
+# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63 / P64 / P65 / P66 / P67 / P68 / P69 / P70 / P71 / P72 / P73 / P74 / P75 / P76 / P77 / P78 / P79 / 深化-11 / tc-next-platform）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -35,13 +35,13 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - V05-04 trace 导出聚合与 golden（P76）：[p76-v05-04-trace-export-golden.md](p76-v05-04-trace-export-golden.md)
 - V05-05 运行时 JSONL 对齐（P77）：[p77-v05-05-runtime-jsonl.md](p77-v05-05-runtime-jsonl.md)
 - Windows/Android 平台验收与契约刷新（P78）：[p78-par-platform.md](p78-par-platform.md)
+- Windows/Android 平台验收与契约刷新（P79）：[p79-par-platform.md](p79-par-platform.md)
 - V05-06 性能与容量守卫（P78）：[p78-v05-06-performance-capacity.md](p78-v05-06-performance-capacity.md)
 - Windows/Android 契约与验收基线（P74）：[p74-par-win-android-contract-docs.md](p74-par-win-android-contract-docs.md)
 - V05-03 trace 只读导出（P75）：[p75-v05-03-trace-export.md](p75-v05-03-trace-export.md)
 - Windows/Android 契约与基准基线（P75）：[p75-par-win-android-contract-bench.md](p75-par-win-android-contract-bench.md)
 - Windows/Android 契约与基准基线（P76）：[p76-par-win-android-contract-bench.md](p76-par-win-android-contract-bench.md)
 - Windows/Android 平台验收与契约刷新（P77）：[p77-par-platform.md](p77-par-platform.md)
-- Windows/Android 平台验收与契约刷新（P78）：[p78-par-platform.md](p78-par-platform.md)
 - W-I5 网络全家桶 tun-cake 侧（issue #14）：[i5-netlink.md](i5-netlink.md)
 - 当前已知问题汇总（KI-01…KI-14）：[../known-issues.md](../known-issues.md)
 - Windows 冒烟验收记录（P56）：[../acceptance-windows.md](../acceptance-windows.md)
@@ -182,7 +182,7 @@ APK 8,623,417 B、`versionCode=7`，A10 `BLOCKED`、A9 `NOT RUN`，单次墙钟
 V05-02、V05-05 `--runtime FILE`/`tun-cake.runtime/v1`/golden-runtime 与
 AAR/CLI 边界。墙钟耗时是验收基线观测而非吞吐基准，见
 [`docs/benchmarks.md`](../benchmarks.md) §32；本轮未重跑真实 TUN/soak；
-对比数字与边界见 [`p78-par-platform.md`](p78-par-platform.md)。 P79 恢复时 P78 V05-06 顺延为 `docs/benchmarks.md` §33。
+对比数字与边界见 [`p78-par-platform.md`](p78-par-platform.md)。P79 恢复时 P78 V05-06 顺延为 `docs/benchmarks.md` §33。
 
 P78 V05-06 在 `57fbf0e` 上实现性能与容量守卫：新增
 `BenchmarkTraceHotPath` 覆盖 trace 关/开、32768/65536 与 flush 开关，
@@ -197,6 +197,20 @@ goroutine）。未改数据面语义、事件词汇、schema、CLI 默认值、�
 `0.4.0` 或 W7/A9/A10 状态（仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`）。
 记录见
 [`p78-v05-06-performance-capacity.md`](p78-v05-06-performance-capacity.md)。
+
+P79 在 `2f58f0c` + 恢复提交 `2d6ae38`（恢复被 P78 V05-06 squash 覆盖的
+P78 平台文档/索引条目，P78 平台回到 `docs/benchmarks.md` §32，P78 V05-06
+顺延为 §33）上复核同一看板：Windows 构建机/打包仍 `PASS_WITH_BLOCKED`
+（zip 4,744,420 B / 123 条目、25 个 `windows/amd64` 测试二进制、单次墙钟
+19.380 s，W7 `BLOCKED`、Wine `SKIP`）；Android x86_64 模拟器 8 阶段 PASS
+（`traffic_packets=1998`、`reconnect_traffic_packets=1998`，AAR 7 条目 /
+最终落盘 4,394,374 B / 脚本 4,394,413 B、APK 8,624,161 B、`versionCode=7`，
+A10 `BLOCKED`、A9 `NOT RUN`，单次墙钟 108.323 s，清空 `android/app/build`
+后重跑）。V05 设计 §6 平台矩阵已补充 V05-06 零分配/容量/flush/仅内存边界、
+§33/§34 host-only 观测口径与 V05-08 平台闭环轨道。墙钟耗时是验收基线观测
+而非吞吐基准，见 [`docs/benchmarks.md`](../benchmarks.md) §34；本轮未重跑
+真实 TUN/soak；对比数字与边界见
+[`p79-par-platform.md`](p79-par-platform.md)。
 
 ## 场景
 
@@ -250,6 +264,7 @@ work 目录和 `daemon.log`。
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
 | 2026-12-19 | P78 / `p78-par-platform` | [p78-par-platform.md](p78-par-platform.md) | Windows/Android 平台验收与契约刷新：恢复被 V05-05 squash 覆盖的 P77 平台文档/索引，在 `57fbf0e`+`a10c467` 上重跑；Windows `PASS_WITH_BLOCKED`（zip 4,721,813 B / 121 条目、25 测试二进制、13.452 s，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（AAR 最终落盘 4,393,614 B / 脚本 4,393,704 B、APK 8,623,417 B、`traffic_packets=1998`/`reconnect_traffic_packets=1998`、fd 112→114→119、82.042 s，A10 BLOCKED、A9 NOT RUN）；V05 设计 §6 平台矩阵补 V05-02/V05-05 与 AAR/CLI 边界，版本与目标机状态未变 |
+| 2026-12-19 | P79 / `p79-par-platform` | [p79-par-platform.md](p79-par-platform.md) | Windows/Android 平台验收与契约刷新：恢复被 P78 V05-06 squash 覆盖的 P78 平台文档/索引（P78 平台 §3.39/§1.49/§32，P78 V05-06 顺延 §3.40/§1.50/§33），在 `2f58f0c`+`2d6ae38` 上重跑；Windows `PASS_WITH_BLOCKED`（zip 4,744,420 B / 123 条目、25 测试二进制、19.380 s，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（AAR 最终落盘 4,394,374 B / 脚本 4,394,413 B、APK 8,624,161 B、`traffic_packets=1998`/`reconnect_traffic_packets=1998`、fd 112→115→121、108.323 s，A10 BLOCKED、A9 NOT RUN）；V05 设计 §6 平台矩阵补 V05-06 零分配/容量/flush/仅内存与 V05-08 平台闭环轨道，版本与目标机状态未变 |
 | 2026-12-19 | P78 / `p78-next` | [p78-v05-06-performance-capacity.md](p78-v05-06-performance-capacity.md) | V05-06 性能与容量守卫：trace 关/开 32768/65536 与 flush 前后基准，热路径 0 allocs/op；§26 既有 6 项最大 +7.8%（无 >10% 回退）；容量/内存上限 32768≈11.25 MiB、65536≈22.5 MiB、上限 `1<<20`≈360 MiB 与仅内存零磁盘语义写入文档；版本 `0.4.0` 与 W7/A9/A10 状态未变 |
 | 2026-12-19 | P77 / `p77-par-platform` | [p77-par-platform.md](p77-par-platform.md) | Windows/Android 平台验收与契约刷新：在 `7ea2803` 上重跑；Windows `PASS_WITH_BLOCKED`（zip 4,689,220 B / 119 条目、25 测试二进制、15.221 s，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（AAR 落盘 4,393,790 B、APK 8,623,465 B、`traffic_packets=2096`/`reconnect_traffic_packets=1998`、64.688 s，A10 BLOCKED、A9 NOT RUN）；刷新 V05 设计 §6 平台矩阵，版本与目标机状态未变 |
 | 2026-12-19 | P76 / `p76-par-win-android-contract-bench` | [p76-par-win-android-contract-bench.md](p76-par-win-android-contract-bench.md) | Windows/Android 跨平台契约与基准基线：先恢复被 P75 squash 覆盖的 V05-03 文档条目，再在 `ce25132`+`1e4d520` 上复跑；Windows `PASS_WITH_BLOCKED`（zip 4,655,909 B / 117 条目、25 测试二进制、11.242 s，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（AAR 落盘 4,393,446 B、APK 8,623,497 B、`traffic_packets=1718`/`reconnect_traffic_packets=1957`、72.522 s，A10 BLOCKED、A9 NOT RUN）；版本与目标机状态未变 |

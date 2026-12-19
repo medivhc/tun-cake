@@ -1,8 +1,10 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-19 · 当前迭代 P78 V05-06 性能与容量守卫
-> （基线 `origin/main` `57fbf0e`；此前 P77 V05-05 运行时 JSONL 对齐已合入；
-> 本轮更新 `docs/benchmarks.md` §32；数据面基线不变）
+> 更新：2026-12-19 · 当前迭代 P79 Windows/Android 平台验收与契约刷新
+> （基线 `origin/main` `2f58f0c` + 恢复提交 `2d6ae38`；此前 P78 V05-06
+> 性能与容量守卫与 P77 V05-05 运行时 JSONL 已合入；本轮恢复 P78 平台
+> 文档/索引并把 P78 V05-06 顺延为 §3.40 / §1.50 / §33，更新
+> `docs/benchmarks.md` §34；数据面基线不变）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -1357,6 +1359,54 @@ P78 在 `origin/main` `57fbf0e`（P77 V05-05 合入后）上实现
 - [x] 版本仍为 `0.4.0`，Android `versionCode=7`；W7/A9/A10 保持
       `BLOCKED`/`NOT RUN`/`BLOCKED`；只推 `p78-next`，不直接改 `main`。
 
+## 1.51 当前迭代：P79 Windows/Android 平台验收与契约刷新
+
+P79 在 `origin/main` `2f58f0c`（P78 V05-06 性能与容量守卫合入后）上先以
+恢复提交 `2d6ae38` 恢复被 P78 V05-06 squash 合并覆盖的 P78 平台文档/索引
+条目（P78 平台回到 `RELEASE` §3.39 / `ROADMAP` §1.49 /
+`docs/benchmarks.md` §32，P78 V05-06 顺延为 §3.40 / §1.50 / §33），再在
+恢复后的干净工作区重跑 Windows 构建机/打包与 Android x86_64 模拟器关键
+路径，刷新生成验收记录并把同口径验收基线写入 `docs/benchmarks.md` §34；
+同时复核 `docs/design/v05-m0.md` §6 平台矩阵，补齐已交付的 V05-06 与尚未
+关闭的 V05-08 平台闭环轨道说明。不改运行时、CLI 默认值、指标名、配置
+schema 或版本号：
+
+- [x] Windows 构建机/打包：`scripts/acceptance-windows.sh` 为
+      `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，25 个
+      `windows/amd64` 测试二进制，单次墙钟 19.380 s，zip 4,744,420 B /
+      123 条目 / SHA-256
+      `99bcacd40b847ceab85051a522c55302cbf246ef1e0a95d6bdd96d9fe66a9535`；
+      `tun-cake.exe` 7,035,904 B、`tunbench.exe` 2,497,024 B）。
+- [x] Android：`scripts/acceptance-android.sh --emulator` 为
+      `PASS_WITH_BLOCKED`（A1/A2/A5 PASS，A8 8 阶段 PASS，
+      `traffic_packets=1998`、`reconnect_traffic_packets=1998`，fd
+      112→115→121；单次墙钟 108.323 s；AAR 7 条目 / 最终落盘 4,394,374 B /
+      脚本 4,394,413 B，APK 8,624,161 B、`versionCode=7`；A10 `BLOCKED`、
+      A9 `NOT RUN`）。
+- [x] 与 P78（`57fbf0e` + 恢复 `a10c467`）对比：zip +22,607 B（+0.48%）、
+      条目 121→123（P78 V05-06 随包验收记录与文档增量），`tun-cake.exe` /
+      `tunbench.exe` 字节数不变（内容随 V05-06 重构更新）；APK +744 B、
+      AAR 落盘 +760 B / 脚本 +709 B 来自 V05-06 代码编译与重建元数据；
+      `traffic_packets=1998`、`reconnect_traffic_packets=1998` 持平，
+      stream-loss 探针 `send_errors=0` 且 `forwarded=false`、无新包转发，
+      8 阶段全 PASS；墙钟差异为共享宿主单次观测。
+- [x] 刷新 `docs/acceptance-windows.md` / `docs/acceptance-android.md`；新增
+      [`docs/acceptance/p79-par-platform.md`](acceptance/p79-par-platform.md)
+      与 `TestP79ParPlatformContract`，更新
+      [`docs/benchmarks.md`](benchmarks.md) §34，刷新
+      [`docs/design/v05-m0.md`](design/v05-m0.md) §6 平台矩阵缺口（V05-06
+      零分配/容量/flush/仅内存、§33/§34 host-only 边界、AAR 编译
+      engine/trace 但不含 CLI flag/export/runtime/golden、V05-08 平台闭环
+      轨道），并同步 CHANGELOG/RELEASE/验收索引/已知问题/契约测试索引。
+- [x] W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；墙钟耗时仅作验收基线
+      观测，不是吞吐基准，也不进入性能门禁；本轮未重跑真实 TUN/soak，沿用
+      P71 与 benchmarks §26–§30 数据面证据及 §33 V05-06 host 基准。
+- [x] 版本仍为 `0.4.0`；只推 `p79-par-platform`，不直接改 `main`。
+- [x] 恢复说明：P78 V05-06 squash 合入覆盖了 P78 平台条目，本分支从干净
+      提交 `2d6ae38` 恢复 P78 平台文档/索引（`RELEASE` §3.39 /
+      `ROADMAP` §1.49 / `docs/benchmarks.md` §32），P78 V05-06 顺延为
+      §3.40 / §1.50 / §33。
+
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin
@@ -1426,6 +1476,8 @@ Cobalt target/interval，并交付 ACK filter；本迭代补上**运行期平滑
 > [`docs/acceptance/p77-v05-05-runtime-jsonl.md`](acceptance/p77-v05-05-runtime-jsonl.md)），
 > **V05-06 已由 P78 实现**（2026-12-19，见 §1.50 与
 > [`docs/acceptance/p78-v05-06-performance-capacity.md`](acceptance/p78-v05-06-performance-capacity.md)），
+> **P79 已恢复 P78 平台验收并刷新 V05 平台矩阵**（2026-12-19，见 §1.51 与
+> [`docs/acceptance/p79-par-platform.md`](acceptance/p79-par-platform.md)），
 > V05-07…V05-08 尚未开始，仍按里程碑拆解推进。0.4.0 已发布的 trace 行为、
 > CLI flag 和事件词汇保持不变（新增 flag 为可选增量）；本节的未勾选条目
 > 进入 v0.5 候选。

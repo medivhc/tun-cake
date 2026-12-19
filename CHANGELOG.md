@@ -8,6 +8,37 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P79 Windows/Android platform acceptance and contract refresh (2026-12-19)**:
+  on `origin/main` `2f58f0c` (P78 V05-06 performance/capacity guard merged),
+  restored the P78 platform documentation/index entries clobbered by the
+  P78 V05-06 squash merge in commit `2d6ae38` (P78 platform returns to
+  `RELEASE` §3.39 / `ROADMAP` §1.49 / `docs/benchmarks.md` §32 while P78
+  V05-06 moves to §3.40 / §1.50 / §33), then re-ran the Windows
+  build-host/package smoke and Android x86_64 emulator critical path on a
+  clean working tree. Windows is `PASS_WITH_BLOCKED` (W0–W6/W8 PASS, W7
+  `BLOCKED`, Wine `SKIP`, 25 `windows/amd64` test binaries, 19.380 s
+  single-run wall clock, zip 4,744,420 B / 123 entries /
+  `99bcacd40b847ceab85051a522c55302cbf246ef1e0a95d6bdd96d9fe66a9535`,
+  `tun-cake.exe` 7,035,904 B, `tunbench.exe` 2,497,024 B); Android is
+  `PASS_WITH_BLOCKED` (A1/A2/A5 PASS, A8 8-stage PASS with
+  `traffic_packets=1998` / `reconnect_traffic_packets=1998` and fd
+  112→115→121, 108.323 s single-run wall clock after clearing
+  `android/app/build`, AAR 7 entries / 4,394,374 B final on disk / 4,394,413 B
+  in the script report, APK 8,624,161 B /
+  `3433989ccad583629de4222b4d85351fec7c53a8ee6c4b5c8b683e9d3767c85a`,
+  `versionCode=7`, A10 `BLOCKED`, A9 `NOT RUN`). Refreshed
+  `docs/acceptance-windows.md` / `docs/acceptance-android.md`, added
+  `docs/acceptance/p79-par-platform.md` and `docs/benchmarks.md` §34, and
+  closed V05 design platform-matrix gaps in `docs/design/v05-m0.md` §6 for
+  delivered V05-06 (zero-alloc `KitObserver`/engine snapshot, `-trace-capacity`
+  / `-trace-flush`, 32768≈11.25 MiB / 65536≈22.5 MiB / cap `1<<20`≈360 MiB,
+  `-trace-dir ""` memory-only, §33 host-only benchmark boundary, AAR compiles
+  engine/trace but excludes CLI flags/export/runtime/golden) and the open
+  V05-08 platform track (W7/A9/A10); `TestP79ParPlatformContract` pins the
+  record, §34, matrix refresh and stable status/reset invariants.
+  W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`; wall-clock timings are
+  single-run acceptance observations, not throughput benchmarks, and version
+  stays `0.4.0`.
 - **P78 Windows/Android platform acceptance and contract refresh (2026-12-19)**:
   on `origin/main` `57fbf0e` (P77 platform baseline plus V05-05 runtime JSONL
   merged), restored the P77 platform documentation/index entries clobbered by
@@ -35,9 +66,10 @@ All notable changes to tun-cake are documented here. The format follows
   for device-side export); `TestP78ParPlatformContract` pins the record, §32,
   matrix refresh and stable status/reset invariants. W7/A9/A10 stay
   `BLOCKED`/`NOT RUN`/`BLOCKED`; wall-clock timings are single-run acceptance
-  observations, not throughput benchmarks, and version stays `0.4.0`. Restored here after the P78 V05-06 squash merge clobbered
-  this entry; P78 platform keeps `RELEASE` §3.39 / `ROADMAP` §1.49 and P78
-  V05-06 moves to §3.40 / §1.50.
+  observations, not throughput benchmarks, and version stays `0.4.0`.
+  Restored here after the P78 V05-06 squash merge clobbered this entry;
+  P78 platform keeps `RELEASE` §3.39 / `ROADMAP` §1.49 and P78 V05-06 moves
+  to §3.40 / §1.50.
 - **P78 V05-06 performance and capacity guard (2026-12-19)**: on
   `origin/main` `57fbf0e` (P77 V05-05 merged), added trace-off/on
   `BenchmarkTraceHotPath` cases at 32768/65536 capacities plus a
