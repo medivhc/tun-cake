@@ -8,30 +8,44 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
-- **P82 V05-08 evidence bundle aggregation and closure report (2026-12-19)**:
-  on `origin/main` `5970d31`, restored the P81 V05-08 and P79/P80 records and
-  canonical numbering clobbered by the P81 platform squash merge (P79 platform
-  `RELEASE` §3.41 / `ROADMAP` §1.51, P79 V05-07 §3.42 / §1.52, P80 V05-08
-  §3.43 / §1.53, P80 platform §3.44 / §1.54, P81 V05-08 §3.45 / §1.55, P81
-  platform §3.46 / §1.56, P82 §3.47 / §1.57), and added the next V05-08
-  evidence increment: `scripts/v05-platform-evidence.py report`
-  (`scripts/v05-platform-evidence.sh report`) validates `--bundle FILE`
-  (repeatable) and `--directory DIR` `*.json` bundles with the existing
-  `validate_bundle` rules, writes `tun-cake.v05-platform-evidence-report/v1`
-  JSON (`--json PATH`) and Markdown (`--markdown PATH`), derives
-  `evidence_status`/`closure_ready` (true only for three valid non-synthetic
-  PASS bundles), and keeps `platform_status` fixed at W7=BLOCKED / A9=NOT RUN
-  / A10=BLOCKED with `upgrades_status=false`; invalid, duplicate, unknown or
-  synthetic PASS bundles keep the affected ID at baseline, print `FAIL` and
-  exit 1 while `--allow-synthetic` remains tests/drills only. Updated
-  `docs/acceptance/v05-platform-evidence-schema.md`,
-  `docs/platform-closure.md` §5, `docs/design/v05-m0.md` §5/§6,
-  CHANGELOG/RELEASE/ROADMAP/known-issues/acceptance/contract indexes, and
-  added `docs/acceptance/p82-v05-08-evidence-aggregation.md`, pinned by
-  `TestP82V0508EvidenceAggregationContract`. No runtime, CLI, metric, config
-  schema or version change: `0.5.0`, Android `versionCode=8`, Linux GA,
-  Windows/Android preview, W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`; no
-  target-machine evidence was produced on this Linux build host.
+- **P82 Windows/Android platform acceptance and contract refresh (2026-12-19)**:
+  on `origin/main` `5970d31` (P81 platform squash merged; P81 V05-08 evidence
+  capture merged in `bb9b4cb`), first reconciled the squash-merge documentation
+  conflict in commit `ebfb4a2`: restored the P81 V05-08 capture record/indexes
+  clobbered by the P81 platform squash (`CHANGELOG`, `RELEASE` §3.45,
+  `ROADMAP` §1.55, known-issues, acceptance/contract indexes and
+  `docs/design/v05-m0.md` §5/§6) and unified the canonical numbering to P79
+  V05-07 `RELEASE` §3.41 / `ROADMAP` §1.51, P79 platform §3.42 / §1.52, P80
+  V05-08 tooling §3.43 / §1.53, P80 platform §3.44 / §1.54, P81 V05-08
+  capture §3.45 / §1.55 and P81 platform §3.46 / §1.56; some historical
+  P80/P81 references were updated to that order. Then re-ran Windows
+  build-host/package smoke and the Android x86_64 emulator critical path on
+  the clean reconciled tree (`commit=ebfb4a2adcc6`, `dirty=false`) at `0.5.0`
+  / Android `versionCode=8`. Windows is `PASS_WITH_BLOCKED` (W0–W6/W8 PASS,
+  W7 `BLOCKED`, Wine `SKIP`, 25 `windows/amd64` test binaries, 12.910 s
+  single-run wall clock, zip 4,815,060 B / 132 entries / 11,506,262 B /
+  `d2790a707791a531b0a6e5770cfec56806bb0e899add462212dfc6916be1cd11`,
+  `tun-cake.exe` 7,046,656 B, `tunbench.exe` 2,497,024 B); Android is
+  `PASS_WITH_BLOCKED` (A1/A2/A5 PASS, A8 8-stage PASS with
+  `traffic_packets=1998` / `reconnect_traffic_packets=1998`, stream-loss
+  `send_errors=0`, fd 112→117→120, 230.350 s single-run wall clock after
+  clearing `android/app/build`, AAR 7 entries / 4,435,624 B final on disk /
+  4,435,638 B in the script report / SHA-256
+  `d5ae7f4d3a7e5b38777bbe86fa48e58ae08bea068a6fb64c3d52d92424d6df8a`, APK
+  8,693,085 B / SHA-256
+  `12bbcd98f601e3c0045bdeff0f9924c8e52fa2cb1bdfce7a4fdbff2276be7ac5`,
+  `versionCode=8`, A10 `BLOCKED`, A9 `NOT RUN`). Refreshed
+  `docs/acceptance-windows.md` / `docs/acceptance-android.md`, added
+  `docs/acceptance/p82-par-platform.md` and `docs/benchmarks.md` §37, and
+  closed V05 design platform-matrix gaps in `docs/design/v05-m0.md` §5/§6 for
+  the restored V05-08 evidence capture wiring (`emit` + e2e
+  `-EvidenceJson`/`--evidence-json`, bundles still validated before any status
+  change, tooling stays outside AAR/CLI) and the host-only
+  §33/§34/§35/§36/§37 boundary; `TestP82ParPlatformContract` pins the record,
+  §37, matrix refresh and stable status/version invariants. W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED`; wall-clock timings are single-run acceptance
+  observations, not throughput benchmarks; version stays `0.5.0`,
+  `versionCode=8`.
 
 - **P81 Windows/Android platform acceptance and contract refresh (2026-12-19)**:
   on `origin/main` `131ce62` (P80 platform squash merged; V05-08 merged in
@@ -39,17 +53,15 @@ All notable changes to tun-cake are documented here. The format follows
   commit `069d913`: restored the V05-08 records/indexes clobbered by the P80
   platform squash (`CHANGELOG`, `RELEASE` §3.43, `ROADMAP` §1.53,
   known-issues, acceptance/contract indexes and `docs/design/v05-m0.md`
-  §5/§6) and unified the duplicate numbering to the canonical order later
-  kept by P82: P79 platform `RELEASE` §3.41 / `ROADMAP` §1.51, P79 V05-07
-  §3.42 / §1.52, P80 V05-08 §3.43 / §1.53, P80 platform §3.44 / §1.54, P81
-  V05-08 §3.45 / §1.55 and this P81 platform record §3.46 / §1.56 (the P81
-  platform squash `5970d31` clobbered and renumbered these records; P82
-  restored the canonical order). Then re-ran Windows build-host/package smoke
-  and the Android x86_64 emulator critical path on the clean reconciled tree
-  (`commit=069d91383288`, `dirty=false`) at `0.5.0` / Android `versionCode=8`.
-  Windows is `PASS_WITH_BLOCKED` (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`,
-  25 `windows/amd64` test binaries, 16.236 s single-run wall clock, zip
-  4,796,409 B / 130 entries /
+  §5/§6) and unified the duplicate numbering to P79 V05-07 `RELEASE` §3.41 /
+  `ROADMAP` §1.51, P79 platform §3.42 / §1.52, P80 V05-08 §3.43 / §1.53,
+  P80 platform §3.44 / §1.54, P81 V05-08 evidence capture §3.45 / §1.55 and
+  P81 platform acceptance §3.46 / §1.56. Then re-ran Windows
+  build-host/package smoke and the Android x86_64 emulator critical path on
+  the clean reconciled tree (`commit=069d91383288`, `dirty=false`) at
+  `0.5.0` / Android `versionCode=8`. Windows is `PASS_WITH_BLOCKED` (W0–W6/W8
+  PASS, W7 `BLOCKED`, Wine `SKIP`, 25 `windows/amd64` test binaries,
+  16.236 s single-run wall clock, zip 4,796,409 B / 130 entries /
   `44b104681459d0961cea3f4f14bb0eeeca680faa478b85a0c558514bb94c24a7`,
   `tun-cake.exe` 7,046,656 B, `tunbench.exe` 2,497,024 B); Android is
   `PASS_WITH_BLOCKED` (A1/A2/A5 PASS, A8 8-stage PASS with
@@ -73,10 +85,10 @@ All notable changes to tun-cake are documented here. The format follows
 
 - **P81 V05-08 target-machine evidence capture integration (2026-12-19)**:
   on `origin/main` `131ce62`, cleaned up duplicated P79/P80 sections left by
-  the merge of `392fa90` and `131ce62` and restoring canonical numbering
-  (P79 platform `RELEASE` §3.41 / `ROADMAP` §1.51, P79 V05-07 §3.42 / §1.52,
-  P80 V05-08 tooling §3.43 / §1.53, P80 platform moves from the duplicated
-  §3.43 / §1.53 to §3.44 / §1.54; `docs/benchmarks.md` §35 unchanged),
+  the merge of `392fa90` and `131ce62` and restored canonical numbering
+  (P79 V05-07 `RELEASE` §3.41 / `ROADMAP` §1.51, P79 platform §3.42 / §1.52,
+  P80 V05-08 tooling §3.43 / §1.53, P80 platform §3.44 / §1.54, P81 evidence
+  capture §3.45 / §1.55; `docs/benchmarks.md` §35 unchanged),
   restored the P80 V05-08 records clobbered by the P80 platform
   squash merge, and wired evidence capture into the target-machine runners:
   `scripts/v05-platform-evidence.py emit` builds a
@@ -94,9 +106,9 @@ All notable changes to tun-cake are documented here. The format follows
 - **P80 Windows/Android platform acceptance and contract refresh (2026-12-19)**:
   on `origin/main` `0b579d3` (P79 platform squash merged; P79 V05-07 merged in
   `776100f`), first restored the P79 V05-07 documentation/index entries
-  clobbered by the P79 platform squash in commit `15a5bb3` (P79 platform keeps
-  `RELEASE` §3.41 / `ROADMAP` §1.51 / `docs/benchmarks.md` §34 while P79
-  V05-07 is renumbered to §3.42 / §1.52 and the `[0.5.0] - 2026-12-19`
+  clobbered by the P79 platform squash in commit `15a5bb3` (P79 V05-07
+  returns to `RELEASE` §3.41 / `ROADMAP` §1.51 / `docs/benchmarks.md` §34
+  while P79 platform moves to §3.42 / §1.52 and the `[0.5.0] - 2026-12-19`
   CHANGELOG heading returns), then re-ran Windows build-host/package smoke and
   the Android x86_64 emulator critical path on the clean restored tree at
   `0.5.0` / Android `versionCode=8`. Windows is `PASS_WITH_BLOCKED` (W0–W6/W8
@@ -159,9 +171,9 @@ All notable changes to tun-cake are documented here. The format follows
 
 - **P80 V05-08 Windows/Android platform closure evidence tooling (2026-12-19)**:
   on `origin/main` `0b579d3`, restored the P79 V05-07 `CHANGELOG` `[0.5.0]`
-  section / `RELEASE` §3.42 / `ROADMAP` §1.52 / known-issues / acceptance
+  section / `RELEASE` §3.41 / `ROADMAP` §1.51 / known-issues / acceptance
   and design entries clobbered by the P79 platform squash merge (P79 platform
-  keeps `RELEASE` §3.41 / `ROADMAP` §1.51 while `docs/benchmarks.md` §34
+  moves to `RELEASE` §3.42 / `ROADMAP` §1.52 while `docs/benchmarks.md` §34
   stays unchanged), then added the V05-08 target-machine evidence pipeline:
   `scripts/v05-platform-evidence.sh` (`scripts/v05-platform-evidence.py`)
   with `preflight` (host/device readiness -> READY/BLOCKED/NOT RUN, never

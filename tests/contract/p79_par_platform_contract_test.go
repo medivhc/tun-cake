@@ -231,7 +231,7 @@ func TestP79ParPlatformContract(t *testing.T) {
 	for _, want := range []string{
 		"### 3.39 P78 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 		"### 3.40 P78 V05-06 performance and capacity guard (2026-12-19)",
-		"### 3.41 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)",
+		"### 3.42 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 		"2f58f0c",
 		"2d6ae38",
 		"p79-par-platform.md",
@@ -247,7 +247,7 @@ func TestP79ParPlatformContract(t *testing.T) {
 	for _, want := range []string{
 		"## 1.49 当前迭代：P78 Windows/Android 平台验收与契约刷新",
 		"## 1.50 当前迭代：P78 V05-06 性能与容量守卫",
-		"## 1.51 当前迭代：P79 Windows/Android 平台验收与契约刷新",
+		"## 1.52 当前迭代：P79 Windows/Android 平台验收与契约刷新",
 		"2f58f0c",
 		"2d6ae38",
 		"p79-par-platform.md",
