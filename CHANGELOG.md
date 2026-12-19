@@ -8,19 +8,21 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
-- **P72 v0.5 M0 design freeze (issue #15)**: added `docs/design/v05-m0.md`,
-  which freezes the V05-01 trace cache flags `-trace-capacity` (default
-  32768 to keep 0.4.0 behavior; 65536 is the tracekit SDK default when set
-  explicitly) and `-trace-flush` (default 100ms), startup validation,
-  memory-only vs on-disk lifecycle, 8 MiB segment rotation and disk budget;
-  the V05-03 ADR chooses the `tun-cake trace export` subcommand over
-  `scripts/trace-export.sh`, reusing tracekit `Query`/`Scan` with
-  `--event/--level/--last/--from/--to/--trace/--span/--kv`; and V05-04
-  fixes the tracekit v0.3.0 golden normalization rules for
-  `json-array`/`csv`/`logfmt` and aggregation. No hot-path code, default
-  trace behavior, event vocabulary or data-plane behavior changed; version
-  stays `0.4.0`, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`. See
-  `docs/ROADMAP.md` §3.1 and `docs/acceptance/README.md`.
+- **P72 Windows/Android cross-platform acceptance (2026-12-19)**: re-ran the
+  Windows build-host/package smoke and the Android x86_64 emulator path on
+  `origin/main` `f0d824f` (P71/P70 records + W-I5 `i5-netlink`). Windows is
+  `PASS_WITH_BLOCKED` (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 24
+  `windows/amd64` test binaries, zip 4,535,452 B /
+  `9de754eaf63c698da701a68f7c1c511b3dffef3e1969bff89f94b24f8708a140`); Android
+  is `PASS_WITH_BLOCKED` (A1/A2/A5 PASS, A8 8-stage PASS with
+  `traffic_packets=1996` / `reconnect_traffic_packets=1998`, A10 `BLOCKED`,
+  A9 `NOT RUN`; AAR 4,393,846 B, APK 8,623,721 B, `versionCode=7`). The
+  generated `docs/acceptance-windows.md` / `docs/acceptance-android.md` were
+  refreshed; `docs/acceptance/p72-par-win-android-acceptance.md` records the
+  P71 comparison, and `TestP72WinAndroidAcceptanceContract` pins it. The P71
+  contract now keeps its historical branch/commit in the P71 record instead
+  of the regenerated acceptance docs. W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED`; version stays `0.4.0`.
 - **W-I5 network family bucket (tun-cake side, issue #14)**: added the fleet
   integration surface and a chain checker. `/healthz` keeps its text `ok\n`
   contract but accepts `?format=json` or `Accept: application/json`; new

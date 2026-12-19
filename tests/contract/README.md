@@ -50,6 +50,7 @@ go test ./tests/contract -count=1 -v
 | `tc_next_platform_contract_test.go` | issue #10/#11 覆盖台账：19 个 canonical、23 个场景、17 个 W-I/A-I 安装行的 ID/状态/证据 token，目标机行保持 `BLOCKED`/`NOT RUN` 与解除条件，矩阵/安装清单/D5/验收索引/生成记录链接 |
 | `p70_platform_closure_contract_test.go` | P70 平台收尾：`docs/acceptance/p70-platform-closure.md` 的 issue closed 状态、Windows/Android/TUN/soak 证据、W7/A9/A10 不变式，以及 CHANGELOG/RELEASE/ROADMAP/known-issues/矩阵/安装清单/验收索引/release notes 与 0.4.0/versionCode=7 不变式 |
 | `p71_release_regression_contract_test.go` | P71 发布回归：`docs/acceptance/p71-release-regression.md` 的 `04b26a1` 基线、Windows zip/23 测试二进制、Android 1998/1998 与 AAR/APK/versionCode、TUN 四场景、600 s soak 及与 P70 的对比，W7/A9/A10 保持 BLOCKED/NOT RUN/BLOCKED，以及 CHANGELOG/RELEASE/ROADMAP/known-issues/验收索引与 0.4.0 不变式 |
+| `p72_win_android_acceptance_contract_test.go` | P72 Windows/Android 跨平台验收：`docs/acceptance/p72-par-win-android-acceptance.md` 的 `f0d824f` 基线、Windows zip 4,535,452 B/24 测试二进制、Android AAR/APK/1996+1998 与 versionCode=7、与 P71 对比，W7/A9/A10 保持 BLOCKED/NOT RUN/BLOCKED，生成记录稳定状态词与 0.4.0 不变式 |
 | `desktop_package_contract_test.go` | P47 桌面端打包：`build-desktop.sh` 的 Windows/macOS 目标、PE/Mach-O 校验、`desktop-manifest.txt/.json` 清单、Makefile 入口、RELEASE/PLATFORMS 互链，以及 CHANGELOG 的 P45–P47 条目 |
 | `windows_e2e_contract_test.go` | Windows E2E 指标正则与 daemon `/metrics` 渲染一致（含 `1e+06` 大计数边界） |
 | `tun_fd_contract_test.go` | Android fd 公共契约（linux/android）：`OpenFD` 参数校验、零 MTU 回退、裸 IP 帧边界、短缓冲不消费、dup 所有权与 CLOEXEC、空写拒绝、Close 幂等并解除阻塞 |

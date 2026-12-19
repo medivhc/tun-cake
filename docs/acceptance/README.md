@@ -27,7 +27,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - 安装到首次抓包的产品走查（P70）：[p70-product-flow.md](p70-product-flow.md)
 - 平台收尾与 TUN 数据面回归（P70）：[p70-platform-closure.md](p70-platform-closure.md)
 - 发布回归 Windows / Android / TUN / soak（P71）：[p71-release-regression.md](p71-release-regression.md)
-- v0.5 M0 设计定稿（P72）：[../design/v05-m0.md](../design/v05-m0.md)
+- Windows/Android 跨平台验收与契约回归（P72）：[p72-par-win-android-acceptance.md](p72-par-win-android-acceptance.md)
 - W-I5 网络全家桶 tun-cake 侧（issue #14）：[i5-netlink.md](i5-netlink.md)
 - 当前已知问题汇总（KI-01…KI-14）：[../known-issues.md](../known-issues.md)
 - Windows 冒烟验收记录（P56）：[../acceptance-windows.md](../acceptance-windows.md)
@@ -57,6 +57,15 @@ Android x86_64 模拟器 8 阶段仍 PASS（`traffic_packets=1998`、
 `reconnect_traffic_packets=1998`，A10 `BLOCKED`、A9 `NOT RUN`）。
 真实 TUN 四场景与 600 s quick soak 也复跑通过；对比数字与边界见
 [`p71-release-regression.md`](p71-release-regression.md)。
+
+P72 在 `f0d824f`（P71/P70 记录恢复 + W-I5 `i5-netlink` 合入后）复核同一
+看板：Windows 构建机/打包仍 `PASS_WITH_BLOCKED`（zip 4,535,452 B、24 个
+`windows/amd64` 测试二进制，W7 `BLOCKED`、Wine `SKIP`）；Android x86_64
+模拟器 8 阶段仍 PASS（`traffic_packets=1996`、
+`reconnect_traffic_packets=1998`，AAR 7 条目、APK 8,623,721 B、
+`versionCode=7`，A10 `BLOCKED`、A9 `NOT RUN`）。本轮未重跑真实 TUN/soak；
+对比数字与边界见
+[`p72-par-win-android-acceptance.md`](p72-par-win-android-acceptance.md)。
 
 ## 场景
 
@@ -109,7 +118,7 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
-| 2026-12-19 | P72 / `p72-v05-m0-design` | [v05-m0.md](../design/v05-m0.md) | v0.5 M0 设计定稿（issue #15）：冻结 V05-01 `-trace-capacity`/`-trace-flush` 默认值与启动校验、仅内存/落盘与分段预算，V05-03 选择 `tun-cake trace export` 子命令 ADR，V05-04 固定 tracekit v0.3.0 golden 归一化规则；0.4.0 默认行为不变，未写热路径代码，W7/A9/A10 状态不变 |
+| 2026-12-19 | P72 / `p72-par-win-android-acceptance` | [p72-par-win-android-acceptance.md](p72-par-win-android-acceptance.md) | Windows/Android 跨平台验收与契约回归：Windows 构建机/打包 `PASS_WITH_BLOCKED`（zip 4,535,452 B、24 个测试二进制，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（AAR 4,393,846 B、APK 8,623,721 B、`traffic_packets=1996`/`reconnect_traffic_packets=1998`，A10 BLOCKED、A9 NOT RUN）；版本与目标机状态未变 |
 | 2026-12-14 | P70 / `p70-product-flow` | [p70-product-flow.md](p70-product-flow.md) | 安装到首次抓包的产品走查：Windows 构建机 `PASS_WITH_BLOCKED`（zip 4,235,980 B，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（`traffic_packets=1998`）+ 手工 UI 走查（`packets` 2000→2001）；四种采集配置全黑，截图记 BLOCKED；版本与 A9/A10 状态未变 |
 | 2026-12-14 | P70 / `p70-platform-closure` | [p70-platform-closure.md](p70-platform-closure.md) | 平台收尾与 TUN 回归：Windows `PASS_WITH_BLOCKED`（W7 BLOCKED、Wine SKIP，zip 4,225,500 B），Android x86_64 模拟器 8 阶段 PASS（1998/1998），TUN `shape` 1,003,390 B/s（+0.3%）+ `rtt`/`ecn`/`buffer` 与 600 s quick soak PASS；GitHub issue #10/#11 已 closed（2026-12-12），但 W7/A9/A10 仍 BLOCKED/NOT RUN/BLOCKED |
 | 2026-12-14 | P69 / `p69-bench-iter` | [p69-bench-iter.md](p69-bench-iter.md) | 基准迭代：真实 TUN 5 次均值相对 §24 差 -0.69%～+0.14%，e2e `shape` 1,003,394 B/s（+0.34%）、`ecn` 124 marks/0 drops，热路径 12.9–305.5 ns/op；已知问题索引按 KI ↔ V05-01…V05-08 整理；W7/A9/A10 与版本 `0.4.0` 未变 |

@@ -934,27 +934,35 @@ quicktunnel/certmesh/logboat/gopaste 仍是 design-only，因此真实跨仓库 
 - [x] 版本仍为 `0.4.0`；真实 E2E 与 platoon G-INT 标注 `BLOCKED`；只推
       `i5-netlink`。
 
-## 1.39 当前迭代：P72 v0.5 M0 设计定稿
+## 1.39 当前迭代：P72 Windows/Android 跨平台验收与契约回归
 
-P72 对应 issue #15 的 M0 设计定稿：只冻结 V05-01 的 flag/默认值表、V05-03
-的导出入口 ADR 与 V05-04 的 golden 归一化规则，不写热路径代码，不改变
-0.4.0 默认 trace 行为、事件词汇或数据面；Windows/wintun（issue #10）与
-Android/VpnService（issue #11）红线在本设计中保持。
+P72 在 `main` `f0d824f`（P71/P70 记录恢复 + W-I5 `i5-netlink` 合入后）
+上并行重跑 Windows 构建机/打包与 Android x86_64 模拟器关键路径，刷新生成
+验收记录并补契约测试；只改验收记录、文档与契约测试，不改运行时、CLI
+默认值、指标、配置 schema 或版本：
 
-- [x] 新增 [`docs/design/v05-m0.md`](design/v05-m0.md)：V05-01
-      `-trace-capacity`（默认 32768，保持 0.4.0；显式 65536 对齐 tracekit SDK
-      默认）与 `-trace-flush`（默认 100ms）、非法值启动失败校验、仅内存/落盘
-      组合、8 MiB 分段轮转与磁盘预算；0.4.0 默认行为不变。
-- [x] V05-03 ADR 定稿：选择 `tun-cake trace export` 子命令（不采用
-      `scripts/trace-export.sh`），复用 tracekit `Query`/`Scan`，过滤器
-      `--event/--level/--last/--from/--to/--trace/--span/--kv`，流式只读。
-- [x] V05-04 golden 归一化规则草案：固定 tracekit v0.3.0 CLI，
-      `json-array`/`csv`/`logfmt` 与 `count/sum/avg/p95`、`--agg-field`/
-      `--group-by`/`--top`；显式换行/时间戳/文件顺序归一化，其余差异失败。
-- [x] 明确兼容边界与平台说明：不新增私有导出格式；不修改数据面分类/队列/
-      整形/ACK 过滤/RTT；Windows/Android 目标机状态（W7/A9/A10）不变。
-- [x] `gofmt`、`go build ./...`、`go vet ./...`、`go test -count=1 ./...`
-      全绿；只推 `p72-v05-m0-design`，不直接修改 `main`。
+- [x] Windows 构建机/打包：`scripts/acceptance-windows.sh` 为
+      `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`、24 个
+      `windows/amd64` 测试二进制、zip 4,535,452 B，manifest
+      `commit=f0d824fa74db`）。
+- [x] Android：`scripts/acceptance-android.sh --emulator` 为
+      `PASS_WITH_BLOCKED`（A1/A2/A5 PASS，A8 在 Google ATD x86_64 /
+      Android 15 / SDK 35 上 8 阶段 PASS，`traffic_packets=1996`、
+      `reconnect_traffic_packets=1998`，A10 `BLOCKED`、A9 `NOT RUN`；
+      AAR 4,393,846 B、APK 8,623,721 B、`versionCode=7`）。
+- [x] 与 P71（`04b26a1`）对比：测试二进制 23→24、zip 条目 102→108 与 zip/
+      exe 增量归因于 W-I5 `internal/netlink`/CLI；APK/AAR 字节差异归因于
+      重建元数据；`reconnect_traffic_packets=1998`、`versionCode=7` 与双 ABI
+      未变。
+- [x] W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；构建机/模拟器 PASS
+      不升级为目标机 PASS；本轮未重跑真实 TUN/soak，沿用 P71 数据面证据。
+- [x] 刷新 `docs/acceptance-windows.md` / `docs/acceptance-android.md`；新增
+      [`docs/acceptance/p72-par-win-android-acceptance.md`](acceptance/p72-par-win-android-acceptance.md)
+      与 `TestP72WinAndroidAcceptanceContract`，同步 CHANGELOG/RELEASE/验收
+      索引/已知问题；P71 契约测试改为在生成文档校验稳定状态词、在其历史
+      记录固定分支与 `04b26a1`。
+- [x] 版本仍为 `0.4.0`；只推 `p72-par-win-android-acceptance`，不直接改
+      `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
