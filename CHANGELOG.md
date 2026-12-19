@@ -8,25 +8,31 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
-- **P75 V05-03 trace export (2026-12-19)**: on `origin/main` `2993d45`
-  (P74 Windows/Android baseline merged), added the read-only
-  `tun-cake trace export` subcommand implemented in
-  `internal/traceexport` and `cmd/tun-cake/trace.go` (with `trace`/`help`
-  routing). It reads tracekit NDJSON segments through a single streaming
-  `tracekit.Scan` pass without modifying inputs or mtimes; selection and
-  filtering reuse tracekit `Files`/`QueryFilter` semantics. Flags cover
-  `--dir`/`--file`, `--event`, `--level`, `--last`/`--from`/`--to`,
-  `--trace`/`--span`, repeatable `--kv` (`=`, `!=`, `~`, `!~`, `<`, `<=`,
-  `>`, `>=`, `exists`), `--format json-array|csv|logfmt` (default
-  `json-array`), `--limit`, `--skip-bad` and `-o`. Usage/validation errors
-  exit `2`, runtime/IO/decode errors exit `1`, and `-h` exits `0`; `-o`
-  refuses to overwrite an input segment and is not swept back into the scan.
-  The `json-array`/`csv`/`logfmt` contracts (CSV header, `parent=0` blank,
-  sorted logfmt kv, UTC RFC3339Nano, lowercase `0x` IDs) are pinned by
-  `TestP75V0503TraceExportContract`. Data plane, event vocabulary, NDJSON and
-  runtime JSONL schemas, CLI defaults, version `0.4.0` and W7/A9/A10
-  `BLOCKED`/`NOT RUN`/`BLOCKED` stay unchanged. Record:
-  `docs/acceptance/p75-v05-03-trace-export.md`.
+- **P75 Windows/Android contract and benchmark baseline (2026-12-19)**: on
+  `origin/main` `2993d45` (V05-02 trace cache observability and P74
+  cross-platform acceptance merged), restored the V05-02 documentation entries
+  clobbered by the P74 squash merge (`CHANGELOG`/`RELEASE`/`ROADMAP`/
+  `known-issues`/acceptance and contract indexes; V05-02 returns to
+  `RELEASE` §3.32 / `ROADMAP` §1.42 while P74 moves to §3.33 / §1.43) from
+  clean commit `b38242b`, and re-ran the Windows build-host/package smoke and
+  Android x86_64 emulator path. Windows is `PASS_WITH_BLOCKED` (W0–W6/W8 PASS,
+  W7 `BLOCKED`, Wine `SKIP`, 24 `windows/amd64` test binaries, 14.360 s
+  single-run wall clock, zip 4,599,906 B / 115 entries /
+  `544d00a953410c348f7a8bf22f53f663f93b8c48b4429b14b79ac0e17f13b902`,
+  `tun-cake.exe` 6,870,528 B); Android is `PASS_WITH_BLOCKED` (A1/A2/A5 PASS,
+  A8 8-stage PASS with `traffic_packets=561` /
+  `reconnect_traffic_packets=1998` and fd 110→110→119, 113.277 s single-run
+  wall clock, AAR 7 entries / 4,393,689 B on disk / 4,393,768 B in the script
+  report, APK 8,623,721 B /
+  `b634bccd2273908967045f28b0992422a4aeaddb3c86678dd71d9aed430e5c3e`,
+  `versionCode=7`, A10 `BLOCKED`, A9 `NOT RUN`). The generated
+  `docs/acceptance-windows.md` / `docs/acceptance-android.md` were refreshed;
+  `docs/acceptance/p75-par-win-android-contract-bench.md` records the P74
+  comparison, `docs/benchmarks.md` gains §29, and
+  `TestP75ParWinAndroidContractBench` pins the record, §29 and restoration
+  invariants. W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`; wall-clock timings
+  are single-run acceptance observations, not throughput benchmarks, and
+  version stays `0.4.0`.
 - **P74 V05-02 trace cache observability (2026-12-19)**: on
   `origin/main` `51fb7b0` (P73 platform baseline merged, P73 V05-01 records
   restored alongside), exposed the tracekit ring and persistence counters in
@@ -51,11 +57,9 @@ All notable changes to tun-cake are documented here. The format follows
   `32768`/`100ms`/`./out` with 8 MiB rotation and no automatic deletion
   (KI-09). `TestP74V0502TraceCacheObservabilityContract` pins the surface and
   `docs/acceptance/p74-v05-02-trace-cache-observability.md` records the run;
-  its documentation entries were clobbered by the P74 Windows/Android squash
-  merge and are restored here at RELEASE §3.33 / ROADMAP §1.43 after the P74
-  baseline (§3.32 / §1.42), keeping the historical heading strings quoted so
-  both contracts stay intact. W7/A9/A10 remain `BLOCKED`/`NOT RUN`/`BLOCKED`;
-  version stays `0.4.0`.
+  V05-02 occupies 3.32/1.42 after P73 V05-01 (3.30/1.40) and P73 platform
+  baseline (3.31/1.41), shifting the P74 platform record to 3.33/1.43.
+  W7/A9/A10 remain `BLOCKED`/`NOT RUN`/`BLOCKED`; version stays `0.4.0`.
 - **P74 Windows/Android contract and acceptance baseline (2026-12-19)**:
   restored the V05-01 documentation entries clobbered by the P73 squash merge
   (`CHANGELOG`/`RELEASE`/`ROADMAP`/`known-issues`/acceptance and contract

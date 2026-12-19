@@ -1189,50 +1189,43 @@ defaults, metrics, configuration schema and the version stay unchanged.
   `TestP74ParWinAndroidContractDocs`; generated acceptance records only keep
   stable status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
 
-### 3.33 P74 V05-02 trace cache observability (2026-12-19)
+### 3.34 P75 Windows/Android contract and benchmark baseline (2026-12-19)
 
-> 历史标题：原条目 `### 3.32 P74 V05-02 trace cache observability (2026-12-19)`
-> 与 P74 Windows/Android 基线同号；P74 平台合并覆盖了本节，本轮在保留
-> §3.32 平台基线标题的前提下恢复并顺延为 `3.33`，历史标题字符串继续保留。
+P75 first restored the V05-02 documentation entries clobbered by the P74
+squash merge (commit `b38242b`): CHANGELOG/RELEASE/ROADMAP/known-issues,
+acceptance and contract indexes plus the P74 heading assertions. V05-02
+returns to `RELEASE` §3.32 / `ROADMAP` §1.42 after V05-01 (§3.30/§1.40) and
+P73 (§3.31/§1.41), while P74 moves to §3.33 / §1.43. It then re-ran the
+Windows build-host/package smoke and Android x86_64 emulator critical path on
+clean commit `b38242b` atop `main` `2993d45` (V05-02 + P74), refreshing the
+generated records and adding `docs/benchmarks.md` §29. It is an acceptance
+baseline, not a throughput benchmark; runtime code, CLI defaults, metrics,
+configuration schema and the version stay unchanged.
 
-P74 implements v0.5 V05-02 on top of `origin/main` `51fb7b0` (P73 platform
-baseline merged): trace ring and persistence counters exposed in `status`
-JSON and `/metrics`. `status` gains a `trace` object sourced from
-`tracekit.Stats()` (`capacity`, `emitted`, `dropped`, `truncated`,
-`written`, `write_errors`, `rejected`, `ring_len`, `segments`, `persist`,
-`closed`) plus read-only host-side directory scan values `segment_files`
-and `segment_bytes`; `/metrics` adds `tun_cake_trace_capacity`,
-`tun_cake_trace_ring_len`, `tun_cake_trace_emitted_total`,
-`tun_cake_trace_dropped_total`, `tun_cake_trace_truncated_total`,
-`tun_cake_trace_written_total`, `tun_cake_trace_write_errors_total`,
-`tun_cake_trace_rejected_total`, `tun_cake_trace_segments_total`,
-`tun_cake_trace_persist`, `tun_cake_trace_closed`,
-`tun_cake_trace_segment_files` and `tun_cake_trace_segment_bytes`.
-
-Counters reconcile with `tracekit.Stats()` and `write_errors` includes both
-`WriteLine` and `Flush` failures. Disk gauges scan `tracekit-*.ndjson`
-regular files in `-trace-dir`; they stay `0` in memory-only mode
-(`-trace-dir ""`) or on scan failure and never block the data plane. No
-trace metric family appears before the first snapshot. Existing metrics,
-status keys, CLI dry-run output, event vocabulary, NDJSON/runtime JSONL
-fields, defaults (`32768`/`100ms`/`./out`), 8 MiB rotation without automatic
-deletion (KI-09), version `0.4.0` and W7/A9/A10
-`BLOCKED`/`NOT RUN`/`BLOCKED` stay unchanged. Record:
-`docs/acceptance/p74-v05-02-trace-cache-observability.md`, pinned by
-`TestP74V0502TraceCacheObservabilityContract`.
-
-### 3.34 P75 V05-03 trace export (2026-12-19)
-
-P75 implements v0.5 V05-03 on top of `origin/main` `2993d45`: the read-only
-`tun-cake trace export` subcommand with single-pass streaming
-`tracekit.Scan`, `QueryFilter`/`Files` selection semantics, time/ID/KV
-filters, `json-array|csv|logfmt` output, `--limit`, `--skip-bad` and `-o`.
-Usage errors exit `2`, runtime/IO/decode errors exit `1`; inputs are never
-modified and `-o` refuses to overwrite a selected segment. Existing defaults,
-data plane, event vocabulary, NDJSON/runtime JSONL schema, version `0.4.0`
-and W7/A9/A10 `BLOCKED`/`NOT RUN`/`BLOCKED` stay unchanged. Record:
-`docs/acceptance/p75-v05-03-trace-export.md`, pinned by
-`TestP75V0503TraceExportContract`.
+- Windows: `scripts/acceptance-windows.sh` is `PASS_WITH_BLOCKED`
+  (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 24 `windows/amd64` test
+  binaries, 14.360 s single-run wall clock, zip 4,599,906 B / 115 entries /
+  SHA-256 `544d00a953410c348f7a8bf22f53f663f93b8c48b4429b14b79ac0e17f13b902`,
+  `tun-cake.exe` 6,870,528 B, `tunbench.exe` 2,497,024 B).
+- Android: `scripts/acceptance-android.sh --emulator` is `PASS_WITH_BLOCKED`
+  (A1/A2/A5 PASS, A8 8-stage PASS with `traffic_packets=561` /
+  `reconnect_traffic_packets=1998` and fd 110→110→119, 113.277 s single-run
+  wall clock, A10 `BLOCKED`, A9 `NOT RUN`; AAR 7 entries / 4,393,689 B on
+  disk / 4,393,768 B in the script report, APK 8,623,721 B / SHA-256
+  `b634bccd2273908967045f28b0992422a4aeaddb3c86678dd71d9aed430e5c3e`,
+  `versionCode=7`, `versionName=0.4.0`, package
+  `com.medivhc.tuncake.demo`). The first traffic probe snapshot read 561
+  packets while the stream-loss step recorded `before_packets=1953`; all 8
+  stages PASS with `send_errors=0`.
+- Versus P74 (`51fb7b0` + restoration `42274b1`): the zip grows
+  4,574,057→4,599,906 B (+0.57%) and 113→115 entries (the two new packaged
+  acceptance records); `tun-cake.exe` grows 20,992 B for the V05-02 trace
+  observability code while `tunbench.exe` stays unchanged; APK grows 16 B and
+  AAR on-disk -24 B from rebuild metadata with dual ABI and 7 AAR entries
+  intact; `reconnect_traffic_packets` reads 1998 (+1 packet).
+- Record: `docs/acceptance/p75-par-win-android-contract-bench.md`, pinned by
+  `TestP75ParWinAndroidContractBench`; generated acceptance records only keep
+  stable status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
 
 ## 4. Problems found during clean-room testing (and fixes)
 
