@@ -269,12 +269,11 @@ func TestP81V0508EvidenceCaptureContract(t *testing.T) {
 	t.Run("docs canonical numbering and restoration", func(t *testing.T) {
 		release := readContractText(t, filepath.Join("docs", "RELEASE.md"))
 		headings := []string{
-			"### 3.41 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)",
-			"### 3.42 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)",
+			"### 3.41 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)",
+			"### 3.42 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)",
 			"### 3.43 P80 V05-08 Windows/Android platform closure evidence tooling (2026-12-19)",
 			"### 3.44 P80 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 			"### 3.45 P81 V05-08 target-machine evidence capture integration (2026-12-19)",
-			"### 3.46 P81 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 		}
 		for _, h := range headings {
 			if c := strings.Count(release, h); c != 1 {
@@ -282,10 +281,9 @@ func TestP81V0508EvidenceCaptureContract(t *testing.T) {
 			}
 		}
 		for _, stale := range []string{
-			"### 3.41 P79 Windows/Android platform acceptance and contract refresh",
-			"### 3.42 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)\n\n### 3.42",
+			"### 3.42 P79 Windows/Android platform acceptance and contract refresh",
 			"### 3.43 P80 Windows/Android platform acceptance and contract refresh",
-			"### 3.45 P81 Windows/Android platform acceptance and contract refresh",
+			"### 3.42 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)\n\n### 3.42",
 		} {
 			if strings.Contains(release, stale) {
 				t.Errorf("docs/RELEASE.md still contains stale heading %q", stale)
@@ -304,21 +302,20 @@ func TestP81V0508EvidenceCaptureContract(t *testing.T) {
 
 		roadmap := readContractText(t, filepath.Join("docs", "ROADMAP.md"))
 		for _, h := range []string{
-			"## 1.51 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定",
-			"## 1.52 当前迭代：P79 Windows/Android 平台验收与契约刷新",
+			"## 1.51 当前迭代：P79 Windows/Android 平台验收与契约刷新",
+			"## 1.52 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定",
 			"## 1.53 当前迭代：P80 V05-08 Windows/Android 平台闭环证据工具",
 			"## 1.54 当前迭代：P80 Windows/Android 平台验收与契约刷新",
 			"## 1.55 当前迭代：P81 V05-08 目标机证据采集接入",
-			"## 1.56 当前迭代：P81 Windows/Android 平台验收与契约刷新",
 		} {
 			if c := strings.Count(roadmap, h); c != 1 {
 				t.Errorf("docs/ROADMAP.md heading %q appears %d times, want 1", h, c)
 			}
 		}
 		for _, stale := range []string{
-			"## 1.51 当前迭代：P79 Windows/Android 平台验收与契约刷新",
-			"## 1.52 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定",
-			"## 1.55 当前迭代：P81 Windows/Android 平台验收与契约刷新",
+			"## 1.51 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定",
+			"## 1.52 当前迭代：P79 Windows/Android 平台验收与契约刷新",
+			"## 1.53 当前迭代：P80 Windows/Android 平台验收与契约刷新",
 		} {
 			if strings.Contains(roadmap, stale) {
 				t.Errorf("docs/ROADMAP.md still contains stale heading %q", stale)
@@ -426,7 +423,7 @@ func TestP81V0508EvidenceCaptureContract(t *testing.T) {
 		p80Record := readContractText(t, filepath.Join("docs", "acceptance", "p80-v05-08-platform-evidence.md"))
 		for _, want := range []string{
 			"`RELEASE` §3.42", "`ROADMAP` §1.52",
-			"P79 V05-07 保持\n  `RELEASE` §3.41", "P81 去重后 P80 平台为 §3.44",
+			"P79 平台保持 `RELEASE` §3.41", "P81 去重后 P80 平台为 §3.44",
 		} {
 			if !strings.Contains(p80Record, want) {
 				t.Errorf("p80-v05-08-platform-evidence.md is missing %q", want)

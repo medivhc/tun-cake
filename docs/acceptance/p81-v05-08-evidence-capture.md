@@ -17,32 +17,29 @@ P80 V05-08 工具与 P80 平台验收被 clobber 的记录，并把 P80 的证�
 接入目标机脚本：目标机 PASS 时可直接写出
 `tun-cake.v05-platform-evidence/v1` bundle，再由
 `scripts/v05-platform-evidence.sh validate --file BUNDLE.json` 校验。P81 不
-在 Linux 构建机上伪造真机 PASS，也不升级 W7/A9/A10。P82 在 P81 平台
-squash 合并后恢复本记录及索引，并按主线最终顺序统一编号（P81 V05-08
-采集 §3.45/§1.55、P81 平台 §3.46/§1.56）。
+在 Linux 构建机上伪造真机 PASS，也不升级 W7/A9/A10。
 
 ## 1. 文档去重与规范编号
 
 上游合并 `392fa90`（P80 V05-08）与 `131ce62`（P80 平台验收）后，
 `docs/RELEASE.md` 与 `docs/ROADMAP.md` 同时出现重复的 P79/P80 章节：
 `RELEASE` 中 P79 V05-07 同时出现在 §3.41 和 §3.42、P80 V05-08 与 P80 平台
-同为 §3.43；`ROADMAP` 对应为 §1.51/§1.52 与 §1.53 重复。P81/P82 按主线
-最终规范顺序统一为：
+同为 §3.43；`ROADMAP` 对应为 §1.51/§1.52 与 §1.53 重复。P81 按主线既有的
+规范编号统一为：
 
 | 记录 | `docs/RELEASE.md` | `docs/ROADMAP.md` |
 |---|---|---|
-| P79 V05-07 文档、迁移、发布、tracekit 重固定 | §3.41 | §1.51 |
-| P79 平台验收与契约刷新（`131ce62` 之前的 P80 恢复基线） | §3.42 | §1.52 |
+| P79 平台验收与契约刷新（`131ce62` 之前的 P80 恢复基线） | §3.41 | §1.51 |
+| P79 V05-07 文档、迁移、发布、tracekit 重固定 | §3.42 | §1.52 |
 | P80 V05-08 预检/校验工具 | §3.43 | §1.53 |
 | P80 平台验收与契约刷新 | §3.44 | §1.54 |
 | P81 V05-08 证据采集接入 | §3.45 | §1.55 |
-| P81 平台验收与契约刷新 | §3.46 | §1.56 |
 
 同时恢复 `CHANGELOG` 的 `[Unreleased]` P81 条目、`[0.5.0]` P80 V05-08
 条目、`known-issues` 的 P80/P81 复核、验收索引与 `docs/design/v05-m0.md`
 的 P80/P81 进度注记；`docs/benchmarks.md` §35 与既有验收测量不变。
 `docs/release-notes/0.5.0.md` 与 `release-notes/README.md` 指向的
-`RELEASE` §3.41 P79 V05-07 锚点恢复有效（`TestDocsRelativeLinksAndAnchors`
+`RELEASE` §3.42 P79 V05-07 锚点恢复有效（`TestDocsRelativeLinksAndAnchors`
 通过）。
 
 ## 2. `emit` 子命令

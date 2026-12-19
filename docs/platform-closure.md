@@ -128,7 +128,15 @@ P82 新增 `scripts/v05-platform-evidence.sh report --bundle FILE ...`
 派生 `evidence_status`/`closure_ready`，但报告中的 `platform_status` 固定
 为 W7 `BLOCKED` / A9 `NOT RUN` / A10 `BLOCKED`、`upgrades_status=false`；
 报告本身不升级台账，仍须按本页人工回填评审；`preflight`、`emit`、
-`validate`、`report` 都不算解除。
+`validate`、`report` 都不算解除。P83 新增
+`scripts/v05-platform-evidence.sh backfill --report REPORT.json [--json PATH]
+[--markdown PATH]`：把 `tun-cake.v05-platform-evidence-report/v1` 报告整理成
+`tun-cake.v05-platform-evidence-backfill/v1` 人工评审复核单，包含 bundle
+路径/SHA-256 与人工检查清单，固定 `platform_status`、
+`applied=false`、`upgrades_status=false`；不修改矩阵/台账，只有源报告
+`closure_ready` 无错误时才返回 0（`READY_FOR_REVIEW`），否则写出
+`INCOMPLETE` 复核单并返回 1。`preflight`、`emit`、`validate`、`report`、
+`backfill` 都不算解除。
 
 ## 6. 发布物复核（含 legacy 1.x）
 
