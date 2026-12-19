@@ -1,8 +1,9 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-19 · 当前迭代 P77 V05-05 运行时 JSONL 对齐
-> （基线 `origin/main` `7ea2803`；此前 P76 Windows/Android 契约与基准基线
-> 已更新 `docs/benchmarks.md` §30；数据面基线不变）
+> 更新：2026-12-19 · 当前迭代 P78 Windows/Android 平台验收与契约刷新
+> （基线 `origin/main` `57fbf0e` + 恢复提交 `a10c467`；此前 P77 V05-05
+> 运行时 JSONL 与 P77 平台验收已合入并更新 `docs/benchmarks.md` §31，
+> 本轮刷新 §32；数据面基线不变）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -1275,6 +1276,46 @@ P77 在 `origin/main` `7ea2803`（P76 平台基线与 V05-04 聚合/golden 合�
       [docs/acceptance/p77-v05-05-runtime-jsonl.md](acceptance/p77-v05-05-runtime-jsonl.md)。
 - [x] 版本仍为 `0.4.0`，Android `versionCode=7`；W7/A9/A10 保持
       `BLOCKED`/`NOT RUN`/`BLOCKED`；只推 `p77-next`，不直接改 `main`。
+
+## 1.49 当前迭代：P78 Windows/Android 平台验收与契约刷新
+
+P78 在 `origin/main` `57fbf0e`（P77 平台基线与 V05-05 运行时 JSONL 合入后）
+上先以恢复提交 `a10c467` 恢复被 V05-05 squash 合并覆盖的 P77 平台文档/索引
+条目（P77 平台回到 `RELEASE` §3.37 / `ROADMAP` §1.47，V05-05 顺延为 §3.38 /
+§1.48），再在恢复后的干净工作区重跑 Windows 构建机/打包与 Android x86_64
+模拟器关键路径，刷新生成验收记录并把同口径验收基线写入
+`docs/benchmarks.md` §32；同时复核 `docs/design/v05-m0.md` §6 平台矩阵并补齐
+V05-02、V05-05 `--runtime FILE`/`tun-cake.runtime/v1`/golden-runtime 与
+AAR/CLI 边界说明。不改运行时、CLI 默认值、指标名、配置 schema 或版本号：
+
+- [x] Windows 构建机/打包：`scripts/acceptance-windows.sh` 为
+      `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，25 个
+      `windows/amd64` 测试二进制，单次墙钟 13.452 s，zip 4,721,813 B /
+      121 条目 / SHA-256
+      `a1e1a09d4af0b52365731d441167f47402d79db8526f9176d6f4b186eabd061d`；
+      `tun-cake.exe` 7,035,904 B、`tunbench.exe` 2,497,024 B）。
+- [x] Android：`scripts/acceptance-android.sh --emulator` 为
+      `PASS_WITH_BLOCKED`（A1/A2/A5 PASS，A8 8 阶段 PASS，
+      `traffic_packets=1998`、`reconnect_traffic_packets=1998`，fd
+      112→114→119；单次墙钟 82.042 s；AAR 7 条目 / 最终落盘 4,393,614 B /
+      脚本 4,393,704 B，APK 8,623,417 B、`versionCode=7`；A10 `BLOCKED`、
+      A9 `NOT RUN`）。
+- [x] 与 P77（`7ea2803`）对比：zip +32,593 B（+0.69%）、条目 119→121，
+      `tun-cake.exe` +38,400 B（V05-05 运行时 JSONL CLI 代码），`tunbench.exe`
+      不变；APK -48 B、AAR 落盘 -176 B / 脚本 +52 B 来自重建/归档元数据；
+      `traffic_packets` 2096→1998、`reconnect_traffic_packets=1998` 持平，
+      stream-loss 探针 `send_errors=2000` 且 `forwarded=false`、无新包转发，
+      8 阶段全 PASS；墙钟差异为共享宿主单次观测。
+- [x] 刷新 `docs/acceptance-windows.md` / `docs/acceptance-android.md`；新增
+      [`docs/acceptance/p78-par-platform.md`](acceptance/p78-par-platform.md)
+      与 `TestP78ParPlatformContract`，更新
+      [`docs/benchmarks.md`](benchmarks.md) §32，刷新
+      [`docs/design/v05-m0.md`](design/v05-m0.md) §6 平台矩阵缺口，并同步
+      CHANGELOG/RELEASE/验收索引/已知问题/契约测试索引。
+- [x] W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；墙钟耗时仅作验收基线
+      观测，不是吞吐基准，也不进入性能门禁；本轮未重跑真实 TUN/soak，沿用
+      P71 与 benchmarks §26–§30 数据面证据。
+- [x] 版本仍为 `0.4.0`；只推 `p78-par-platform`，不直接改 `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
