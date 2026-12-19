@@ -135,7 +135,7 @@ func TestP73PlatformContractsBenchContract(t *testing.T) {
 
 	release := readContractText(t, filepath.Join("docs", "RELEASE.md"))
 	for _, want := range []string{
-		"### 3.30 P73 Windows/Android contract and benchmark baseline",
+		"### 3.31 P73 Windows/Android contract and benchmark baseline",
 		"e144388",
 		"p73-par-win-android-contract-bench.md",
 		"benchmarks.md",
@@ -147,7 +147,7 @@ func TestP73PlatformContractsBenchContract(t *testing.T) {
 
 	roadmap := readContractText(t, filepath.Join("docs", "ROADMAP.md"))
 	for _, want := range []string{
-		"## 1.40 当前迭代：P73 Windows/Android 契约与基准基线",
+		"## 1.41 当前迭代：P73 Windows/Android 契约与基准基线",
 		"p73-par-win-android-contract-bench.md",
 		"4,551,689",
 	} {

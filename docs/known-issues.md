@@ -65,6 +65,14 @@ A9 `NOT RUN`）。KI-01…KI-04 的目标机证据仍为空：KI-01/KI-02 继续
 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`。记录见
 [`docs/acceptance/p72-par-win-android-acceptance.md`](acceptance/p72-par-win-android-acceptance.md)。
 
+P73 复核（基线 `e144388`）：在 P72 合入后的 `main` 上实现 v0.5 M0 的
+V05-01 trace 缓存配置面（`-trace-capacity` 默认 32768、`-trace-flush` 默认
+100ms、启动前校验、仅内存/落盘生命周期与 8 MiB 轮转测试）。本轮不实现
+V05-02 的 `status`/`/metrics` 计数，也不改变数据面或目标机证据：KI-01/KI-02
+继续 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`，KI-05…KI-14 状态不变；KI-09
+的“不自动删除旧段”仍是运维限制。记录见
+[`docs/acceptance/p73-v05-01-trace-cache-config.md`](acceptance/p73-v05-01-trace-cache-config.md)。
+
 P73 复核（基线 `e144388`）：在 P72 M0 设计定稿与 P72 跨平台验收合入后的
 `main` 上重跑 Windows 构建机/打包与 Android x86_64 模拟器关键路径。
 Windows 为 `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，

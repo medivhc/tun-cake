@@ -28,6 +28,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - 平台收尾与 TUN 数据面回归（P70）：[p70-platform-closure.md](p70-platform-closure.md)
 - 发布回归 Windows / Android / TUN / soak（P71）：[p71-release-regression.md](p71-release-regression.md)
 - Windows/Android 跨平台验收与契约回归（P72）：[p72-par-win-android-acceptance.md](p72-par-win-android-acceptance.md)
+- V05-01 trace 缓存配置面（P73）：[p73-v05-01-trace-cache-config.md](p73-v05-01-trace-cache-config.md)
 - Windows/Android 契约与基准基线（P73）：[p73-par-win-android-contract-bench.md](p73-par-win-android-contract-bench.md)
 - W-I5 网络全家桶 tun-cake 侧（issue #14）：[i5-netlink.md](i5-netlink.md)
 - 当前已知问题汇总（KI-01…KI-14）：[../known-issues.md](../known-issues.md)
@@ -67,6 +68,12 @@ P72 在 `f0d824f`（P71/P70 记录恢复 + W-I5 `i5-netlink` 合入后）复核�
 `versionCode=7`，A10 `BLOCKED`、A9 `NOT RUN`）。本轮未重跑真实 TUN/soak；
 对比数字与边界见
 [`p72-par-win-android-acceptance.md`](p72-par-win-android-acceptance.md)。
+
+P73 在 `e144388`（P72 合入后）上实现 v0.5 M0 的 V05-01 trace 缓存配置面：
+`-trace-capacity` 默认 `32768`、`-trace-flush` 默认 `100ms`，启动前校验与
+仅内存/落盘生命周期、8 MiB 轮转与磁盘预算文档；未新增指标/导出入口，未改
+数据面、版本或平台状态（W7 `BLOCKED`、A9 `NOT RUN`、A10 `BLOCKED`）。
+记录见 [`p73-v05-01-trace-cache-config.md`](p73-v05-01-trace-cache-config.md)。
 
 P73 在 `e144388`（P72 M0 设计定稿与 P72 验收合入后）复核同一看板：Windows
 构建机/打包仍 `PASS_WITH_BLOCKED`（zip 4,551,689 B / 111 条目、24 个

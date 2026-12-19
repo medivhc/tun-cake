@@ -1071,7 +1071,27 @@ defaults, metrics, configuration schema and the version stay unchanged.
   were refreshed and the P71 contract now checks stable vocabulary there
   while keeping P71's branch/commit in its historical record.
 
-### 3.30 P73 Windows/Android contract and benchmark baseline (2026-12-19)
+### 3.30 P73 V05-01 trace cache configuration (2026-12-19)
+
+P73 implements the v0.5 M0 V05-01 cache configuration surface on top of
+`origin/main` `e144388` (P72 merged). The daemon exposes
+`-trace-capacity` (default `32768`, `0`=32768, max `1048576`, positive
+values rounded up to a power of two by tracekit) and `-trace-flush`
+(default `100ms`, `0`=100ms, valid `1ms…10s`, non-zero sub-millisecond
+values clamped to `1ms` with a warning). Invalid values fail with exit code
+`1` before opening the TUN device, in both dry-run and `-run`; environment
+overrides use `PLTN_TUNCAKE_TRACE_CAPACITY` / `PLTN_TUNCAKE_TRACE_FLUSH`
+with CLI precedence.
+
+`-trace-dir ""` stays memory-only (no directory, file, or flush goroutine);
+a non-empty directory retains tracekit's default 8 MiB rotation, Close
+flush, and non-deleting segments. The data plane, event vocabulary, NDJSON
+fields, runtime JSONL schema, metrics, dry-run output, version `0.4.0` and
+W7/A9/A10 statuses are unchanged. Record:
+`docs/acceptance/p73-v05-01-trace-cache-config.md`, pinned by
+`TestP73V0501TraceCacheConfigContract`.
+
+### 3.31 P73 Windows/Android contract and benchmark baseline (2026-12-19)
 
 P73 re-ran the Windows build-host/package smoke and the Android x86_64
 emulator critical path on `origin/main` `e144388` (P72 v0.5 M0 design and

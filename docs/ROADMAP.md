@@ -964,7 +964,32 @@ P72 在 `main` `f0d824f`（P71/P70 记录恢复 + W-I5 `i5-netlink` 合入后）
 - [x] 版本仍为 `0.4.0`；只推 `p72-par-win-android-acceptance`，不直接改
       `main`。
 
-## 1.40 当前迭代：P73 Windows/Android 契约与基准基线
+## 1.40 当前迭代：P73 V05-01 trace 缓存配置面
+
+P73 在 `origin/main` `e144388`（P72 合入后）上实现
+[`docs/design/v05-m0.md`](design/v05-m0.md) §2 的 V05-01 缓存配置面；不实现
+V05-02 可观测指标/V05-03 导出入口，不改数据面、事件词汇、NDJSON 字段、
+dry-run 输出或版本：
+
+- [x] 新增 `-trace-capacity`（int，默认 `32768`；`0`=32768，正值由 tracekit
+      向上取整到 2 的幂，上限 `1048576`）与 `-trace-flush`（duration，默认
+      `100ms`；`0`=100ms，合法 `1ms…10s`，非零 `<1ms` 钳到 `1ms` 并告警）。
+- [x] 启动顺序保持“解析 flag → 校验 → 打开 TUN → `initTrace`”：负容量、
+      超上限、负 flush、超 `10s`、非法 `-trace-level` 在 dry-run 和 `-run`
+      都在打开 TUN 之前以退出码 `1` 失败；支持
+      `PLTN_TUNCAKE_TRACE_CAPACITY`/`PLTN_TUNCAKE_TRACE_FLUSH` 且 CLI 优先。
+- [x] 验证仅内存/落盘生命周期：`-trace-dir ""` 不建目录/不写文件/不启动
+      flush goroutine，只保留 ring 与 `Snapshot()`；非空目录按默认 8 MiB
+      轮转、`Close()` drain/flush/关段，不自动删除旧段（KI-09）。
+- [x] 单元测试与契约测试：`TestResolveTraceConfigDefaultsAndValidation`、
+      `TestInitTraceLifecycle`（含 1000→1024 取整、40,000 事件→2 段轮转）、
+      env 覆盖测试，以及 `TestP73V0501TraceCacheConfigContract`；同步
+      cli/parameters/observability/troubleshooting/RUNBOOK/README 与
+      CHANGELOG/RELEASE/known-issues/验收索引。
+- [x] 版本仍为 `0.4.0`、Android `versionCode=7`；W7/A9/A10 保持
+      `BLOCKED`/`NOT RUN`/`BLOCKED`；只推 `p73-v05-01-trace-cache-config`。
+
+## 1.41 当前迭代：P73 Windows/Android 契约与基准基线
 
 P73 在 `main` `e144388`（P72 v0.5 M0 设计定稿与 P72 跨平台验收合入后）上
 重跑 Windows 构建机/打包冒烟与 Android x86_64 模拟器关键路径，把可复现的
