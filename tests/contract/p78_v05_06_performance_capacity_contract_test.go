@@ -18,7 +18,7 @@ import (
 //     existing cases while adding trace 32768/65536 (budget 6000 ns/op) with a
 //     zero-allocation assertion; TestTraceCapacityGuard covers pre/post-wrap
 //     allocations, stats reconciliation and memory-only segments=0;
-//   - docs/manual/observability.md §5 and docs/benchmarks.md §32 record the
+//   - docs/manual/observability.md §5 and docs/benchmarks.md §33 record the
 //     360 B fixed slot and capacity/memory bounds (32768≈11.25 MiB,
 //     65536≈22.5 MiB, cap 1<<20≈360 MiB) plus the `-trace-dir ""` memory-only
 //     zero-disk/no-flush-goroutine lifecycle;

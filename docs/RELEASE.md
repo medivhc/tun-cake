@@ -1326,8 +1326,8 @@ Linux/arm64, macOS and unverified-ABI boundaries.
   `TestP77ParPlatformContract`; generated acceptance records only keep stable
   status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
 - Restored here after the P77 V05-05 squash merge clobbered this section;
-  P77 platform keeps §3.37, P77 V05-05 moves to §3.38, P78 platform uses
-  §3.39 and P78 V05-06 moves to §3.40.
+  P77 platform keeps §3.37, P77 V05-05 moves to §3.38, P78 platform
+  moves to §3.39 and P78 V05-06 uses §3.40.
 
 ### 3.38 P77 V05-05 runtime JSONL (2026-12-19)
 
@@ -1400,6 +1400,8 @@ configuration schema or version changed.
 - Record: `docs/acceptance/p78-par-platform.md`, pinned by
   `TestP78ParPlatformContract`; generated acceptance records only keep stable
   status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
+- Restored here after the P78 V05-06 squash merge clobbered this section;
+  P78 platform keeps §3.39 and P78 V05-06 moves to §3.40.
 
 ### 3.40 P78 V05-06 performance and capacity guard (2026-12-19)
 
@@ -1431,38 +1433,48 @@ consumed strings) and the engine connection snapshot (`Engine.connScratch`
   default trace behavior or CLI default changed; version stays `0.4.0`,
   Android `versionCode=7`, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
 
-### 3.41 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)
+### 3.41 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)
 
-P79 completes v0.5 V05-07 (`docs/design/v05-m0.md` §5, `docs/ROADMAP.md` §3.1)
-on `origin/main` `2f58f0c` (V05-01…V05-06 merged): synchronized the user-facing
-trace documentation, cut the **0.5.0** release notes/migration page and
-re-pinned `third_party/tracekit` from the pre-tag `0.3.0` library snapshot to
-upstream tag `v0.5.0` (`2b84863672e6506101ecdc40b175b30f8fccb9f3`).
+P79 restored the P78 platform documentation/index entries clobbered by the
+P78 V05-06 squash merge in commit `2d6ae38` (P78 platform returns to §3.39 /
+`ROADMAP` §1.49 / `docs/benchmarks.md` §32; P78 V05-06 moves to §3.40 /
+§1.50 / §33), then re-ran the Windows build-host/package smoke and Android
+x86_64 emulator critical path on `origin/main` `2f58f0c` (P78 V05-06 merged)
+with a clean working tree. It refreshed the generated acceptance records,
+added `docs/benchmarks.md` §34 and refreshed `docs/design/v05-m0.md` §6 for
+delivered V05-06 (zero-alloc `KitObserver`/engine snapshot, capacity/flush
+bounds, memory-only mode, host-only §33 benchmark boundary, AAR compiles
+engine/trace but excludes CLI flags/export/runtime/golden) and the open
+V05-08 platform track. It is an acceptance baseline, not a throughput
+benchmark; no runtime code, CLI defaults, metrics, configuration schema or
+version changed.
 
-- Docs: `README.md`, `docs/manual/observability.md`,
-  `docs/manual/troubleshooting.md`, `docs/manual/cli.md`,
-  `docs/manual/README.md`, `docs/PLATFORMS.md` and
-  `docs/platform-install-smoke.md` now describe the V05-01…V05-06 surface as
-  one consistent story: `-trace-capacity`/`-trace-flush`, `status.trace` /
-  `tun_cake_trace_*`, `trace export` with `--runtime`, capacity/memory bounds,
-  tracekit v0.5.0 being an additive library-only snapshot, and 0.x version
-  ordering/rollback.
-- Release: added `docs/release-notes/0.5.0.md` and
-  `docs/migration-0.5.0.md`, wired them into the release-notes index,
-  README/RELEASE/manual, CHANGELOG `[0.5.0] - 2026-12-19` and the 0.5.0
-  release checklist (`versionName=0.5.0`, `versionCode=8`). The daemon,
-  mobile facade and Android app all report `0.5.0`.
-- tracekit: vendored library snapshot matches upstream `v0.5.0`
-  (`third_party/tracekit/VERSION`, `UPSTREAM`, `README.tun-cake.md`); the
-  existing V05-04 golden outputs still match byte-for-byte and
-  `scripts/check-vendored-tracekit.sh` reports
-  `OK: third_party/tracekit matches tracekit v0.5.0`.
-- Record: `docs/acceptance/p79-v05-07-docs-migration-release.md`, pinned by
-  `TestP79V0507DocsMigrationReleaseContract`.
-- Boundaries: no data-plane classification/queue/shaping/ACK-filter/RTT
-  behavior, event vocabulary or NDJSON/runtime schema changed. Linux stays GA;
-  Windows/Wintun and Android VpnService stay preview, and W7/A9/A10 stay
-  `BLOCKED`/`NOT RUN`/`BLOCKED` — 0.5.0 makes no real-device GA claim.
+- Windows: `scripts/acceptance-windows.sh` is `PASS_WITH_BLOCKED`
+  (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 25 `windows/amd64` test
+  binaries, 19.380 s single-run wall clock, zip 4,744,420 B / 123 entries /
+  SHA-256 `99bcacd40b847ceab85051a522c55302cbf246ef1e0a95d6bdd96d9fe66a9535`,
+  `tun-cake.exe` 7,035,904 B, `tunbench.exe` 2,497,024 B).
+- Android: `scripts/acceptance-android.sh --emulator` is `PASS_WITH_BLOCKED`
+  (A1/A2/A5 PASS, A8 8-stage PASS with `traffic_packets=1998` /
+  `reconnect_traffic_packets=1998` and fd 112→115→121, 108.323 s single-run
+  wall clock after clearing `android/app/build`, A10 `BLOCKED`, A9 `NOT RUN`;
+  AAR 7 entries / 4,394,374 B final on disk / 4,394,413 B in the script
+  report, APK 8,624,161 B / SHA-256
+  `3433989ccad583629de4222b4d85351fec7c53a8ee6c4b5c8b683e9d3767c85a`,
+  `versionCode=7`, `versionName=0.4.0`, package
+  `com.medivhc.tuncake.demo`). Stream-loss probe recorded `send_errors=0`
+  while `packets` stayed 1998 and `forwarded=false`; all 8 stages PASS, and
+  reconnect/rebuild probes had `send_errors=0`.
+- Versus P78 (`57fbf0e` + restoration `a10c467`): the zip grows
+  4,721,813→4,744,420 B (+0.48%) and 121→123 entries; `tun-cake.exe` and
+  `tunbench.exe` byte sizes are unchanged while content includes the V05-06
+  trace/engine refactor; the 25 test binaries are unchanged; APK grows 744 B
+  and AAR on-disk grows 760 B / script 709 B with dual ABI and 7 AAR entries
+  intact; `traffic_packets` reads 1998 with `reconnect_traffic_packets=1998`,
+  and fd is 112→115→121.
+- Record: `docs/acceptance/p79-par-platform.md`, pinned by
+  `TestP79ParPlatformContract`; generated acceptance records only keep stable
+  status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
 
 ## 4. Problems found during clean-room testing (and fixes)
 
