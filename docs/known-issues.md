@@ -1,9 +1,9 @@
 # tun-cake 已知问题清单
 
-> 更新：2026-12-19 · 版本 `0.5.0` · 基线 `main` `131ce62`（P81 清理 P79/P80 重复记录并恢复 P80 V05-08 条目）
-> 本轮复核：[`docs/acceptance/p81-v05-08-evidence-capture.md`](acceptance/p81-v05-08-evidence-capture.md)（P81 V05-08 目标机证据采集接入：emit + e2e `-EvidenceJson`/`--evidence-json`）
-> 同轮复核：[`docs/acceptance/p80-v05-08-platform-evidence.md`](acceptance/p80-v05-08-platform-evidence.md)（P80 V05-08 平台闭环证据 preflight/validator 工具）
-> 同轮复核：[`docs/acceptance/p80-par-platform.md`](acceptance/p80-par-platform.md)（P80 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §35 与 V05 设计 §5/§6 平台矩阵复核）
+> 更新：2026-12-19 · 版本 `0.5.0` · 基线 `main` `131ce62`（P80 平台 squash 与 V05-08 合入后；P81 重排提交 `069d913`）
+> 本轮复核：[`docs/acceptance/p81-par-platform.md`](acceptance/p81-par-platform.md)（P81 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §36 与 V05 设计 §5/§6 平台矩阵复核）
+> 同轮复核：[`docs/acceptance/p80-v05-08-platform-evidence.md`](acceptance/p80-v05-08-platform-evidence.md)（P80 V05-08 目标机证据 preflight/validator 与 bundle schema，已从 P80 平台 squash 覆盖中恢复）
+> 上一轮复核：[`docs/acceptance/p80-par-platform.md`](acceptance/p80-par-platform.md)（P80 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §35 与 V05 设计 §5/§6 平台矩阵复核）
 > 本轮复核：[`docs/acceptance/p79-v05-07-docs-migration-release.md`](acceptance/p79-v05-07-docs-migration-release.md)（P79 V05-07 文档、迁移、发布与 vendored tracekit `v0.5.0` 重新固定）
 > 本轮复核：[`docs/acceptance/p79-par-platform.md`](acceptance/p79-par-platform.md)（P79 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §34 与 V05 设计 §6 平台矩阵复核）
 > 上一轮复核：[`docs/acceptance/p78-par-platform.md`](acceptance/p78-par-platform.md)（P78 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §32 与 V05 设计 §6 平台矩阵复核）
@@ -270,6 +270,19 @@ P79 在功能冻结后统一同步文档并切 0.5.0：README、`observability.m
 Android VpnService 仍为 preview，W7/A9/A10 保持
 `BLOCKED`/`NOT RUN`/`BLOCKED`，KI-01…KI-04 状态不变。
 
+P80 复核（基线 `0b579d3`）：先恢复被 P79 平台 squash 合并覆盖的 P79
+V05-07 记录（`CHANGELOG` `[0.5.0]` / `RELEASE` §3.41 / `ROADMAP` §1.51 /
+验收与设计索引），P79 平台顺延为 `RELEASE` §3.42 / `ROADMAP` §1.52，
+`docs/benchmarks.md` §34 不变。随后新增 V05-08 目标机证据工具
+`scripts/v05-platform-evidence.sh`（`preflight` 只报告 READY/BLOCKED/NOT RUN，
+`validate` 校验目标机 bundle 的机器/产物 SHA-256/命令/原始日志 token，默认
+拒绝 synthetic PASS）与
+[`docs/acceptance/v05-platform-evidence-schema.md`](acceptance/v05-platform-evidence-schema.md)；
+记录见 [`docs/acceptance/p80-v05-08-platform-evidence.md`](acceptance/p80-v05-08-platform-evidence.md)。
+版本仍为 `0.5.0`、`versionCode=8`；Linux 仍为 GA，Windows/Wintun 与
+Android VpnService 仍为 preview，W7/A9/A10 保持
+`BLOCKED`/`NOT RUN`/`BLOCKED`，KI-01…KI-04 状态不变。
+
 P78 复核（基线 `57fbf0e` + 恢复提交 `a10c467`）：先恢复被 P77 V05-05
 squash 合并覆盖的 P77 平台文档/索引条目（P77 平台回到 `RELEASE` §3.37 /
 `ROADMAP` §1.47，V05-05 顺延为 §3.38 / §1.48），再在干净工作区重跑
@@ -318,9 +331,11 @@ V05 设计 §6 平台矩阵已补齐 V05-06 零分配/容量/flush/仅内存边�
 墙钟耗时等验收基线见 `docs/benchmarks.md` §34（不是吞吐基准），本轮未重跑
 真实 TUN/soak。
 
-P80 复核（基线 `0b579d3` + 恢复提交 `15a5bb3`）：先恢复被 P79 平台 squash
-覆盖的 P79 V05-07 文档/索引条目（P79 平台保持 `RELEASE` §3.41 /
-`ROADMAP` §1.51 / `docs/benchmarks.md` §34，V05-07 顺延为 §3.42 / §1.52），
+P80 平台复核（基线 `0b579d3` + 恢复提交 `15a5bb3`）：先恢复被 P79 平台 squash
+覆盖的 P79 V05-07 文档/索引条目（原分支口径 P79 平台保持 `RELEASE` §3.41 /
+`ROADMAP` §1.51 / `docs/benchmarks.md` §34，V05-07 顺延为 §3.42 / §1.52；
+P81 合并重排后统一为 V05-07 §3.41/§1.51、P79 平台 §3.42/§1.52、P80
+V05-08 §3.43/§1.53、P80 平台 §3.44/§1.54、P81 §3.45/§1.55），
 再在 0.5.0（Android `versionCode=8`）的干净工作区（`commit=15a5bb3f05fa`、
 Android `dirty=false`）重跑 Windows 构建机/打包与 Android x86_64 模拟器
 关键路径。Windows 为 `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、
@@ -335,6 +350,26 @@ Linux GA / Windows/Android preview 口径，并保留 V05-08 平台闭环轨道�
 KI-01…KI-04 的目标机证据仍为空：KI-01/KI-02 继续 `BLOCKED`，
 KI-03/KI-04 继续 `NOT RUN`。记录见
 [`docs/acceptance/p80-par-platform.md`](acceptance/p80-par-platform.md)；
+本轮未重跑真实 TUN/soak，版本保持 `0.5.0`。
+
+P81 复核（基线 `131ce62` + 重排提交 `069d913`）：先以重排提交恢复被 P80
+平台 squash 合并覆盖的 P80 V05-08 记录/工具索引与 schema 链接，并把合并后
+重复的编号统一为 P79 V05-07 §3.41/§1.51、P79 平台 §3.42/§1.52、P80
+V05-08 §3.43/§1.53、P80 平台 §3.44/§1.54、P81 §3.45/§1.55；再在 0.5.0
+（Android `versionCode=8`）的干净工作区（`commit=069d91383288`、Android
+`dirty=false`）重跑 Windows 构建机/打包与 Android x86_64 模拟器关键路径。
+Windows 为 `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，
+25 个 `windows/amd64` 测试二进制，zip 4,796,409 B / 130 条目，16.236 s）；
+Android x86_64 模拟器 8 阶段 PASS（`traffic_packets=1998`、
+`reconnect_traffic_packets=1998`、fd 112→111→119，AAR 7 条目 / 最终落盘
+4,435,653 B / 脚本 4,435,587 B、APK 8,693,085 B、`versionCode=8`，A10
+`BLOCKED`、A9 `NOT RUN`，98.818 s）。V05 设计 §5/§6 平台矩阵补齐 V05-08
+证据 preflight/validator 的验证口径（`preflight` 只报告 READY/BLOCKED/NOT
+RUN 且不输出 PASS，`validate` 默认拒绝 synthetic PASS，工具不进入 AAR/CLI，
+host-only §33/§34/§35/§36 观测口径）；`docs/benchmarks.md` §36 为主机/
+模拟器验收基线观测（不是吞吐基准）。KI-01…KI-04 的目标机证据仍为空：
+KI-01/KI-02 继续 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`。记录见
+[`docs/acceptance/p81-par-platform.md`](acceptance/p81-par-platform.md)；
 本轮未重跑真实 TUN/soak，版本保持 `0.5.0`。
 
 ## 2. 运行期 / 数据面限制（设计如此，不是缺陷）

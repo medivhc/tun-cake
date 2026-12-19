@@ -1,11 +1,11 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-19 · 当前迭代 P81 V05-08 目标机证据采集接入
-> （基线 `origin/main` `131ce62`；清理合并造成的 P79/P80 重复章节并恢复
-> P80 V05-08 记录；规范编号：P79 平台 §3.41/§1.51、P79 V05-07 §3.42/§1.52、
-> P80 V05-08 工具 §3.43/§1.53、P80 平台 §3.44/§1.54、P81 §3.45/§1.55；
-> 新增证据 bundle `emit` 与 e2e 脚本 `-EvidenceJson`/`--evidence-json` 接入；
-> 版本仍 `0.5.0`，W7/A9/A10 仍 BLOCKED/NOT RUN/BLOCKED）
+> 更新：2026-12-19 · 当前迭代 P81 Windows/Android 平台验收与契约刷新
+> （基线 `origin/main` `131ce62`（P80 平台 squash 与 V05-08 合入后）；
+> 重排提交 `069d913` 恢复被 P80 平台 squash 覆盖的 V05-08 文档/索引并统一
+> P79 V05-07、P79 平台、P80 V05-08、P80 平台与 P81 的
+> `RELEASE`/`ROADMAP` 编号，更新 `docs/benchmarks.md` §36 与 V05 平台
+> 矩阵；数据面基线不变）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -1411,69 +1411,12 @@ schema 或版本号：
       §3.41 / 本页 §1.51 / `docs/benchmarks.md` §34；P79 V05-07 为 §3.42 /
       §1.52；P80 V05-08 为 §3.43 / §1.53，P80 平台为 §3.44 / §1.54。
 
-## 1.52 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定
-
-P79 在 `origin/main` `2f58f0c`（V05-01…V05-06 合入后）上完成
-[`docs/design/v05-m0.md`](design/v05-m0.md) §5 与本节 §3.1 的 V05-07
-**文档、迁移与发布**：功能冻结后统一同步 trace 文档、切 0.5.0 发布说明/
-迁移页，并把 vendored tracekit 从预发布 `0.3.0` 快照重新固定到上游
-`v0.5.0`。不改数据面、事件词汇、NDJSON/运行时 schema 或目标平台状态：
-
-- [x] 文档：`README.md`、`docs/manual/observability.md`、
-      `docs/manual/troubleshooting.md`、`docs/manual/cli.md`、
-      `docs/manual/README.md`、`docs/PLATFORMS.md` 与
-      `docs/platform-install-smoke.md` 统一描述
-      `-trace-capacity`/`-trace-flush`、`status.trace`/`tun_cake_trace_*`、
-      `trace export --runtime`、容量/内存上限与 tracekit v0.5.0 additive
-      library-only 快照；README/手册/CHANGELOG/迁移四处口径一致。
-- [x] 发布：新增 `docs/release-notes/0.5.0.md` 与
-      [`docs/migration-0.5.0.md`](migration-0.5.0.md)，更新
-      release-notes 索引、README/RELEASE/manual 链接、
-      CHANGELOG `[0.5.0] - 2026-12-19` 与 0.5.0 发布前清单
-      （`versionName=0.5.0`、`versionCode=8`）。
-- [x] tracekit：`third_party/tracekit` 与上游 tag `v0.5.0`
-      (`2b84863672e6506101ecdc40b175b30f8fccb9f3`) 一致；既有 V05-04
-      golden 输出不变，`scripts/check-vendored-tracekit.sh` 通过。
-- [x] 新增
-      [`docs/acceptance/p79-v05-07-docs-migration-release.md`](acceptance/p79-v05-07-docs-migration-release.md)
-      与 `TestP79V0507DocsMigrationReleaseContract`，同步
-      CHANGELOG/RELEASE/known-issues/验收与契约索引和
-      `docs/design/v05-m0.md` §5 进度注记。
-- [x] Linux 为 GA；Windows/Wintun 与 Android VpnService 仍为 preview；
-      W7/A9/A10 保持 `BLOCKED`/`NOT RUN`/`BLOCKED`，不声明真机 GA；
-      只推 `p79-next`，不直接改 `main`。
-
-## 1.53 当前迭代：P80 V05-08 Windows/Android 平台闭环证据工具
-
-P80 在 `origin/main` `0b579d3`（P79 平台验收合入后）上先恢复被 P79 平台
-squash 合并覆盖的 P79 V05-07 文档条目（P79 平台保持 `RELEASE` §3.41 /
-本页 §1.51 / `docs/benchmarks.md` §34；P79 V05-07 为 `RELEASE` §3.42 /
-本页 §1.52 / CHANGELOG `[0.5.0]`），再实现 V05-08 平台闭环证据工具。
-本轮不声明真机 PASS、不改运行时/CLI/schema/版本：
-
-- [x] 新增 `scripts/v05-platform-evidence.sh`（调用
-      `scripts/v05-platform-evidence.py`）：`preflight` 检测当前宿主/设备
-      （Windows 提权与 `wintun.dll`、arm64 adb 设备）并输出
-      READY/BLOCKED/NOT RUN，绝不输出 PASS，仓库状态保持
-      W7=BLOCKED / A9=NOT RUN / A10=BLOCKED；`validate` 按
-      `docs/acceptance/v05-platform-evidence-schema.md` 校验目标机证据 bundle
-      （机器、`0.5.0` + SHA-256 产物、命令、时间戳与 W7/A9/A10 原始日志
-      token），默认拒绝 synthetic PASS。
-- [x] 新增
-      [`docs/acceptance/p80-v05-08-platform-evidence.md`](acceptance/p80-v05-08-platform-evidence.md)
-      与
-      [`docs/acceptance/v05-platform-evidence-schema.md`](acceptance/v05-platform-evidence-schema.md)，
-      并以 `TestP80V0508PlatformEvidenceContract` 固定 preflight/validator、
-      拒绝缺证据 PASS、恢复 P79 V05-07 条目与 W7/A9/A10 状态不变。
-- [x] `docs/platform-closure.md` §5 把 W7/A9/A10 的解除条件指向
-      `scripts/v05-platform-evidence.sh preflight`/`validate` 与 schema；
-      只有目标机原始日志通过校验并回填台账后才允许升级状态。
-- [x] `gofmt`、`bash -n scripts/*.sh`、`go build ./...`、`go vet ./...`、
-      `go test -count=1 ./...` 全绿；版本仍为 `0.5.0`、`versionCode=8`；
-      Linux GA，Windows/Android preview，W7/A9/A10 保持
-      `BLOCKED`/`NOT RUN`/`BLOCKED`；只推 `p80-next`，不直接改 `main`。
-
 ## 1.54 当前迭代：P80 Windows/Android 平台验收与契约刷新
+
+> P81 合并重排说明（2026-12-19，`main` `131ce62`）：P80 平台 squash 与
+> V05-08 编号冲突经 P81 统一为 P79 V05-07 `RELEASE` §3.41 / 本页 §1.51、
+> P79 平台 §3.42 / §1.52、P80 V05-08 §3.43 / §1.53、P80 平台 §3.44 / §1.54、
+> P81 §3.45 / §1.55；下列验收数据与边界不变。
 
 P80 在 `origin/main` `0b579d3`（P79 平台 squash 与 P79 V05-07 `776100f`
 合入后）上先以恢复提交 `15a5bb3` 恢复被 P79 平台 squash 覆盖的 P79 V05-07
@@ -1502,30 +1445,37 @@ V05 平台矩阵：
       `versionCode=8`，不升级 W7/A9/A10，不声明真机 GA，只推
       `p80-par-platform`。
 
-## 1.55 当前迭代：P81 V05-08 目标机证据采集接入
+## 1.55 当前迭代：P81 Windows/Android 平台验收与契约刷新
 
-P81 在 `origin/main` `131ce62` 上清理合并产生的重复章节、恢复被 P80 平台
-squash 覆盖的 P80 V05-08 记录，并把证据校验器接入目标机脚本。不改运行
-时、CLI、schema 或版本，也不在本机构造假机 PASS：
+P81 在 `origin/main` `131ce62`（P80 平台 squash 与 V05-08 `392fa90`
+合入后）上先以重排提交 `069d913` 恢复被 P80 平台 squash 覆盖的 V05-08
+文档/索引并统一重复编号（P79 V05-07 §3.41/§1.51、P79 平台 §3.42/§1.52、
+P80 V05-08 §3.43/§1.53、P80 平台 §3.44/§1.54、P81 §3.45/§1.55），再在
+0.5.0（Android `versionCode=8`）的干净工作区重跑 Windows/Android 平台验收
+并刷新 V05 平台矩阵：
 
-- [x] 文档去重与编号：恢复规范编号：P79 平台 `RELEASE` §3.41 / 本页
-      §1.51，P79 V05-07 §3.42 / §1.52，P80 V05-08 工具 §3.43 / §1.53，
-      P80 平台从重复的 §3.43 / §1.53 移至 §3.44 / §1.54；
-      `docs/benchmarks.md` §35 不变。
-- [x] `scripts/v05-platform-evidence.py` 新增 `emit` 子命令，生成
-      `tun-cake.v05-platform-evidence/v1` bundle 后可交给 `validate` 校验；
-      `scripts/e2e-windows.ps1 -EvidenceJson PATH` 与
-      `scripts/e2e-android.sh --evidence-json PATH` 在 PASS 时写出 W7/A10
-      bundle（机器、产物 SHA-256/版本 `0.5.0`、命令、时间戳、原始日志 token）。
-- [x] 新增
-      [`docs/acceptance/p81-v05-08-evidence-capture.md`](acceptance/p81-v05-08-evidence-capture.md)
-      与 `TestP81V0508EvidenceCaptureContract`，覆盖 emit-validate 往返、
-      缺 token 拒绝、文档恢复/去重与平台状态不变。
-- [x] `gofmt`、`bash -n scripts/*.sh`、`go build ./...`、`go vet ./...`、
-      `go test -count=1 ./...` 全绿；`scripts/verify-release-version.sh`
-      15 项 PASS；版本仍 `0.5.0` / `versionCode=8`；Linux GA，Windows/Android
-      preview，W7/A9/A10 保持 `BLOCKED`/`NOT RUN`/`BLOCKED`；只推
-      `p81-next`，不直接改 `main`。
+- [x] 重排恢复被 P80 平台 squash 覆盖的 V05-08 工具记录、schema 链接、
+      `CHANGELOG`/known-issues/验收与契约索引/设计 §5/§6 注记，并消除
+      `RELEASE`/`ROADMAP` 中重复的 P79 V05-07 与 P80 编号；P79 V05-07
+      回到 §3.41/§1.51，P79 平台 §3.42/§1.52，P80 V05-08 §3.43/§1.53，
+      P80 平台 §3.44/§1.54。
+- [x] Windows 构建机/打包冒烟 `PASS_WITH_BLOCKED`：25 个
+      `windows/amd64` 测试二进制、zip 4,796,409 B / 130 条目、16.236 s
+      单次墙钟，W7 `BLOCKED`、Wine `SKIP`。
+- [x] Android x86_64 模拟器 8 阶段 `PASS`：AAR 最终落盘 4,435,653 B /
+      脚本 4,435,587 B（7 条目双 ABI）、APK 8,693,085 B /
+      `versionCode=8`、`traffic_packets=1998` /
+      `reconnect_traffic_packets=1998`、fd 112→111→119，98.818 s 单次墙钟；
+      A9 `NOT RUN`、A10 `BLOCKED`。
+- [x] 新增 [`docs/acceptance/p81-par-platform.md`](acceptance/p81-par-platform.md)、
+      `TestP81ParPlatformContract` 与 `docs/benchmarks.md` §36（验收基线
+      观测，不是吞吐基准）；刷新 V05 设计 §5/§6 平台矩阵，补齐 V05-08
+      证据 preflight/validator 口径（只报告 READY/BLOCKED/NOT RUN、不输出
+      PASS，默认拒绝 synthetic PASS，不进入 AAR/CLI）与 host-only
+      §33/§34/§35/§36 边界。
+- [x] 只改文档、验收记录、基准说明与契约测试；版本保持 `0.5.0` /
+      `versionCode=8`，不升级 W7/A9/A10，不声明真机 GA，只推
+      `p81-par-platform`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
@@ -1596,18 +1546,19 @@ Cobalt target/interval，并交付 ACK filter；本迭代补上**运行期平滑
 > [`docs/acceptance/p77-v05-05-runtime-jsonl.md`](acceptance/p77-v05-05-runtime-jsonl.md)），
 > **V05-06 已由 P78 实现**（2026-12-19，见 §1.50 与
 > [`docs/acceptance/p78-v05-06-performance-capacity.md`](acceptance/p78-v05-06-performance-capacity.md)），
-> **V05-07 已由 P79 实现**（2026-12-19，见 §1.52 与
+> **V05-07 已由 P79 实现**（2026-12-19，见 §1.51 与
 > [`docs/acceptance/p79-v05-07-docs-migration-release.md`](acceptance/p79-v05-07-docs-migration-release.md)），
-> **P79 平台验收与 V05 平台矩阵刷新**（2026-12-19，见 §1.51 与
+> **P79 已恢复 P78 平台验收并刷新 V05 平台矩阵**（2026-12-19，见 §1.52 与
 > [`docs/acceptance/p79-par-platform.md`](acceptance/p79-par-platform.md)），
 > **P80 已补齐 V05-08 目标机证据 preflight/validator 工具**（2026-12-19，见
 > §1.53 与
 > [`docs/acceptance/p80-v05-08-platform-evidence.md`](acceptance/p80-v05-08-platform-evidence.md)），
-> **P80 恢复 V05-07 文档并刷新 Windows/Android 平台验收**（见 §1.54 与
+> **P80 平台验收与 V05 矩阵刷新**（2026-12-19，见 §1.54 与
 > [`docs/acceptance/p80-par-platform.md`](acceptance/p80-par-platform.md)），
-> **P81 已把证据 bundle 采集接入目标机 e2e 脚本**（2026-12-19，见 §1.55 与
-> [`docs/acceptance/p81-v05-08-evidence-capture.md`](acceptance/p81-v05-08-evidence-capture.md)），
-> V05-08 仍按平台轨道推进。0.4.0 已发布的 trace 行为、
+> **P81 合并重排并刷新 Windows/Android 平台验收与 V05 矩阵**（2026-12-19，见
+> §1.55 与 [`docs/acceptance/p81-par-platform.md`](acceptance/p81-par-platform.md)）；
+> V05-08 仍需 W7/A9/A10 目标机原始日志，W7/A9/A10 保持
+> `BLOCKED`/`NOT RUN`/`BLOCKED`。0.4.0 已发布的 trace 行为、
 > CLI flag 和事件词汇保持不变（新增 flag 为可选增量）；本节的未勾选条目
 > 进入 v0.5 候选。
 

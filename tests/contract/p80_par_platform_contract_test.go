@@ -18,7 +18,7 @@ import (
 //     fd 110 -> 117 -> 119, 78.137 s) and the P79 comparison;
 //   - docs/benchmarks.md §35 records the acceptance baseline as wall-clock
 //     observations (not throughput benchmarks) and keeps P79 platform §34
-//     while P79 V05-07 is restored at RELEASE §3.42 / ROADMAP §1.52;
+//     while P79 V05-07 returns to RELEASE §3.41 / ROADMAP §1.51;
 //   - docs/design/v05-m0.md §5/§6 platform matrix adds delivered V05-07
 //     (0.5.0 release notes/migration/checklist, tracekit v0.5.0 library-only
 //     snapshot, Linux GA vs Windows/Android preview), the host-only
@@ -52,6 +52,8 @@ func TestP80ParPlatformContract(t *testing.T) {
 		"§1.52",
 		"§3.43",
 		"§1.53",
+		"§3.44",
+		"§1.54",
 		"§33",
 		"§34",
 		"§35",
@@ -221,8 +223,9 @@ func TestP80ParPlatformContract(t *testing.T) {
 
 	release := readContractText(t, filepath.Join("docs", "RELEASE.md"))
 	for _, want := range []string{
-		"### 3.41 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)",
-		"### 3.42 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)",
+		"### 3.41 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)",
+		"### 3.42 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)",
+		"### 3.43 P80 V05-08 Windows/Android platform closure evidence tooling (2026-12-19)",
 		"### 3.44 P80 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 		"0b579d3",
 		"15a5bb3",
@@ -237,8 +240,9 @@ func TestP80ParPlatformContract(t *testing.T) {
 
 	roadmap := readContractText(t, filepath.Join("docs", "ROADMAP.md"))
 	for _, want := range []string{
-		"## 1.51 当前迭代：P79 Windows/Android 平台验收与契约刷新",
-		"## 1.52 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定",
+		"## 1.51 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定",
+		"## 1.52 当前迭代：P79 Windows/Android 平台验收与契约刷新",
+		"## 1.53 当前迭代：P80 V05-08 Windows/Android 平台闭环证据工具",
 		"## 1.54 当前迭代：P80 Windows/Android 平台验收与契约刷新",
 		"0b579d3",
 		"15a5bb3",
@@ -270,8 +274,6 @@ func TestP80ParPlatformContract(t *testing.T) {
 	windows := readContractText(t, filepath.Join("docs", "acceptance-windows.md"))
 	for _, want := range []string{
 		"0.5.0",
-		"15a5bb3f05fa",
-		"p80-par-platform",
 		"PASS_WITH_BLOCKED",
 		"| PASS | W5 | package |",
 		"| SKIP | W3/W6 | wine-tests |",
@@ -287,8 +289,6 @@ func TestP80ParPlatformContract(t *testing.T) {
 	android := readContractText(t, filepath.Join("docs", "acceptance-android.md"))
 	for _, want := range []string{
 		"0.5.0",
-		"15a5bb3f05fa",
-		"p80-par-platform",
 		"| 工作区 dirty（运行前） | false |",
 		"PASS_WITH_BLOCKED",
 		"| PASS | A8 | android-emulator |",

@@ -1,6 +1,6 @@
 # Android / VpnService 冒烟验收（P56）
 
-> 生成：2026-12-19T14:13:20Z · 分支 `p80-par-platform` · 基线提交 `15a5bb3f05fa` · 版本 `0.5.0`
+> 生成：2026-12-19T15:07:29Z · 分支 `p81-par-platform` · 基线提交 `069d91383288` · 版本 `0.5.0`
 > 入口：`scripts/acceptance-android.sh`（内部调用 `scripts/smoke-platforms.sh`）
 > 关联：https://github.com/medivhc/tun-cake/issues/11
 > 上游：[android-e2e.md](android-e2e.md)、[acceptance/android-e2e.md](acceptance/android-e2e.md)、[release-checklist.md](release-checklist.md)
@@ -12,8 +12,8 @@
 |---|---|
 | 宿主 | Linux 5.15.0-139-generic x86_64 |
 | Go | go1.23.1 |
-| 分支 | `p80-par-platform` |
-| 基线提交 | `15a5bb3f05fa` |
+| 分支 | `p81-par-platform` |
+| 基线提交 | `069d91383288` |
 | 版本 | `0.5.0` |
 | 工作区 dirty（运行前） | false |
 | 原始报告 | `dist/acceptance-android-smoke.json` |
@@ -25,8 +25,8 @@
 |---|---|---|---|
 | PASS | A1 | android-cross-build | ok |
 | PASS | A1 | android-cross-vet | ok |
-| PASS | A2 | android-test-compile | ok   github.com/medivhc/tun-cake/tests/integration 0.000s |
-| PASS | A5 | android-aar | 4435746 bytes; 7 entries |
+| PASS | A2 | android-test-compile | ok   github.com/medivhc/tun-cake/tests/integration 0.001s |
+| PASS | A5 | android-aar | 4435587 bytes; 7 entries |
 | PASS | A8 | android-emulator | ==> shutting down emulator emulator-5554 |
 | BLOCKED | A10 | android-real-device | no ANDROID_SERIAL/--android-serial; arm64 device acceptance remains BLOCKED |
 
