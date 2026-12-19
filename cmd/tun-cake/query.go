@@ -56,6 +56,14 @@ func helpCommandTo(args []string, out, errOut io.Writer) int {
 		return 0
 	}
 	cmd := strings.ToLower(strings.TrimSpace(args[0]))
+	if cmd == "trace" && len(args) >= 2 && strings.EqualFold(strings.TrimSpace(args[1]), "export") {
+		if len(args) > 2 {
+			fmt.Fprintf(errOut, "tun-cake help: unexpected argument %q\n", args[2])
+			return 2
+		}
+		printTraceExportUsage(out)
+		return 0
+	}
 	if len(args) > 1 {
 		fmt.Fprintf(errOut, "tun-cake help: unexpected argument %q\n", args[1])
 		return 2
@@ -76,6 +84,9 @@ func helpCommandTo(args []string, out, errOut io.Writer) int {
 	case "netlink":
 		fmt.Fprint(out, netlinkUsage)
 		fmt.Fprintln(out, "Flags: tun-cake netlink check -h | tun-cake netlink demo -h")
+	case "trace":
+		fmt.Fprint(out, traceUsage)
+		fmt.Fprintln(out, "Flags: tun-cake trace export -h")
 	case "version":
 		fmt.Fprintf(out, "Usage: tun-cake version\nPrint the tun-cake version (%s). Also available as tun-cake -version.\n", version)
 	default:

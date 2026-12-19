@@ -100,6 +100,25 @@ P74 复核（基线 `51fb7b0` + 恢复提交 `42274b1`）：先恢复被 P73 squ
 墙钟耗时等验收基线见 `docs/benchmarks.md` §28（不是吞吐基准），本轮未重跑
 真实 TUN/soak。
 
+P74 V05-02 复核（基线 `51fb7b0`；文档条目由 P75 从 P74 平台 squash 覆盖中
+恢复）：在 P73 平台基线合入后的 `main` 上把 trace 缓存容量/已用/丢弃/截断/
+写入/写错误/拒绝/分段数与磁盘文件数/字节数接入 `status`（`trace` 对象）与
+`/metrics`（13 个 `tun_cake_trace_*` 指标），计数与 `tracekit.Stats()` 对账；
+`-trace-dir ""` 时磁盘计数恒为 0，目录扫描只读且失败不阻塞快照。KI-09 的
+“轮转不自动删除旧段”仍是运维限制，文档给出磁盘预算与外部轮转口径；
+KI-01/KI-02 继续 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`（W7/A9/A10 仍为
+`BLOCKED`/`NOT RUN`/`BLOCKED`）。记录见
+[`docs/acceptance/p74-v05-02-trace-cache-observability.md`](acceptance/p74-v05-02-trace-cache-observability.md)。
+
+P75 V05-03 复核（基线 `2993d45`）：实现只读 `tun-cake trace export` 子命令，
+复用 tracekit `Files`/`QueryFilter`/`Scan` 语义单遍流式导出，支持
+`json-array`/`csv`/`logfmt`、过滤、时间窗、`--limit`/`--skip-bad` 与 `-o`；
+不修改输入文件或 mtime，`-o` 不覆盖输入分段。数据面、事件词汇、NDJSON/
+运行时 JSONL schema、默认值、版本 `0.4.0` 与 W7/A9/A10
+`BLOCKED`/`NOT RUN`/`BLOCKED` 均未改变；不实现 V05-04 聚合/golden 或
+V05-05 运行时 JSONL。记录见
+[`docs/acceptance/p75-v05-03-trace-export.md`](acceptance/p75-v05-03-trace-export.md)。
+
 ## 2. 运行期 / 数据面限制（设计如此，不是缺陷）
 
 | ID | 范围 | 现象 / 限制 | 运维建议 | 状态 |

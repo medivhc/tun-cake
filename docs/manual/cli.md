@@ -7,7 +7,8 @@
 tun-cake [daemon flags]
 tun-cake status [flags]
 tun-cake flows  [flags]      # 别名：connections、conntrack
-tun-cake help [status|flows|version]
+tun-cake trace export [flags]
+tun-cake help [status|flows|trace|version]
 tun-cake version
 ```
 
@@ -15,10 +16,15 @@ tun-cake version
 - 不加 `-run` 时**只打印配置**，不打开设备，适合校验参数。
 - 加 `-run` 才进入 TUN 数据面；同时默认监听控制 socket，供查询子命令使用。
 - `tun-cake help`（或 `-h`）列出子命令与守护进程 flag；
-  `tun-cake help status|flows|version` 查看查询 flag / 版本说明。
-  `tun-cake version` 与 `tun-cake -version` 等价。
-- 守护进程**不接受位置参数**；除 `status`/`flows`/`help`/`version` 外，
-  `tun-cake <word>` 会报错并返回 2。
+  `tun-cake help status|flows|trace|version` 查看查询/导出 flag 或版本说明，
+  `tun-cake help trace export` 与 `tun-cake trace export -h` 输出导出完整
+  flag（`-h` 写 stderr、退出 0）。`tun-cake version` 与 `tun-cake -version`
+  等价。
+- `tun-cake trace export` 是只读离线子命令：不启动守护进程、不打开 TUN，
+  只扫描 tracekit NDJSON 分段并输出 `json-array`/`csv`/`logfmt`，不修改输入
+  文件或 mtime。
+- 守护进程**不接受位置参数**；除 `trace`/`status`/`flows`/`help`/`version`
+  外，`tun-cake <word>` 会报错并返回 2。
 
 ## 1. 参数速查（守护进程）
 
@@ -280,6 +286,53 @@ JSON 输出为：
 }
 ```
 
+### 3.3 `trace export`（只读离线导出）
+
+`tun-cake trace export` 复用 tracekit 的 `Files`/`QueryFilter`/`Scan` 语义，
+按文件名顺序单遍流式读取 `tracekit-*.ndjson` 分段；它**只读**输入，不修改
+文件内容或 mtime，不删除分段，也不启动守护进程或 TUN。内存只保留当前事件
+与输出缓冲，不把全部事件收集到内存。
+
+```sh
+tun-cake trace export --dir ./out --event 'queue.*' --level warn
+tun-cake trace export --dir ./out --last 10m --format csv -o recent.csv
+tun-cake trace export --file ./out/tracekit-1.ndjson --kv 'reason=over limit' --format logfmt
+```
+
+| 开关 | 默认 | 作用 |
+|---|---|---|
+| `--dir` | `./out` | tracekit NDJSON 目录；显式提供 `--file` 且未显式 `--dir` 时不会混入默认 `./out` |
+| `--file` | 空 | 分段文件或目录；可重复、逗号分隔，复用 tracekit 目录展开/去重/按名排序；不支持 stdin `-` |
+| `--event` | 空 | 事件名精确匹配或 glob（如 `queue.*`、`*drop*`） |
+| `--level` | 空 | 最低级别：`trace\|debug\|info\|warn\|error\|fatal` |
+| `--last` | 空 | 相对时间窗（duration 或浮点秒），等价 `--from now-D --to now`；与 `--from`/`--to` 互斥 |
+| `--from` | 空 | 下界：RFC3339/日期/Unix/相对时长（`10m`、`now`、`today`、`yesterday`） |
+| `--to` | 空 | 上界（含），形式同 `--from`；`from > to` 退出 2 |
+| `--trace` / `--span` | 空 | trace/span id，十进制或 `0x` 十六进制 |
+| `--kv` | 空 | 可重复、不按逗号拆分、按字面值解析：`k=v`、`k!=v`、`k~substr`、`k!~substr`、`k>=n`、`k<=n`、`k>n`、`k<n`、`k==v`、bare `k` 或 `k exists`（存在）、`!k`（不存在） |
+| `--format` | `json-array` | 输出格式：`json-array\|csv\|logfmt` |
+| `--limit` | `0` | 最多输出 N 条匹配事件；`0`=全部，命中达到上限即停止扫描 |
+| `--skip-bad` | `false` | 跳过坏行；默认遇坏行失败并退出 1 |
+| `-o` | 空 | 输出到文件（默认 stdout）；拒绝覆盖任一输入分段，且不会被重新扫入 |
+
+输出契约：
+
+- `json-array`：单个 JSON 数组，元素形状同 `Event.MarshalJSON`；空结果输出
+  `[]\n`，无多余空白。
+- `csv`：表头固定 `ts,ts_ns,level,event,trace,span,parent,kv`，使用
+  `encoding/csv` 引号规则；`kv` 为紧凑 JSON（空 `{}`），`parent=0` 输出空串；
+  空结果仍输出表头。
+- `logfmt`：每行 `key=value`，顺序 `ts level event trace span [parent]
+  [truncated=true] kv...`；`kv` 按 key 排序，`parent=0` 省略；空结果为空。
+- 数值保持整数；trace/span/parent 为小写 `0x` 十六进制（0 输出 `0`）；`ts`
+  为 UTC RFC3339Nano；`--from`/`--to` 只用于筛选，不改变输出时区。
+
+退出语义：用法/校验错误（含 `--format`、`--level`、`--kv`、时间窗、ID、
+`--limit` 负数、extra 参数、未知 flag）退出 `2`；运行期错误（缺失
+`--dir`/`--file`、`--dir` 非目录、坏行且未 `--skip-bad`、IO/解码或 `-o`
+失败）退出 `1`；`tun-cake trace export -h` 退出 `0`。错误写 stderr，固定前缀
+`tun-cake trace export: `。空目录是合法输入，按各格式输出空结果。
+
 ## 4. 行为与退出语义
 
 | 场景 | 行为 | 退出码 |
@@ -295,6 +348,9 @@ JSON 输出为：
 | 运行期 Reader/Sink 错误 | stderr：`tun-cake: run: ...` | 1 |
 | `status`/`flows` 连不上 socket | stderr 提示守护进程未运行 | 1 |
 | 查询参数非法（含 `-state`/`-min-qlen`） | stderr 提示具体字段 | 2 |
+| `trace export` 用法/校验错误 | stderr：`tun-cake trace export: <原因>` | 2 |
+| `trace export` 运行/IO/解码错误（含坏行未 `--skip-bad`） | stderr：`tun-cake trace export: <原因>` | 1 |
+| `trace export -h` / `help trace export` | usage 输出（`-h` 写 stderr） | 0 |
 | `SIGINT` / `SIGTERM` | 关闭设备与控制 socket，结束读协程 | 0 |
 | `-run` 之外的正常配置打印 | 打印后结束 | 0 |
 

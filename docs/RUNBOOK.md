@@ -68,6 +68,7 @@
 | `/flows` | `tun-cake flows`（Unix socket） | 连接/队列级 | 找大象流、单流丢包、哈希冲突 |
 | 进程日志 | 默认 stderr | 生命周期/错误 | 启动失败、Runner 错误 |
 | tracekit NDJSON | `-trace-dir ./out` | 每包事件 | 单包轨迹、AQM 状态复现 |
+| `tun-cake trace export` | 只读扫描 NDJSON（默认 `--dir ./out`） | 单事件流 `json-array`/`csv`/`logfmt` | 离线筛选、导出与脚本消费；不改输入 |
 | 运行时 JSONL | `-export-json <path>` | 固定间隔聚合+增量 | 离线分析、无 Prometheus 环境、与 tracekit 对齐 |
 
 控制面与指标端点彼此独立：`-socket ""` 只关闭 Unix socket，`-metrics-listen`
@@ -106,6 +107,29 @@ curl -fsS 127.0.0.1:9090/metrics | grep -E 'tun_cake_(up|packets_total|drops_tot
 - `tracekit` 默认写 `./out`；高 pps 下长期开启会增加磁盘与 CPU 开销，排障后关闭或降级。
 - `-export-json` 由独立 goroutine 追加写；用 logrotate `copytruncate` 或定期移动，字段见
   [manual/observability.md §3](manual/observability.md#3-运行时-jsonl-导出)。
+
+### 1.4 只读离线导出（`tun-cake trace export`）
+
+不启动守护进程、不打开 TUN，只读扫描 `-trace-dir` 下的 `tracekit-*.ndjson`：
+
+```bash
+# 默认 json-array；也可 --format csv 或 --format logfmt
+./tun-cake trace export --dir ./out --last 10m --level warn --format logfmt
+
+# 最多 100 条；坏行默认失败退出 1，显式 --skip-bad 跳过
+./tun-cake trace export --dir ./out --limit 100 --skip-bad
+
+# 导出到文件（拒绝覆盖任一输入分段，避免被扫入）
+./tun-cake trace export --dir ./out --event 'queue.drop' --format csv -o drops.csv
+```
+
+- `--dir` 默认 `./out`；`--file` 可重复/逗号分隔；格式为 `json-array`/
+  `csv`/`logfmt`；`--trace`/`--span`/`--kv`/`--event`/`--level`/`--from`/
+  `--to`/`--last` 复用 tracekit 过滤语义。
+- 只读：不修改输入文件或 mtime；用法/校验错误退出 `2`，运行/IO/解码错误
+  退出 `1`，`-h` 退出 `0`；错误前缀 `tun-cake trace export: `。详见
+  [manual/cli.md §3.3](manual/cli.md#33-trace-export只读离线导出) 与
+  [manual/observability.md §6](manual/observability.md#6-只读-trace-导出v05-03)。
 
 ---
 
