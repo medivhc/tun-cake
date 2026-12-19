@@ -8,6 +8,33 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P74 V05-02 trace cache observability (2026-12-19)**: on
+  `origin/main` `51fb7b0` (P73 platform baseline merged, P73 V05-01 records
+  restored alongside), exposed the tracekit ring and persistence counters in
+  `status` JSON (and HTTP `/status`) and `/metrics`. `status` gains a `trace`
+  object (`capacity`, `emitted`, `dropped`, `truncated`, `written`,
+  `write_errors`, `rejected`, `ring_len`, `segments`, `persist`, `closed`,
+  `segment_files`, `segment_bytes`) sampled into the immutable snapshot from
+  `tracekit.Stats()`; `/metrics` gains `tun_cake_trace_capacity`,
+  `tun_cake_trace_ring_len`, `tun_cake_trace_emitted_total`,
+  `tun_cake_trace_dropped_total`, `tun_cake_trace_truncated_total`,
+  `tun_cake_trace_written_total`, `tun_cake_trace_write_errors_total`,
+  `tun_cake_trace_rejected_total`, `tun_cake_trace_segments_total`,
+  `tun_cake_trace_persist`, `tun_cake_trace_closed`,
+  `tun_cake_trace_segment_files` and `tun_cake_trace_segment_bytes`.
+  Counters reconcile field-by-field with `tracekit.Stats()` (write errors
+  cover `WriteLine` and `Flush`); segment files/bytes are read-only host-side
+  scans of `tracekit-*.ndjson` in `-trace-dir`, and stay `0` in memory-only
+  mode (`-trace-dir ""`) or when a scan fails. The status table appends
+  `trace cache`/`trace disk` rows; no existing keys, defaults, event
+  vocabulary, NDJSON/runtime JSONL fields or version change. No trace metrics
+  appear before the first snapshot, and 0.4.0 defaults stay
+  `32768`/`100ms`/`./out` with 8 MiB rotation and no automatic deletion
+  (KI-09). `TestP74V0502TraceCacheObservabilityContract` pins the surface and
+  `docs/acceptance/p74-v05-02-trace-cache-observability.md` records the run;
+  runs 3.32/1.42, after the restored P73 V05-01 record (3.31/1.41; historical
+  title 3.30/1.40) so both historical contracts stay intact. W7/A9/A10 remain
+  `BLOCKED`/`NOT RUN`/`BLOCKED`; version stays `0.4.0`.
 - **P73 Windows/Android contract and benchmark baseline (2026-12-19)**: re-ran
   the Windows build-host/package smoke and the Android x86_64 emulator path on
   `origin/main` `e144388` (P72 M0 design + P72 Windows/Android acceptance) and
@@ -28,6 +55,24 @@ All notable changes to tun-cake are documented here. The format follows
   benchmarks §27 and the stable generated vocabulary. W7/A9/A10 stay
   `BLOCKED`/`NOT RUN`/`BLOCKED`; wall-clock timings are single-run acceptance
   observations, not throughput benchmarks, and version stays `0.4.0`.
+- **P73 V05-01 trace cache configuration (2026-12-19)**: on `origin/main`
+  `e144388` (P72 merged), implemented the v0.5 M0 `-trace-capacity` and
+  `-trace-flush` daemon flags. Defaults stay
+  `32768` slots and `100ms` to preserve 0.4.0 behavior; `0` selects those
+  process defaults, explicit `-trace-capacity 65536` aligns with the tracekit
+  SDK default, positive capacities are rounded up to a power of two by
+  tracekit, and the maximum is `1048576`. Negative values, capacity above
+  the cap, negative flush, or flush above `10s` fail with exit code 1 before
+  the TUN device is opened (including dry-run); a non-zero flush below `1ms`
+  is clamped to `1ms` with a warning. Both flags honor
+  `PLTN_TUNCAKE_TRACE_CAPACITY` / `PLTN_TUNCAKE_TRACE_FLUSH` (CLI wins).
+  `-trace-dir ""` remains memory-only (no directory, file, or flush
+  goroutine); a non-empty directory keeps tracekit's 8 MiB rotation and
+  Close flush, with no automatic deletion. Data-plane code (classification,
+  queues, shaping, ACK filter, RTT), event vocabulary, NDJSON schema,
+  metrics, CLI dry-run output, version `0.4.0`, and W7/A9/A10 statuses are
+  unchanged. `TestP73V0501TraceCacheConfigContract` pins the surface and
+  `docs/acceptance/p73-v05-01-trace-cache-config.md` records the run.
 - **P72 Windows/Android cross-platform acceptance (2026-12-19)**: re-ran the
   Windows build-host/package smoke and the Android x86_64 emulator path on
   `origin/main` `f0d824f` (P71/P70 records + W-I5 `i5-netlink`). Windows is

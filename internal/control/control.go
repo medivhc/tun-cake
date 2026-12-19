@@ -56,6 +56,7 @@ type Status struct {
 	FlowCount         int                      `json:"flow_count"`
 	ActiveFlows       int                      `json:"active_flows"`
 	ClassifyHitRate   float64                  `json:"classify_hit_rate"`
+	Trace             TraceStatus              `json:"trace"`
 	flows             []stats.FlowSnapshot
 }
 
@@ -112,6 +113,26 @@ type Publisher struct {
 	started time.Time
 	socket  string
 	current atomic.Pointer[Status]
+	trace   atomic.Pointer[traceProvider]
+}
+
+type traceProvider struct {
+	fn func() TraceStatus
+}
+
+// SetTraceProvider installs fn as the source of trace cache counters sampled
+// when a snapshot is published. Passing nil clears the provider and publishes a
+// zero TraceStatus. Call it before the first publish; it is safe to call
+// concurrently with publishes.
+func (p *Publisher) SetTraceProvider(fn func() TraceStatus) {
+	if p == nil {
+		return
+	}
+	if fn == nil {
+		p.trace.Store(nil)
+		return
+	}
+	p.trace.Store(&traceProvider{fn: fn})
 }
 
 // NewPublisher returns a publisher for one daemon process.
@@ -147,6 +168,10 @@ func (p *Publisher) PublishAt(s stats.Snapshot, now time.Time) {
 			active++
 		}
 	}
+	var trace TraceStatus
+	if provider := p.trace.Load(); provider != nil && provider.fn != nil {
+		trace = provider.fn()
+	}
 	st := &Status{
 		Version:           p.version,
 		PID:               p.pid,
@@ -166,6 +191,7 @@ func (p *Publisher) PublishAt(s stats.Snapshot, now time.Time) {
 		FlowCount:         len(s.Flows),
 		ActiveFlows:       active,
 		ClassifyHitRate:   hitRate(s.Global),
+		Trace:             trace,
 		flows:             s.Flows,
 	}
 	p.current.Store(st)

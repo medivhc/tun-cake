@@ -241,6 +241,19 @@ journalctl -u tun-cake -o cat | jq -r 'select(.msg=="trace session started") | .
 | `tun_cake_tin_active_flows` | gauge | 每 tin `sparse/bulk/decaying` | 看调度状态分布 |
 | `tun_cake_rtt_seconds` | histogram | 全局 sojourn 直方图 | `histogram_quantile()` 看 p50/p90/p99 |
 | `tun_cake_tin_rtt_seconds` | histogram | 每 tin sojourn 直方图 | 定位是哪个 tin 的时延 |
+| `tun_cake_trace_capacity` | gauge | tracekit ring 配置容量（槽位） | 对照 `-trace-capacity`；正值由 tracekit 取整到 2 的幂 |
+| `tun_cake_trace_ring_len` | gauge | ring 当前保留事件数 | 接近容量说明消费跟不上或流量高；满时看 `dropped_total` |
+| `tun_cake_trace_emitted_total` | counter | 已被 ring 接受的事件数 | 事件产生速率；与 `written_total`/`dropped_total` 对账 |
+| `tun_cake_trace_dropped_total` | counter | ring 覆盖/槽位竞争丢弃事件数 | 持续增长 = 事件被覆盖；不是数据面丢包，可降 trace 级别或容量 |
+| `tun_cake_trace_truncated_total` | counter | 放不进槽位而被截断的事件数 | 大 kv 字段导致；检查事件字段长度 |
+| `tun_cake_trace_written_total` | counter | 成功写入 NDJSON 的事件行数 | 与 `emitted_total` 对比看落盘进度 |
+| `tun_cake_trace_write_errors_total` | counter | sink 写入/Flush 错误数 | 增长 = 磁盘满/权限/IO 错误；查 `trace-dir` 与磁盘空间 |
+| `tun_cake_trace_rejected_total` | counter | tracer 关闭后被拒绝的 Emit 数 | 关闭阶段出现属正常；持续增长检查生命周期 |
+| `tun_cake_trace_segments_total` | counter | tracekit sink 已创建分段数 | 按 8 MiB 轮转累计；不自动删除旧段（KI-09） |
+| `tun_cake_trace_persist` | gauge | 是否启用落盘（1/0） | 0 = `-trace-dir ""` 仅内存；此时磁盘计数恒 0 |
+| `tun_cake_trace_closed` | gauge | tracer 是否已关闭（1/0） | 1 = 已关闭；进程退出前可观察 |
+| `tun_cake_trace_segment_files` | gauge | 目录中 `tracekit-*.ndjson` 文件数 | 宿侧只读扫描；仅内存或扫描失败为 0 |
+| `tun_cake_trace_segment_bytes` | gauge | 目录中 `tracekit-*.ndjson` 总字节 | 宿侧只读扫描；估算磁盘预算/配置外部轮转 |
 
 读法要点：
 

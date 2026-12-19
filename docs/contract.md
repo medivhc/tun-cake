@@ -139,7 +139,8 @@ CLI 外部表面的总表另由 `tests/contract/cli_surface_contract_test.go` �
 补充不变式：
 
 - `/metrics` 在首份快照发布前仍返回 `200`，只暴露 `tun_cake_build_info` 与
-  `tun_cake_up 0`，不暴露计数器族（由 `metrics_contract_test.go` 固定）。
+  `tun_cake_up 0`，不暴露计数器族（包括 `tun_cake_trace_*`，由
+  `metrics_contract_test.go` 固定）。
 - `/healthz` 的 `503` 只表示**还没有快照**，不是进程存活探针的替代品。
 - `/status` 的 `503` 是错误信封：`{"ok":false,"error":"no snapshot published yet"}`。
 - `/status` 成功响应不使用 `ok` 信封，顶层直接是 `control.Status` 对象。
@@ -165,7 +166,7 @@ W-I5 车队面（`docs/integration/i5-netlink.md`）：
 `version`、`pid`、`started_at`、`uptime_ns`、`socket`、`snapshot_at`、
 `config`、`global`、`connections`、`tins`、`active_queues`、
 `queue_depth_packets`、`queue_depth_bytes`、`rtt_histogram`、`tun_frames`、
-`flow_count`、`active_flows`、`classify_hit_rate`。
+`flow_count`、`active_flows`、`classify_hit_rate`、`trace`。
 
 嵌套字段：
 
@@ -174,6 +175,13 @@ W-I5 车队面（`docs/integration/i5-netlink.md`）：
 | `config` | `tun`、`mtu`、`rate_bits`、`flow_mode`、`tin_mode`、`interval_ns`、`target_ns`、`rtt_auto`、`ecn`、`wash`、`limit`、`conn_timeout_ns`、`stats_interval_ns` |
 | `global` | `packets`、`bytes`、`drops`、`ecn_marks`、`overlimits`、`ack_drops`、`ack_drop_bytes`、`blue_drops`、`buffer_drops`、`ingress_drops`、`classify_hits`、`classify_misses` |
 | `connections` | `new`、`closed`、`abnormal` |
+| `trace` | `capacity`、`emitted`、`dropped`、`truncated`、`written`、`write_errors`、`rejected`、`ring_len`、`segments`、`persist`、`closed`、`segment_files`、`segment_bytes` |
+
+`trace` 的 ring/sink 计数与 `tracekit.Stats()` 逐字段一致，`write_errors`
+覆盖 `WriteLine` 与 `Flush` 失败；`segment_files`/`segment_bytes` 由宿侧只读
+扫描 `-trace-dir` 下 `tracekit-*.ndjson` 得到，仅内存模式（`-trace-dir ""`）
+或扫描失败时为 `0`。`/metrics` 对应追加 13 个无标签 `tun_cake_trace_*`
+指标（`persist`/`closed` 以 1/0 gauge 暴露），只在首份快照后出现。
 
 `classify_hit_rate` 是**百分比**（0–100），不是 0–1 比例；`/metrics` 的
 `tun_cake_classify_hit_ratio` 才是 0–1 比例，两者不要混用。

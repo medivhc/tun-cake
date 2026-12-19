@@ -308,6 +308,19 @@ func TestMetricsExpositionContract(t *testing.T) {
 		"tun_cake_tin_active_flows":            "gauge",
 		"tun_cake_rtt_seconds":                 "histogram",
 		"tun_cake_tin_rtt_seconds":             "histogram",
+		"tun_cake_trace_capacity":              "gauge",
+		"tun_cake_trace_ring_len":              "gauge",
+		"tun_cake_trace_emitted_total":         "counter",
+		"tun_cake_trace_dropped_total":         "counter",
+		"tun_cake_trace_truncated_total":       "counter",
+		"tun_cake_trace_written_total":         "counter",
+		"tun_cake_trace_write_errors_total":    "counter",
+		"tun_cake_trace_rejected_total":        "counter",
+		"tun_cake_trace_segments_total":        "counter",
+		"tun_cake_trace_persist":               "gauge",
+		"tun_cake_trace_closed":                "gauge",
+		"tun_cake_trace_segment_files":         "gauge",
+		"tun_cake_trace_segment_bytes":         "gauge",
 	}
 	for name, typ := range required {
 		if got := p.types[name]; got != typ {
@@ -515,6 +528,9 @@ func TestMetricsNoSnapshotContract(t *testing.T) {
 	}
 	if _, ok := p.types["tun_cake_packets_total"]; ok {
 		t.Error("packets_total must not be advertised before the first snapshot")
+	}
+	if _, ok := p.types["tun_cake_trace_capacity"]; ok {
+		t.Error("trace metrics must not be advertised before the first snapshot")
 	}
 
 	rec := httptest.NewRecorder()

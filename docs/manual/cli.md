@@ -191,7 +191,13 @@ TIN  BACKLOG  SENT  BYTES    DROPS  ACKDROPS  ECN  HIT%    ACTIVE(S/B/D)  AVG DE
 `socket`、`snapshot_at`、`config`、`global`（全局计数器）、`tins`、
 `active_queues`、`queue_depth_packets`、`queue_depth_bytes`、`rtt_histogram`、
 `tun_frames`、`flow_count`、`active_flows`、`classify_hit_rate`、
-`connections`（`new`/`closed`/`abnormal` 连接生命周期计数）。分类命中率定义为
+`connections`（`new`/`closed`/`abnormal` 连接生命周期计数）、`trace`。
+`trace` 对象与 `/metrics` 的 trace 指标同源，字段为 `capacity`、`emitted`、
+`dropped`、`truncated`、`written`、`write_errors`、`rejected`、`ring_len`、
+`segments`、`persist`、`closed`、`segment_files`、`segment_bytes`（均为
+tracekit `Stats()` 对账值加宿侧只读目录扫描的磁盘计数；仅内存模式或扫描失败
+时磁盘计数为 `0`）。status 表格在既有行后追加 `trace cache` 与 `trace disk`
+两行，不改变原有字段或文本契约。分类命中率定义为
 `classify_hits / (classify_hits + classify_misses) * 100`；命中表示包复用了
 已有 flow-table 项，未命中表示新建了一项。嵌套字段与 `/status` HTTP 响应
 完全一致，逐字段契约见 [CLI 与 HTTP 外部契约](../contract.md) §3.2。

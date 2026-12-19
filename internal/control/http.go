@@ -326,6 +326,49 @@ func writeMetrics(w io.Writer, st *Status, version string) {
 			"Per-tin RTT proxy histogram: engine enqueue-to-dequeue sojourn in seconds.",
 			"tin="+promQuote(strconv.Itoa(i)), t.RTT)
 	}
+
+	writeTraceMetrics(w, st.Trace)
+}
+
+func writeTraceMetrics(w io.Writer, tr TraceStatus) {
+	metricHeader(w, "tun_cake_trace_capacity", "gauge", "Configured tracekit ring capacity in slots.")
+	promValue(w, "tun_cake_trace_capacity", uint64(tr.Capacity))
+	metricHeader(w, "tun_cake_trace_ring_len", "gauge", "Trace events currently retained in the ring.")
+	promValue(w, "tun_cake_trace_ring_len", uint64(tr.RingLen))
+	metricHeader(w, "tun_cake_trace_emitted_total", "counter", "Trace events accepted into the tracekit ring (write position).")
+	promValue(w, "tun_cake_trace_emitted_total", tr.Emitted)
+	metricHeader(w, "tun_cake_trace_dropped_total", "counter", "Trace events dropped by ring overwrite or slot contention.")
+	promValue(w, "tun_cake_trace_dropped_total", tr.Dropped)
+	metricHeader(w, "tun_cake_trace_truncated_total", "counter", "Trace events whose name or key/value payload was truncated.")
+	promValue(w, "tun_cake_trace_truncated_total", tr.Truncated)
+	metricHeader(w, "tun_cake_trace_written_total", "counter", "Trace events successfully written to the NDJSON sink.")
+	promValue(w, "tun_cake_trace_written_total", tr.Written)
+	metricHeader(w, "tun_cake_trace_write_errors_total", "counter", "Trace sink write and flush errors (WriteLine and Flush).")
+	promValue(w, "tun_cake_trace_write_errors_total", tr.WriteErrors)
+	metricHeader(w, "tun_cake_trace_rejected_total", "counter", "Trace events rejected after the tracer was closed.")
+	promValue(w, "tun_cake_trace_rejected_total", tr.Rejected)
+	metricHeader(w, "tun_cake_trace_segments_total", "counter", "Trace NDJSON segments created by the tracekit sink.")
+	promValue(w, "tun_cake_trace_segments_total", tr.Segments)
+	metricHeader(w, "tun_cake_trace_persist", "gauge", "Whether tracekit persistence is enabled (1=NDJSON sink, 0=memory only).")
+	if tr.Persist {
+		promValueF(w, "tun_cake_trace_persist", 1)
+	} else {
+		promValueF(w, "tun_cake_trace_persist", 0)
+	}
+	metricHeader(w, "tun_cake_trace_closed", "gauge", "Whether the tracekit tracer has been closed (1=closed).")
+	if tr.Closed {
+		promValueF(w, "tun_cake_trace_closed", 1)
+	} else {
+		promValueF(w, "tun_cake_trace_closed", 0)
+	}
+	metricHeader(w, "tun_cake_trace_segment_files", "gauge", "Tracekit NDJSON segment files currently present in the trace directory (0 in memory-only mode).")
+	promValue(w, "tun_cake_trace_segment_files", uint64(tr.SegmentFiles))
+	metricHeader(w, "tun_cake_trace_segment_bytes", "gauge", "Total bytes of tracekit NDJSON segment files currently present in the trace directory.")
+	if tr.SegmentBytes < 0 {
+		promValueF(w, "tun_cake_trace_segment_bytes", 0)
+	} else {
+		promValue(w, "tun_cake_trace_segment_bytes", uint64(tr.SegmentBytes))
+	}
 }
 
 func divRatio(n, d uint64) float64 {

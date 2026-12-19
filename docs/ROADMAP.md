@@ -1,7 +1,7 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-19 · 当前迭代 P73 V05-01（trace 缓存配置面：`-trace-capacity`/
-> `-trace-flush`、启动前校验、仅内存/落盘生命周期与磁盘预算）
+> 更新：2026-12-19 · 当前迭代 P74 V05-02（trace 缓存可观测面：`status`/`/metrics`
+> 暴露 ring 容量/已用/丢弃/flush 错误/分段文件数与字节数）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -997,6 +997,68 @@ P73 在 `main` `e144388`（P72 v0.5 M0 设计定稿与 P72 跨平台验收合入
 - [x] 版本仍为 `0.4.0`；只推 `p73-par-win-android-contract-bench`，不直接改
       `main`。
 
+## 1.41 当前迭代：P73 V05-01 trace 缓存配置面
+
+> 历史标题：原条目 `## 1.40 当前迭代：P73 V05-01 trace 缓存配置面`
+> 与 P73 平台基线同号；为保留既有平台基线标题 `## 1.40 当前迭代：P73 Windows/Android 契约与基准基线`
+> 并将两份契约精确字符串并存，本条目顺延为 `1.41`。
+
+P73 在 `origin/main` `e144388`（P72 合入后）上实现
+[`docs/design/v05-m0.md`](design/v05-m0.md) §2 的 V05-01 缓存配置面；不实现
+V05-02 可观测指标/V05-03 导出入口，不改数据面、事件词汇、NDJSON 字段、
+dry-run 输出或版本：
+
+- [x] 新增 `-trace-capacity`（int，默认 `32768`；`0`=32768，正值由 tracekit
+      向上取整到 2 的幂，上限 `1048576`）与 `-trace-flush`（duration，默认
+      `100ms`；`0`=100ms，合法 `1ms…10s`，非零 `<1ms` 钳到 `1ms` 并告警）。
+- [x] 启动顺序保持“解析 flag → 校验 → 打开 TUN → `initTrace`”：负容量、
+      超上限、负 flush、超 `10s`、非法 `-trace-level` 在 dry-run 和 `-run`
+      都在打开 TUN 之前以退出码 `1` 失败；支持
+      `PLTN_TUNCAKE_TRACE_CAPACITY`/`PLTN_TUNCAKE_TRACE_FLUSH` 且 CLI 优先。
+- [x] 验证仅内存/落盘生命周期：`-trace-dir ""` 不建目录/不写文件/不启动
+      flush goroutine，只保留 ring 与 `Snapshot()`；非空目录按默认 8 MiB
+      轮转、`Close()` drain/flush/关段，不自动删除旧段（KI-09）。
+- [x] 单元测试与契约测试：`TestResolveTraceConfigDefaultsAndValidation`、
+      `TestInitTraceLifecycle`（含 1000→1024 取整、40,000 事件→2 段轮转）、
+      env 覆盖测试，以及 `TestP73V0501TraceCacheConfigContract`；同步
+      cli/parameters/observability/troubleshooting/RUNBOOK/README 与
+      CHANGELOG/RELEASE/known-issues/验收索引。
+- [x] 版本仍为 `0.4.0`、Android `versionCode=7`；W7/A9/A10 保持
+      `BLOCKED`/`NOT RUN`/`BLOCKED`；只推 `p73-v05-01-trace-cache-config`。
+
+## 1.42 当前迭代：P74 V05-02 trace 缓存可观测面
+
+P74 在 `origin/main` `51fb7b0`（P73 平台基线合入、P73 V05-01 记录恢复后）
+上实现 [`docs/design/v05-m0.md`](design/v05-m0.md) V05-02：把 tracekit ring
+与落盘计数接入 `status`（含 `-json` 与 HTTP `/status`）和 `/metrics`；不改
+数据面、既有指标/字段、事件词汇、dry-run 输出或版本：
+
+- [x] `status` 新增 `trace` 对象：`capacity`、`emitted`、`dropped`、
+      `truncated`、`written`、`write_errors`、`rejected`、`ring_len`、
+      `segments`、`persist`、`closed`（与 `tracekit.Stats()` 逐字段对账），
+      以及宿侧只读扫描 `tracekit-*.ndjson` 得到的 `segment_files` /
+      `segment_bytes`；表格在既有行后追加 `trace cache`/`trace disk`，不改
+      既有键/文本契约。
+- [x] `/metrics` 追加 `tun_cake_trace_capacity`、`tun_cake_trace_ring_len`、
+      `tun_cake_trace_emitted_total`、`tun_cake_trace_dropped_total`、
+      `tun_cake_trace_truncated_total`、`tun_cake_trace_written_total`、
+      `tun_cake_trace_write_errors_total`、`tun_cake_trace_rejected_total`、
+      `tun_cake_trace_segments_total`、`tun_cake_trace_persist`、
+      `tun_cake_trace_closed`、`tun_cake_trace_segment_files`、
+      `tun_cake_trace_segment_bytes`；无快照时仍只输出 build_info 与 up 0。
+- [x] `write_errors` 覆盖 `WriteLine` 与 `Flush` 错误；`-trace-dir ""` 或
+      `Persist=false` 时磁盘计数恒为 0；目录扫描只读、失败保持 0、不阻塞
+      快照发布或数据面；0.4.0 默认值与 8 MiB 轮转/不自动删除（KI-09）不变。
+- [x] 单元/契约测试覆盖对接 `tracekit.Stats()`、ring 丢弃、截断、关闭后
+      rejected、WriteLine/Flush 错误、Segments、分段文件数与总字节、仅内存
+      0 与 provider nil/无快照旧行为；新增
+      `TestP74V0502TraceCacheObservabilityContract` 并恢复被覆盖的 P73
+      V05-01 文档/索引条目。
+- [x] 同步 observability/troubleshooting/cli/parameters/RUNBOOK/README、
+      CHANGELOG/RELEASE/known-issues/验收索引与契约测试索引；W7/A9/A10 保持
+      `BLOCKED`/`NOT RUN`/`BLOCKED`，版本仍为 `0.4.0`、Android
+      `versionCode=7`；只推 `p74-v05-02-trace-cache-observability`。
+
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin
@@ -1054,9 +1116,11 @@ Cobalt target/interval，并交付 ACK filter；本迭代补上**运行期平滑
 
 > 状态：**M0 设计定稿已完成（P72，2026-12-19）**，设计见
 > [`docs/design/v05-m0.md`](design/v05-m0.md)；**V05-01 已由 P73 实现**
-> （2026-12-19，见 §1.40 与
+> （2026-12-19，见 §1.41 与
 > [`docs/acceptance/p73-v05-01-trace-cache-config.md`](acceptance/p73-v05-01-trace-cache-config.md)），
-> V05-02…V05-08 尚未开始，仍按里程碑拆解推进。0.4.0 已发布的 trace 行为、
+> **V05-02 已由 P74 实现**（2026-12-19，见 §1.42 与
+> [`docs/acceptance/p74-v05-02-trace-cache-observability.md`](acceptance/p74-v05-02-trace-cache-observability.md)），
+> V05-03…V05-08 尚未开始，仍按里程碑拆解推进。0.4.0 已发布的 trace 行为、
 > CLI flag 和事件词汇保持不变（新增 flag 为可选增量）；本节的未勾选条目
 > 进入 v0.5 候选。
 
