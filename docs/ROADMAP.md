@@ -1,8 +1,8 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-19 · 当前迭代 P76 Windows/Android 契约与基准基线
-> （V05-03 + P75 合并后复跑，恢复被 P75 squash 覆盖的 V05-03 文档条目，
-> 更新 `docs/benchmarks.md` §30；数据面基线不变）
+> 更新：2026-12-19 · 当前迭代 P77 Windows/Android 平台验收与契约刷新
+> （P76 + V05-04 合并后复跑 `7ea2803`，更新 `docs/benchmarks.md` §31，
+> 刷新 V05 设计 §6 平台矩阵缺口；数据面基线不变）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -1205,6 +1205,43 @@ P75 平台基线顺延为 §3.35/§1.45 并同步其契约标题断言），随�
 - [x] 版本仍为 `0.4.0`；只推 `p76-par-win-android-contract-bench`，不直接改
       `main`。
 
+## 1.47 当前迭代：P77 Windows/Android 平台验收与契约刷新
+
+P77 在 `main` `7ea2803`（P76 平台基线与 V05-04 聚合/golden 合入后）的干净
+工作区重跑 Windows 构建机/打包与 Android x86_64 模拟器关键路径，刷新生成
+验收记录并把同口径验收基线写入 `docs/benchmarks.md` §31；同时复核
+`docs/design/v05-m0.md` §6 平台矩阵并补齐 V05-01/V05-03/V05-04、AAR 与
+CLI/export 边界、Android x86_64 模拟器及 Linux/arm64、macOS、未验证 ABI
+说明。不改运行时、CLI 默认值、指标名、配置 schema 或版本号：
+
+- [x] Windows 构建机/打包：`scripts/acceptance-windows.sh` 为
+      `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，25 个
+      `windows/amd64` 测试二进制，单次墙钟 15.221 s，zip 4,689,220 B /
+      119 条目；`tun-cake.exe` 6,997,504 B、`tunbench.exe` 2,497,024 B）。
+- [x] Android：`scripts/acceptance-android.sh --emulator` 为
+      `PASS_WITH_BLOCKED`（A1/A2/A5 PASS，A8 8 阶段 PASS，
+      `traffic_packets=2096`、`reconnect_traffic_packets=1998`，fd
+      110→110→119；单次墙钟 64.688 s；AAR 7 条目 / 落盘 4,393,790 B / 脚本
+      4,393,652 B，APK 8,623,465 B、`versionCode=7`；A10 `BLOCKED`、A9
+      `NOT RUN`）。
+- [x] 与 P76（`ce25132` + 恢复 `1e4d520`）对比：zip +33,311 B（+0.72%）、
+      条目 117→119（新增随包 P76 V05-04 与 P76 平台验收记录），
+      `tun-cake.exe` +42,496 B（V05-04 聚合/golden 代码），`tunbench.exe`
+      不变；APK -32 B、AAR 落盘 +344 B / 脚本 +243 B 来自重建元数据；
+      `reconnect_traffic_packets` 1957→1998（+41 包）；stream-loss 探针
+      `send_errors=2000` 且 `forwarded=false`、无新包转发，8 阶段全 PASS；
+      墙钟差异为共享宿主单次观测。
+- [x] 刷新 `docs/acceptance-windows.md` / `docs/acceptance-android.md`；新增
+      [`docs/acceptance/p77-par-platform.md`](acceptance/p77-par-platform.md)
+      与 `TestP77ParPlatformContract`，更新
+      [`docs/benchmarks.md`](benchmarks.md) §31，刷新
+      [`docs/design/v05-m0.md`](design/v05-m0.md) §6 平台矩阵缺口，并同步
+      CHANGELOG/RELEASE/验收索引/已知问题/契约测试索引。
+- [x] W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；墙钟耗时仅作验收基线
+      观测，不是吞吐基准，也不进入性能门禁；本轮未重跑真实 TUN/soak，沿用
+      P71 与 benchmarks §26–§30 数据面证据。
+- [x] 版本仍为 `0.4.0`；只推 `p77-par-platform`，不直接改 `main`。
+
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin
@@ -1268,6 +1305,8 @@ Cobalt target/interval，并交付 ACK filter；本迭代补上**运行期平滑
 > [`docs/acceptance/p74-v05-02-trace-cache-observability.md`](acceptance/p74-v05-02-trace-cache-observability.md)），
 > **V05-03 已由 P75 实现**（2026-12-19，见 [`docs/acceptance/p75-v05-03-trace-export.md`](acceptance/p75-v05-03-trace-export.md)），
 > **V05-04 已由 P76 实现**（2026-12-19，见 [`docs/acceptance/p76-v05-04-trace-export-golden.md`](acceptance/p76-v05-04-trace-export-golden.md)），
+> **P77 已刷新 Windows/Android 验收与 V05 平台矩阵**（2026-12-19，见
+> [`docs/acceptance/p77-par-platform.md`](acceptance/p77-par-platform.md)），
 > V05-05…V05-08 尚未开始，仍按里程碑拆解推进。0.4.0 已发布的 trace 行为、
 > CLI flag 和事件词汇保持不变（新增 flag 为可选增量）；本节的未勾选条目
 > 进入 v0.5 候选。
