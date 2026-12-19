@@ -8,6 +8,19 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P72 v0.5 M0 design freeze (issue #15)**: added `docs/design/v05-m0.md`,
+  which freezes the V05-01 trace cache flags `-trace-capacity` (default
+  32768 to keep 0.4.0 behavior; 65536 is the tracekit SDK default when set
+  explicitly) and `-trace-flush` (default 100ms), startup validation,
+  memory-only vs on-disk lifecycle, 8 MiB segment rotation and disk budget;
+  the V05-03 ADR chooses the `tun-cake trace export` subcommand over
+  `scripts/trace-export.sh`, reusing tracekit `Query`/`Scan` with
+  `--event/--level/--last/--from/--to/--trace/--span/--kv`; and V05-04
+  fixes the tracekit v0.3.0 golden normalization rules for
+  `json-array`/`csv`/`logfmt` and aggregation. No hot-path code, default
+  trace behavior, event vocabulary or data-plane behavior changed; version
+  stays `0.4.0`, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`. See
+  `docs/ROADMAP.md` §3.1 and `docs/acceptance/README.md`.
 - **W-I5 network family bucket (tun-cake side, issue #14)**: added the fleet
   integration surface and a chain checker. `/healthz` keeps its text `ok\n`
   contract but accepts `?format=json` or `Accept: application/json`; new

@@ -934,6 +934,28 @@ quicktunnel/certmesh/logboat/gopaste 仍是 design-only，因此真实跨仓库 
 - [x] 版本仍为 `0.4.0`；真实 E2E 与 platoon G-INT 标注 `BLOCKED`；只推
       `i5-netlink`。
 
+## 1.39 当前迭代：P72 v0.5 M0 设计定稿
+
+P72 对应 issue #15 的 M0 设计定稿：只冻结 V05-01 的 flag/默认值表、V05-03
+的导出入口 ADR 与 V05-04 的 golden 归一化规则，不写热路径代码，不改变
+0.4.0 默认 trace 行为、事件词汇或数据面；Windows/wintun（issue #10）与
+Android/VpnService（issue #11）红线在本设计中保持。
+
+- [x] 新增 [`docs/design/v05-m0.md`](design/v05-m0.md)：V05-01
+      `-trace-capacity`（默认 32768，保持 0.4.0；显式 65536 对齐 tracekit SDK
+      默认）与 `-trace-flush`（默认 100ms）、非法值启动失败校验、仅内存/落盘
+      组合、8 MiB 分段轮转与磁盘预算；0.4.0 默认行为不变。
+- [x] V05-03 ADR 定稿：选择 `tun-cake trace export` 子命令（不采用
+      `scripts/trace-export.sh`），复用 tracekit `Query`/`Scan`，过滤器
+      `--event/--level/--last/--from/--to/--trace/--span/--kv`，流式只读。
+- [x] V05-04 golden 归一化规则草案：固定 tracekit v0.3.0 CLI，
+      `json-array`/`csv`/`logfmt` 与 `count/sum/avg/p95`、`--agg-field`/
+      `--group-by`/`--top`；显式换行/时间戳/文件顺序归一化，其余差异失败。
+- [x] 明确兼容边界与平台说明：不新增私有导出格式；不修改数据面分类/队列/
+      整形/ACK 过滤/RTT；Windows/Android 目标机状态（W7/A9/A10）不变。
+- [x] `gofmt`、`go build ./...`、`go vet ./...`、`go test -count=1 ./...`
+      全绿；只推 `p72-v05-m0-design`，不直接修改 `main`。
+
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin
@@ -989,8 +1011,10 @@ Cobalt target/interval，并交付 ACK filter；本迭代补上**运行期平滑
 
 ### 3.1 v0.5 规划草案：trace SDK 缓存与批量导出（P59 起草 / P62 拆解）
 
-> 状态：**草案**，仅规划，不在 P59/P62 实现。0.4.0 已发布的 trace 行为、CLI
-> flag 和事件词汇保持不变；本节的未勾选条目进入 v0.5 候选。
+> 状态：**M0 设计定稿已完成（P72，2026-12-19）**，设计见
+> [`docs/design/v05-m0.md`](design/v05-m0.md)；V05-01…V05-08 的实现尚未开始，
+> 仍按里程碑拆解推进。0.4.0 已发布的 trace 行为、CLI flag 和事件词汇保持
+> 不变；本节的未勾选条目进入 v0.5 候选。
 
 **背景**
 
