@@ -523,11 +523,11 @@ func TestP77V0505RuntimeJSONLContract(t *testing.T) {
 			t.Errorf("CHANGELOG.md is missing the P77 entry")
 		}
 		roadmap := readContractText(t, filepath.Join("docs", "ROADMAP.md"))
-		if !strings.Contains(roadmap, "## 1.47 当前迭代：P77 V05-05 runtime JSONL") {
+		if !strings.Contains(roadmap, "## 1.48 当前迭代：P77 V05-05 runtime JSONL") {
 			t.Errorf("docs/ROADMAP.md is missing the P77 iteration")
 		}
 		release := readContractText(t, filepath.Join("docs", "RELEASE.md"))
-		if !strings.Contains(release, "### 3.37 P77 V05-05 runtime JSONL") {
+		if !strings.Contains(release, "### 3.38 P77 V05-05 runtime JSONL") {
 			t.Errorf("docs/RELEASE.md is missing the P77 entry")
 		}
 		issues := readContractText(t, filepath.Join("docs", "known-issues.md"))

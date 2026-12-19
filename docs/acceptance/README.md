@@ -145,6 +145,18 @@ W7 `BLOCKED`、Wine `SKIP`）；Android x86_64 模拟器 8 阶段 PASS
 对比数字与边界见
 [`p76-par-win-android-contract-bench.md`](p76-par-win-android-contract-bench.md)。
 
+P77 在 `7ea2803`（P76 与 V05-04 合入后）上复核同一看板：Windows 构建机/
+打包仍 `PASS_WITH_BLOCKED`（zip 4,689,220 B / 119 条目、25 个
+`windows/amd64` 测试二进制、单次墙钟 15.221 s，W7 `BLOCKED`、Wine `SKIP`）；
+Android x86_64 模拟器 8 阶段仍 PASS（`traffic_packets=2096`、
+`reconnect_traffic_packets=1998`，AAR 7 条目 / 落盘 4,393,790 B、APK
+8,623,465 B、`versionCode=7`，A10 `BLOCKED`、A9 `NOT RUN`，单次墙钟
+64.688 s）。同时复核 V05 设计 §6 平台矩阵并补齐 V05-01/V05-03/V05-04、
+AAR 与 CLI/export、Android x86_64 模拟器及 Linux/arm64、macOS、未验证 ABI
+说明。墙钟耗时是验收基线观测而非吞吐基准，见
+[`docs/benchmarks.md`](../benchmarks.md) §31；本轮未重跑真实 TUN/soak；
+对比数字与边界见 [`p77-par-platform.md`](p77-par-platform.md)。
+
 P77 V05-05 在 `7ea2803` 上实现运行时 JSONL 对齐：只读
 `tun-cake trace export --runtime FILE` 单独选择 `tun-cake.runtime/v1`
 JSONL，按 `trace_id` 与时间窗对齐，保留 `counter_reset` 并标注
