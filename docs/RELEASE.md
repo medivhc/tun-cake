@@ -1480,13 +1480,73 @@ version changed.
   `RELEASE` §3.42 / `ROADMAP` §1.52; P80 V05-08 tooling is §3.43 / §1.53 and
   P80 platform is §3.44 / §1.54. `docs/benchmarks.md` §34 is unchanged.
 
+### 3.42 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)
+
+P79 completes v0.5 V05-07 (`docs/design/v05-m0.md` §5, `docs/ROADMAP.md` §3.1)
+on `origin/main` `2f58f0c` (V05-01…V05-06 merged): synchronized the user-facing
+trace documentation, cut the **0.5.0** release notes/migration page and
+re-pinned `third_party/tracekit` from the pre-tag `0.3.0` library snapshot to
+upstream tag `v0.5.0` (`2b84863672e6506101ecdc40b175b30f8fccb9f3`).
+
+- Docs: `README.md`, `docs/manual/observability.md`,
+  `docs/manual/troubleshooting.md`, `docs/manual/cli.md`,
+  `docs/manual/README.md`, `docs/PLATFORMS.md` and
+  `docs/platform-install-smoke.md` now describe the V05-01…V05-06 surface as
+  one consistent story: `-trace-capacity`/`-trace-flush`, `status.trace` /
+  `tun_cake_trace_*`, `trace export` with `--runtime`, capacity/memory bounds,
+  tracekit v0.5.0 being an additive library-only snapshot, and 0.x version
+  ordering/rollback.
+- Release: added `docs/release-notes/0.5.0.md` and
+  `docs/migration-0.5.0.md`, wired them into the release-notes index,
+  README/RELEASE/manual, CHANGELOG `[0.5.0] - 2026-12-19` and the 0.5.0
+  release checklist (`versionName=0.5.0`, `versionCode=8`). The daemon,
+  mobile facade and Android app all report `0.5.0`.
+- tracekit: vendored library snapshot matches upstream `v0.5.0`
+  (`third_party/tracekit/VERSION`, `UPSTREAM`, `README.tun-cake.md`); the
+  existing V05-04 golden outputs still match byte-for-byte and
+  `scripts/check-vendored-tracekit.sh` reports
+  `OK: third_party/tracekit matches tracekit v0.5.0`.
+- Record: `docs/acceptance/p79-v05-07-docs-migration-release.md`, pinned by
+  `TestP79V0507DocsMigrationReleaseContract`.
+- Boundaries: no data-plane classification/queue/shaping/ACK-filter/RTT
+  behavior, event vocabulary or NDJSON/runtime schema changed. Linux stays GA;
+  Windows/Wintun and Android VpnService stay preview, and W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED` — 0.5.0 makes no real-device GA claim.
+
+### 3.43 P80 V05-08 Windows/Android platform closure evidence tooling (2026-12-19)
+
+P80 restores the P79 V05-07 records clobbered by the P79 platform squash
+merge in `0b579d3` and adds the V05-08 evidence pipeline without claiming
+target-machine execution on the Linux build host. P79 platform keeps
+`RELEASE` §3.41 / `ROADMAP` §1.51, P79 V05-07 is restored at `RELEASE` §3.42
+/ `ROADMAP` §1.52 (and `CHANGELOG` `[0.5.0]`), and `docs/benchmarks.md` §34
+stays unchanged.
+
+- Tooling: `scripts/v05-platform-evidence.sh` wraps
+  `scripts/v05-platform-evidence.py`. `preflight [--json PATH]` inspects the
+  host (Windows + elevated + `wintun.dll`, arm64 adb device) and reports
+  READY/BLOCKED/NOT RUN while keeping repository status
+  W7=BLOCKED / A9=NOT RUN / A10=BLOCKED. `validate --file BUNDLE.json`
+  validates a target-machine evidence bundle against
+  `docs/acceptance/v05-platform-evidence-schema.md`; PASS requires machine,
+  artifact version `0.5.0` + 64-hex SHA-256, command, ISO timestamp and raw
+  log tokens for W7 (e2e-windows PASS/adapter/packets/mtu/Wintun), A10
+  (start/tunnel/traffic PASS, forwarded=true, rebuild fd, stopped
+  running=false, arm64) or A9 (taskset/Perfetto/Doze/p50/p99, arm64).
+  Synthetic PASS bundles are rejected unless `--allow-synthetic` is explicit.
+- Record: `docs/acceptance/p80-v05-08-platform-evidence.md` and
+  `docs/acceptance/v05-platform-evidence-schema.md`, pinned by
+  `TestP80V0508PlatformEvidenceContract`.
+- Boundaries: no runtime, CLI, metrics, schema, version (`0.5.0`,
+  `versionCode=8`) or target status change; W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED` until raw target-machine logs pass
+  validation and are reconciled with the coverage ledger. Linux stays GA;
+  Windows/Wintun and Android VpnService stay preview.
+
 ### 3.44 P80 Windows/Android platform acceptance and contract refresh (2026-12-19)
 
 P80 starts from `origin/main` `0b579d3` (P79 platform squash merged; P79
-V05-07 merged in `776100f`). P81 reconciled the squash-merge numbering with
-V05-08 on `main` `131ce62`: P79 V05-07 is `RELEASE` §3.41 / `ROADMAP` §1.51,
-P79 platform §3.42 / §1.52, P80 V05-08 §3.43 / §1.53, and this P80 platform
-record is §3.44 / §1.54 (P81 uses §3.45 / §1.55). The P79 platform squash clobbered the P79 V05-07
+V05-07 merged in `776100f`). The P79 platform squash clobbered the P79 V05-07
 documentation/index entries, so restoration commit `15a5bb3` restores the
 P79 V05-07 record at `RELEASE` §3.42 / `ROADMAP` §1.52, the
 `[0.5.0] - 2026-12-19` CHANGELOG heading, known-issues, design §5 progress
@@ -1521,14 +1581,51 @@ note and acceptance/contract indexes while P79 platform keeps §3.41 / §1.51 /
   `BLOCKED`/`NOT RUN`/`BLOCKED`. Version stays `0.5.0` / `versionCode=8`; no
   runtime, CLI default, metric or schema changes.
 
-### 3.45 P81 Windows/Android platform acceptance and contract refresh (2026-12-19)
+- P81 renumbering (2026-12-19): the upstream merge left duplicate P79/P80
+  headings; P81 restores the canonical order: P79 platform §3.41 / §1.51,
+  P79 V05-07 §3.42 / §1.52, P80 V05-08 tooling §3.43 / §1.53, and moves this
+  P80 platform record from the duplicated §3.43 / §1.53 to §3.44 / §1.54.
+  `docs/benchmarks.md` §35 and the P80 measurements are unchanged.
+
+### 3.45 P81 V05-08 target-machine evidence capture integration (2026-12-19)
+
+P81 cleans up the duplicate P79/P80 documentation sections left by the merge
+of `392fa90` and `131ce62` (restoring the canonical numbering: P79 platform
+§3.41/§1.51, P79 V05-07 §3.42/§1.52, P80 V05-08 tooling §3.43/§1.53, P80
+platform §3.44/§1.54), restores the P80 V05-08 records clobbered by the P80
+platform squash merge, and wires the P80 evidence validator into the
+target-machine runners so they can emit bundles directly.
+
+- `scripts/v05-platform-evidence.py` adds the `emit` subcommand: builds a
+  `tun-cake.v05-platform-evidence/v1` JSON bundle from machine/artifact/command/
+  raw-log inputs, then the existing `validate` checks it. `validate` still
+  refuses synthetic PASS and missing raw-log tokens.
+- `scripts/e2e-windows.ps1` adds `-EvidenceJson PATH`: on PASS it writes the W7
+  bundle with Windows OS/arch, `tun-cake.exe` SHA-256/version, command,
+  timestamp and raw log tokens (`e2e-windows: PASS`, `adapter=`, `packets=`,
+  `mtu=`, `wintun.dll`, `tun_cake_packets_total`).
+- `scripts/e2e-android.sh` adds `--evidence-json PATH`: on PASS it writes the
+  A10 bundle with model/Android version/arm64 ABI, APK SHA-256 and the
+  start/tunnel/traffic/forwarded=true/rebuilt/stopped raw logs. Incomplete
+  runs may write a bundle that `validate` correctly rejects until all required
+  tokens are present.
+- Record: `docs/acceptance/p81-v05-08-evidence-capture.md`, pinned by
+  `TestP81V0508EvidenceCaptureContract`.
+- Boundaries: no runtime, CLI, metrics, schema, version (`0.5.0`,
+  `versionCode=8`) or platform-status change; W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED`, Linux stays GA and Windows/Android remain
+  preview. Target-machine raw logs are still required before any status
+  upgrade; this Linux host ran no target-machine acceptance.
+
+### 3.46 P81 Windows/Android platform acceptance and contract refresh (2026-12-19)
 
 P81 starts from `origin/main` `131ce62` (P80 platform squash merged on top of
 V05-08 `392fa90`) and reconciles the squash-merge documentation conflict in
 commit `069d913`: restores the V05-08 records/indexes clobbered by the P80
-platform squash and unifies the duplicate numbering to P79 V05-07 §3.41 /
-`ROADMAP` §1.51, P79 platform §3.42 / §1.52, P80 V05-08 §3.43 / §1.53, P80
-platform §3.44 / §1.54 and this P81 record §3.45 / §1.55.
+platform squash and reconciles the duplicate numbering to the canonical order: P79
+platform §3.41 / `ROADMAP` §1.51, P79 V05-07 §3.42 / §1.52, P80 V05-08
+§3.43 / §1.53, P80 platform §3.44 / §1.54, P81 V05-08 §3.45 / §1.55 and
+this P81 platform record §3.46 / §1.56 (the P82 restoration keeps this order).
 
 - Windows (`scripts/acceptance-windows.sh`, clean `commit=069d91383288`):
   `PASS_WITH_BLOCKED` (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`), 25
@@ -1556,6 +1653,42 @@ platform §3.44 / §1.54 and this P81 record §3.45 / §1.55.
   `TestP81ParPlatformContract`; W7/A9/A10 stay
   `BLOCKED`/`NOT RUN`/`BLOCKED`. Version stays `0.5.0` / `versionCode=8`; no
   runtime, CLI default, metric or schema changes.
+
+
+### 3.47 P82 V05-08 evidence bundle aggregation and closure report (2026-12-19)
+
+P82 restores the canonical P79/P80/P81 records clobbered by the P81 platform
+squash merge (`5970d31`) and adds the next V05-08 evidence increment: a
+`report` subcommand that validates multiple target-machine bundles and
+aggregates a closure report without upgrading repository platform status.
+Canonical numbering: P79 platform §3.41 / `ROADMAP` §1.51, P79 V05-07 §3.42 /
+§1.52, P80 V05-08 §3.43 / §1.53, P80 platform §3.44 / §1.54, P81 V05-08
+§3.45 / §1.55, P81 platform §3.46 / §1.56 and this P82 record §3.47 / §1.57.
+
+- Tooling: `scripts/v05-platform-evidence.py report` validates
+  `--bundle FILE` inputs (repeatable, plus optional `--directory DIR` of
+  `*.json`) with the same `validate_bundle` rules as `validate`, then emits
+  `tun-cake.v05-platform-evidence-report/v1` JSON (`--json PATH`) and/or
+  Markdown (`--markdown PATH`). The report keeps `platform_status` fixed at
+  W7=BLOCKED / A9=NOT RUN / A10=BLOCKED and `upgrades_status=false`;
+  `evidence_status` marks an ID PASS only when its supplied non-synthetic PASS
+  bundle validates, and `closure_ready` is true only when all three IDs do so
+  without errors. Invalid, duplicate, unknown or synthetic PASS bundles keep
+  the affected ID at baseline, print `FAIL`, and exit 1; `--allow-synthetic`
+  remains tests/drills only.
+- Docs: restored P79 V05-07, P80 V05-08, P80 platform, P81 V05-08 and P81
+  platform records/links at the canonical headings and updated
+  `docs/acceptance/v05-platform-evidence-schema.md`,
+  `docs/platform-closure.md` §5, `docs/design/v05-m0.md` §5/§6,
+  CHANGELOG/ROADMAP/known-issues/acceptance/contract indexes. Added
+  `docs/acceptance/p82-v05-08-evidence-aggregation.md`, pinned by
+  `TestP82V0508EvidenceAggregationContract`.
+- Boundaries: no runtime data plane, CLI, metric, config schema or version
+  change (`0.5.0`, Android `versionCode=8`); no target-machine evidence was
+  produced on this Linux build host. Linux stays GA; Windows/Wintun and
+  Android VpnService stay preview; W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`
+  until raw target-machine bundles validate and are backfilled into
+  `platform-smoke-matrix.md` / `platform-coverage-ledger.md` through review.
 
 ## 4. Problems found during clean-room testing (and fixes)
 

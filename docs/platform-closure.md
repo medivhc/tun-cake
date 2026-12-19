@@ -122,6 +122,13 @@ preflight 不算解除。P81 已把 `emit` 接入
 `scripts/e2e-android.sh --evidence-json PATH`（A10），在 PASS 时生成
 bundle；运行后仍须执行 `validate --file BUNDLE.json` 并回填
 `platform-smoke-matrix.md` / `platform-coverage-ledger.md` 才能升级状态。
+P82 新增 `scripts/v05-platform-evidence.sh report --bundle FILE ...`
+（`--directory DIR`、`--json PATH`、`--markdown PATH`）：复用同一校验逻辑
+汇总多个 bundle 生成 `tun-cake.v05-platform-evidence-report/v1` 报告并
+派生 `evidence_status`/`closure_ready`，但报告中的 `platform_status` 固定
+为 W7 `BLOCKED` / A9 `NOT RUN` / A10 `BLOCKED`、`upgrades_status=false`；
+报告本身不升级台账，仍须按本页人工回填评审；`preflight`、`emit`、
+`validate`、`report` 都不算解除。
 
 ## 6. 发布物复核（含 legacy 1.x）
 

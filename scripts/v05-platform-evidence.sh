@@ -4,13 +4,18 @@
 #   scripts/v05-platform-evidence.sh preflight [--json PATH]
 #   scripts/v05-platform-evidence.sh emit --id ID --output BUNDLE.json ...
 #   scripts/v05-platform-evidence.sh validate --file BUNDLE.json [--allow-synthetic]
+#   scripts/v05-platform-evidence.sh report [--bundle BUNDLE.json ...]
+#       [--directory DIR] [--json PATH] [--markdown PATH] [--allow-synthetic]
 #
 # preflight inspects the host (Windows/admin/wintun.dll, arm64 adb device) and
 # reports READY/BLOCKED/NOT RUN; it never marks W7/A9/A10 PASS. emit builds a
 # bundle from target-machine run inputs (used by e2e-windows.ps1 and
 # e2e-android.sh on PASS). validate checks a target-machine evidence bundle
 # (see docs/acceptance/v05-platform-evidence-schema.md) and refuses PASS
-# unless raw target-machine logs and artifact metadata match.
+# unless raw target-machine logs and artifact metadata match. report validates
+# a set of bundles, derives evidence_status/closure_ready, and keeps
+# repository platform_status (W7=BLOCKED/A9=NOT RUN/A10=BLOCKED) and
+# upgrades_status=false until the ledger is backfilled manually.
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 PYTHON=${PYTHON:-python3}

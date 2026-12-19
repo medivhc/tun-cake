@@ -1,11 +1,15 @@
-# V05-08 目标机证据 bundle 格式（P80）
+# V05-08 目标机证据 bundle 与聚合报告格式（P80 / P82）
 
 > 对应工作包：V05-08（平台闭环证据）
 > 工具：`scripts/v05-platform-evidence.sh`（`scripts/v05-platform-evidence.py`）
-> 固定测试：`TestP80V0508PlatformEvidenceContract`
+> 固定测试：`TestP80V0508PlatformEvidenceContract`（bundle/validate）、
+> `TestP81V0508EvidenceCaptureContract`（emit 接线）、
+> `TestP82V0508EvidenceAggregationContract`（report 聚合）
 > 关联：[`platform-closure.md`](../platform-closure.md) §5、
 > [`platform-coverage-ledger.md`](platform-coverage-ledger.md)、
-> [`p80-v05-08-platform-evidence.md`](p80-v05-08-platform-evidence.md)
+> [`p80-v05-08-platform-evidence.md`](p80-v05-08-platform-evidence.md)、
+> [`p81-v05-08-evidence-capture.md`](p81-v05-08-evidence-capture.md)、
+> [`p82-v05-08-evidence-aggregation.md`](p82-v05-08-evidence-aggregation.md)
 
 只有目标机（Windows 10/11 + 管理员 + 匹配 `wintun.dll`；Android arm64 真机）
 上的原始命令输出可以把 W7/A9/A10 从 `BLOCKED`/`NOT RUN` 升级为 `PASS`。
@@ -30,6 +34,21 @@ scripts/v05-platform-evidence.sh emit --id W7 --output /path/to/w7.json \
 scripts/v05-platform-evidence.sh validate --file /path/to/w7.json
 scripts/v05-platform-evidence.sh validate --file /path/to/a10.json
 scripts/v05-platform-evidence.sh validate --file /path/to/a9.json
+```
+
+P82 新增聚合报告子命令（复用同一套 `validate_bundle` 规则，不改变已有子命令）：
+
+```sh
+# 校验多个 bundle 并生成 JSON / Markdown 闭环报告（P82）
+scripts/v05-platform-evidence.sh report \
+  --bundle /path/to/w7.json --bundle /path/to/a10.json --bundle /path/to/a9.json \
+  --json /tmp/v05-evidence-report.json --markdown /tmp/v05-evidence-report.md
+scripts/v05-platform-evidence.sh report --directory /path/to/bundles \
+  --json /tmp/v05-evidence-report.json
+
+# 仅测试/演练：允许 synthetic PASS bundle 参与 evidence_status
+scripts/v05-platform-evidence.sh report --directory /path/to/synthetic-bundles \
+  --allow-synthetic --json /tmp/v05-evidence-report.json
 ```
 
 `emit` 只负责把机器/产物/命令/原始日志写成 bundle，不会自动升级状态，
@@ -74,13 +93,43 @@ scripts/v05-platform-evidence.sh validate --file /path/to/a9.json
 
 缺少任一 token 的 `PASS` bundle 校验失败（退出码 1），不得回填状态。
 
-## 4. 回填流程
+## 4. 聚合报告 JSON（P82）
+
+`report` 输出 `tun-cake.v05-platform-evidence-report/v1`（`--json PATH`）
+及可选 Markdown 摘要（`--markdown PATH`），终端同时打印基线与证据状态：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `schema` | string | 固定 `tun-cake.v05-platform-evidence-report/v1` |
+| `generated_at` | string | UTC 时间戳 |
+| `baseline_status` / `platform_status` | object | 固定为 `{"W7":"BLOCKED","A9":"NOT RUN","A10":"BLOCKED"}`，永不因 bundle 改变 |
+| `evidence_status` | object | 每个 ID 仅在其提供的非 synthetic `PASS` bundle 通过 `validate_bundle` 且无重复/错误时为 `PASS`，否则保持基线值 |
+| `upgrades_status` | bool | 固定 `false`；报告不升级仓库平台状态 |
+| `closure_ready` | bool | 仅当无错误且 W7/A9/A10 的 `evidence_status` 均为 `PASS` 时为 `true` |
+| `bundles` | array | 每个输入 bundle 的 `path`/`id`/`status`/`valid`/`errors`/`notes`/`file_sha256` |
+| `errors` | array | 读取/解析/校验/重复/未知 ID 错误；非空时命令返回 1 |
+| `note` | string | 说明报告只派生 `evidence_status`，回填台账仍需人工复核 |
+
+规则：
+
+- `--bundle FILE` 可重复，`--directory DIR` 追加其中排序后的 `*.json`；
+  无输入时生成基线报告（`closure_ready=false`），退出 0。
+- 同一 ID 出现多个 bundle 视为重复错误，对应 ID 保持基线且退出 1；
+  未知 ID、非法 JSON、缺少 token/元数据或默认拒绝的 `synthetic: true`
+  PASS 同样保持对应 ID 基线、打印 `FAIL` 并退出 1。
+- `--allow-synthetic` 只用于测试/演练；即使 `closure_ready=true` 也不改变
+  `platform_status` 或 `upgrades_status=false`，仍需按 §5 人工回填。
+
+## 5. 回填流程
 
 1. 在目标机按 [`platform-closure.md`](../platform-closure.md) §5 执行
    `scripts/e2e-windows.ps1` / `scripts/e2e-android.sh` / A9 性能与 Doze 流程。
 2. 将原始输出按本页格式保存为 bundle，运行 `validate --file BUNDLE.json`。
-3. 校验通过后，才在 `platform-smoke-matrix.md`、对应的验收记录与
-   `docs/acceptance/platform-coverage-ledger.md` 回填设备型号/OS、产物
-   SHA-256、命令、时间戳与原始日志 token。
-4. 未执行或校验失败时保持 `BLOCKED`/`NOT RUN`，不得用构建机冒烟或
-   `preflight` 的 `READY` 替代。
+3. 可用 `report --bundle ...` 汇总多个 bundle 并检查 `evidence_status`/
+   `closure_ready`；报告只是校验辅助，`platform_status` 仍固定为
+   `BLOCKED`/`NOT RUN`/`BLOCKED` 且 `upgrades_status=false`。
+4. 校验通过后，才在 `platform-smoke-matrix.md`、对应的验收记录与
+   `docs/acceptance/platform-coverage-ledger.md` 人工回填设备型号/OS、产物
+   SHA-256、命令、时间戳与原始日志 token，并提交评审。
+5. 未执行或校验失败时保持 `BLOCKED`/`NOT RUN`，不得用构建机冒烟、
+   `preflight` 的 `READY` 或 `report` 的 `closure_ready` 替代人工回填。
