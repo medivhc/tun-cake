@@ -28,8 +28,8 @@ const (
 )
 
 // ConnInfo describes a connection at the moment a connection-level event is
-// emitted. It is allocated only for EvFlowNew/EvFlowClose/EvAckDrop, so the
-// per-packet queue events stay small.
+// emitted. The engine reuses a scratch snapshot for EvFlowNew/EvFlowClose/
+// EvAckDrop, so observers must copy values they retain beyond OnEvent.
 type ConnInfo struct {
 	IPVersion uint8
 	Proto     uint8
@@ -77,8 +77,15 @@ type Recorder struct {
 	Events []Event
 }
 
-// OnEvent implements Observer.
-func (r *Recorder) OnEvent(e Event) { r.Events = append(r.Events, e) }
+// OnEvent implements Observer. Connection snapshots are cloned because the
+// engine recycles ConnInfo pointers after the synchronous observer call.
+func (r *Recorder) OnEvent(e Event) {
+	if e.Conn != nil {
+		c := *e.Conn
+		e.Conn = &c
+	}
+	r.Events = append(r.Events, e)
+}
 
 // WantsConn implements ConnObserver.
 func (r *Recorder) WantsConn() bool { return true }

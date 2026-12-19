@@ -203,12 +203,20 @@ func (e *Engine) wantsConn() bool {
 	return true
 }
 
-// connInfo snapshots a flow for connection-level trace events.
+// connInfo snapshots a flow for connection-level trace events. It is kept
+// for tests and callers that need an independent snapshot; the engine hot path
+// uses emitWithConn's reused scratch snapshot instead.
 func connInfo(f *flowset.Flow, state string) *trace.ConnInfo {
 	if f == nil {
 		return nil
 	}
-	return &trace.ConnInfo{
+	c := new(trace.ConnInfo)
+	fillConnInfo(c, f, state)
+	return c
+}
+
+func fillConnInfo(c *trace.ConnInfo, f *flowset.Flow, state string) {
+	*c = trace.ConnInfo{
 		IPVersion: f.IPVersion,
 		Proto:     f.Proto,
 		Src:       f.Src,
@@ -221,4 +229,20 @@ func connInfo(f *flowset.Flow, state string) *trace.ConnInfo {
 		LastSeen:  f.LastSeen,
 		State:     state,
 	}
+}
+
+// emitWithConn delivers one connection-level event using the engine's reusable
+// ConnInfo scratch. Observers are synchronous (called from the engine goroutine
+// only) and must copy any snapshot they retain; KitObserver writes fields into
+// tracekit's fixed ring during OnEvent and Recorder clones the snapshot.
+func (e *Engine) emitWithConn(ev trace.Event, f *flowset.Flow, state string) {
+	if f == nil {
+		e.observer.OnEvent(ev)
+		return
+	}
+	c := &e.connScratch
+	fillConnInfo(c, f, state)
+	ev.Conn = c
+	e.observer.OnEvent(ev)
+	*c = trace.ConnInfo{}
 }

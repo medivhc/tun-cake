@@ -65,11 +65,15 @@ type engineWorkload struct {
 }
 
 func newEngineWorkload(flows, size int) (*engineWorkload, error) {
+	return newEngineWorkloadWithObserver(flows, size, trace.Noop{})
+}
+
+func newEngineWorkloadWithObserver(flows, size int, observer trace.Observer) (*engineWorkload, error) {
 	cfg := config.Default()
 	cfg.Seed = 1
 	cfg.MTU = 1500
 	clk := clock.NewVirtualClock(0)
-	eng, err := engine.New(cfg, clk, trace.Noop{})
+	eng, err := engine.New(cfg, clk, observer)
 	if err != nil {
 		return nil, err
 	}

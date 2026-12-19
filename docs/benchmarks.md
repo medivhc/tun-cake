@@ -25,7 +25,11 @@
 > §29 为 P75 在 `main` `2993d45`（V05-02 + P74 后）上的同口径复跑与
 > V05-02 文档恢复记录，明确仍是验收基线而非吞吐基准；
 > §30 为 P76 在 `main` `ce25132`（V05-03 + P75 后）上的同口径复跑与
-> V05-03 文档恢复记录，明确仍是验收基线而非吞吐基准。
+> V05-03 文档恢复记录，明确仍是验收基线而非吞吐基准；
+> §31 为 P77 在 `main` `7ea2803`（V05-04 + P76 后）上的平台验收基线复跑
+> （不是吞吐基准）；
+> §32 为 P78 V05-06 在 `main` `57fbf0e`（V05-05 后）上的 trace 开关/
+> 容量/flush 热路径基准与容量内存上限守卫。
 > 目的：给 W-15 的 G1 门禁提供**可复现的软件基线**，并把吞吐、时延、抖动一起纳入回归。
 >
 > §1–§11 测**内存数据面**：合成 IPv4 包 → `engine.Enqueue/Dequeue`，不打开 TUN、
@@ -2982,3 +2986,94 @@ make verify-version
   `ci35` AVD 与 `/dev/kvm`）。真实 Wintun 与 arm64 真机项保持阻塞，解除
   条件见 [`docs/platform-closure.md`](platform-closure.md) 与
   [`docs/known-issues.md`](known-issues.md)。
+
+## 32. P78 V05-06 性能与容量守卫：`main` `57fbf0e`（V05-05 后）
+
+2026-12-19 在 `origin/main` `57fbf0e`（P77 V05-05 运行时 JSONL 合入后）的
+`p78-next` 分支上实现 V05-06 性能与容量守卫。本轮补齐 trace 关/开、
+32768/65536 容量与后台 flush 开关前后的热路径基准，消除 `KitObserver`
+字段拼接/地址格式化与引擎连接事件快照的堆分配，并把容量和内存上限写入
+手册与验收记录。详细记录见
+[`docs/acceptance/p78-v05-06-performance-capacity.md`](acceptance/p78-v05-06-performance-capacity.md)。
+
+### 32.1 环境与口径
+
+| 项 | 值 |
+|---|---|
+| 基线 | `main` `57fbf0e`；分支 `p78-next`；版本 `0.4.0`（未变更） |
+| 宿主 | 12th Gen Intel(R) Core(TM) i7-12700，Linux 5.15 x86_64，共享开发机 |
+| Go | go1.23.1 linux/amd64 |
+| trace 基准 | 100 流、1500 B 包长、内存虚拟时钟；`-cpu=1 -benchmem -benchtime=2s -count=5`，取中位数 |
+| trace on | `KitObserver` + `-trace-dir ""` 仅内存 ring；`flush` 变体使用丢弃 sink 的后台 drain/flush |
+| 预算守卫 | `TestPerfRegressionBudget` best-of-3（100,000–200,000 ops/round），断言每项 0 allocs/op |
+| 边界 | 内存热路径基准不是真实 TUN/目标机容量承诺；真实 TUN 见 §26，墙钟波动不作为跨机型保证 |
+
+### 32.2 trace 开关/容量/flush 基准（`BenchmarkTraceHotPath`）
+
+| 用例 | 中位 ns/op | 范围 ns/op | 中位 pps | 内存分配 | 判定 |
+|---|---:|---:|---:|---|---|
+| `off`（`trace.Noop`） | 318.8 | 317.4–335.7 | 3,136,887 | 0 B/op，0 allocs/op | 基线 |
+| `on/capacity=32768` | 1306 | 1298–1483 | 765,696 | 0 B/op，0 allocs/op | PASS |
+| `on/capacity=65536` | 1298 | 1276–1380 | 770,364 | 0 B/op，0 allocs/op | PASS |
+| `on/capacity=32768/flush` | 1340 | 1327–1367 | 747,992 | 13–14 B/op，0 allocs/op | PASS（后台 drain 编码分配） |
+
+- trace 开启后全事件路径约 1.3 µs/包（约为 `off` 的 4.1 倍）；32768 与
+  65536 的差异在共享宿主噪声内，flush 变体相对仅内存的 ns/op 差异 <3%，
+  说明后台每 `-trace-flush`（默认 100ms）drain/flush 不改变热路径量级。
+- `flush` 行的 13–14 B/op 来自 persist=true 后台 NDJSON 编码 goroutine
+  （时间格式化等）的摊销，不属于包热路径；热路径 `AllocsPerRun` 与预算
+  测试仍为 0 allocs/op。
+
+### 32.3 预算回归（`TestPerfRegressionBudget`）
+
+预算未调整；§26 既有 6 项与新增 trace 两项全部 PASS、0 allocs/op：
+
+| 用例 | 本轮实测 ns/op | §26 基线 ns/op | 相对变化 | 预算 ns/op |
+|---|---:|---:|---:|---:|
+| noop / 64 B | 13.9 | 12.9 | +7.8% | 250 |
+| noop / 1500 B | 18.4 | 18.7 | -1.6% | 350 |
+| engine 1 流 / 64 B | 283.9 | 278.0 | +2.1% | 2500 |
+| engine 100 流 / 1500 B | 308.2 | 298.3 | +3.3% | 3000 |
+| engine 256 连接 / 1500 B | 319.5 | 305.5 | +4.6% | 3500 |
+| 解析 + 分类 / 1500 B | 186.6 | 183.0 | +2.0% | 1500 |
+| engine 100 流 / 1500 B + trace/32768 | 1254.3 | new | — | 6000 |
+| engine 100 流 / 1500 B + trace/65536 | 1238.6 | new | — | 6000 |
+
+- 本轮没有数据面分类/队列/整形/ACK 过滤/RTT 语义变更；§26 既有 6 项最大
+  变化 **+7.8%**，**无 >10% 回退**，所有预算项远低于预算上限。
+- 新增两项预算覆盖 trace 开启后的完整引擎路径，分别使用 32768 与 65536
+  容量，要求 0 allocs/op，预算 6000 ns/op。
+- `TestTraceCapacityGuard` 对 32768/65536 分别验证：仅内存初始 stats
+  （`Persist=false`/`Segments=0`/`Written=0`）、回绕前与连续写入
+  `capacity+64` 条后的 `testing.AllocsPerRun(1000)` 均为 0、`Emitted`/
+  `RingLen == capacity`/`Dropped == 64` 对账、无磁盘分段、`Close()` 状态。
+
+### 32.4 容量与内存上限
+
+vendored tracekit 的固定槽位在 `linux/amd64` 实测 360 B，`Init` 一次性
+预分配，热路径不扩容：
+
+| `-trace-capacity`（取整后） | 槽位预分配 | 约合 | 说明 |
+|---:|---:|---:|---|
+| `32768`（默认，`0` 同值） | 11,796,480 B | **11.25 MiB** | 保持 0.4.0 默认行为 |
+| `65536` | 23,592,960 B | **22.5 MiB** | 显式对齐 tracekit SDK 默认 |
+| `1048576`（`1<<20`，上限） | 377,487,360 B | **360 MiB** | 启动校验上限，超过以退出码 `1` 失败 |
+
+上述为槽位数组本身（64 位布局），不含 Go runtime/GC 等固定开销；正值容量
+由 tracekit 向上取整到 2 的幂。`-trace-dir ""` 为仅内存零磁盘模式，不
+`MkdirAll`、不打开文件、不启动后台 flush goroutine；`-trace-dir DIR` 才
+打开 sink 并后台 drain，分段阈值仍为 8 MiB 且不自动删除旧段（KI-09）。
+
+### 32.5 复现命令与门禁
+
+```sh
+go test ./bench -run TestPerfRegressionBudget -count=1 -v
+go test ./bench -run TestTraceCapacityGuard -count=1 -v
+go test ./bench -run '^$' -bench 'BenchmarkTraceHotPath' -benchmem -benchtime=2s -count=5 -cpu=1
+go test ./tests/contract -run TestP78V0506PerformanceCapacityContract -count=1 -v
+```
+
+- `gofmt -l .`、`go build ./...`、`go vet ./...`、`go test -count=1 ./...`
+  全绿；版本 `0.4.0`、Android `versionCode=7`，W7/A9/A10 保持
+  `BLOCKED`/`NOT RUN`/`BLOCKED`。数据面真实 TUN 结论仍以 §26 为准；本轮
+  未重跑真实 TUN/soak 或目标机。

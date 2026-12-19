@@ -52,16 +52,17 @@ type PacketSink interface {
 
 // Engine is the single-goroutine packet state machine.
 type Engine struct {
-	cfg        config.Config
-	clk        clock.Clock
-	classifier classify.Classifier
-	table      *flowset.Table
-	selector   drr.Selector
-	shaper     shaper.Scheduler
-	observer   trace.Observer
-	stats      *stats.Collector
-	ackFilter  ackfilter.Filter
-	overflow   overflow.Heap
+	cfg         config.Config
+	clk         clock.Clock
+	classifier  classify.Classifier
+	table       *flowset.Table
+	selector    drr.Selector
+	shaper      shaper.Scheduler
+	observer    trace.Observer
+	connScratch trace.ConnInfo // reused ConnInfo for caller-synchronous events
+	stats       *stats.Collector
+	ackFilter   ackfilter.Filter
+	overflow    overflow.Heap
 
 	qlen        int
 	bufferUsed  int
@@ -218,10 +219,10 @@ func (e *Engine) Enqueue(b *pkt.Buffer, now clock.Timestamp) (EnqueueResult, err
 	droppedSelf := e.trimBuffer(now, b)
 
 	if lookup.Created && e.wantsConn() {
-		e.observer.OnEvent(trace.Event{
+		e.emitWithConn(trace.Event{
 			Kind: trace.EvFlowNew, At: now, FlowHash: res.FlowHash,
-			Tin: res.Tin, Conn: connInfo(f, "sparse"),
-		})
+			Tin: res.Tin,
+		}, f, "sparse")
 	}
 	e.observer.OnEvent(trace.Event{
 		Kind: trace.EvEnqueue, At: now, Len: b.Len,
@@ -444,10 +445,9 @@ func (e *Engine) queueEmpty(tin *flowset.Tin, f *flowset.Flow, now clock.Timesta
 	cvarsActive := f.Cvars.PDrop != 0 || f.Cvars.Count != 0 || now < f.Cvars.DropNext
 	tin.OnFlowEmpty(f, !cvarsActive)
 	if wasActive && e.wantsConn() {
-		e.observer.OnEvent(trace.Event{
+		e.emitWithConn(trace.Event{
 			Kind: trace.EvFlowClose, At: now, FlowHash: f.Hash,
-			Conn: connInfo(f, "idle"),
-		})
+		}, f, "idle")
 	}
 	e.observer.OnEvent(trace.Event{
 		Kind: trace.EvQueueEmpty, At: now, FlowHash: f.Hash,
