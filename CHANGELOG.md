@@ -8,6 +8,36 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P80 Windows/Android platform acceptance and contract refresh (2026-12-19)**:
+  on `origin/main` `0b579d3` (P79 platform squash merged; P79 V05-07 merged in
+  `776100f`), first restored the P79 V05-07 documentation/index entries
+  clobbered by the P79 platform squash in commit `15a5bb3` (P79 platform keeps
+  `RELEASE` §3.41 / `ROADMAP` §1.51 / `docs/benchmarks.md` §34 while P79
+  V05-07 is renumbered to §3.42 / §1.52 and the `[0.5.0] - 2026-12-19`
+  CHANGELOG heading returns), then re-ran Windows build-host/package smoke and
+  the Android x86_64 emulator critical path on the clean restored tree at
+  `0.5.0` / Android `versionCode=8`. Windows is `PASS_WITH_BLOCKED` (W0–W6/W8
+  PASS, W7 `BLOCKED`, Wine `SKIP`, 25 `windows/amd64` test binaries, 15.791 s
+  single-run wall clock, zip 4,776,464 B / 127 entries /
+  `b955b34bd798511e8bbb4a819ac1b308476d6390967b2d7c83aaad3201bd836c`,
+  `tun-cake.exe` 7,046,656 B, `tunbench.exe` 2,497,024 B); Android is
+  `PASS_WITH_BLOCKED` (A1/A2/A5 PASS, A8 8-stage PASS with
+  `traffic_packets=3969` / `reconnect_traffic_packets=1998` and fd
+  110→117→119, 78.137 s single-run wall clock after clearing
+  `android/app/build` on a `dirty=false` tree, AAR 7 entries / 4,435,613 B
+  final on disk / 4,435,746 B in the script report, APK 8,693,077 B /
+  `02c79a58ddc3fe0b87c06ac8a88db4f3f0640898606d7836cda3c5e08808a322`,
+  `versionCode=8`, A10 `BLOCKED`, A9 `NOT RUN`). Refreshed
+  `docs/acceptance-windows.md` / `docs/acceptance-android.md`, added
+  `docs/acceptance/p80-par-platform.md` and `docs/benchmarks.md` §35, and
+  closed V05 design platform-matrix gaps in `docs/design/v05-m0.md` §5/§6 for
+  delivered V05-07 (0.5.0 release notes/migration/release checklist, tracekit
+  v0.5.0 library-only snapshot, Linux GA vs Windows/Android preview) and the
+  open V05-08 track; `TestP80ParPlatformContract` pins the record, §35, matrix
+  refresh and stable status/version invariants. W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED`; wall-clock timings are single-run acceptance
+  observations, not throughput benchmarks, and version stays `0.5.0`.
+
 - **P79 Windows/Android platform acceptance and contract refresh (2026-12-19)**:
   on `origin/main` `2f58f0c` (P78 V05-06 performance/capacity guard merged),
   restored the P78 platform documentation/index entries clobbered by the

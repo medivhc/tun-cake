@@ -1439,6 +1439,35 @@ P79 在 `origin/main` `2f58f0c`（V05-01…V05-06 合入后）上完成
       W7/A9/A10 保持 `BLOCKED`/`NOT RUN`/`BLOCKED`，不声明真机 GA；
       只推 `p79-next`，不直接改 `main`。
 
+## 1.53 当前迭代：P80 Windows/Android 平台验收与契约刷新
+
+P80 在 `origin/main` `0b579d3`（P79 平台 squash 与 P79 V05-07 `776100f`
+合入后）上先以恢复提交 `15a5bb3` 恢复被 P79 平台 squash 覆盖的 P79 V05-07
+文档/索引条目（P79 平台保持 `RELEASE` §3.41 / `ROADMAP` §1.51 /
+`docs/benchmarks.md` §34，P79 V05-07 顺延为 §3.42 / §1.52），再在 0.5.0
+（Android `versionCode=8`）的干净工作区重跑 Windows/Android 平台验收并刷新
+V05 平台矩阵：
+
+- [x] 恢复被 P79 平台 squash 覆盖的 V05-07 文档/索引并顺延为
+      `RELEASE` §3.42 / `ROADMAP` §1.52（P79 平台保持 §3.41 / §1.51 /
+      `docs/benchmarks.md` §34，P80 使用 §3.43 / §1.53 / §35）。
+- [x] Windows 构建机/打包冒烟 `PASS_WITH_BLOCKED`：25 个
+      `windows/amd64` 测试二进制、zip 4,776,464 B / 127 条目、15.791 s
+      单次墙钟，W7 `BLOCKED`、Wine `SKIP`。
+- [x] Android x86_64 模拟器 8 阶段 `PASS`：AAR 最终落盘 4,435,613 B /
+      脚本 4,435,746 B（7 条目双 ABI）、APK 8,693,077 B /
+      `versionCode=8`、`traffic_packets=3969` /
+      `reconnect_traffic_packets=1998`、fd 110→117→119，78.137 s 单次墙钟；
+      A9 `NOT RUN`、A10 `BLOCKED`。
+- [x] 新增 [`docs/acceptance/p80-par-platform.md`](acceptance/p80-par-platform.md)、
+      `TestP80ParPlatformContract` 与 `docs/benchmarks.md` §35（验收基线
+      观测，不是吞吐基准）；刷新 V05 设计 §5/§6 平台矩阵，补齐 V05-07
+      0.5.0/`versionCode=8`/release-notes/migration/tracekit v0.5.0
+      library-only 口径并保留 V05-08 平台闭环轨道。
+- [x] 只改文档、验收记录、基准说明与契约测试；版本保持 `0.5.0` /
+      `versionCode=8`，不升级 W7/A9/A10，不声明真机 GA，只推
+      `p80-par-platform`。
+
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin

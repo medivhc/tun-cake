@@ -73,7 +73,7 @@ func TestP58ReleaseVerificationContract(t *testing.T) {
 	// record is checked for the version and status vocabulary only.
 	windows := readContractText(t, filepath.Join("docs", "acceptance-windows.md"))
 	for _, want := range []string{
-		"0.4.0",
+		"0.5.0",
 		"PASS_WITH_BLOCKED",
 		"| BLOCKED | W7 | real-wintun |",
 	} {

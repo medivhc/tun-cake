@@ -227,13 +227,13 @@ func TestTCNextPlatformCoverageContract(t *testing.T) {
 	// The tc-next baseline and artifact sizes stay in the historical
 	// docs/acceptance/tc-next-platform.md record and the coverage ledger.
 	windows := readContractText(t, filepath.Join("docs", "acceptance-windows.md"))
-	for _, want := range []string{"0.4.0", "PASS_WITH_BLOCKED", "| BLOCKED | W7 | real-wintun |"} {
+	for _, want := range []string{"0.5.0", "PASS_WITH_BLOCKED", "| BLOCKED | W7 | real-wintun |"} {
 		if !strings.Contains(windows, want) {
 			t.Errorf("docs/acceptance-windows.md is missing %q", want)
 		}
 	}
 	android := readContractText(t, filepath.Join("docs", "acceptance-android.md"))
-	for _, want := range []string{"0.4.0", "PASS_WITH_BLOCKED", "| PASS | A8 | android-emulator |", "| BLOCKED | A10 | android-real-device |"} {
+	for _, want := range []string{"0.5.0", "PASS_WITH_BLOCKED", "| PASS | A8 | android-emulator |", "| BLOCKED | A10 | android-real-device |"} {
 		if !strings.Contains(android, want) {
 			t.Errorf("docs/acceptance-android.md is missing %q", want)
 		}

@@ -1,6 +1,7 @@
 # tun-cake 已知问题清单
 
-> 更新：2026-12-19 · 版本 `0.5.0` · 基线 `main` `0b579d3`（P79 平台 squash 合入后；P79 V05-07 已在 `776100f` 合入；P80 恢复提交 pending）
+> 更新：2026-12-19 · 版本 `0.5.0` · 基线 `main` `0b579d3`（P79 平台 squash 合入后；P79 V05-07 已在 `776100f` 合入；P80 恢复提交 `15a5bb3`）
+> 本轮复核：[`docs/acceptance/p80-par-platform.md`](acceptance/p80-par-platform.md)（P80 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §35 与 V05 设计 §5/§6 平台矩阵复核）
 > 本轮复核：[`docs/acceptance/p79-v05-07-docs-migration-release.md`](acceptance/p79-v05-07-docs-migration-release.md)（P79 V05-07 文档、迁移、发布与 vendored tracekit `v0.5.0` 重新固定）
 > 本轮复核：[`docs/acceptance/p79-par-platform.md`](acceptance/p79-par-platform.md)（P79 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §34 与 V05 设计 §6 平台矩阵复核）
 > 上一轮复核：[`docs/acceptance/p78-par-platform.md`](acceptance/p78-par-platform.md)（P78 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §32 与 V05 设计 §6 平台矩阵复核）
@@ -241,6 +242,25 @@ V05 设计 §6 平台矩阵已补齐 V05-06 零分配/容量/flush/仅内存边�
 `NOT RUN`。记录见 [`docs/acceptance/p79-par-platform.md`](acceptance/p79-par-platform.md)；
 墙钟耗时等验收基线见 `docs/benchmarks.md` §34（不是吞吐基准），本轮未重跑
 真实 TUN/soak。
+
+P80 复核（基线 `0b579d3` + 恢复提交 `15a5bb3`）：先恢复被 P79 平台 squash
+覆盖的 P79 V05-07 文档/索引条目（P79 平台保持 `RELEASE` §3.41 /
+`ROADMAP` §1.51 / `docs/benchmarks.md` §34，V05-07 顺延为 §3.42 / §1.52），
+再在 0.5.0（Android `versionCode=8`）的干净工作区（`commit=15a5bb3f05fa`、
+Android `dirty=false`）重跑 Windows 构建机/打包与 Android x86_64 模拟器
+关键路径。Windows 为 `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、
+Wine `SKIP`，25 个 `windows/amd64` 测试二进制，zip 4,776,464 B / 127 条目，
+15.791 s）；Android x86_64 模拟器 8 阶段 PASS（`traffic_packets=3969`、
+`reconnect_traffic_packets=1998`、fd 110→117→119，AAR 7 条目 / 最终落盘
+4,435,613 B / 脚本 4,435,746 B、APK 8,693,077 B、`versionCode=8`，A10
+`BLOCKED`、A9 `NOT RUN`，78.137 s）。V05 设计 §5/§6 平台矩阵补齐 V05-07
+的 0.5.0 文档/迁移/发布、tracekit v0.5.0 library-only 重新固定与
+Linux GA / Windows/Android preview 口径，并保留 V05-08 平台闭环轨道；
+`docs/benchmarks.md` §35 为主机/模拟器验收基线观测（不是吞吐基准）。
+KI-01…KI-04 的目标机证据仍为空：KI-01/KI-02 继续 `BLOCKED`，
+KI-03/KI-04 继续 `NOT RUN`。记录见
+[`docs/acceptance/p80-par-platform.md`](acceptance/p80-par-platform.md)；
+本轮未重跑真实 TUN/soak，版本保持 `0.5.0`。
 
 ## 2. 运行期 / 数据面限制（设计如此，不是缺陷）
 
