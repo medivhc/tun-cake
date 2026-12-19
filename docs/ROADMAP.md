@@ -1094,46 +1094,69 @@ P74 在 `main` `51fb7b0`（V05-01 与 P73 合入后）上先恢复被 P73 squash
 - [x] 版本仍为 `0.4.0`；只推 `p74-par-win-android-contract-docs`，不直接改
       `main`。
 
-## 1.44 当前迭代：P75 Windows/Android 契约与基准基线
+## 1.43 当前迭代：P74 V05-02 trace 缓存可观测面
 
-P75 在 `main` `2993d45`（V05-02 与 P74 合入后）上先恢复被 P74 squash 合并
-覆盖的 V05-02 文档条目（恢复提交 `b38242b`；V05-01 保持 `RELEASE`
-§3.30/`ROADMAP` §1.40、P73 平台基线保持 §3.31/§1.41、V05-02 恢复为
-§3.32/§1.42、P74 平台基线顺延为 §3.33/§1.43 并同步其契约标题断言），随后
-在干净工作区重跑 Windows 构建机/打包与 Android x86_64 模拟器关键路径，
-刷新生成记录并把同口径验收基线写入 `docs/benchmarks.md` §29；不改运行时、
-CLI 默认值、指标名、配置 schema 或版本号：
+> 历史标题：原条目 `## 1.42 当前迭代：P74 V05-02 trace 缓存可观测面`
+> 与 P74 Windows/Android 基线同号；P74 平台合并覆盖了本节，本轮在保留
+> §1.42 平台基线标题的前提下恢复并顺延为 `1.43`，历史标题字符串继续保留。
 
-- [x] 恢复 V05-02 被覆盖条目：`CHANGELOG.md`、`docs/RELEASE.md` §3.32、
-      `docs/ROADMAP.md` §1.42、`docs/known-issues.md` V05-02 复核段、
-      `docs/acceptance/README.md` 链接/看板段、`tests/contract/README.md`
-      索引行；P74 平台基线顺延为 §3.33 / §1.43。
-- [x] Windows 构建机/打包：`scripts/acceptance-windows.sh` 为
-      `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，24 个
-      `windows/amd64` 测试二进制，单次墙钟 14.360 s，zip 4,599,906 B /
-      115 条目；`tun-cake.exe` 6,870,528 B、`tunbench.exe` 2,497,024 B）。
-- [x] Android：`scripts/acceptance-android.sh --emulator` 为
-      `PASS_WITH_BLOCKED`（A1/A2/A5 PASS，A8 8 阶段 PASS，
-      `traffic_packets=561`、`reconnect_traffic_packets=1998`，fd
-      110→110→119；单次墙钟 113.277 s；AAR 7 条目 / 落盘 4,393,689 B，APK
-      8,623,721 B、`versionCode=7`；A10 `BLOCKED`、A9 `NOT RUN`）。
-- [x] 与 P74（`51fb7b0` + 恢复 `42274b1`）对比：zip +25,849 B（+0.57%）、
-      条目 113→115（新增随包验收记录），`tun-cake.exe` +20,992 B（V05-02
-      代码），`tunbench.exe` 不变；APK +16 B、AAR 落盘 -24 B 来自重建元数据；
-      `reconnect_traffic_packets` 1997→1998（+1 包，8 阶段全 PASS、
-      `send_errors=0`、`forwarded=true`）；首次 `traffic_packets=561` 为
-      单次探针调度差值，stream-loss 步骤 `before_packets=1953`；墙钟差异为
-      共享宿主单次观测。
-- [x] W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；墙钟耗时仅作验收基线
-      观测，不是吞吐基准，也不进入性能门禁；本轮未重跑真实 TUN/soak，沿用
-      P71 与 benchmarks §26/§27/§28 数据面证据。
-- [x] 刷新 `docs/acceptance-windows.md` / `docs/acceptance-android.md`；新增
-      [`docs/acceptance/p75-par-win-android-contract-bench.md`](acceptance/p75-par-win-android-contract-bench.md)
-      与 `TestP75ParWinAndroidContractBench`，更新
-      [`docs/benchmarks.md`](benchmarks.md) §29，并同步
-      CHANGELOG/RELEASE/验收索引/已知问题/契约测试索引。
-- [x] 版本仍为 `0.4.0`；只推 `p75-par-win-android-contract-bench`，不直接改
-      `main`。
+P74 在 `origin/main` `51fb7b0`（P73 平台基线合入、P73 V05-01 记录恢复后）
+上实现 [`docs/design/v05-m0.md`](design/v05-m0.md) V05-02：把 tracekit ring
+与落盘计数接入 `status`（含 `-json` 与 HTTP `/status`）和 `/metrics`；不改
+数据面、既有指标/字段、事件词汇、dry-run 输出或版本：
+
+- [x] `status` 新增 `trace` 对象：`capacity`、`emitted`、`dropped`、
+      `truncated`、`written`、`write_errors`、`rejected`、`ring_len`、
+      `segments`、`persist`、`closed`（与 `tracekit.Stats()` 逐字段对账），
+      以及宿侧只读扫描 `tracekit-*.ndjson` 得到的 `segment_files` /
+      `segment_bytes`；表格在既有行后追加 `trace cache`/`trace disk`，不改
+      既有键/文本契约。
+- [x] `/metrics` 追加 `tun_cake_trace_capacity`、`tun_cake_trace_ring_len`、
+      `tun_cake_trace_emitted_total`、`tun_cake_trace_dropped_total`、
+      `tun_cake_trace_truncated_total`、`tun_cake_trace_written_total`、
+      `tun_cake_trace_write_errors_total`、`tun_cake_trace_rejected_total`、
+      `tun_cake_trace_segments_total`、`tun_cake_trace_persist`、
+      `tun_cake_trace_closed`、`tun_cake_trace_segment_files`、
+      `tun_cake_trace_segment_bytes` 共 13 个族；无快照时不提前出现。
+- [x] `-trace-dir ""`（或 `Persist=false`）时磁盘计数恒为 0；目录扫描只读、
+      失败保持 0、不阻塞快照发布或数据面；0.4.0 默认值与 8 MiB 轮转/不自动
+      删除（KI-09）不变。
+- [x] 单元/契约测试覆盖对接 `tracekit.Stats()`、ring 丢弃、截断、关闭后
+      rejected、WriteLine/Flush 错误、Segments、分段文件数与总字节、仅内存
+      0 与 provider nil/无快照旧行为；新增
+      `TestP74V0502TraceCacheObservabilityContract` 并恢复被覆盖的 P73
+      V05-01 文档/索引条目。
+- [x] 同步 observability/troubleshooting/cli/parameters/RUNBOOK/README、
+      CHANGELOG/RELEASE/known-issues/验收索引与契约测试索引；W7/A9/A10 保持
+      `BLOCKED`/`NOT RUN`/`BLOCKED`，版本仍为 `0.4.0`、Android
+      `versionCode=7`；只推 `p74-v05-02-trace-cache-observability`。
+
+## 1.44 当前迭代：P75 V05-03 trace export
+
+P75 在 `origin/main` `2993d45`（P74 Windows/Android 基线合入后）上实现
+[`docs/design/v05-m0.md`](design/v05-m0.md) §3 的 V05-03 导出入口；只做
+V05-03，不实现 V05-04 聚合/golden、V05-05 运行时 JSONL 或后续工作包：
+
+- [x] 新增只读子命令 `tun-cake trace export`（`internal/traceexport` +
+      `cmd/tun-cake/trace.go`），复用 tracekit `Files`/`QueryFilter`/`Scan`
+      语义，单遍流式输出，不在内存中收集全部事件。
+- [x] 支持 `--dir`/`--file`（重复、逗号分隔、去重排序，显式 `--file` 不混入
+      默认 `./out`）、`--event`、`--level`、`--last`/`--from`/`--to`、
+      `--trace`/`--span`、可重复 `--kv`、`--format json-array|csv|logfmt`、
+      `--limit`、`--skip-bad` 与 `-o`；用法/校验错误退出 `2`，运行/IO/解码
+      错误退出 `1`，`-h` 退出 `0`。
+- [x] 输出契约：`json-array` 紧凑单数组、`csv` 固定表头与 `parent=0` 空串、
+      `logfmt` 按 key 排序的 kv 与 `parent=0` 省略；UTC RFC3339Nano、整数
+      数值、小写 `0x` ID；空目录/无匹配按格式输出空结果。
+- [x] 只读边界：不修改输入文件内容或 mtime；`-o` 先解析输入列表并拒绝覆盖
+      任一输入分段，避免新输出被重新扫入；单元测试与
+      `TestP75V0503TraceExportContract` 固定行为。
+- [x] 恢复被 P74 平台 squash 覆盖的 P74 V05-02 文档条目（`CHANGELOG`/
+      `RELEASE` §3.33/`ROADMAP` §1.43/known-issues/验收与契约索引），并同步
+      README、manual（cli/observability/troubleshooting）、RUNBOOK、contract、
+      验收记录 [docs/acceptance/p75-v05-03-trace-export.md](acceptance/p75-v05-03-trace-export.md)；
+      版本仍为 `0.4.0`，Android `versionCode=7`，W7/A9/A10 保持
+      `BLOCKED`/`NOT RUN`/`BLOCKED`；只推 `p75-v05-03-trace-export`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
