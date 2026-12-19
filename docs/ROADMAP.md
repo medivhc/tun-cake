@@ -1657,6 +1657,35 @@ P82 V05-08 聚合记录、规范编号与索引（P79 平台 §3.41/§1.51 至 P
       preview，W7/A9/A10 保持 `BLOCKED`/`NOT RUN`/`BLOCKED`；只推
       `p83-next`，不直接改 `main`。
 
+## 1.60 当前迭代：P84 Windows/Android 平台验收与契约刷新
+
+P84 从最新 `origin/main` `4190752`（P83 V05-08 证据回填复核单 squash 合入
+后）直接创建 `p84-par-platform`，遵守 append-only 文档约束：不改写既有
+`RELEASE` §3.41–§3.49、`ROADMAP` §1.51–§1.59、`CHANGELOG` 既有条目顺序、
+V05 设计 §5/§6 或既有编号，只追加 P84 的 §3.50 / §1.60 / `docs/benchmarks.md`
+§38 / 设计 §8 与新的验收记录/索引：
+
+- [x] 在 0.5.0（Android `versionCode=8`）的干净工作区
+      （`branch=p84-par-platform`、`commit=4190752838e2`、Android
+      `dirty=false`）重跑 Windows/Android 平台验收；Windows 构建机/打包
+      冒烟 `PASS_WITH_BLOCKED`：25 个 `windows/amd64` 测试二进制、zip
+      4,839,133 B / 135 条目、27.09 s 单次墙钟，W7 `BLOCKED`、Wine `SKIP`。
+- [x] Android x86_64 模拟器 8 阶段 `PASS`：AAR 最终落盘 4,435,664 B /
+      脚本 4,435,672 B（7 条目双 ABI）、APK 8,693,077 B /
+      `versionCode=8`、`traffic_packets=530` /
+      `reconnect_traffic_packets=1998`、stream-loss `send_errors=0`、fd
+      112→117→121，199.14 s 单次墙钟；A9 `NOT RUN`、A10 `BLOCKED`。
+- [x] 追加 [`docs/acceptance/p84-par-platform.md`](acceptance/p84-par-platform.md)、
+      `TestP84ParPlatformContract` 与 `docs/benchmarks.md` §38（验收基线
+      观测，不是吞吐基准）；在 `docs/design/v05-m0.md` 末尾追加 §8 平台矩阵
+      复核，补齐主线 P83 `backfill` 复核单固定状态边界
+      （`review_required=true`、`applied=false`、`upgrades_status=false`、
+      固定 `platform_status`、不进入 AAR/CLI）与 host-only
+      §33/§34/§35/§36/§37/§38 边界，既有 §5/§6 保持不动。
+- [x] 只改文档、验收记录、基准说明与契约测试；版本保持 `0.5.0` /
+      `versionCode=8`，不升级 W7/A9/A10，不声明真机 GA，只推
+      `p84-par-platform`。
+
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin

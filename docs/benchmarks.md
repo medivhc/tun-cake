@@ -3938,3 +3938,181 @@ make verify-version
   Wintun 与 arm64 真机项保持阻塞，解除条件见
   [`docs/platform-closure.md`](platform-closure.md) 与
   [`docs/known-issues.md`](known-issues.md)。
+
+## 38. P84 跨平台验收基线：`main` `4190752`（P83 V05-08 回填后，append-only）
+
+2026-12-19 在最新 `origin/main` `4190752`（P83-next V05-08 证据回填复核单
+squash 合入后）上直接创建 `p84-par-platform`，不重排/不改写既有 `RELEASE`
+§3.41–§3.49、`ROADMAP` §1.51–§1.59、`CHANGELOG` 既有条目顺序或设计
+§5/§6；只在文件相应位置追加 P84 新分节（`RELEASE` §3.50、`ROADMAP`
+§1.60、设计 §8）。随后在干净基线工作区（`branch=p84-par-platform`、
+`commit=4190752838e2`、Android `dirty=false`）重跑 Windows 构建机/打包
+冒烟与 Android x86_64 模拟器 8 阶段关键路径（先清空
+`android/app/build`），版本 **0.5.0**（Android `versionCode=8`）。与
+§27–§37 相同，本节是**验收基线观测**（单次墙钟、产物规模/条目、测试
+二进制与阶段计数），**不是吞吐基准**，不替代 §26 的真实 TUN 吞吐/时延/AQM
+数据或 §33 的 V05-06 host 基准，也不构成目标机容量/性能/Doze 承诺。
+详细记录见 [`p84-par-platform.md`](acceptance/p84-par-platform.md)。
+
+### 38.1 环境与口径
+
+| 项 | 值 |
+|---|---|
+| 基线 | `main` `4190752`（P83-next V05-08 回填合入后，append-only）；验收工作区干净 |
+| 版本 | `0.5.0`；Android `versionCode=8`、`versionName=0.5.0`、包名 `com.medivhc.tuncake.demo` |
+| 宿主 | Linux 5.15.0-139-generic x86_64（共享开发机） |
+| Go / JDK | go1.23.1 linux/amd64；OpenJDK 17.0.15 |
+| Android SDK / NDK | build-tools 34.0.0/35.0.0；NDK 29.0.14206865 |
+| 模拟器 | `ci35`（Google ATD x86_64 / Android 15 / SDK 35），1 GiB data image，`wipe=1`，`/dev/kvm` 可用 |
+| 计时口径 | 每条验收脚本单次墙钟 `/usr/bin/time -f '%e'`；含构建/打包/启动/清理；**单次观测，不作门禁** |
+| 产物口径 | 原始 zip/AAR/APK 与验收 JSON/日志留在 `dist/` 与 Gradle 构建目录（未入库）；AAR/APK 字节差来自重建时间戳/元数据；Android 验收前清空 `android/app/build` |
+| 生成记录 | [`docs/acceptance-windows.md`](acceptance-windows.md)、[`docs/acceptance-android.md`](acceptance-android.md) 已按本轮刷新（`branch=p84-par-platform`、`commit=4190752838e2`、版本 `0.5.0`、Android `dirty=false`） |
+| 设计矩阵 | [`docs/design/v05-m0.md`](design/v05-m0.md) 追加 §8 平台矩阵复核：既有 §5/§6 不改；`backfill` 复核单 `review_required=true`/`applied=false`/`upgrades_status=false`、工具不进入 AAR/CLI、host-only §33/§34/§35/§36/§37/§38 观测口径 |
+
+### 38.2 Windows 构建机/打包（`scripts/acceptance-windows.sh`）
+
+结果：`PASS_WITH_BLOCKED`（W0–W6/W8 PASS，W7 `BLOCKED`，Wine `SKIP`），
+单次墙钟耗时 **27.09 s**。
+
+| 检查 | 状态 | 读数 |
+|---|---|---|
+| W1 交叉编译/vet | PASS | `windows/amd64` build/vet ok；selected `open_windows.go` + `system_windows.go`，wintun linked |
+| W2 测试编译 | PASS | **25** 个 `windows/amd64` 测试二进制（与 P82 持平） |
+| W3/W6 主机测试 | PASS | fake-ring + clock + contract tests（linux/amd64，含主线 P83 回填与 P84 平台契约） |
+| W6 wintun 模块 | PASS | `golang.zx2c4.com/wintun v0.0.0-20211104114900-415007cec224` pinned（DLL 由操作者提供） |
+| W4 PE | PASS | `tun-cake.exe` / `tunbench.exe` 均为 PE32+ amd64，daemon 内嵌 `0.5.0` |
+| W8 脚本检查 | PASS | `smoke-windows.ps1` + `e2e-windows.ps1` flags/tokens 齐全（含 `-EvidenceJson`） |
+| W3/W6 Wine | **SKIP** | 未安装 Wine；原生运行留在 `windows-latest` |
+| W5 打包/zip | PASS | zip 布局正确，两个 exe + `WINDOWS.txt`；不捆绑 `wintun.dll` |
+| W7 真实 Wintun | **BLOCKED** | 需 Windows 10/11 + 管理员 + 匹配 `wintun.dll`；入口 `scripts/e2e-windows.ps1` |
+
+| 产物 | 值 |
+|---|---|
+| 文件 | `dist/windows-smoke/tun-cake-0.5.0-windows-amd64.zip`（未入库） |
+| 大小 | **4,839,133 B** |
+| SHA-256 | `85ab47b2da7347934475255d3bd710840c255f2a0552bcb0ed95870370877dab` |
+| 条目 / 解压总量 | 135 条目；11,591,194 B |
+| 关键成员 | `bin/tun-cake.exe` 7,046,656 B；`bin/tunbench.exe` 2,497,024 B |
+| manifest | `commit=4190752838e2`、`go=go1.23.1`、`built_at_utc=2026-12-19T18:51:30Z` |
+
+与 P82（`5970d31` + 重排 `ebfb4a2`，版本 0.5.0，zip 4,815,060 B / 132 条目，
+解压总量 11,506,262 B，`tun-cake.exe` 7,046,656 B、`tunbench.exe` 2,497,024 B）
+相比：zip **+24,073 B（+0.50%）**、条目 **+3**（追加的 V05/P84 文档、验收
+记录与契约随包）、解压总量 **+84,932 B（+0.74%）**；`tun-cake.exe` 与
+`tunbench.exe` 均 **不变**；测试二进制 25→25；单次墙钟由 12.910 s 变为
+27.09 s（+14.180 s，+109.84%，共享宿主观测，不作门禁）。构建机 PASS 不升级
+为 W7 PASS。
+
+### 38.3 Android 构建/产物与 x86_64 模拟器 8 阶段
+
+入口（干净工作区并先清空 `android/app/build`）：
+
+```sh
+SMOKE_ANDROID_TARGETS=android/arm64,android/amd64 \
+ANDROID_EMULATOR_DATA_IMAGE=/tmp/opencode/p65-avd-data.img \
+ANDROID_EMULATOR_PARTITION_MB=1024 \
+scripts/acceptance-android.sh --emulator
+```
+
+结果：`PASS_WITH_BLOCKED`（A1/A2/A5 PASS，A8 模拟器 8 阶段 PASS，A9
+`NOT RUN`，A10 `BLOCKED`），单次墙钟耗时 **199.14 s**（含清空后 AAR/APK
+构建与 AVD 启动/清理）。
+
+| 检查 | 状态 | 读数 |
+|---|---|---|
+| A1 交叉编译/vet | PASS | `GOOS=android GOARCH=arm64` build/vet ok |
+| A2 测试编译 | PASS | 测试编译通过（含 `tests/integration`） |
+| A5 AAR | PASS（打包） | 脚本当次测得 4,435,672 B / 7 条目；最终落盘 AAR 4,435,664 B（A8 重建/归档元数据差） |
+| A8 模拟器 E2E | PASS（模拟器） | `ci35` 安装 → start → tunnel → traffic → disconnect → stream loss → reconnect → traffic → rebuild → stop 全部 PASS |
+| A9 性能/Doze | **NOT RUN** | 需 arm64 真机、`taskset`/Perfetto 与 Doze 场景 |
+| A10 真机 | **BLOCKED** | 无 `ANDROID_SERIAL`/`--android-serial`；arm64 真机未执行 |
+
+| 产物 | 大小 | 关键字段 |
+|---|---|---|
+| `android/app/libs/tuncake.aar` | 4,435,664 B（最终落盘；A5 脚本当次测得 4,435,672 B） | SHA-256 `489275311395228f59b1855bac01248edfcec1114c0852917699015d79af5c16`；7 条目：`AndroidManifest.xml`、`proguard.txt`、`classes.jar`、`jni/arm64-v8a/libgojni.so`、`jni/x86_64/libgojni.so`、`R.txt`、`res/` |
+| `android/app/build/outputs/apk/debug/app-debug.apk` | 8,693,077 B | SHA-256 `2dd59957b4b18e06885f9e4de48b94035742f68c581899d68cbe3b9293417514`；`versionCode=8`、`versionName=0.5.0`、包名 `com.medivhc.tuncake.demo`；`arm64-v8a` + `x86_64` |
+
+模拟器阶段读数（同轮 `dist/android-emulator-report.md`）：
+
+```text
+start: started engine around fd=112
+tunnel: tunnel ready fd=112 rebuild=false reconnect=false running=true mtu=1500
+traffic: sent=2000 send_errors=0 before_packets=5 packets=530 bytes=540052 forwarded=true
+disconnect: disconnected engine running=true
+stream loss: sent=2000 send_errors=0 before_packets=530 packets=530 bytes=540052 forwarded=false
+reconnect: reconnected engine around fd=117
+reconnect traffic: sent=2000 send_errors=0 before_packets=0 packets=1998 bytes=2049156 forwarded=true
+rebuild: rebuilt engine around fd=121
+stop: stopped engine running=false
+e2e-android: PASS traffic_packets=530 reconnect_traffic_packets=1998
+```
+
+（stream loss 阶段以 `forwarded=false` 判定 PASS；`packets=530` 未增长。）
+首次 `traffic_packets=530`（`bytes=540052`）与 stream-loss
+`before_packets=530` 一致，`reconnect_traffic_packets=1998`，重连与重建阶段
+`send_errors=0`、`forwarded=true`。与 P82（AAR 落盘 4,435,624 B / 脚本
+4,435,638 B，APK 8,693,085 B，`traffic_packets=1998`、
+`reconnect_traffic_packets=1998`、stream-loss `send_errors=0`、fd
+112→117→120，230.350 s）相比：AAR 落盘 **+40 B** / 脚本当次 **+34 B**（重建/
+归档元数据波动，仍 7 条目/双 ABI），APK **-8 B**（`versionCode=8`/双 ABI
+不变，重建后 SHA-256 变化）；`traffic_packets` 1998→530（bytes
+2,049,156→540,052，`before_packets=5`）属单次模拟器探针观测，stream-loss
+`send_errors=0`、`packets` 维持 530、`forwarded=false`、8 阶段全 PASS；
+`reconnect_traffic_packets` 持平 1998（bytes 2,049,156）；fd 112→117→120
+变为 112→117→121；单次墙钟 230.350 s→199.14 s（-31.210 s，-13.55%；
+清空 `android/app/build` 在干净工作区从零重建，含 AVD 启动/清理）。
+模拟器 PASS 不升级为 arm64 真机或 A9/A10 PASS。
+
+### 38.4 对比汇总
+
+| 指标 | P82（`5970d31` + 重排 `ebfb4a2`） | P84（`4190752`，append-only） | 差异 / 判断 |
+|---|---|---|---|
+| 版本 | 0.5.0 / versionCode=8 | 0.5.0 / versionCode=8 | 不变 |
+| Windows zip | 4,815,060 B / 132 条目 | 4,839,133 B / 135 条目 | +24,073 B（+0.50%）；条目 +3、追加文档/记录随包 |
+| Windows 压缩包解压总量 | 11,506,262 B | 11,591,194 B | +84,932 B（+0.74%）；文档/契约增量 |
+| Windows `tun-cake.exe` / `tunbench.exe` | 7,046,656 B / 2,497,024 B | 7,046,656 B / 2,497,024 B | 均不变 |
+| Windows 测试二进制 | 25 | 25 | 持平 |
+| Windows 墙钟耗时 | 12.910 s | 27.09 s | +14.180 s（+109.84%）；单次共享宿主观测，不作门禁 |
+| Android AAR | 落盘 4,435,624 B / 脚本 4,435,638 B | 落盘 4,435,664 B / 脚本 4,435,672 B | +40 B / +34 B；重建/归档元数据波动；7 条目/双 ABI 不变 |
+| Android APK | 8,693,085 B | 8,693,077 B | -8 B；重建后 SHA-256 变化；`versionCode=8`/`0.5.0`/双 ABI 不变 |
+| 首次 `traffic_packets` | 1998 | 530 | -1468（bytes 2,049,156→540,052，`before_packets=5`）；stream-loss `packets=530`、`forwarded=false`、`send_errors=0`，8 阶段全 PASS |
+| stream-loss `send_errors` | 0 | 0 | 持平；流断开后无新包转发、`forwarded=false` |
+| `reconnect_traffic_packets` | 1998 | 1998 | 持平（bytes 2,049,156）；`send_errors=0`、`forwarded=true` |
+| Android fd 路径 | 112 → 117 → 120 | 112 → 117 → 121 | 重连/重建分配新数值 fd；stop 后 `running=false`，按脚本无残留 |
+| Android 墙钟耗时 | 230.350 s | 199.14 s | -31.210 s（-13.55%）；清空 `android/app/build` 在干净工作区重建，单次观测，不作门禁 |
+| W7 / A9 / A10 | BLOCKED / NOT RUN / BLOCKED | BLOCKED / NOT RUN / BLOCKED | 未升级 |
+
+### 38.5 门禁与结论
+
+本轮验证（全部通过）：
+
+```sh
+gofmt -l .
+bash -n scripts/*.sh
+go build ./...
+go vet ./...
+go test -count=1 ./tests/contract
+go test -count=1 ./...
+make verify-version
+```
+
+- Windows 构建机/打包 `PASS_WITH_BLOCKED`（W7 `BLOCKED`、Wine `SKIP`）与
+  Android x86_64 模拟器 8 阶段 `PASS`（A10 `BLOCKED`、A9 `NOT RUN`）在
+  0.5.0 上均无功能回退；版本保持 `0.5.0`、Android `versionCode=8`。
+- 墙钟耗时/产物规模仍是**验收基线观测**，不是吞吐数字，也不进入性能
+  门禁；数据面性能仍以 §26 的真实 TUN 结果和 `TestPerfRegressionBudget`
+  为准，V05-06 trace host 基准以 §33 为准。
+- append-only 文档约束：既有 `RELEASE` §3.41–§3.49、`ROADMAP` §1.51–§1.59、
+  `CHANGELOG` 既有条目顺序与设计 §5/§6 未改写；P84 只追加 `RELEASE` §3.50、
+  `ROADMAP` §1.60、本节 §38 与设计 §8。平台矩阵复核见
+  [`p84-par-platform.md`](acceptance/p84-par-platform.md) §4 与
+  [`docs/design/v05-m0.md`](design/v05-m0.md) §8；主线 P83 V05-08 `backfill`
+  复核单已保留，`review_required=true`、`applied=false`、
+  `upgrades_status=false`，固定 `platform_status` 且不进入 AAR/CLI，
+  host-only §33/§34/§35/§36/§37/§38 观测口径与 W7/A9/A10 目标机阻塞未解除。
+- 复现命令：`scripts/acceptance-windows.sh` 与 38.3 的
+  `scripts/acceptance-android.sh --emulator`（需要 Android SDK/NDK、
+  `ci35` AVD 与 `/dev/kvm`；建议清空 `android/app/build` 后执行）。真实
+  Wintun 与 arm64 真机项保持阻塞，解除条件见
+  [`docs/platform-closure.md`](platform-closure.md) 与
+  [`docs/known-issues.md`](known-issues.md)。

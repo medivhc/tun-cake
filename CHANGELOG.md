@@ -8,6 +8,42 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P84 Windows/Android platform acceptance and contract refresh (2026-12-19)**:
+  started directly from latest `origin/main` `4190752` (after the P83-next
+  V05-08 evidence backfill review packet squash, with P82 platform `e38ebc3`
+  and P82 evidence aggregation `62e036e` already on main) and followed an
+  append-only docs rule: existing `RELEASE` §3.41–§3.49, `ROADMAP`
+  §1.51–§1.59, `CHANGELOG` entry order, V05 design §5/§6 and all canonical
+  headings were left untouched; P84 appends `RELEASE` §3.50, `ROADMAP`
+  §1.60, `docs/benchmarks.md` §38 and a new `docs/design/v05-m0.md` §8.
+  Acceptance ran on clean `commit=4190752838e2` (`branch=p84-par-platform`,
+  Android `dirty=false`) at `0.5.0` / Android `versionCode=8`: Windows is
+  `PASS_WITH_BLOCKED` (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 25
+  `windows/amd64` test binaries, 27.09 s single-run wall clock, zip
+  4,839,133 B / 135 entries / 11,591,194 B /
+  `85ab47b2da7347934475255d3bd710840c255f2a0552bcb0ed95870370877dab`,
+  `tun-cake.exe` 7,046,656 B, `tunbench.exe` 2,497,024 B); Android is
+  `PASS_WITH_BLOCKED` (A1/A2/A5 PASS, A8 8-stage PASS with
+  `traffic_packets=530` / `reconnect_traffic_packets=1998`, stream-loss
+  `send_errors=0`, fd 112→117→121, 199.14 s single-run wall clock after
+  clearing `android/app/build`, AAR 7 entries / 4,435,664 B final on disk /
+  4,435,672 B in the script report / SHA-256
+  `489275311395228f59b1855bac01248edfcec1114c0852917699015d79af5c16`, APK
+  8,693,077 B / SHA-256
+  `2dd59957b4b18e06885f9e4de48b94035742f68c581899d68cbe3b9293417514`,
+  `versionCode=8`, A10 `BLOCKED`, A9 `NOT RUN`). Refreshed generated
+  `docs/acceptance-windows.md` / `docs/acceptance-android.md`, added
+  `docs/acceptance/p84-par-platform.md` and `docs/benchmarks.md` §38, and
+  appended V05 design §8 platform-matrix notes for the P83 `backfill` review
+  packet boundary (`review_required=true`, `applied=false`,
+  `upgrades_status=false`, fixed `platform_status`, no auto ledger backfill,
+  tooling stays outside AAR/CLI) and the host-only §33–§38 boundary;
+  `TestP84ParPlatformContract` pins the record, §38, §8 refresh, appended
+  indexes and stable status/version invariants. W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED`; wall-clock timings are single-run acceptance
+  observations, not throughput benchmarks; version stays `0.5.0`,
+  `versionCode=8`, with no runtime/CLI/schema changes.
+
 - **P83 V05-08 evidence backfill review packet (2026-12-19)**:
   on `origin/main` `e38ebc3` (P82 platform squash merged on top of P82 V05-08
   aggregation `62e036e`), first restored the P82 V05-08 aggregation record,

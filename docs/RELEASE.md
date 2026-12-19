@@ -1768,6 +1768,46 @@ without applying any platform status change.
   report and are manually reviewed/backfilled into
   `platform-smoke-matrix.md` / `platform-coverage-ledger.md`.
 
+### 3.50 P84 Windows/Android platform acceptance and contract refresh (2026-12-19)
+
+P84 starts directly from latest `origin/main` `4190752` (P83-next V05-08
+evidence backfill review packet squash, with P82 platform `e38ebc3` and P82
+evidence aggregation `62e036e` already on main) and follows an append-only
+docs rule: existing `RELEASE` §3.41–§3.49, `ROADMAP` §1.51–§1.59,
+`CHANGELOG` existing entry order, V05 design §5/§6 and canonical numbering
+are not rewritten; P84 appends only this §3.50, `ROADMAP` §1.60,
+`docs/benchmarks.md` §38 and a new `docs/design/v05-m0.md` §8.
+
+- Windows (`scripts/acceptance-windows.sh`, clean `commit=4190752838e2`):
+  `PASS_WITH_BLOCKED` (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`), 25
+  `windows/amd64` test binaries, 27.09 s single-run wall clock, zip 4,839,133 B
+  / 135 entries / 11,591,194 B /
+  `85ab47b2da7347934475255d3bd710840c255f2a0552bcb0ed95870370877dab`,
+  `tun-cake.exe` 7,046,656 B, `tunbench.exe` 2,497,024 B, daemon embeds
+  `0.5.0`.
+- Android (`scripts/acceptance-android.sh --emulator`, clean `dirty=false`
+  after clearing `android/app/build`, `0.5.0` / `versionCode=8`):
+  `PASS_WITH_BLOCKED` (A1/A2/A5 PASS, A8 8-stage PASS, A9 `NOT RUN`, A10
+  `BLOCKED`), AAR 7 entries / 4,435,664 B final on disk / 4,435,672 B in the
+  script report / SHA-256
+  `489275311395228f59b1855bac01248edfcec1114c0852917699015d79af5c16`, APK
+  8,693,077 B / SHA-256
+  `2dd59957b4b18e06885f9e4de48b94035742f68c581899d68cbe3b9293417514`,
+  `traffic_packets=530` / `reconnect_traffic_packets=1998`, stream-loss
+  `send_errors=0`, fd 112→117→121 and 199.14 s single-run wall clock.
+- Docs: refreshed generated `docs/acceptance-windows.md` /
+  `docs/acceptance-android.md`, added `docs/acceptance/p84-par-platform.md`
+  and `docs/benchmarks.md` §38 (acceptance baseline observations, not
+  throughput benchmarks), and appended V05 design §8 platform-matrix notes
+  for the P83 `backfill` review packet boundary (`review_required=true`,
+  `applied=false`, `upgrades_status=false`, fixed `platform_status`, no auto
+  ledger backfill, tooling stays outside AAR/CLI) and the host-only
+  §33/§34/§35/§36/§37/§38 boundary without rewriting §5/§6.
+- Record: `docs/acceptance/p84-par-platform.md`, pinned by
+  `TestP84ParPlatformContract`; W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED`. Version stays `0.5.0` / `versionCode=8`; no
+  runtime, CLI default, metric or schema changes.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to

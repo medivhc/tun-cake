@@ -333,13 +333,13 @@ func TestP82ParPlatformContract(t *testing.T) {
 		}
 	}
 
-	// Generated acceptance records are refreshed by this P82 run; pin their
-	// branch/commit plus stable status/version vocabulary and keep the detailed
-	// artifact numbers in the P82 record and benchmarks §37.
+	// Generated acceptance records are refreshed by later platform runs; pin the
+	// current branch/commit plus stable status/version vocabulary and keep the
+	// detailed artifact numbers in each platform record and benchmark section.
 	windows := readContractText(t, filepath.Join("docs", "acceptance-windows.md"))
 	for _, want := range []string{
-		"分支 `p82-par-platform`",
-		"基线提交 `ebfb4a2adcc6`",
+		"分支 `p84-par-platform`",
+		"基线提交 `4190752838e2`",
 		"0.5.0",
 		"PASS_WITH_BLOCKED",
 		"| PASS | W5 | package |",
@@ -355,8 +355,8 @@ func TestP82ParPlatformContract(t *testing.T) {
 	}
 	android := readContractText(t, filepath.Join("docs", "acceptance-android.md"))
 	for _, want := range []string{
-		"分支 `p82-par-platform`",
-		"基线提交 `ebfb4a2adcc6`",
+		"分支 `p84-par-platform`",
+		"基线提交 `4190752838e2`",
 		"0.5.0",
 		"| 工作区 dirty（运行前） | false |",
 		"PASS_WITH_BLOCKED",

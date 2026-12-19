@@ -373,6 +373,27 @@ KI-03/KI-04 继续 `NOT RUN`。记录见
 [`docs/acceptance/p80-par-platform.md`](acceptance/p80-par-platform.md)；
 本轮未重跑真实 TUN/soak，版本保持 `0.5.0`。
 
+P84 复核（基线 `4190752`，append-only）：从最新主线（P83 V05-08 回填复核单
+`backfill` 已合入）直接创建 `p84-par-platform`，不改写既有 `RELEASE`
+§3.41–§3.49 / `ROADMAP` §1.51–§1.59 / `CHANGELOG` 既有条目顺序 / V05 设计
+§5/§6，只追加 §3.50 / §1.60 / `docs/benchmarks.md` §38 / 设计 §8。在
+0.5.0（Android `versionCode=8`）的干净工作区
+（`commit=4190752838e2`、Android `dirty=false`）重跑 Windows 构建机/打包与
+Android x86_64 模拟器关键路径：Windows 为 `PASS_WITH_BLOCKED`（W0–W6/W8
+PASS、W7 `BLOCKED`、Wine `SKIP`，25 个 `windows/amd64` 测试二进制，zip
+4,839,133 B / 135 条目，27.09 s）；Android 模拟器 8 阶段 PASS
+（`traffic_packets=530`、`reconnect_traffic_packets=1998`、stream-loss
+`send_errors=0`、fd 112→117→121，AAR 7 条目 / 最终落盘 4,435,664 B / 脚本
+4,435,672 B、APK 8,693,077 B、`versionCode=8`，A10 `BLOCKED`、A9 `NOT RUN`，
+199.14 s）。平台矩阵追加 §8 明确主线 P83 `backfill` 复核单
+（`review_required=true`、`applied=false`、`upgrades_status=false`、固定
+`platform_status`，不自动回填台账、不进入 AAR/APK/CLI）与 host-only
+§33/§34/§35/§36/§37/§38 观测口径；§38 为主机/模拟器验收基线观测（不是
+吞吐基准）。KI-01…KI-04 的目标机证据仍为空：KI-01/KI-02 继续 `BLOCKED`，
+KI-03/KI-04 继续 `NOT RUN`。记录见
+[`docs/acceptance/p84-par-platform.md`](acceptance/p84-par-platform.md)；
+本轮未重跑真实 TUN/soak，版本保持 `0.5.0`。
+
 ## 2. 运行期 / 数据面限制（设计如此，不是缺陷）
 
 | ID | 范围 | 现象 / 限制 | 运维建议 | 状态 |
