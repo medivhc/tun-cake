@@ -326,6 +326,31 @@ jq -r 'select(.event=="queue.dequeue") | .kv.sojourn' out/tracekit-*.ndjson \
 `internal/trace/kit.go`、`internal/trace/kit_test.go` 和 P14 的指标契约为准；
 文档变更请同步更新本节与 [observability.md §4](observability.md#4-与-tracekit-的分工)。
 
+### 7.3 内置只读导出（`tun-cake trace export`）
+
+优先用内置只读子命令导出 NDJSON 分段，无需外部 tracekit CLI 或 shell：
+
+```sh
+# 默认 json-array，按事件/级别过滤
+tun-cake trace export --dir ./out --event 'queue.*' --level warn
+
+# CSV / logfmt
+tun-cake trace export --dir ./out --last 10m --format csv -o recent.csv
+tun-cake trace export --dir ./out --trace 0x10 --format logfmt
+
+# 遇到坏行默认失败退出 1；确认可忽略坏行时显式跳过
+tun-cake trace export --dir ./out --skip-bad --limit 100
+```
+
+- 三种格式：`json-array`（默认，单数组，空 `[]`）、`csv`（固定表头
+  `ts,ts_ns,level,event,trace,span,parent,kv`，`parent=0` 输出空串）、
+  `logfmt`（`kv` 按 key 排序，`parent=0` 省略）。
+- 用法/校验错误退出 `2`，运行/IO/解码错误退出 `1`，`-h` 退出 `0`；错误前缀
+  `tun-cake trace export: `。缺失 `--dir`/`--file` 或 `--dir` 非目录属运行
+  错误；空目录合法。
+- 导出只读：不修改输入内容或 mtime，`-o` 拒绝覆盖任一输入分段。完整 flag
+  见 [cli.md §3.3](cli.md#33-trace-export只读离线导出)。
+
 ## 8. 收集诊断包
 
 报障时请附上（注意先确认配置里没有敏感信息）：

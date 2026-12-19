@@ -49,6 +49,8 @@ func main() {
 			os.Exit(helpCommand(os.Args[2:]))
 		case "netlink":
 			os.Exit(netlinkCommand(os.Args[2:]))
+		case "trace":
+			os.Exit(traceCommand(os.Args[2:]))
 		case "version":
 			fmt.Println(version)
 			os.Exit(0)
@@ -66,7 +68,8 @@ Usage:
   tun-cake status [flags]     query the latest snapshot from a running daemon
   tun-cake flows  [flags]     query the connection table (aliases: connections, conntrack)
   tun-cake netlink check|demo W-I5 fleet chain check / contract rehearsal
-  tun-cake help [command]     show this help, or details for status/flows/netlink/version
+  tun-cake trace export [flags] export tracekit NDJSON as json-array|csv|logfmt
+  tun-cake help [command]     show this help, or details for status/flows/netlink/trace/version
   tun-cake version            print the version (alias: -version)
 
 Examples:
@@ -76,6 +79,7 @@ Examples:
   tun-cake flows -active -sort backlog -limit 20
 
 Query flags: tun-cake status -h | tun-cake flows -h
+Trace export: tun-cake trace export -h
 Documentation: docs/manual/cli.md
 
 Flags:

@@ -274,6 +274,7 @@ tail -n 1 /var/lib/tun-cake/runtime.jsonl | jq '.drr.tins'
 | tracekit NDJSON | 每包 + 连接级事件 | 单包轨迹、AQM 状态复现、ACK filter 核对 |
 | `/metrics` | 聚合计数 | 长期监控、告警 |
 | `status`/`flows` | 聚合 + 连接级快照 | 人工查询、脚本 |
+| `tun-cake trace export` | 单事件流（`json-array`/`csv`/`logfmt`） | 只读离线导出 tracekit NDJSON，复用 `tracekit.Scan`/`QueryFilter` 语义 |
 
 tracekit 事件词汇（与 `internal/trace/kit.go` 一致；`flow`/`tin` 为引擎
 事件公共字段，`sojourn`/`uptime`/`age` 以**纳秒整数**写在 `kv`）：
@@ -308,7 +309,8 @@ tracekit 事件词汇（与 `internal/trace/kit.go` 一致；`flow`/`tin` 为引
 > `third_party/tracekit` 是**仅库**的固定副本（便于离线构建），固定为
 > tracekit **v0.3.0**（见 `third_party/tracekit/VERSION`），不含
 > `cmd/tracekit`。查询 CLI 需从
-> [tracekit 仓库](https://github.com/medivhc/tracekit) 构建或使用发布版。
+> [tracekit 仓库](https://github.com/medivhc/tracekit) 构建或使用发布版；
+> tun-cake 自身提供只读离线导出 `tun-cake trace export`，见 §6。
 
 ## 5. trace 缓存配置与磁盘预算
 
@@ -370,3 +372,40 @@ V05-02 已把 trace 缓存计数接入 `status`（含 `status -json` 与 HTTP
 - 磁盘预算仍按上面的公式与 8 MiB/不自动删除（KI-09）口径执行；运维可用
   `tun_cake_trace_segment_bytes` 与 `tun_cake_trace_segment_files` 观察当前
   占用和段数，并据此配置外部 logrotate（`copytruncate`）或定期移动目录。
+
+## 6. 只读 trace 导出（V05-03）
+
+`tun-cake trace export` 是内置的只读离线导出入口，不启动数据面、不打开
+TUN，也不依赖外部 `tracekit` CLI 或 shell。它直接复用 tracekit 的
+`Files`/`QueryFilter` 语义，并通过 `tracekit.Scan` 单遍流式读取
+`tracekit-*.ndjson`，内存只保留当前事件与输出缓冲；从不修改输入文件内容
+或 mtime。
+
+```bash
+# 默认 json-array，最近 10 分钟的 warn 及以上
+tun-cake trace export --dir ./out --last 10m --level warn
+
+# CSV 落盘（表头固定，parent=0 为空串）
+tun-cake trace export --dir ./out --event 'queue.*' --format csv -o queue.csv
+
+# logfmt 供终端/日志管道，kv 按 key 排序
+tun-cake trace export --dir ./out --trace 0x10 --format logfmt
+
+# 上限与坏行策略
+tun-cake trace export --dir ./out --limit 100 --skip-bad
+```
+
+- 输入：`--dir` 默认 `./out`；`--file` 可重复/逗号分隔，显式 `--file` 且
+  未显式 `--dir` 时不会混入 `./out`；不支持 stdin `-`。缺失目录/文件或
+  `--dir` 非目录是运行错误（退出 `1`）；空目录合法并输出各格式空结果。
+- 过滤：`--event` 精确/glob、`--level` 最低级别、`--trace`/`--span` 十进制
+  或 `0x` hex、`--kv` 可重复（`=`、`!=`、`~`、`!~`、数值比较、`exists`/
+  `!exists`）、`--last` 与 `--from`/`--to` 互斥；`from > to` 报错。
+- 输出：`json-array`（默认，紧凑单数组，空 `[]`）、`csv`、`logfmt`；`ts` 为
+  UTC RFC3339Nano，数值保持整数，ID 为小写 `0x` hex（0 为 `0`）。完整
+  字段顺序见 [cli.md §3.3](cli.md#33-trace-export只读离线导出)。
+- 错误：用法/校验错误退出 `2`，运行/IO/解码错误退出 `1`，`-h` 退出 `0`，
+  错误前缀 `tun-cake trace export: `。`--skip-bad` 跳过坏行，默认遇坏行失败；
+  `--limit` 命中达到上限后停止扫描。
+- 边界：`-o` 先固定输入分段列表，拒绝覆盖任一输入分段，避免输出文件被
+  重新扫入；不实现 V05-04 聚合/golden 或 V05-05 运行时 JSONL 导出。

@@ -37,8 +37,9 @@ flag 与枚举拼写见 [`manual/cli.md`](manual/cli.md)。
 tun-cake version
 tun-cake status [flags]
 tun-cake flows [flags]      # connections / conntrack
+tun-cake trace export [flags]
 tun-cake netlink check|demo [flags]
-tun-cake help [status|flows|netlink|version]
+tun-cake help [status|flows|netlink|trace|version]
 ```
 
 `tun-cake help` 打印守护进程全部 flag；`tun-cake help <cmd>` 打印对应子命令
@@ -109,6 +110,25 @@ tun-cake flows: -sort must be one of tin|qlen|backlog|drops|bytes|idle|hash
 | C16 | 非法 `-limit`/`-tin`/`-hash` 退出 `2` | `TestCLIQueryErrorContract/flows_rejects_negative_limit`、`flows_rejects_tin_below_all`、`flows_rejects_hash_above_uint32` |
 
 CLI 外部表面的总表另由 `tests/contract/cli_surface_contract_test.go` 固定。
+
+### 2.4 `trace export`（只读离线导出）
+
+`tun-cake trace export [flags]` 是只读子命令：不启动数据面、不打开 TUN、
+不修改输入文件内容或 mtime；复用 tracekit `Files`/`QueryFilter`/`Scan` 语义
+单遍流式扫描 NDJSON 分段。`--dir` 默认 `./out`；显式 `--file` 且未显式
+`--dir` 时不混入默认 `./out`。`--file` 可重复/逗号分隔，不支持 stdin `-`。
+`--format` 接受 `json-array|csv|logfmt`（默认 `json-array`）；`--limit N`
+（`0`=全部，命中达上限停止扫描）；`--skip-bad` 跳过坏行（默认坏行失败）；
+`-o FILE` 默认 stdout，拒绝覆盖任一输入分段且不会被扫入。时间/KV/事件/
+级别/ID 过滤复用 tracekit 语义；`--last` 与 `--from`/`--to` 互斥。
+
+- 退出码：用法/校验错误退出 `2`；运行/IO/解码错误退出 `1`；`-h` /
+  `help trace export` 退出 `0`。诊断写 stderr，固定前缀
+  `tun-cake trace export: <原因>`。
+- 空结果：`json-array` 输出 `[]\n`，`csv` 仍输出固定表头
+  `ts,ts_ns,level,event,trace,span,parent,kv`，`logfmt` 输出为空。
+- 契约测试：`tests/contract/p75_v05_03_trace_export_contract_test.go` 的
+  `TestP75V0503TraceExportContract`。
 
 ## 3. HTTP 契约
 
