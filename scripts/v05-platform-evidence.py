@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """V05-08 (P80/P81) Windows/Android platform closure evidence helper.
 
-This helper never marks W7/A9/A10 PASS on its own. It has three modes:
+This helper never marks W7/A9/A10 PASS on its own. It has four modes:
 
   preflight [--json PATH]
       Inspect the current host/device and report whether target-machine
@@ -21,13 +21,24 @@ This helper never marks W7/A9/A10 PASS on its own. It has three modes:
       timestamp and the required raw log tokens. Synthetic bundles are
       rejected unless --allow-synthetic is given explicitly.
 
-Exit codes: 0 = ok (preflight ran, bundle emitted or valid), 1 = bundle
-invalid, 2 = usage/IO error.
+  report [--bundle FILE ...] [--directory DIR] [--json PATH] [--markdown PATH]
+         [--allow-synthetic]
+      Validate a set of bundles and aggregate them into a closure report
+      (tun-cake.v05-platform-evidence-report/v1). The report keeps the
+      repository platform_status fixed at W7=BLOCKED/A9=NOT RUN/A10=BLOCKED
+      and upgrades_status=false; evidence_status only shows which supplied
+      bundles validated as PASS and closure_ready requires all three IDs.
+      Backfilling the coverage ledger remains a manual, reviewed step.
+
+Exit codes: 0 = ok (preflight ran, bundle emitted, bundle valid or report
+generated without bundle errors), 1 = bundle/report validation error,
+2 = usage/IO error.
 """
 from __future__ import annotations
 
 import argparse
 import datetime as _dt
+import hashlib
 import json
 import os
 import platform
@@ -38,7 +49,9 @@ import sys
 from pathlib import Path
 
 SCHEMA = "tun-cake.v05-platform-evidence/v1"
+SCHEMA_REPORT = "tun-cake.v05-platform-evidence-report/v1"
 IDS = ("W7", "A9", "A10")
+BASELINE_STATUS = {"W7": "BLOCKED", "A9": "NOT RUN", "A10": "BLOCKED"}
 NON_PASS = {"BLOCKED", "NOT RUN", "NOT_RUN", "READY"}
 REQUIRED_VERSION = "0.5.0"
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -146,7 +159,7 @@ def cmd_preflight(args: argparse.Namespace) -> int:
             "wintun_dll": wintun_present,
             "adb_available": bool(device.get("available")),
         },
-        "platform_status": {"W7": "BLOCKED", "A9": "NOT RUN", "A10": "BLOCKED"},
+        "platform_status": dict(BASELINE_STATUS),
         "upgrades_status": False,
         "preflight": {
             "W7": {"status": w7_status, "reasons": w7_reasons},
@@ -400,9 +413,259 @@ def cmd_validate(args: argparse.Namespace) -> int:
     return 1
 
 
+def _normalize_status(value) -> str:
+    return str(value or "").upper().replace("_", " ").strip()
+
+
+def _render_report_markdown(report: dict) -> str:
+    evidence = report["evidence_status"]
+    lines = [
+        "# V05-08 platform evidence closure report",
+        "",
+        f"- Generated: `{report['generated_at']}`",
+        "- Repository platform status: W7=`{}` A9=`{}` A10=`{}` (upgrades_status=false)"
+        .format(
+            report["platform_status"]["W7"],
+            report["platform_status"]["A9"],
+            report["platform_status"]["A10"],
+        ),
+        "- Evidence status: W7=`{}` A9=`{}` A10=`{}`"
+        .format(evidence["W7"], evidence["A9"], evidence["A10"]),
+        "- Closure ready: `{}`".format(str(report["closure_ready"]).lower()),
+        "",
+        "| ID | Baseline | Evidence | Valid | Bundle | Result |",
+        "|---|---|---|---|---|---|",
+    ]
+    for item in report["bundles"]:
+        bid = item.get("id") or "?"
+        baseline = BASELINE_STATUS.get(bid, "BLOCKED")
+        ev = evidence.get(bid, baseline)
+        valid = "yes" if item.get("valid") else "no"
+        result = "validated PASS" if item.get("valid") and item.get("status") == "PASS" else (
+            "informational" if item.get("valid") else "invalid"
+        )
+        detail = "; ".join(item.get("errors") or item.get("notes") or [])
+        bundle = item.get("path", "")
+        if detail:
+            bundle = f"{bundle} ({detail})"
+        lines.append(
+            f"| {bid} | {baseline} | {ev} | {valid} | `{bundle}` | {result} |"
+        )
+    if not report["bundles"]:
+        lines.append("| - | BLOCKED / NOT RUN / BLOCKED | - | no | (no bundles supplied) | missing |")
+    if report.get("errors"):
+        lines.extend(["", "## Errors", ""])
+        for err in report["errors"]:
+            lines.append(f"- {err}")
+    lines.extend(["", "## Note", "", report["note"], ""])
+    return "\n".join(lines)
+
+
+def cmd_report(args: argparse.Namespace) -> int:
+    paths: list[Path] = [Path(p) for p in (args.bundle or [])]
+    if args.directory:
+        dir_path = Path(args.directory)
+        if not dir_path.is_dir():
+            print(
+                f"v05-evidence: ERROR: bundle directory not found: {dir_path}",
+                file=sys.stderr,
+            )
+            return 2
+        output_paths = {
+            Path(p).resolve() for p in (args.json, args.markdown) if p
+        }
+        for candidate in sorted(dir_path.glob("*.json")):
+            if not candidate.is_file() or candidate.resolve() in output_paths:
+                continue
+            try:
+                maybe_report = json.loads(candidate.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                paths.append(candidate)
+                continue
+            if isinstance(maybe_report, dict) and maybe_report.get("schema") == SCHEMA_REPORT:
+                # Ignore previously generated report JSON written into the bundle dir.
+                continue
+            paths.append(candidate)
+
+    bundles: list[dict] = []
+    errors: list[str] = []
+    evidence_status = dict(BASELINE_STATUS)
+    seen: dict[str, str] = {}
+    invalid_ids: set[str] = set()
+
+    for path in paths:
+        try:
+            raw_bytes = path.read_bytes()
+        except OSError as exc:
+            msg = f"cannot read bundle {path}: {exc}"
+            errors.append(msg)
+            bundles.append(
+                {
+                    "path": str(path),
+                    "id": "",
+                    "status": "",
+                    "valid": False,
+                    "errors": [msg],
+                    "notes": [],
+                    "file_sha256": "",
+                }
+            )
+            continue
+        file_sha = hashlib.sha256(raw_bytes).hexdigest()
+        try:
+            bundle = json.loads(raw_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            msg = f"cannot parse bundle {path}: {exc}"
+            errors.append(msg)
+            bundles.append(
+                {
+                    "path": str(path),
+                    "id": "",
+                    "status": "",
+                    "valid": False,
+                    "errors": [msg],
+                    "notes": [],
+                    "file_sha256": file_sha,
+                }
+            )
+            continue
+        if not isinstance(bundle, dict):
+            msg = f"bundle root must be a JSON object: {path}"
+            errors.append(msg)
+            bundles.append(
+                {
+                    "path": str(path),
+                    "id": "",
+                    "status": "",
+                    "valid": False,
+                    "errors": [msg],
+                    "notes": [],
+                    "file_sha256": file_sha,
+                }
+            )
+            continue
+
+        bid = str(bundle.get("id", "")).upper()
+        status = _normalize_status(bundle.get("status"))
+        ok, messages = validate_bundle(bundle, args.allow_synthetic)
+        valid = bool(ok)
+        notes = list(messages) if ok else []
+        item_errors = [] if ok else list(messages)
+        if bid in IDS:
+            if bid in seen:
+                msg = f"duplicate bundle for {bid}: {path} (already supplied by {seen[bid]})"
+                errors.append(msg)
+                item_errors.append(msg)
+                valid = False
+                invalid_ids.add(bid)
+                evidence_status[bid] = BASELINE_STATUS[bid]
+            else:
+                seen[bid] = str(path)
+        else:
+            # validate_bundle already reports the bad id; keep it explicit.
+            if not any("id must be one of" in m for m in item_errors):
+                msg = f"unknown evidence id {bid!r} in {path}"
+                errors.append(msg)
+                item_errors.append(msg)
+            valid = False
+
+        if not valid:
+            errors.extend(e for e in item_errors if e not in errors)
+            if bid in IDS and bid not in invalid_ids:
+                invalid_ids.add(bid)
+                evidence_status[bid] = BASELINE_STATUS[bid]
+        elif status == "PASS" and bid in IDS and bid not in invalid_ids:
+            evidence_status[bid] = "PASS"
+        bundles.append(
+            {
+                "path": str(path),
+                "id": bid,
+                "status": status,
+                "valid": valid,
+                "errors": item_errors,
+                "notes": notes,
+                "file_sha256": file_sha,
+            }
+        )
+
+    for bid in invalid_ids:
+        evidence_status[bid] = BASELINE_STATUS[bid]
+
+    closure_ready = not errors and all(evidence_status[bid] == "PASS" for bid in IDS)
+    report = {
+        "schema": SCHEMA_REPORT,
+        "generated_at": _dt.datetime.now(_dt.timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        ),
+        "baseline_status": dict(BASELINE_STATUS),
+        "platform_status": dict(BASELINE_STATUS),
+        "evidence_status": evidence_status,
+        "upgrades_status": False,
+        "closure_ready": closure_ready,
+        "bundles": bundles,
+        "errors": errors,
+        "note": (
+            "report validates supplied bundles and derives evidence_status; "
+            "repository platform_status stays W7=BLOCKED/A9=NOT RUN/A10=BLOCKED "
+            "and upgrades_status stays false until target-machine evidence is "
+            "backfilled into platform-smoke-matrix.md and "
+            "platform-coverage-ledger.md and reviewed; only raw target-machine "
+            "logs can close W7/A9/A10"
+        ),
+    }
+
+    if args.json:
+        try:
+            json_path = Path(args.json)
+            json_path.parent.mkdir(parents=True, exist_ok=True)
+            json_path.write_text(
+                json.dumps(report, indent=2, ensure_ascii=False) + "\n"
+            )
+        except OSError as exc:
+            print(
+                f"v05-evidence: ERROR: cannot write report {args.json}: {exc}",
+                file=sys.stderr,
+            )
+            return 2
+    if args.markdown:
+        try:
+            md_path = Path(args.markdown)
+            md_path.parent.mkdir(parents=True, exist_ok=True)
+            md_path.write_text(_render_report_markdown(report))
+        except OSError as exc:
+            print(
+                f"v05-evidence: ERROR: cannot write report {args.markdown}: {exc}",
+                file=sys.stderr,
+            )
+            return 2
+
+    print(
+        "v05-evidence: report baseline W7={} A9={} A10={} (upgrades_status=false)".format(
+            report["platform_status"]["W7"],
+            report["platform_status"]["A9"],
+            report["platform_status"]["A10"],
+        )
+    )
+    print(
+        "v05-evidence: report evidence W7={} A9={} A10={} closure_ready={}".format(
+            evidence_status["W7"],
+            evidence_status["A9"],
+            evidence_status["A10"],
+            str(closure_ready).lower(),
+        )
+    )
+    if args.json:
+        print(f"v05-evidence: report-json={args.json}")
+    if args.markdown:
+        print(f"v05-evidence: report-markdown={args.markdown}")
+    for err in errors:
+        print(f"v05-evidence: FAIL: {err}", file=sys.stderr)
+    return 0 if not errors else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="tun-cake V05-08 platform closure evidence preflight/validator"
+        description="tun-cake V05-08 platform closure evidence preflight/emit/validate/report"
     )
     sub = parser.add_subparsers(dest="cmd", required=True)
     pre = sub.add_parser("preflight", help="inspect host/device prerequisites")
@@ -442,6 +705,28 @@ def build_parser() -> argparse.ArgumentParser:
         help="allow synthetic PASS bundles (tests only)",
     )
     val.set_defaults(func=cmd_validate)
+    rep = sub.add_parser(
+        "report", help="validate bundles and aggregate a closure report"
+    )
+    rep.add_argument(
+        "--bundle",
+        action="append",
+        default=[],
+        help="bundle JSON file (repeatable)",
+    )
+    rep.add_argument(
+        "--directory",
+        default="",
+        help="also include *.json bundle files from DIR",
+    )
+    rep.add_argument("--json", help="write JSON report to PATH")
+    rep.add_argument("--markdown", help="write markdown report to PATH")
+    rep.add_argument(
+        "--allow-synthetic",
+        action="store_true",
+        help="allow synthetic PASS bundles (tests/drills only)",
+    )
+    rep.set_defaults(func=cmd_report)
     return parser
 
 

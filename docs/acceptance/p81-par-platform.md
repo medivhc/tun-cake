@@ -11,9 +11,9 @@
 P81 在 `origin/main` `131ce62` 上先以重排提交 `069d913` 修复 P80 平台
 squash 与 V05-08 合并 `main` 后的文档冲突：恢复被 `131ce62` 覆盖的
 V05-08 工具记录、schema 链接、`CHANGELOG`/known-issues/验收与契约索引及
-`docs/design/v05-m0.md` §5/§6 注记，并把重复编号统一为 P79 V05-07
-`RELEASE` §3.41 / `ROADMAP` §1.51、P79 平台 §3.42 / §1.52、P80 V05-08
-§3.43 / §1.53、P80 平台 §3.44 / §1.54、P81 §3.45 / §1.55；随后在重排后的
+`docs/design/v05-m0.md` §5/§6 注记，并把重复编号统一为 P79 平台
+`RELEASE` §3.41 / `ROADMAP` §1.51、P79 V05-07 §3.42 / §1.52、P80 V05-08
+§3.43 / §1.53、P80 平台 §3.44 / §1.54、P81 V05-08 §3.45 / §1.55；随后在重排后的
 干净工作区（`commit=069d91383288`、Android `dirty=false`）重跑 Windows
 构建机/打包冒烟与 Android x86_64 模拟器 8 阶段关键路径（清空
 `android/app/build` 后重建），把本轮单次墙钟、产物规模/条目、测试二进制
@@ -25,6 +25,13 @@ bundle 默认拒绝 synthetic PASS、AAR/CLI 边界、host-only §33/§34/§35/�
 平台矩阵说明与契约测试，不改运行时、CLI 默认值、指标名、配置 schema 或
 版本号。
 
+> P82 恢复说明（2026-12-19，基线 `main` `5970d31`）：P81 平台 squash 合并
+> 再次覆盖了 P81 V05-08 与 P79/P80 记录并倒置编号；P82 恢复规范编号
+> （P79 平台 §3.41/§1.51、P79 V05-07 §3.42/§1.52、P80 V05-08
+> §3.43/§1.53、P80 平台 §3.44/§1.54、P81 V05-08 §3.45/§1.55），本
+> P81 平台记录现固定为 `RELEASE` §3.46 / `ROADMAP` §1.56，验收数据与
+> 平台状态不变。
+
 **结论：Windows 构建机/打包与 Android x86_64 模拟器/产物在 0.5.0 上无
 功能回归；W7、A9、A10 状态不变。** 构建机/模拟器 PASS 不等于目标机 PASS，
 墙钟耗时只是单次构建/模拟器运行观测，不是吞吐承诺。
@@ -34,7 +41,7 @@ bundle 默认拒绝 synthetic PASS、AAR/CLI 边界、host-only §33/§34/§35/�
 | 项 | 值 |
 |---|---|
 | `origin/main` | `131ce62`（P79 V05-07 `776100f`、P79 平台、P80 V05-08 `392fa90` 与 P80 平台 squash 合入后） |
-| 重排提交 | `069d913`（恢复被 P80 平台 squash 覆盖的 V05-08 文档/索引；统一编号：P79 V05-07 §3.41/§1.51、P79 平台 §3.42/§1.52、P80 V05-08 §3.43/§1.53、P80 平台 §3.44/§1.54、P81 §3.45/§1.55） |
+| 重排提交 | `069d913`（恢复被 P80 平台 squash 覆盖的 V05-08 文档/索引；统一编号：P79 平台 §3.41/§1.51、P79 V05-07 §3.42/§1.52、P80 V05-08 §3.43/§1.53、P80 平台 §3.44/§1.54、P81 V05-08 §3.45/§1.55；P82 复核恢复后 P81 平台为 §3.46/§1.56） |
 | 本轮分支 | `p81-par-platform`（从 `origin/main` `131ce62` 创建；验收在干净工作区执行；验收记录显示 `commit=069d91383288`、Android `dirty=false`） |
 | 版本 | `0.5.0`；Android `versionName=0.5.0`、`versionCode=8`、包名 `com.medivhc.tuncake.demo` |
 | Go | `go1.23.1 linux/amd64` |
@@ -158,12 +165,12 @@ arm64 真机、厂商 ROM/内核差异、屏幕授权弹窗和 Doze。模拟器 
 
 | 缺口 | P81 修正 |
 |---|---|
-| `131ce62` 覆盖 V05-08 的 `CHANGELOG`/`RELEASE`/`ROADMAP`/known-issues/验收索引/设计 §5/§6 记录并产生重复编号 | 重排提交 `069d913` 恢复 `p80-v05-08-platform-evidence.md`、`v05-platform-evidence-schema.md`、`scripts/v05-platform-evidence.*` 与全部索引记录；统一为 P79 V05-07 §3.41/§1.51、P79 平台 §3.42/§1.52、P80 V05-08 §3.43/§1.53、P80 平台 §3.44/§1.54、P81 §3.45/§1.55 |
+| `131ce62` 覆盖 V05-08 的 `CHANGELOG`/`RELEASE`/`ROADMAP`/known-issues/验收索引/设计 §5/§6 记录并产生重复编号 | 重排提交 `069d913` 恢复 `p80-v05-08-platform-evidence.md`、`v05-platform-evidence-schema.md`、`scripts/v05-platform-evidence.*` 与全部索引记录；统一为 P79 平台 §3.41/§1.51、P79 V05-07 §3.42/§1.52、P80 V05-08 §3.43/§1.53、P80 平台 §3.44/§1.54、P81 V05-08 §3.45/§1.55（P82 恢复后本 P81 平台记录为 §3.46/§1.56） |
 | V05-08 工具的平台矩阵口径不完整：preflight 可能被误读为目标机 PASS，validator 与合成证据边界未写入 §5/§6 | §6 明确 `preflight` 只报告 `READY`/`BLOCKED`/`NOT RUN` 且固定 `upgrades_status=false`，绝不输出 `PASS`；`validate --file BUNDLE.json` 要求机器、`0.5.0` + 64 位 SHA-256、命令、ISO 时间戳与原始日志 token，`synthetic: true` 的 `PASS` 默认拒绝；`BLOCKED`/`NOT RUN`/`READY` bundle 只作说明、不升级状态 |
 | V05-08 工具是否改变 AAR/CLI、`OpenFD`、fd CLOEXEC 或目标机边界未说明 | 明确 `scripts/v05-platform-evidence.*` 只是宿主机/目标机证据 preflight/validator 脚本，不进入 AAR/APK，不打包 CLI/`trace export`/`--runtime`/聚合/golden，不改 `OpenFD`、fd CLOEXEC、session 重建或数据面；Linux 保持 GA，Windows/Wintun 与 Android VpnService 保持 preview |
 | 主机验收基线容易被误读为目标机性能/容量/Doze 证据 | 明确 `docs/benchmarks.md` §33（V05-06 trace host 基准）与 §34/§35/§36（平台验收基线观测）均为主机侧/模拟器单次观测，不是 Windows/Android 目标机吞吐、容量或 Doze 承诺，也不替代 §26 真实 TUN 数据面数字 |
 | V05-08 平台闭环轨道与 W7/A9/A10 状态未随本轮刷新 | 保留并更新 V05-08 缺口说明：Windows 真实 Wintun（W7）仍 `BLOCKED`、Android arm64 真机 A10 仍 `BLOCKED`、Doze/性能 A9 仍 `NOT RUN`；只有目标机原始日志通过 `validate` 并回填矩阵/台账才可升级；主机 `preflight` 或构建机/模拟器 PASS 均不解除 |
-| §5 进度注记与 §6 注记编号停留在冲突前口径 | 恢复 P80 V05-08 进度注记与平台矩阵注记，追加 P81 合并重排与矩阵复核注记，统一指向 §34/§35/§36 与 §3.41–§3.45 / §1.51–§1.55 |
+| §5 进度注记与 §6 注记编号停留在冲突前口径 | 恢复 P80 V05-08 进度注记与平台矩阵注记，追加 P81 合并重排与矩阵复核注记，统一指向 §34/§35/§36 与 §3.41–§3.46 / §1.51–§1.56（P82 恢复规范编号后） |
 
 平台状态不变：W7 `BLOCKED`、A9 `NOT RUN`、A10 `BLOCKED`，KI-01…KI-14
 保持原状；只有目标机原始日志可解除阻塞。V05-08 的 preflight/validator 工具
