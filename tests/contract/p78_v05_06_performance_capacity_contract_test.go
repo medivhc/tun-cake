@@ -18,7 +18,7 @@ import (
 //     existing cases while adding trace 32768/65536 (budget 6000 ns/op) with a
 //     zero-allocation assertion; TestTraceCapacityGuard covers pre/post-wrap
 //     allocations, stats reconciliation and memory-only segments=0;
-//   - docs/manual/observability.md §5 and docs/benchmarks.md §32 record the
+//   - docs/manual/observability.md §5 and docs/benchmarks.md §33 record the
 //     360 B fixed slot and capacity/memory bounds (32768≈11.25 MiB,
 //     65536≈22.5 MiB, cap 1<<20≈360 MiB) plus the `-trace-dir ""` memory-only
 //     zero-disk/no-flush-goroutine lifecycle;
@@ -151,7 +151,7 @@ func TestP78V0506PerformanceCapacityContract(t *testing.T) {
 	t.Run("docs and indexes stay aligned", func(t *testing.T) {
 		bench := readContractText(t, filepath.Join("docs", "benchmarks.md"))
 		for _, want := range []string{
-			"## 32. P78 V05-06 性能与容量守卫：",
+			"## 33. P78 V05-06 性能与容量守卫：",
 			"57fbf0e",
 			"BenchmarkTraceHotPath",
 			"on/capacity=32768",
@@ -242,7 +242,7 @@ func TestP78V0506PerformanceCapacityContract(t *testing.T) {
 
 		release := readContractText(t, filepath.Join("docs", "RELEASE.md"))
 		for _, want := range []string{
-			"### 3.39 P78 V05-06 performance and capacity guard (2026-12-19)",
+			"### 3.40 P78 V05-06 performance and capacity guard (2026-12-19)",
 			"### 3.38 P77 V05-05 runtime JSONL (2026-12-19)",
 			"### 3.37 P77 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 			"57fbf0e",
@@ -256,7 +256,7 @@ func TestP78V0506PerformanceCapacityContract(t *testing.T) {
 
 		roadmap := readContractText(t, filepath.Join("docs", "ROADMAP.md"))
 		for _, want := range []string{
-			"## 1.49 当前迭代：P78 V05-06 性能与容量守卫",
+			"## 1.50 当前迭代：P78 V05-06 性能与容量守卫",
 			"## 1.48 当前迭代：P77 V05-05 runtime JSONL",
 			"## 1.47 当前迭代：P77 Windows/Android 平台验收与契约刷新",
 			"V05-06 已由 P78 实现",

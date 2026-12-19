@@ -12,7 +12,7 @@
 > 关联：[V05-01 记录](p73-v05-01-trace-cache-config.md)、
 > [V05-02 记录](p74-v05-02-trace-cache-observability.md)、
 > [可观测性手册](../manual/observability.md)、
-> [基准汇总 §32](../benchmarks.md)
+> [基准汇总 §33](../benchmarks.md)
 
 P78 实现 v0.5 的 **V05-06 性能与容量守卫**：在既有 `TestPerfRegressionBudget`
 上补齐 trace 开/关与 32768/65536 两种容量的热路径基准，验证 ring 回绕前后
@@ -39,13 +39,13 @@ Android `versionCode=7` 未变更，本轮未运行目标机。** 构建机单�
 | 版本 | `0.4.0`；Android `versionName=0.4.0`、`versionCode=7` |
 | 修改代码 | `internal/trace/kit.go`（字段内联拼接、`addrText` 零分配地址格式化）、`internal/trace/trace.go`（`Recorder` 克隆 `ConnInfo`）、`internal/engine/engine.go` / `snapshot.go` / `accounting.go`（`connScratch` + `emitWithConn`） |
 | 测试/基准 | `bench/trace_test.go`（新增 `BenchmarkTraceHotPath`、`TestTraceCapacityGuard`）、`bench/regression_test.go`（新增 trace 32768/65536 预算用例）、`bench/bench_test.go`（trace observer 注入）、`internal/trace/trace_test.go`（快照克隆回归） |
-| 文档改动 | `docs/manual/observability.md` §5 容量/内存上限；`docs/benchmarks.md` §32；本记录；CHANGELOG/RELEASE/ROADMAP/known-issues/验收与契约索引；`docs/design/v05-m0.md` §5 进度注记 |
+| 文档改动 | `docs/manual/observability.md` §5 容量/内存上限；`docs/benchmarks.md` §33；本记录；CHANGELOG/RELEASE/ROADMAP/known-issues/验收与契约索引；`docs/design/v05-m0.md` §5 进度注记 |
 | 未触碰 | `third_party/tracekit`（vendored v0.3.0）、数据面分类/队列/整形/ACK 过滤/RTT、事件词汇、NDJSON 与运行时 JSONL schema、0.4.0 默认 trace 行为、CLI 默认值 |
 
 > 基线修复：`57fbf0e` 的 P77 V05-05 squash 合入覆盖了 P77 Windows/Android
 > 平台文档条目；本分支按干净提交 `a10c467` 恢复 P77 平台记录（`RELEASE`
 > §3.37 / `ROADMAP` §1.47），P77 V05-05 顺延为 §3.38 / §1.48，P78 V05-06
-> 使用 §3.39 / §1.49，并更新 P77 V05-05 契约标题断言。
+> 使用 §3.40 / §1.50（P78 平台保留 §3.39 / §1.49），并更新 P77 V05-05 契约标题断言。
 > 恢复只涉及文档与契约标题，不改变运行时、版本或平台状态。
 
 ## 2. 热路径零分配改动

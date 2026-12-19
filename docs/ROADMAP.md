@@ -1243,7 +1243,7 @@ CLI/export 边界、Android x86_64 模拟器及 Linux/arm64、macOS、未验证 
 - [x] 版本仍为 `0.4.0`；只推 `p77-par-platform`，不直接改 `main`。
 - [x] 恢复说明：P77 V05-05 squash 合入覆盖了本条，本分支从干净提交
       `a10c467` 恢复 P77 平台条目（`RELEASE` §3.37 / `ROADMAP` §1.47），
-      P77 V05-05 顺延为 §3.38 / §1.48，P78 V05-06 使用 §3.39 / §1.49。
+      P77 V05-05 顺延为 §3.38 / §1.48；P78 平台使用 §3.39 / §1.49，P78 V05-06 使用 §3.40 / §1.50。
 
 ## 1.48 当前迭代：P77 V05-05 runtime JSONL
 
@@ -1279,7 +1279,50 @@ P77 在 `origin/main` `7ea2803`（P76 平台基线与 V05-04 聚合/golden 合�
 - [x] 版本仍为 `0.4.0`，Android `versionCode=7`；W7/A9/A10 保持
       `BLOCKED`/`NOT RUN`/`BLOCKED`；只推 `p77-next`，不直接改 `main`。
 
-## 1.49 当前迭代：P78 V05-06 性能与容量守卫
+## 1.49 当前迭代：P78 Windows/Android 平台验收与契约刷新
+
+P78 在 `origin/main` `57fbf0e`（P77 平台基线与 V05-05 运行时 JSONL 合入后）
+上先以恢复提交 `a10c467` 恢复被 V05-05 squash 合并覆盖的 P77 平台文档/索引
+条目（P77 平台回到 `RELEASE` §3.37 / `ROADMAP` §1.47，V05-05 顺延为 §3.38 /
+§1.48），再在恢复后的干净工作区重跑 Windows 构建机/打包与 Android x86_64
+模拟器关键路径，刷新生成验收记录并把同口径验收基线写入
+`docs/benchmarks.md` §32；同时复核 `docs/design/v05-m0.md` §6 平台矩阵并补齐
+V05-02、V05-05 `--runtime FILE`/`tun-cake.runtime/v1`/golden-runtime 与
+AAR/CLI 边界说明。不改运行时、CLI 默认值、指标名、配置 schema 或版本号：
+
+- [x] Windows 构建机/打包：`scripts/acceptance-windows.sh` 为
+      `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，25 个
+      `windows/amd64` 测试二进制，单次墙钟 13.452 s，zip 4,721,813 B /
+      121 条目 / SHA-256
+      `a1e1a09d4af0b52365731d441167f47402d79db8526f9176d6f4b186eabd061d`；
+      `tun-cake.exe` 7,035,904 B、`tunbench.exe` 2,497,024 B）。
+- [x] Android：`scripts/acceptance-android.sh --emulator` 为
+      `PASS_WITH_BLOCKED`（A1/A2/A5 PASS，A8 8 阶段 PASS，
+      `traffic_packets=1998`、`reconnect_traffic_packets=1998`，fd
+      112→114→119；单次墙钟 82.042 s；AAR 7 条目 / 最终落盘 4,393,614 B /
+      脚本 4,393,704 B，APK 8,623,417 B、`versionCode=7`；A10 `BLOCKED`、
+      A9 `NOT RUN`）。
+- [x] 与 P77（`7ea2803`）对比：zip +32,593 B（+0.69%）、条目 119→121，
+      `tun-cake.exe` +38,400 B（V05-05 运行时 JSONL CLI 代码），`tunbench.exe`
+      不变；APK -48 B、AAR 落盘 -176 B / 脚本 +52 B 来自重建/归档元数据；
+      `traffic_packets` 2096→1998、`reconnect_traffic_packets=1998` 持平，
+      stream-loss 探针 `send_errors=2000` 且 `forwarded=false`、无新包转发，
+      8 阶段全 PASS；墙钟差异为共享宿主单次观测。
+- [x] 刷新 `docs/acceptance-windows.md` / `docs/acceptance-android.md`；新增
+      [`docs/acceptance/p78-par-platform.md`](acceptance/p78-par-platform.md)
+      与 `TestP78ParPlatformContract`，更新
+      [`docs/benchmarks.md`](benchmarks.md) §32，刷新
+      [`docs/design/v05-m0.md`](design/v05-m0.md) §6 平台矩阵缺口，并同步
+      CHANGELOG/RELEASE/验收索引/已知问题/契约测试索引。
+- [x] W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；墙钟耗时仅作验收基线
+      观测，不是吞吐基准，也不进入性能门禁；本轮未重跑真实 TUN/soak，沿用
+      P71 与 benchmarks §26–§30 数据面证据。
+- [x] 版本仍为 `0.4.0`；只推 `p78-par-platform`，不直接改 `main`。
+- [x] 恢复说明：P78 V05-06 squash 合入覆盖了本条，本分支恢复 P78 平台
+      条目（`RELEASE` §3.39 / `ROADMAP` §1.49），P78 V05-06 顺延为
+      §3.40 / §1.50。
+
+## 1.50 当前迭代：P78 V05-06 性能与容量守卫
 
 P78 在 `origin/main` `57fbf0e`（P77 V05-05 合入后）上实现
 [`docs/design/v05-m0.md`](design/v05-m0.md) §2.5/§5 的 V05-06
@@ -1304,7 +1347,7 @@ P78 在 `origin/main` `57fbf0e`（P77 V05-05 合入后）上实现
 - [x] 文档：`docs/manual/observability.md` §5 增加容量/内存上限
       （固定槽位 360 B：32768≈11.25 MiB、65536≈22.5 MiB、上限
       `1<<20`≈360 MiB；`-trace-dir ""` 零磁盘/无 flush goroutine）；
-      新增 `docs/benchmarks.md` §32 与
+      新增 `docs/benchmarks.md` §33 与
       [`docs/acceptance/p78-v05-06-performance-capacity.md`](acceptance/p78-v05-06-performance-capacity.md)，
       同步 `docs/design/v05-m0.md` §5 进度注记及 CHANGELOG/RELEASE/
       known-issues/验收与契约索引。
@@ -1381,7 +1424,7 @@ Cobalt target/interval，并交付 ACK filter；本迭代补上**运行期平滑
 > [`docs/acceptance/p77-par-platform.md`](acceptance/p77-par-platform.md)），
 > **V05-05 已由 P77 实现**（2026-12-19，见 §1.48 与
 > [`docs/acceptance/p77-v05-05-runtime-jsonl.md`](acceptance/p77-v05-05-runtime-jsonl.md)），
-> **V05-06 已由 P78 实现**（2026-12-19，见 §1.49 与
+> **V05-06 已由 P78 实现**（2026-12-19，见 §1.50 与
 > [`docs/acceptance/p78-v05-06-performance-capacity.md`](acceptance/p78-v05-06-performance-capacity.md)），
 > V05-07…V05-08 尚未开始，仍按里程碑拆解推进。0.4.0 已发布的 trace 行为、
 > CLI flag 和事件词汇保持不变（新增 flag 为可选增量）；本节的未勾选条目

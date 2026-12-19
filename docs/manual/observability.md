@@ -367,7 +367,7 @@ vendored tracekit 的 ring 槽位是固定大小槽位（64 位平台实测 360 
 sink 并按 `-trace-flush` 后台 drain。V05-06 的 `TestPerfRegressionBudget`
 与 `TestTraceCapacityGuard` 固定 32768/65536 热路径 0 allocs/op、回绕
 前后计数对账与无 >10% 回退，详见
-[`docs/benchmarks.md` §32](../benchmarks.md) 与
+[`docs/benchmarks.md` §33](../benchmarks.md) 与
 [`docs/acceptance/p78-v05-06-performance-capacity.md`](../acceptance/p78-v05-06-performance-capacity.md)。
 
 **可观测口径（V05-02）**
