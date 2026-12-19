@@ -1570,6 +1570,38 @@ P80 V05-08 §3.43/§1.53、P80 平台 §3.44/§1.54、P81 V05-08 证据采集
       `versionCode=8`，不升级 W7/A9/A10，不声明真机 GA，只推
       `p81-par-platform`。
 
+## 1.57 当前迭代：P82 Windows/Android 平台验收与契约刷新
+
+P82 在 `origin/main` `5970d31`（P81 平台 squash 与 P81 V05-08 采集
+`bb9b4cb` 合入后）上先以重排提交 `ebfb4a2` 恢复被 P81 平台 squash 覆盖的
+P81 V05-08 采集记录/索引并统一编号（P79 V05-07 §3.41/§1.51、P79 平台
+§3.42/§1.52、P80 V05-08 §3.43/§1.53、P80 平台 §3.44/§1.54、P81 V05-08
+采集 §3.45/§1.55、P81 平台 §3.46/§1.56、P82 平台 §3.47/§1.57），再在
+0.5.0（Android `versionCode=8`）的干净工作区重跑 Windows/Android 平台
+验收并刷新 V05 平台矩阵：
+
+- [x] 重排恢复被 P81 平台 squash 覆盖的 P81 V05-08 采集记录、P80 V05-08
+      编号说明、`CHANGELOG`/known-issues/验收与契约索引/设计 §5/§6 注记，
+      统一 P79 V05-07、P79 平台、P80 V05-08、P80 平台、P81 采集与 P81
+      平台编号，并追加 P82 章节。
+- [x] Windows 构建机/打包冒烟 `PASS_WITH_BLOCKED`：25 个
+      `windows/amd64` 测试二进制、zip 4,815,060 B / 132 条目、12.910 s
+      单次墙钟，W7 `BLOCKED`、Wine `SKIP`。
+- [x] Android x86_64 模拟器 8 阶段 `PASS`：AAR 最终落盘 4,435,624 B /
+      脚本 4,435,638 B（7 条目双 ABI）、APK 8,693,085 B /
+      `versionCode=8`、`traffic_packets=1998` /
+      `reconnect_traffic_packets=1998`、stream-loss `send_errors=0`、
+      fd 112→117→120，230.350 s 单次墙钟；A9 `NOT RUN`、A10 `BLOCKED`。
+- [x] 新增 [`docs/acceptance/p82-par-platform.md`](acceptance/p82-par-platform.md)、
+      `TestP82ParPlatformContract` 与 `docs/benchmarks.md` §37（验收基线
+      观测，不是吞吐基准）；刷新 V05 设计 §5/§6 平台矩阵，补齐 V05-08
+      采集接线（`emit` + e2e `-EvidenceJson`/`--evidence-json`，仍由
+      `validate` 校验原始日志后才可能升级状态，不进入 AAR/CLI）与
+      host-only §33/§34/§35/§36/§37 边界。
+- [x] 只改文档、验收记录、基准说明与契约测试；版本保持 `0.5.0` /
+      `versionCode=8`，不升级 W7/A9/A10，不声明真机 GA，只推
+      `p82-par-platform`。
+
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin

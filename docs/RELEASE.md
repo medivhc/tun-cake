@@ -1650,6 +1650,48 @@ platform record §3.46 / §1.56.
   `BLOCKED`/`NOT RUN`/`BLOCKED`. Version stays `0.5.0` / `versionCode=8`; no
   runtime, CLI default, metric or schema changes.
 
+### 3.47 P82 Windows/Android platform acceptance and contract refresh (2026-12-19)
+
+P82 starts from `origin/main` `5970d31` (P81 platform squash merged on top of
+P81 V05-08 evidence capture `bb9b4cb`) and reconciles the squash-merge
+documentation conflict in commit `ebfb4a2`: restores the P81 V05-08 capture
+record/indexes clobbered by the P81 platform squash (`CHANGELOG`, `RELEASE`
+§3.45, `ROADMAP` §1.55, known-issues, acceptance/contract indexes and
+`docs/design/v05-m0.md` §5/§6) and unifies the numbered sections to P79
+V05-07 §3.41 / `ROADMAP` §1.51, P79 platform §3.42 / §1.52, P80 V05-08
+tooling §3.43 / §1.53, P80 platform §3.44 / §1.54, P81 V05-08 capture §3.45 /
+§1.55, P81 platform §3.46 / §1.56 and this P82 platform record §3.47 / §1.57.
+
+- Windows (`scripts/acceptance-windows.sh`, clean `commit=ebfb4a2adcc6`):
+  `PASS_WITH_BLOCKED` (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`), 25
+  `windows/amd64` test binaries, 12.910 s single-run wall clock, zip
+  4,815,060 B / 132 entries / 11,506,262 B /
+  `d2790a707791a531b0a6e5770cfec56806bb0e899add462212dfc6916be1cd11`,
+  `tun-cake.exe` 7,046,656 B, `tunbench.exe` 2,497,024 B, daemon embeds
+  `0.5.0`.
+- Android (`scripts/acceptance-android.sh --emulator`, clean `dirty=false`
+  after clearing `android/app/build`, `0.5.0` / `versionCode=8`):
+  `PASS_WITH_BLOCKED` (A1/A2/A5 PASS, A8 8-stage PASS, A9 `NOT RUN`, A10
+  `BLOCKED`), AAR 7 entries / 4,435,624 B final on disk / 4,435,638 B in the
+  script report / SHA-256
+  `d5ae7f4d3a7e5b38777bbe86fa48e58ae08bea068a6fb64c3d52d92424d6df8a`, APK
+  8,693,085 B / SHA-256
+  `12bbcd98f601e3c0045bdeff0f9924c8e52fa2cb1bdfce7a4fdbff2276be7ac5`,
+  `traffic_packets=1998` / `reconnect_traffic_packets=1998`, stream-loss
+  `send_errors=0`, fd 112→117→120 and 230.350 s single-run wall clock.
+- Docs: refreshed `docs/acceptance-windows.md` / `docs/acceptance-android.md`,
+  added `docs/acceptance/p82-par-platform.md` and `docs/benchmarks.md` §37
+  (acceptance baseline observations, not throughput benchmarks), and closed
+  V05 design platform-matrix gaps in `docs/design/v05-m0.md` §5/§6 for the
+  restored V05-08 evidence capture wiring (`emit` + e2e
+  `-EvidenceJson`/`--evidence-json`, bundles still validated before any status
+  change, tooling stays outside AAR/CLI) and the host-only
+  §33/§34/§35/§36/§37 boundary.
+- Record: `docs/acceptance/p82-par-platform.md`, pinned by
+  `TestP82ParPlatformContract`; W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED`. Version stays `0.5.0` / `versionCode=8`; no
+  runtime, CLI default, metric or schema changes.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to

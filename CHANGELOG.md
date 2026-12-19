@@ -8,6 +8,45 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P82 Windows/Android platform acceptance and contract refresh (2026-12-19)**:
+  on `origin/main` `5970d31` (P81 platform squash merged; P81 V05-08 evidence
+  capture merged in `bb9b4cb`), first reconciled the squash-merge documentation
+  conflict in commit `ebfb4a2`: restored the P81 V05-08 capture record/indexes
+  clobbered by the P81 platform squash (`CHANGELOG`, `RELEASE` §3.45,
+  `ROADMAP` §1.55, known-issues, acceptance/contract indexes and
+  `docs/design/v05-m0.md` §5/§6) and unified the canonical numbering to P79
+  V05-07 `RELEASE` §3.41 / `ROADMAP` §1.51, P79 platform §3.42 / §1.52, P80
+  V05-08 tooling §3.43 / §1.53, P80 platform §3.44 / §1.54, P81 V05-08
+  capture §3.45 / §1.55 and P81 platform §3.46 / §1.56; some historical
+  P80/P81 references were updated to that order. Then re-ran Windows
+  build-host/package smoke and the Android x86_64 emulator critical path on
+  the clean reconciled tree (`commit=ebfb4a2adcc6`, `dirty=false`) at `0.5.0`
+  / Android `versionCode=8`. Windows is `PASS_WITH_BLOCKED` (W0–W6/W8 PASS,
+  W7 `BLOCKED`, Wine `SKIP`, 25 `windows/amd64` test binaries, 12.910 s
+  single-run wall clock, zip 4,815,060 B / 132 entries / 11,506,262 B /
+  `d2790a707791a531b0a6e5770cfec56806bb0e899add462212dfc6916be1cd11`,
+  `tun-cake.exe` 7,046,656 B, `tunbench.exe` 2,497,024 B); Android is
+  `PASS_WITH_BLOCKED` (A1/A2/A5 PASS, A8 8-stage PASS with
+  `traffic_packets=1998` / `reconnect_traffic_packets=1998`, stream-loss
+  `send_errors=0`, fd 112→117→120, 230.350 s single-run wall clock after
+  clearing `android/app/build`, AAR 7 entries / 4,435,624 B final on disk /
+  4,435,638 B in the script report / SHA-256
+  `d5ae7f4d3a7e5b38777bbe86fa48e58ae08bea068a6fb64c3d52d92424d6df8a`, APK
+  8,693,085 B / SHA-256
+  `12bbcd98f601e3c0045bdeff0f9924c8e52fa2cb1bdfce7a4fdbff2276be7ac5`,
+  `versionCode=8`, A10 `BLOCKED`, A9 `NOT RUN`). Refreshed
+  `docs/acceptance-windows.md` / `docs/acceptance-android.md`, added
+  `docs/acceptance/p82-par-platform.md` and `docs/benchmarks.md` §37, and
+  closed V05 design platform-matrix gaps in `docs/design/v05-m0.md` §5/§6 for
+  the restored V05-08 evidence capture wiring (`emit` + e2e
+  `-EvidenceJson`/`--evidence-json`, bundles still validated before any status
+  change, tooling stays outside AAR/CLI) and the host-only
+  §33/§34/§35/§36/§37 boundary; `TestP82ParPlatformContract` pins the record,
+  §37, matrix refresh and stable status/version invariants. W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED`; wall-clock timings are single-run acceptance
+  observations, not throughput benchmarks; version stays `0.5.0`,
+  `versionCode=8`.
+
 - **P81 Windows/Android platform acceptance and contract refresh (2026-12-19)**:
   on `origin/main` `131ce62` (P80 platform squash merged; V05-08 merged in
   `392fa90`), first reconciled the squash-merge documentation conflict in

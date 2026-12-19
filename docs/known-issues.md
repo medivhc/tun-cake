@@ -1,7 +1,8 @@
 # tun-cake 已知问题清单
 
-> 更新：2026-12-19 · 版本 `0.5.0` · 基线 `main` `131ce62`（P80 平台 squash 与 V05-08 合入后；P81 重排提交 `069d913`）
-> 本轮复核：[`docs/acceptance/p81-par-platform.md`](acceptance/p81-par-platform.md)（P81 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §36 与 V05 设计 §5/§6 平台矩阵复核）
+> 更新：2026-12-19 · 版本 `0.5.0` · 基线 `main` `5970d31`（P81 平台 squash 与 V05-08 采集合入后；P82 重排提交 `ebfb4a2`）
+> 本轮复核：[`docs/acceptance/p82-par-platform.md`](acceptance/p82-par-platform.md)（P82 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §37、V05 编号恢复与 §5/§6 平台矩阵复核）
+> 同轮复核：[`docs/acceptance/p81-par-platform.md`](acceptance/p81-par-platform.md)（P81 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §36 与 V05 设计 §5/§6 平台矩阵复核）
 > 同轮复核：[`docs/acceptance/p81-v05-08-evidence-capture.md`](acceptance/p81-v05-08-evidence-capture.md)（P81 V05-08 目标机证据采集接入：emit + e2e `-EvidenceJson`/`--evidence-json`，已从 P81 平台 squash 覆盖中恢复）
 > 同轮复核：[`docs/acceptance/p80-v05-08-platform-evidence.md`](acceptance/p80-v05-08-platform-evidence.md)（P80 V05-08 目标机证据 preflight/validator 与 bundle schema，已从 P80 平台 squash 覆盖中恢复）
 > 上一轮复核：[`docs/acceptance/p80-par-platform.md`](acceptance/p80-par-platform.md)（P80 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §35 与 V05 设计 §5/§6 平台矩阵复核）
@@ -311,6 +312,27 @@ host-only §33/§34/§35/§36 观测口径）；`docs/benchmarks.md` §36 为主
 模拟器验收基线观测（不是吞吐基准）。KI-01…KI-04 的目标机证据仍为空：
 KI-01/KI-02 继续 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`。记录见
 [`docs/acceptance/p81-par-platform.md`](acceptance/p81-par-platform.md)；
+本轮未重跑真实 TUN/soak，版本保持 `0.5.0`。
+
+P82 复核（基线 `5970d31` + 重排提交 `ebfb4a2`）：先恢复被 P81 平台 squash
+覆盖的 P81 V05-08 采集记录/索引与 P80 V05-08 编号说明，并把编号统一为 P79
+V05-07 §3.41/§1.51、P79 平台 §3.42/§1.52、P80 V05-08 §3.43/§1.53、P80
+平台 §3.44/§1.54、P81 V05-08 采集 §3.45/§1.55、P81 平台 §3.46/§1.56、
+P82 平台 §3.47/§1.57；再在 0.5.0（Android `versionCode=8`）的干净工作区
+（`commit=ebfb4a2adcc6`、Android `dirty=false`）重跑 Windows 构建机/打包与
+Android x86_64 模拟器关键路径。Windows 为 `PASS_WITH_BLOCKED`（W0–W6/W8
+PASS、W7 `BLOCKED`、Wine `SKIP`，25 个 `windows/amd64` 测试二进制，zip
+4,815,060 B / 132 条目，12.910 s）；Android x86_64 模拟器 8 阶段 PASS
+（`traffic_packets=1998`、`reconnect_traffic_packets=1998`、stream-loss
+`send_errors=0`、fd 112→117→120，AAR 7 条目 / 最终落盘 4,435,624 B / 脚本
+4,435,638 B、APK 8,693,085 B、`versionCode=8`，A10 `BLOCKED`、A9 `NOT RUN`，
+230.350 s）。V05 设计 §5/§6 平台矩阵补齐 P81 V05-08 采集接线
+（`emit` + e2e `-EvidenceJson`/`--evidence-json` 生成待校验 bundle、仍由
+`validate` 校验原始日志，不进入 AAR/CLI）与 host-only §33/§34/§35/§36/§37
+观测口径；`docs/benchmarks.md` §37 为主机/模拟器验收基线观测（不是吞吐
+基准）。KI-01…KI-04 的目标机证据仍为空：KI-01/KI-02 继续 `BLOCKED`，
+KI-03/KI-04 继续 `NOT RUN`。记录见
+[`docs/acceptance/p82-par-platform.md`](acceptance/p82-par-platform.md)；
 本轮未重跑真实 TUN/soak，版本保持 `0.5.0`。
 
 ## 2. 运行期 / 数据面限制（设计如此，不是缺陷）
