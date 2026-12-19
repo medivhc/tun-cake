@@ -8,33 +8,29 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
-- **P74 V05-02 trace cache observability (2026-12-19)**: on
-  `origin/main` `51fb7b0` (P73 platform baseline merged, P73 V05-01 records
-  restored alongside), exposed the tracekit ring and persistence counters in
-  `status` JSON (and HTTP `/status`) and `/metrics`. `status` gains a `trace`
-  object (`capacity`, `emitted`, `dropped`, `truncated`, `written`,
-  `write_errors`, `rejected`, `ring_len`, `segments`, `persist`, `closed`,
-  `segment_files`, `segment_bytes`) sampled into the immutable snapshot from
-  `tracekit.Stats()`; `/metrics` gains `tun_cake_trace_capacity`,
-  `tun_cake_trace_ring_len`, `tun_cake_trace_emitted_total`,
-  `tun_cake_trace_dropped_total`, `tun_cake_trace_truncated_total`,
-  `tun_cake_trace_written_total`, `tun_cake_trace_write_errors_total`,
-  `tun_cake_trace_rejected_total`, `tun_cake_trace_segments_total`,
-  `tun_cake_trace_persist`, `tun_cake_trace_closed`,
-  `tun_cake_trace_segment_files` and `tun_cake_trace_segment_bytes`.
-  Counters reconcile field-by-field with `tracekit.Stats()` (write errors
-  cover `WriteLine` and `Flush`); segment files/bytes are read-only host-side
-  scans of `tracekit-*.ndjson` in `-trace-dir`, and stay `0` in memory-only
-  mode (`-trace-dir ""`) or when a scan fails. The status table appends
-  `trace cache`/`trace disk` rows; no existing keys, defaults, event
-  vocabulary, NDJSON/runtime JSONL fields or version change. No trace metrics
-  appear before the first snapshot, and 0.4.0 defaults stay
-  `32768`/`100ms`/`./out` with 8 MiB rotation and no automatic deletion
-  (KI-09). `TestP74V0502TraceCacheObservabilityContract` pins the surface and
-  `docs/acceptance/p74-v05-02-trace-cache-observability.md` records the run;
-  runs 3.32/1.42, after the restored P73 V05-01 record (3.31/1.41; historical
-  title 3.30/1.40) so both historical contracts stay intact. W7/A9/A10 remain
-  `BLOCKED`/`NOT RUN`/`BLOCKED`; version stays `0.4.0`.
+- **P74 Windows/Android contract and acceptance baseline (2026-12-19)**:
+  restored the V05-01 documentation entries clobbered by the P73 squash merge
+  (`CHANGELOG`/`RELEASE`/`ROADMAP`/`known-issues`/acceptance and contract
+  indexes; V05-01 stays `RELEASE` §3.30 / `ROADMAP` §1.40, P73 moves to §3.31 /
+  §1.41) and then re-ran the Windows build-host/package smoke and Android
+  x86_64 emulator path on `main` `51fb7b0` (V05-01 + P73) from clean commit
+  `42274b1`. Windows is `PASS_WITH_BLOCKED` (W0–W6/W8 PASS, W7 `BLOCKED`,
+  Wine `SKIP`, 24 `windows/amd64` test binaries, 13.840 s single-run wall
+  clock, zip 4,574,057 B / 113 entries /
+  `92f6b190500ec8cfd447172100e72277db13025d727ee30ebaa69440247bd989`,
+  `tun-cake.exe` 6,849,536 B); Android is `PASS_WITH_BLOCKED` (A1/A2/A5 PASS,
+  A8 8-stage PASS with `traffic_packets=1998` /
+  `reconnect_traffic_packets=1997` and fd 112→117→120, 96.828 s single-run
+  wall clock, AAR 7 entries / 4,393,713 B on disk, APK 8,623,705 B /
+  `3310e5afa2a094cf023c6a6f786325ff482efb7a9b2ce600ca84906e55aa18e4`,
+  `versionCode=7`). The generated `docs/acceptance-windows.md` /
+  `docs/acceptance-android.md` were refreshed;
+  `docs/acceptance/p74-par-win-android-contract-docs.md` records the P73
+  comparison, `docs/benchmarks.md` gains §28, and
+  `TestP74ParWinAndroidContractDocs` pins the record, §28 and restoration
+  invariants. W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`; wall-clock timings
+  are single-run acceptance observations, not throughput benchmarks, and
+  version stays `0.4.0`.
 - **P73 Windows/Android contract and benchmark baseline (2026-12-19)**: re-ran
   the Windows build-host/package smoke and the Android x86_64 emulator path on
   `origin/main` `e144388` (P72 M0 design + P72 Windows/Android acceptance) and

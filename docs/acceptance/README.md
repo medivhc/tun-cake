@@ -28,9 +28,9 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - 平台收尾与 TUN 数据面回归（P70）：[p70-platform-closure.md](p70-platform-closure.md)
 - 发布回归 Windows / Android / TUN / soak（P71）：[p71-release-regression.md](p71-release-regression.md)
 - Windows/Android 跨平台验收与契约回归（P72）：[p72-par-win-android-acceptance.md](p72-par-win-android-acceptance.md)
-- Windows/Android 契约与基准基线（P73）：[p73-par-win-android-contract-bench.md](p73-par-win-android-contract-bench.md)
 - V05-01 trace 缓存配置面（P73）：[p73-v05-01-trace-cache-config.md](p73-v05-01-trace-cache-config.md)
-- V05-02 trace 缓存可观测（P74）：[p74-v05-02-trace-cache-observability.md](p74-v05-02-trace-cache-observability.md)
+- Windows/Android 契约与基准基线（P73）：[p73-par-win-android-contract-bench.md](p73-par-win-android-contract-bench.md)
+- Windows/Android 契约与验收基线（P74）：[p74-par-win-android-contract-docs.md](p74-par-win-android-contract-docs.md)
 - W-I5 网络全家桶 tun-cake 侧（issue #14）：[i5-netlink.md](i5-netlink.md)
 - 当前已知问题汇总（KI-01…KI-14）：[../known-issues.md](../known-issues.md)
 - Windows 冒烟验收记录（P56）：[../acceptance-windows.md](../acceptance-windows.md)
@@ -70,6 +70,12 @@ P72 在 `f0d824f`（P71/P70 记录恢复 + W-I5 `i5-netlink` 合入后）复核�
 对比数字与边界见
 [`p72-par-win-android-acceptance.md`](p72-par-win-android-acceptance.md)。
 
+P73 在 `e144388`（P72 合入后）上实现 v0.5 M0 的 V05-01 trace 缓存配置面：
+`-trace-capacity` 默认 `32768`、`-trace-flush` 默认 `100ms`，启动前校验与
+仅内存/落盘生命周期、8 MiB 轮转与磁盘预算文档；未新增指标/导出入口，未改
+数据面、版本或平台状态（W7 `BLOCKED`、A9 `NOT RUN`、A10 `BLOCKED`）。
+记录见 [`p73-v05-01-trace-cache-config.md`](p73-v05-01-trace-cache-config.md)。
+
 P73 在 `e144388`（P72 M0 设计定稿与 P72 验收合入后）复核同一看板：Windows
 构建机/打包仍 `PASS_WITH_BLOCKED`（zip 4,551,689 B / 111 条目、24 个
 `windows/amd64` 测试二进制、单次墙钟 12.872 s，W7 `BLOCKED`、Wine `SKIP`）；
@@ -80,20 +86,16 @@ Android x86_64 模拟器 8 阶段 PASS（`traffic_packets=1998`、
 §27；本轮未重跑真实 TUN/soak；对比数字与边界见
 [`p73-par-win-android-contract-bench.md`](p73-par-win-android-contract-bench.md)。
 
-P73 在 `e144388`（P72 合入后）上还实现了 v0.5 M0 的 V05-01 trace 缓存配置面：
-`-trace-capacity` 默认 `32768`、`-trace-flush` 默认 `100ms`，启动前校验与
-仅内存/落盘生命周期、8 MiB 轮转与磁盘预算文档；当时未新增指标/导出入口，
-未改数据面、版本或平台状态（W7 `BLOCKED`、A9 `NOT RUN`、A10 `BLOCKED`）。
-记录见 [`p73-v05-01-trace-cache-config.md`](p73-v05-01-trace-cache-config.md)。
-
-P74 在 `51fb7b0`（P73 平台基线合入、V05-01 记录恢复后）上实现 V05-02：
-`status` 新增 `trace` 对象（`capacity`/`ring_len`/`emitted`/`dropped`/
-`truncated`/`written`/`write_errors`/`rejected`/`segments`/`persist`/
-`closed`/`segment_files`/`segment_bytes`），`/metrics` 新增 13 个
-`tun_cake_trace_*` 指标；计数与 `tracekit.Stats()` 对账，`-trace-dir ""`
-时磁盘计数恒为 0，无快照时仍只输出 build_info/up 0。未改数据面、既有指标
-或版本，W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`。记录见
-[`p74-v05-02-trace-cache-observability.md`](p74-v05-02-trace-cache-observability.md)。
+P74 在 `51fb7b0` + 恢复提交 `42274b1`（恢复被 P73 squash 覆盖的 V05-01
+文档条目）上复核同一看板：Windows 构建机/打包仍 `PASS_WITH_BLOCKED`（zip
+4,574,057 B / 113 条目、24 个 `windows/amd64` 测试二进制、单次墙钟 13.840 s，
+W7 `BLOCKED`、Wine `SKIP`）；Android x86_64 模拟器 8 阶段 PASS
+（`traffic_packets=1998`、`reconnect_traffic_packets=1997`，AAR 7 条目、APK
+8,623,705 B、`versionCode=7`，A10 `BLOCKED`、A9 `NOT RUN`，单次墙钟
+96.828 s）。墙钟耗时是验收基线观测而非吞吐基准，见
+[`docs/benchmarks.md`](../benchmarks.md) §28；本轮未重跑真实 TUN/soak；
+对比数字与边界见
+[`p74-par-win-android-contract-docs.md`](p74-par-win-android-contract-docs.md)。
 
 ## 场景
 
@@ -146,6 +148,7 @@ work 目录和 `daemon.log`。
 
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
+| 2026-12-19 | P74 / `p74-par-win-android-contract-docs` | [p74-par-win-android-contract-docs.md](p74-par-win-android-contract-docs.md) | Windows/Android 跨平台契约与验收基线：先恢复被 P73 squash 覆盖的 V05-01 文档条目，再在 `51fb7b0`+`42274b1` 上复跑；Windows `PASS_WITH_BLOCKED`（zip 4,574,057 B / 113 条目、24 测试二进制、13.840 s，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（APK 8,623,705 B、`traffic_packets=1998`/`reconnect_traffic_packets=1997`、96.828 s，A10 BLOCKED、A9 NOT RUN）；版本与目标机状态未变 |
 | 2026-12-19 | P73 / `p73-v05-01-trace-cache-config` | [p73-v05-01-trace-cache-config.md](p73-v05-01-trace-cache-config.md) | V05-01 trace 缓存配置面：新增 `-trace-capacity`（默认 32768）与 `-trace-flush`（默认 100ms）、启动前校验、仅内存/落盘生命周期与 8 MiB 轮转测试；数据面/指标/版本 `0.4.0` 与 W7/A9/A10 状态未变 |
 | 2026-12-19 | P72 / `p72-par-win-android-acceptance` | [p72-par-win-android-acceptance.md](p72-par-win-android-acceptance.md) | Windows/Android 跨平台验收与契约回归：Windows 构建机/打包 `PASS_WITH_BLOCKED`（zip 4,535,452 B、24 个测试二进制，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（AAR 4,393,846 B、APK 8,623,721 B、`traffic_packets=1996`/`reconnect_traffic_packets=1998`，A10 BLOCKED、A9 NOT RUN）；版本与目标机状态未变 |
 | 2026-12-14 | P70 / `p70-product-flow` | [p70-product-flow.md](p70-product-flow.md) | 安装到首次抓包的产品走查：Windows 构建机 `PASS_WITH_BLOCKED`（zip 4,235,980 B，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（`traffic_packets=1998`）+ 手工 UI 走查（`packets` 2000→2001）；四种采集配置全黑，截图记 BLOCKED；版本与 A9/A10 状态未变 |
