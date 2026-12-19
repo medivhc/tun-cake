@@ -1125,6 +1125,42 @@ metrics, configuration schema and the version stay unchanged.
   keep stable status vocabulary, and W7/A9/A10 stay
   `BLOCKED`/`NOT RUN`/`BLOCKED`.
 
+### 3.32 P74 Windows/Android contract and acceptance baseline (2026-12-19)
+
+P74 first restored the V05-01 documentation entries clobbered by the P73
+squash merge (commit `42274b1`): CHANGELOG/RELEASE/ROADMAP/known-issues,
+acceptance and contract indexes plus the P73 heading assertions. V05-01 keeps
+`RELEASE` §3.30 / `ROADMAP` §1.40 and P73 moves to §3.31 / §1.41. It then
+re-ran the Windows build-host/package smoke and Android x86_64 emulator
+critical path on clean commit `42274b1` atop `main` `51fb7b0` (V05-01 + P73),
+refreshing the generated records and adding `docs/benchmarks.md` §28. It is
+an acceptance baseline, not a throughput benchmark; runtime code, CLI
+defaults, metrics, configuration schema and the version stay unchanged.
+
+- Windows: `scripts/acceptance-windows.sh` is `PASS_WITH_BLOCKED`
+  (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 24 `windows/amd64` test
+  binaries, 13.840 s single-run wall clock, zip 4,574,057 B / 113 entries /
+  SHA-256 `92f6b190500ec8cfd447172100e72277db13025d727ee30ebaa69440247bd989`,
+  `tun-cake.exe` 6,849,536 B, `tunbench.exe` 2,497,024 B).
+- Android: `scripts/acceptance-android.sh --emulator` is `PASS_WITH_BLOCKED`
+  (A1/A2/A5 PASS, A8 8-stage PASS with `traffic_packets=1998` /
+  `reconnect_traffic_packets=1997` and fd 112→117→120, 96.828 s single-run
+  wall clock, A10 `BLOCKED`, A9 `NOT RUN`; AAR 7 entries / 4,393,713 B on
+  disk / 4,393,721 B in the script report, APK 8,623,705 B / SHA-256
+  `3310e5afa2a094cf023c6a6f786325ff482efb7a9b2ce600ca84906e55aa18e4`,
+  `versionCode=7`, `versionName=0.4.0`, package
+  `com.medivhc.tuncake.demo`).
+- Versus P73 (`e144388`): the zip grows 4,551,689→4,574,057 B (+0.49%) and
+  111→113 entries (the two new packaged acceptance records); `tun-cake.exe`
+  grows 2,560 B for the V05-01 trace configuration code while `tunbench.exe`
+  stays unchanged; APK shrinks 8 B and AAR on-disk -5 B from rebuild metadata
+  with dual ABI and 7 AAR entries intact; first `traffic_packets` stays 1998
+  and `reconnect_traffic_packets` reads 1997 (-1 packet, `send_errors=0`,
+  `forwarded=true`, all 8 stages PASS).
+- Record: `docs/acceptance/p74-par-win-android-contract-docs.md`, pinned by
+  `TestP74ParWinAndroidContractDocs`; generated acceptance records only keep
+  stable status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to

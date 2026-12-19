@@ -1,7 +1,9 @@
 # tun-cake 已知问题清单
 
-> 更新：2026-12-19 · 版本 `0.4.0` · 基线 `main` `e144388`（P72 v0.5 M0 设计定稿与 P72 跨平台验收合入后）
-> 本轮复核：[`docs/acceptance/p73-par-win-android-contract-bench.md`](acceptance/p73-par-win-android-contract-bench.md)（Windows/Android 契约与基准基线，含 `docs/benchmarks.md` §27）
+> 更新：2026-12-19 · 版本 `0.4.0` · 基线 `main` `51fb7b0`（P73 与 V05-01 合入后；恢复被 P73 squash 覆盖的 V05-01 文档条目，恢复提交 `42274b1`）
+> 本轮复核：[`docs/acceptance/p74-par-win-android-contract-docs.md`](acceptance/p74-par-win-android-contract-docs.md)（Windows/Android 契约与验收基线，含 `docs/benchmarks.md` §28）
+> 上一轮复核：[`docs/acceptance/p73-par-win-android-contract-bench.md`](acceptance/p73-par-win-android-contract-bench.md)（Windows/Android 契约与基准基线，含 `docs/benchmarks.md` §27）
+> 上一轮复核：[`docs/acceptance/p73-v05-01-trace-cache-config.md`](acceptance/p73-v05-01-trace-cache-config.md)（V05-01 trace 缓存配置面）
 > 上一轮复核：[`docs/acceptance/p72-par-win-android-acceptance.md`](acceptance/p72-par-win-android-acceptance.md)（Windows/Android 跨平台验收与契约回归）
 > 上一轮复核：[`docs/acceptance/p71-release-regression.md`](acceptance/p71-release-regression.md)（Windows / Android / TUN / soak 发布回归）
 > 上一轮复核：[`docs/acceptance/p70-product-flow.md`](acceptance/p70-product-flow.md)（安装到首次抓包产品走查）
@@ -83,6 +85,19 @@ x86_64 模拟器 8 阶段 PASS（`traffic_packets=1998`、
 仍为空：KI-01/KI-02 继续 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`。记录见
 [`docs/acceptance/p73-par-win-android-contract-bench.md`](acceptance/p73-par-win-android-contract-bench.md)；
 墙钟耗时等验收基线见 `docs/benchmarks.md` §27（不是吞吐基准），本轮未重跑
+真实 TUN/soak。
+
+P74 复核（基线 `51fb7b0` + 恢复提交 `42274b1`）：先恢复被 P73 squash 合并
+覆盖的 V05-01 文档条目（`CHANGELOG`/`RELEASE`/`ROADMAP`/验收与契约索引），
+再重跑 Windows 构建机/打包与 Android x86_64 模拟器关键路径。Windows 为
+`PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，24 个
+`windows/amd64` 测试二进制，zip 4,574,057 B / 113 条目）；Android x86_64
+模拟器 8 阶段 PASS（`traffic_packets=1998`、
+`reconnect_traffic_packets=1997`，AAR 7 条目、APK 8,623,705 B、
+`versionCode=7`，A10 `BLOCKED`、A9 `NOT RUN`）。KI-01…KI-04 的目标机证据
+仍为空：KI-01/KI-02 继续 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`。记录见
+[`docs/acceptance/p74-par-win-android-contract-docs.md`](acceptance/p74-par-win-android-contract-docs.md)；
+墙钟耗时等验收基线见 `docs/benchmarks.md` §28（不是吞吐基准），本轮未重跑
 真实 TUN/soak。
 
 ## 2. 运行期 / 数据面限制（设计如此，不是缺陷）
