@@ -1,0 +1,2 @@
+agg=p95 field=global.packets group_by=kv:counter_reset group=false value=150 events=4 samples=4 skipped=0
+agg=p95 field=global.packets group_by=kv:counter_reset group=true value=10 events=1 samples=1 skipped=0

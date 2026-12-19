@@ -30,19 +30,21 @@ const (
 
 // Options is the raw CLI-facing filter and output configuration.
 type Options struct {
-	Dir     string
-	Files   []string
-	Event   string
-	Level   string
-	Last    string
-	From    string
-	To      string
-	Trace   string
-	Span    string
-	KV      []string
-	Format  string
-	Limit   int
-	SkipBad bool
+	Dir        string
+	Files      []string
+	Runtime    []string
+	RuntimeSet bool
+	Event      string
+	Level      string
+	Last       string
+	From       string
+	To         string
+	Trace      string
+	Span       string
+	KV         []string
+	Format     string
+	Limit      int
+	SkipBad    bool
 
 	// Aggregation options (V05-04). AggFieldSet distinguishes an explicit
 	// --agg-field from the default "dur" when --agg is absent.
@@ -58,12 +60,13 @@ type Options struct {
 
 // Plan is a validated filter and output format ready to stream.
 type Plan struct {
-	Filter   tk.QueryFilter
-	Format   string
-	Agg      string
-	AggField string
-	GroupBy  string
-	Top      int
+	Filter       tk.QueryFilter
+	Format       string
+	Agg          string
+	AggField     string
+	GroupBy      string
+	Top          int
+	RuntimeFiles []string
 }
 
 // Build validates Options and maps them onto tracekit's QueryFilter. Every
@@ -84,6 +87,33 @@ func Build(o Options) (Plan, error) {
 
 	if o.Limit < 0 {
 		return p, errors.New("--limit must be >= 0")
+	}
+
+	runtimeFiles, err := normalizeRuntimeFiles(o.Runtime)
+	if err != nil {
+		return p, err
+	}
+	if (o.RuntimeSet || len(o.Runtime) > 0) && len(runtimeFiles) == 0 {
+		return p, errors.New("--runtime: file path must not be empty")
+	}
+	runtimeMode := len(runtimeFiles) > 0
+	files := splitFiles(o.Files)
+	if runtimeMode {
+		if o.Dir != "" || len(files) > 0 {
+			return p, errors.New("--runtime cannot be combined with --dir or --file")
+		}
+		if o.Event != "" {
+			return p, errors.New("--event is not supported with --runtime")
+		}
+		if strings.TrimSpace(o.Level) != "" {
+			return p, errors.New("--level is not supported with --runtime")
+		}
+		if o.Span != "" {
+			return p, errors.New("--span is not supported with --runtime")
+		}
+		if len(o.KV) > 0 {
+			return p, errors.New("--kv is not supported with --runtime")
+		}
 	}
 
 	agg := o.Agg
@@ -107,7 +137,13 @@ func Build(o Options) (Plan, error) {
 		if o.Top != 0 && strings.TrimSpace(o.GroupBy) == "" {
 			return p, errors.New("--top requires --group-by")
 		}
-		group, err := normalizeGroupBy(o.GroupBy)
+		var group string
+		var err error
+		if runtimeMode {
+			group, err = normalizeRuntimeGroupBy(o.GroupBy)
+		} else {
+			group, err = normalizeGroupBy(o.GroupBy)
+		}
 		if err != nil {
 			return p, err
 		}
@@ -117,7 +153,11 @@ func Build(o Options) (Plan, error) {
 				if o.AggFieldSet {
 					return p, errors.New("--agg-field: field name must not be empty")
 				}
-				field = "dur"
+				if runtimeMode {
+					field = RuntimeDefaultAggField
+				} else {
+					field = "dur"
+				}
 			}
 		}
 		p.Agg = agg
@@ -126,14 +166,17 @@ func Build(o Options) (Plan, error) {
 		p.Top = o.Top
 	}
 
-	files := splitFiles(o.Files)
-	for _, name := range files {
-		if name == "-" {
-			return p, errors.New(`--file "-" is not supported (stdin is disabled)`)
+	if runtimeMode {
+		p.RuntimeFiles = runtimeFiles
+	} else {
+		for _, name := range files {
+			if name == "-" {
+				return p, errors.New(`--file "-" is not supported (stdin is disabled)`)
+			}
 		}
-	}
-	if o.Dir == "" && len(files) == 0 {
-		return p, errors.New("provide --dir DIR or --file FILE")
+		if o.Dir == "" && len(files) == 0 {
+			return p, errors.New("provide --dir DIR or --file FILE")
+		}
 	}
 
 	f := tk.QueryFilter{
@@ -143,8 +186,12 @@ func Build(o Options) (Plan, error) {
 		Limit:   o.Limit,
 		SkipBad: o.SkipBad,
 	}
+	if runtimeMode {
+		f.Dir = ""
+		f.Files = nil
+		f.Event = ""
+	}
 
-	var err error
 	if f.Trace, err = optionalID(o.Trace); err != nil {
 		return p, fmt.Errorf("--trace: %w", err)
 	}
@@ -198,6 +245,24 @@ func Build(o Options) (Plan, error) {
 
 	p.Filter = f
 	return p, nil
+}
+
+// ValidatePlanSources fails fast on missing trace segments or runtime JSONL
+// files before scanning.
+func ValidatePlanSources(p Plan) error {
+	if len(p.RuntimeFiles) > 0 {
+		for _, name := range p.RuntimeFiles {
+			info, err := os.Stat(name)
+			if err != nil {
+				return fmt.Errorf("--runtime %q: %w", name, err)
+			}
+			if info.IsDir() {
+				return fmt.Errorf("--runtime %q is a directory (provide a JSONL file)", name)
+			}
+		}
+		return nil
+	}
+	return ValidateSources(p.Filter)
 }
 
 // ValidateSources fails fast on a missing --dir/--file before scanning. An
@@ -356,6 +421,9 @@ func parseKVFilter(s string) (tk.KVFilter, error) {
 func Export(w io.Writer, p Plan) error {
 	if w == nil {
 		return errors.New("trace export: nil writer")
+	}
+	if len(p.RuntimeFiles) > 0 {
+		return exportRuntime(w, p)
 	}
 	if p.Agg != "" {
 		return exportAgg(w, p)

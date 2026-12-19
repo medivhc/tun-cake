@@ -1,4 +1,4 @@
-# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63 / P64 / P65 / P66 / P67 / P68 / P69 / P70 / P71 / P72 / P73 / P74 / P75 / P76 / 深化-11 / tc-next-platform）
+# 用户视角验收（P16 / P27 / P29 / P38 / P39 / P40 / P41 / P48 / P53 / P55 / P56 / P58 / P59 / P60 / P61 / P62 / P63 / P64 / P65 / P66 / P67 / P68 / P69 / P70 / P71 / P72 / P73 / P74 / P75 / P76 / P77 / 深化-11 / tc-next-platform）
 
 本目录回答一个和发布门禁不同的问题：**把 tun-cake 放到真实 TUN 上，用户
 能感知的行为是否符合预期？** `scripts/e2e-tun.sh` 验证模块契约（整形速率、
@@ -33,6 +33,7 @@ per-tin 参数、ECN、limit），这里用三个可复述的 Linux 用户故事
 - V05-02 trace 缓存可观测（P74）：[p74-v05-02-trace-cache-observability.md](p74-v05-02-trace-cache-observability.md)
 - V05-03 trace 只读导出（P75）：[p75-v05-03-trace-export.md](p75-v05-03-trace-export.md)
 - V05-04 trace 导出聚合与 golden（P76）：[p76-v05-04-trace-export-golden.md](p76-v05-04-trace-export-golden.md)
+- V05-05 运行时 JSONL 对齐（P77）：[p77-v05-05-runtime-jsonl.md](p77-v05-05-runtime-jsonl.md)
 - Windows/Android 契约与验收基线（P74）：[p74-par-win-android-contract-docs.md](p74-par-win-android-contract-docs.md)
 - V05-03 trace 只读导出（P75）：[p75-v05-03-trace-export.md](p75-v05-03-trace-export.md)
 - Windows/Android 契约与基准基线（P75）：[p75-par-win-android-contract-bench.md](p75-par-win-android-contract-bench.md)
@@ -142,6 +143,16 @@ W7 `BLOCKED`、Wine `SKIP`）；Android x86_64 模拟器 8 阶段 PASS
 [`docs/benchmarks.md`](../benchmarks.md) §30；本轮未重跑真实 TUN/soak；
 对比数字与边界见
 [`p76-par-win-android-contract-bench.md`](p76-par-win-android-contract-bench.md)。
+
+P77 V05-05 在 `7ea2803` 上实现运行时 JSONL 对齐：只读
+`tun-cake trace export --runtime FILE` 单独选择 `tun-cake.runtime/v1`
+JSONL，按 `trace_id` 与时间窗对齐，保留 `counter_reset` 并标注
+`sequence_gap`/`sequence_missing`，复用 `json-array`/`csv`/`logfmt` 与
+`count/sum/avg/p95` 聚合；字段顺序与 CSV 表头由
+`tests/contract/testdata/v05/golden-runtime/` golden 固定。未改数据面、
+事件词汇、NDJSON/运行时 schema、版本 `0.4.0` 或 W7/A9/A10 状态（仍为
+`BLOCKED`/`NOT RUN`/`BLOCKED`）。记录见
+[`p77-v05-05-runtime-jsonl.md`](p77-v05-05-runtime-jsonl.md)。
 
 ## 场景
 

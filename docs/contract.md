@@ -121,11 +121,24 @@ CLI 外部表面的总表另由 `tests/contract/cli_surface_contract_test.go` �
 （`0`=全部，命中达上限停止扫描）；`--skip-bad` 跳过坏行（默认坏行失败）；
 `-o FILE` 默认 stdout，拒绝覆盖任一输入分段且不会被扫入。时间/KV/事件/
 级别/ID 过滤复用 tracekit 语义；`--last` 与 `--from`/`--to` 互斥。
-聚合选项：`--agg count|sum|avg|p95`、`--agg-field KEY`（默认 `dur`）、
-`--group-by level|event|trace|span|parent|kv:KEY`、`--top N`；行字段固定
+聚合选项：`--agg count|sum|avg|p95`、`--agg-field KEY`（trace 默认 `dur`；
+runtime 默认 `global.packets`）、
+`--group-by level|event|trace|span|parent|kv:KEY`（runtime 为
+`trace|sequence|version|schema|kv:KEY`）、`--top N`；行字段固定
 `agg,field,group_by,group,value,events,samples,skipped`，`p95` 为
 nearest-rank，分组按 value 降序、group 升序。`--agg-field`/`--group-by`/
 `--top` 未配合 `--agg` 时退出 `2`。
+
+运行时 JSONL（V05-05）：`--runtime FILE` 单独选择 `tun-cake.runtime/v1`
+只读输入（可重复/逗号分隔、去重排序，不支持 stdin `-`），与
+`--dir`/`--file` 互斥，也不接受 `--event`/`--level`/`--span`/`--kv`；
+缺失文件/目录来源、坏行（未 `--skip-bad`）或 schema 不匹配退出 `1`。复用
+`--trace`/`--from`/`--to`/`--last`/`--limit`/`--skip-bad`/`-o`（`-o` 拒绝
+覆盖任一输入 runtime 文件，输入内容与 mtime 只读）以及三格式输出与聚合。
+输出字段顺序与 CSV 表头固定为
+`schema,ts,ts_ns,sequence,version,trace_id,export_interval_ns,counter_reset,sequence_gap,sequence_missing,global,delta,queue,latency,drops,conntrack,drr,tins`；
+`counter_reset` 原样保留，`sequence_gap`/`sequence_missing` 按 `trace_id`
+跨文件在过滤前标注断档；raw runtime JSONL 不混入 tracekit `.ndjson` 扫描。
 
 - 退出码：用法/校验错误退出 `2`；运行/IO/解码错误退出 `1`；`-h` /
   `help trace export` 退出 `0`。诊断写 stderr，固定前缀
@@ -135,10 +148,15 @@ nearest-rank，分组按 value 降序、group 升序。`--agg-field`/`--group-by
 - 契约测试：`tests/contract/p75_v05_03_trace_export_contract_test.go` 的
   `TestP75V0503TraceExportContract`；V05-04 聚合与 golden 由
   `tests/contract/p76_v05_04_trace_export_golden_contract_test.go` 的
-  `TestP76V0504TraceExportGoldenContract` 固定。
-- golden：`tests/contract/testdata/v05/golden/` 逐字节比较，普通 `go test`
-  只读；只允许显式 `-update` 更新，归一化仅限设计 §4.3 明列项并在 golden
-  README 记录。
+  `TestP76V0504TraceExportGoldenContract` 固定；V05-05 runtime JSONL 由
+  `tests/contract/p77_v05_05_runtime_jsonl_contract_test.go` 的
+  `TestP77V0505RuntimeJSONLContract` 与
+  `TestP77LocalV0505RuntimeGoldenCorpus` 固定。
+- golden：`tests/contract/testdata/v05/golden/` 与
+  `tests/contract/testdata/v05/golden-runtime/` 逐字节比较，普通 `go test`
+  只读（runtime manifest 校验输入 SHA-256）；只允许显式
+  `-update-v05-golden`/`-update-v05-runtime-golden` 更新，归一化仅限设计
+  §4.3 明列项并在 golden README 记录。
 
 ## 3. HTTP 契约
 

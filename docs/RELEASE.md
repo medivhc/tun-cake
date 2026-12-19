@@ -1281,6 +1281,36 @@ version stay unchanged.
   `TestP76ParWinAndroidContractBench`; generated acceptance records only keep
   stable status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
 
+### 3.37 P77 V05-05 runtime JSONL (2026-12-19)
+
+P77 implements v0.5 V05-05 (`docs/design/v05-m0.md` §3.4/§5) on `origin/main`
+`7ea2803`: `tun-cake trace export --runtime FILE` selects the
+`tun-cake.runtime/v1` JSONL schema as a separate read-only input, never mixed
+with tracekit `.ndjson` scans. It streams files in one pass, keeps
+`counter_reset`, annotates `sequence_gap`/`sequence_missing` per `trace_id`,
+aligns rows by `--trace` and time windows, reuses V05-03/V05-04 filters,
+formats and aggregation, and fixes field order/CSV header in the
+`tests/contract/testdata/v05/golden-runtime/` corpus. Runtime aggregation
+defaults to `global.packets`, accepts dotted paths (for example
+`queue.depth_bytes`) and groups by `trace|sequence|version|schema|kv:KEY`.
+
+- CLI/behavior: `--runtime` is repeatable/comma-separated and rejects
+  `--dir`/`--file` mixing, stdin `-`, `--event`, `--level`, `--span` and
+  `--kv` with exit `2`; missing files/directories, bad lines (unless
+  `--skip-bad`) and schema mismatches exit `1`; `-h` exits `0`. `-o` refuses
+  to overwrite any input runtime file and inputs stay read-only.
+- Golden/contract: `tests/contract/testdata/v05/golden-runtime/` covers
+  `json-array`/`csv`/`logfmt`, empty results, trace/time filtering and runtime
+  aggregation, with input SHA-256 guards. Pinned by
+  `TestP77V0505RuntimeJSONLContract` and
+  `TestP77LocalV0505RuntimeGoldenCorpus`.
+- Docs/boundaries: added `docs/acceptance/p77-v05-05-runtime-jsonl.md` and
+  synced CLI/observability/troubleshooting/RUNBOOK/contract/README plus
+  CHANGELOG/ROADMAP/known-issues/acceptance and contract indexes. No runtime
+  data plane, event vocabulary, NDJSON/runtime schema, default trace behavior
+  or CLI default changed; version stays `0.4.0`, Android `versionCode=7`, and
+  W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to

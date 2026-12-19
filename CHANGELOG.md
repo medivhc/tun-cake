@@ -8,6 +8,27 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P77 V05-05 runtime JSONL batch export (2026-12-19)**: on `origin/main`
+  `7ea2803`, extended the read-only `tun-cake trace export` pipeline with the
+  separate `--runtime FILE` input schema for `tun-cake.runtime/v1` JSONL
+  snapshots (repeatable/comma-separated files, sorted; never mixed with
+  tracekit `.ndjson` scans, `--dir` or `--file`). Runtime export streams files
+  in one pass, preserves `counter_reset`, derives `sequence_gap` /
+  `sequence_missing` per `trace_id` across files before filtering, and reuses
+  the V05-03/V05-04 filters (`--trace`, `--from`/`--to`/`--last`, `--limit`,
+  `--skip-bad`), read-only `-o` overlap protection, and three output formats
+  (`json-array`/`csv`/`logfmt`) with a fixed field order and CSV header. Adds
+  runtime aggregation (`--agg count|sum|avg|p95`, field paths such as
+  `queue.depth_bytes`, default field `global.packets`, `--group-by
+  trace|sequence|version|schema|kv:KEY`, `--top`) and the
+  `tests/contract/testdata/v05/golden-runtime/` golden corpus with input
+  SHA-256 guards (`TestP77V0505RuntimeJSONLContract`,
+  `TestP77LocalV0505RuntimeGoldenCorpus`). Added
+  `docs/acceptance/p77-v05-05-runtime-jsonl.md` and synced CLI/observability/
+  troubleshooting/RUNBOOK/contract/README docs. No runtime data-plane, event
+  vocabulary, NDJSON/runtime schema, default trace behavior, CLI defaults,
+  version (`0.4.0`), Android `versionCode=7` or platform status changed;
+  W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
 - **P76 Windows/Android contract and benchmark baseline (2026-12-19)**: on
   `origin/main` `ce25132` (P75 platform baseline merged), restored the
   V05-03 documentation entries clobbered by the P75 squash merge

@@ -1,0 +1,16 @@
+{
+  "schema": "tun-cake.runtime/v1",
+  "inputs": {
+    "tests/contract/testdata/v05/runtime/input/runtime-1.jsonl": "e449c244c3c6c324abaefe3fc6aeff63608a97a728013b9a64d448074f535859"
+  },
+  "cases": [
+    {"name": "runtime-events", "format": "json-array", "golden": "runtime-events.json-array.golden", "cmd": "runtime-events.json-array.cmd"},
+    {"name": "runtime-events", "format": "csv", "golden": "runtime-events.csv.golden", "cmd": "runtime-events.csv.cmd"},
+    {"name": "runtime-events", "format": "logfmt", "golden": "runtime-events.logfmt.golden", "cmd": "runtime-events.logfmt.cmd"},
+    {"name": "runtime-filter-trace-time", "format": "logfmt", "golden": "runtime-filter-trace-time.logfmt.golden", "cmd": "runtime-filter-trace-time.logfmt.cmd"},
+    {"name": "runtime-empty", "format": "json-array", "golden": "runtime-empty.json-array.golden", "cmd": "runtime-empty.json-array.cmd"},
+    {"name": "runtime-agg-sum-queue", "format": "csv", "golden": "runtime-agg-sum-queue.csv.golden", "cmd": "runtime-agg-sum-queue.csv.cmd"},
+    {"name": "runtime-agg-p95-reset", "format": "logfmt", "golden": "runtime-agg-p95-reset.logfmt.golden", "cmd": "runtime-agg-p95-reset.logfmt.cmd"},
+    {"name": "runtime-agg-count-version", "format": "json-array", "golden": "runtime-agg-count-version.json-array.golden", "cmd": "runtime-agg-count-version.json-array.cmd"}
+  ]
+}

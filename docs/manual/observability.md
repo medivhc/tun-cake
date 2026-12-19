@@ -274,7 +274,7 @@ tail -n 1 /var/lib/tun-cake/runtime.jsonl | jq '.drr.tins'
 | tracekit NDJSON | 每包 + 连接级事件 | 单包轨迹、AQM 状态复现、ACK filter 核对 |
 | `/metrics` | 聚合计数 | 长期监控、告警 |
 | `status`/`flows` | 聚合 + 连接级快照 | 人工查询、脚本 |
-| `tun-cake trace export` | 单事件流（`json-array`/`csv`/`logfmt`） | 只读离线导出 tracekit NDJSON，复用 `tracekit.Scan`/`QueryFilter` 语义 |
+| `tun-cake trace export` | 单事件流或运行时快照（`json-array`/`csv`/`logfmt`） | 只读离线导出 tracekit NDJSON（`--dir`/`--file`），或用 `--runtime` 单独导出 `tun-cake.runtime/v1` JSONL 并按 `trace_id`/时间窗对齐 |
 
 tracekit 事件词汇（与 `internal/trace/kit.go` 一致；`flow`/`tin` 为引擎
 事件公共字段，`sojourn`/`uptime`/`age` 以**纳秒整数**写在 `kv`）：
@@ -373,7 +373,7 @@ V05-02 已把 trace 缓存计数接入 `status`（含 `status -json` 与 HTTP
   `tun_cake_trace_segment_bytes` 与 `tun_cake_trace_segment_files` 观察当前
   占用和段数，并据此配置外部 logrotate（`copytruncate`）或定期移动目录。
 
-## 6. 只读 trace 导出（V05-03 / V05-04）
+## 6. 只读 trace 导出（V05-03 / V05-04 / V05-05）
 
 `tun-cake trace export` 是内置的只读离线导出入口，不启动数据面、不打开
 TUN，也不依赖外部 `tracekit` CLI 或 shell。它直接复用 tracekit 的
@@ -397,6 +397,10 @@ tun-cake trace export --dir ./out --limit 100 --skip-bad
 # V05-04 聚合：事件 p95 前 5、按队列计数
 tun-cake trace export --dir ./out --agg p95 --agg-field dur --group-by event --top 5
 tun-cake trace export --dir ./out --agg count --group-by kv:queue --format csv
+
+# V05-05 运行时 JSONL：按 trace_id/时间窗对齐并批量导出（不混入 NDJSON）
+tun-cake trace export --runtime ./runtime.jsonl --trace 0x10 --last 10m --format csv
+tun-cake trace export --runtime ./runtime.jsonl --agg sum --agg-field queue.depth_bytes --group-by trace
 ```
 
 - 输入：`--dir` 默认 `./out`；`--file` 可重复/逗号分隔，显式 `--file` 且
@@ -420,4 +424,40 @@ tun-cake trace export --dir ./out --agg count --group-by kv:queue --format csv
   `go test` 只读比较，更新须显式 `-update`；归一化仅限设计 §4.3 允许的
   LF/末尾换行等，详见 golden README。
 - 边界：`-o` 先固定输入分段列表，拒绝覆盖任一输入分段，避免输出文件被
-  重新扫入；不实现 V05-05 运行时 JSONL 导出。
+  重新扫入。
+
+**运行时 JSONL 对齐（V05-05）**
+
+`--runtime FILE` 为 `-export-json` 写出的 `tun-cake.runtime/v1` JSONL 增加
+独立只读批量导出路径，复用同一 `json-array`/`csv`/`logfmt` 与聚合层，但
+不与 `--dir`/`--file` 的 tracekit `.ndjson` 扫描混用；两者按 `trace_id` 与
+同一时间窗（`--trace`/`--from`/`--to`/`--last`）对齐。输入文件可重复/逗号
+分隔、去重排序、单遍流式读取，不修改内容或 mtime，`-o` 拒绝覆盖任一 runtime
+输入文件；`--runtime "-"` 禁用 stdin，`--event`/`--level`/`--span`/`--kv`
+不适用于 runtime 输入（退出 `2`）。
+
+- 行校验：必须为 `schema=tun-cake.runtime/v1`，含合法 `ts`、非零
+  `sequence`、非负 `export_interval_ns` 与小写/大写可解析的 `trace_id`；
+  坏行默认报 `FILE:LINE` 退出 `1`，`--skip-bad` 跳过；`--limit` 达到上限
+  即停止扫描。
+- 输出顺序固定为 `schema,ts,ts_ns,sequence,version,trace_id,
+  export_interval_ns,counter_reset,sequence_gap,sequence_missing,global,
+  delta,queue,latency,drops,conntrack,drr,tins`（`csv` 表头与 `json-array`
+  键顺序一致；`logfmt` 同序）；`src` 的 `counter_reset` 原样保留。字段完整
+  语义见 [cli.md §3.3](cli.md#33-trace-export只读离线导出)。
+- 连续性：按 `trace_id` 跨文件（过滤前）比较相邻 `sequence`；
+  `sequence > prev+1` 标注 `sequence_gap=true` 与
+  `sequence_missing=sequence-prev-1`，重复/倒退序号标注
+  `sequence_gap=true`、`sequence_missing=0`。被时间窗/ID 过滤掉的行仍参与
+  断档判断，避免过滤后误报连续。
+- 聚合：`--agg count|sum|avg|p95` 复用 V05-04；默认字段为
+  `global.packets`，支持点分路径（如 `queue.depth_bytes`、
+  `delta.delivered_bytes`、`tins.0.sent_bytes`），缺失/非数值字段计入
+  `skipped`；`--group-by` 接受 `trace|sequence|version|schema|kv:KEY`，
+  缺失字段归入 `(missing)`。
+- golden：`tests/contract/testdata/v05/golden-runtime/` 固定三格式字段
+  顺序、CSV 表头、空结果、过滤与运行时聚合输出；`manifest.json` 记录
+  `tun-cake.runtime/v1` 与输入 SHA-256。普通 `go test` 只读比较，更新须
+  显式 `V05_RUNTIME_GOLDEN_UPDATE=1` 或 `-update-v05-runtime-golden`；详见
+  golden README。V05-05 不修改运行时 JSONL schema、trace 事件、默认 trace
+  行为或版本 `0.4.0`。
