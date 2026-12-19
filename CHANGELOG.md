@@ -8,6 +8,21 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P72 Windows/Android cross-platform acceptance (2026-12-19)**: re-ran the
+  Windows build-host/package smoke and the Android x86_64 emulator path on
+  `origin/main` `f0d824f` (P71/P70 records + W-I5 `i5-netlink`). Windows is
+  `PASS_WITH_BLOCKED` (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 24
+  `windows/amd64` test binaries, zip 4,535,452 B /
+  `9de754eaf63c698da701a68f7c1c511b3dffef3e1969bff89f94b24f8708a140`); Android
+  is `PASS_WITH_BLOCKED` (A1/A2/A5 PASS, A8 8-stage PASS with
+  `traffic_packets=1996` / `reconnect_traffic_packets=1998`, A10 `BLOCKED`,
+  A9 `NOT RUN`; AAR 4,393,846 B, APK 8,623,721 B, `versionCode=7`). The
+  generated `docs/acceptance-windows.md` / `docs/acceptance-android.md` were
+  refreshed; `docs/acceptance/p72-par-win-android-acceptance.md` records the
+  P71 comparison, and `TestP72WinAndroidAcceptanceContract` pins it. The P71
+  contract now keeps its historical branch/commit in the P71 record instead
+  of the regenerated acceptance docs. W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED`; version stays `0.4.0`.
 - **W-I5 network family bucket (tun-cake side, issue #14)**: added the fleet
   integration surface and a chain checker. `/healthz` keeps its text `ok\n`
   contract but accepts `?format=json` or `Accept: application/json`; new

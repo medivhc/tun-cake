@@ -934,6 +934,36 @@ quicktunnel/certmesh/logboat/gopaste 仍是 design-only，因此真实跨仓库 
 - [x] 版本仍为 `0.4.0`；真实 E2E 与 platoon G-INT 标注 `BLOCKED`；只推
       `i5-netlink`。
 
+## 1.39 当前迭代：P72 Windows/Android 跨平台验收与契约回归
+
+P72 在 `main` `f0d824f`（P71/P70 记录恢复 + W-I5 `i5-netlink` 合入后）
+上并行重跑 Windows 构建机/打包与 Android x86_64 模拟器关键路径，刷新生成
+验收记录并补契约测试；只改验收记录、文档与契约测试，不改运行时、CLI
+默认值、指标、配置 schema 或版本：
+
+- [x] Windows 构建机/打包：`scripts/acceptance-windows.sh` 为
+      `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`、24 个
+      `windows/amd64` 测试二进制、zip 4,535,452 B，manifest
+      `commit=f0d824fa74db`）。
+- [x] Android：`scripts/acceptance-android.sh --emulator` 为
+      `PASS_WITH_BLOCKED`（A1/A2/A5 PASS，A8 在 Google ATD x86_64 /
+      Android 15 / SDK 35 上 8 阶段 PASS，`traffic_packets=1996`、
+      `reconnect_traffic_packets=1998`，A10 `BLOCKED`、A9 `NOT RUN`；
+      AAR 4,393,846 B、APK 8,623,721 B、`versionCode=7`）。
+- [x] 与 P71（`04b26a1`）对比：测试二进制 23→24、zip 条目 102→108 与 zip/
+      exe 增量归因于 W-I5 `internal/netlink`/CLI；APK/AAR 字节差异归因于
+      重建元数据；`reconnect_traffic_packets=1998`、`versionCode=7` 与双 ABI
+      未变。
+- [x] W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；构建机/模拟器 PASS
+      不升级为目标机 PASS；本轮未重跑真实 TUN/soak，沿用 P71 数据面证据。
+- [x] 刷新 `docs/acceptance-windows.md` / `docs/acceptance-android.md`；新增
+      [`docs/acceptance/p72-par-win-android-acceptance.md`](acceptance/p72-par-win-android-acceptance.md)
+      与 `TestP72WinAndroidAcceptanceContract`，同步 CHANGELOG/RELEASE/验收
+      索引/已知问题；P71 契约测试改为在生成文档校验稳定状态词、在其历史
+      记录固定分支与 `04b26a1`。
+- [x] 版本仍为 `0.4.0`；只推 `p72-par-win-android-acceptance`，不直接改
+      `main`。
+
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin

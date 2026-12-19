@@ -1045,6 +1045,32 @@ fault injection remain `BLOCKED` because those repositories are design-only
 or lack a watchtower implementation. Record:
 `docs/acceptance/i5-netlink.md`; guide: `docs/integration/i5-netlink.md`.
 
+### 3.29 P72 Windows/Android cross-platform acceptance (2026-12-19)
+
+P72 re-ran the Windows build-host/package smoke and the Android x86_64
+emulator path on `origin/main` `f0d824f` (P71/P70 records restored plus W-I5
+`i5-netlink`). It refreshes acceptance evidence only; runtime code, CLI
+defaults, metrics, configuration schema and the version stay unchanged.
+
+- Windows: `scripts/acceptance-windows.sh` is `PASS_WITH_BLOCKED`
+  (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 24 `windows/amd64` test
+  binaries, zip 4,535,452 B, SHA-256
+  `9de754eaf63c698da701a68f7c1c511b3dffef3e1969bff89f94b24f8708a140`).
+- Android: `scripts/acceptance-android.sh --emulator` is `PASS_WITH_BLOCKED`
+  (A1/A2/A5 PASS, A8 8-stage PASS with `traffic_packets=1996` /
+  `reconnect_traffic_packets=1998`, A10 `BLOCKED`, A9 `NOT RUN`; AAR
+  4,393,846 B, APK 8,623,721 B, `versionCode=7`).
+- Versus P71 (`04b26a1`): the 23→24 test binaries, 102→108 zip entries and
+  Windows zip/executable growth follow the W-I5 `internal/netlink`/CLI
+  addition; APK/AAR byte deltas come from rebuild metadata, while
+  `reconnect_traffic_packets` (1998), `versionCode=7` and dual ABI are
+  unchanged. The first `traffic_packets` window reads 1996 because the probe
+  starts with `before_packets=5` (`send_errors=0`, `forwarded=true`).
+- Record: `docs/acceptance/p72-par-win-android-acceptance.md`, pinned by
+  `TestP72WinAndroidAcceptanceContract`; the generated acceptance records
+  were refreshed and the P71 contract now checks stable vocabulary there
+  while keeping P71's branch/commit in its historical record.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to
