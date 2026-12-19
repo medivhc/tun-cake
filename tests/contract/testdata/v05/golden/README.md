@@ -11,7 +11,7 @@ Design baseline: [`docs/design/v05-m0.md`](../../../../../docs/design/v05-m0.md)
   in filename order of `tracekit.Files`).
 - Each case has `<case>.<format>.golden` and `<case>.<format>.cmd` recording
   the fixed arguments (`trace export ...`).
-- `manifest.json` records the vendored tracekit version (`0.3.0`) and the
+- `manifest.json` records the vendored tracekit version (`0.5.0`) and the
   SHA-256 of every input file. CI fails before golden comparison if the
   version or input digest drifts.
 - Ordinary `go test` is read-only. Regenerate explicitly only:

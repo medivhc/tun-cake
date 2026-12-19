@@ -139,10 +139,11 @@ func TestP63DocsContract(t *testing.T) {
 		}
 	}
 
-	// P63 is documentation-only: the daemon version must stay at the 0.4.0
+	// P63 is documentation-only: its record stays at 0.4.0, while the live
+	// source version follows the current release (0.5.0).
 	// baseline so the refreshed pages cannot silently announce a new release.
 	daemon := readContractText(t, filepath.Join("cmd", "tun-cake", "main.go"))
-	if !strings.Contains(daemon, `var version = "0.4.0"`) {
-		t.Errorf("cmd/tun-cake/main.go must keep var version = \"0.4.0\"")
+	if !strings.Contains(daemon, `var version = "0.5.0"`) {
+		t.Errorf("cmd/tun-cake/main.go must keep var version = \"0.5.0\"")
 	}
 }

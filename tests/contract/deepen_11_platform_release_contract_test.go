@@ -16,7 +16,8 @@ import (
 //     contract tests require;
 //   - the release notes, release checklist and documentation indexes link the
 //     new record;
-//   - W7/A9/A10 stay BLOCKED/NOT RUN/BLOCKED and the version stays 0.4.0.
+//   - W7/A9/A10 stay BLOCKED/NOT RUN/BLOCKED; the deepen-11 record stays at
+//     0.4.0 while the live source moves to 0.5.0.
 func TestDeepen11PlatformReleaseContract(t *testing.T) {
 	recordRel := filepath.Join("docs", "acceptance", "deepen-11-platform-release.md")
 	if info, err := os.Stat(filepath.Join("..", "..", recordRel)); err != nil {
@@ -189,8 +190,8 @@ func TestDeepen11PlatformReleaseContract(t *testing.T) {
 	}
 
 	for file, want := range map[string]string{
-		filepath.Join("cmd", "tun-cake", "main.go"):      `var version = "0.4.0"`,
-		filepath.Join("mobile", "tuncake", "tuncake.go"): `const Version = "0.4.0"`,
+		filepath.Join("cmd", "tun-cake", "main.go"):      `var version = "0.5.0"`,
+		filepath.Join("mobile", "tuncake", "tuncake.go"): `const Version = "0.5.0"`,
 	} {
 		source := readContractText(t, file)
 		if !strings.Contains(source, want) {

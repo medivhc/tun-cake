@@ -451,7 +451,7 @@ func TestP77V0505RuntimeJSONLContract(t *testing.T) {
 
 	t.Run("version platform and docs indexes stay aligned", func(t *testing.T) {
 		stdout, stderr, code := runP75(t, work, "version")
-		if code != 0 || stderr != "" || stdout != "0.4.0\n" {
+		if code != 0 || stderr != "" || stdout != "0.5.0\n" {
 			t.Fatalf("version exit=%d stdout=%q stderr=%q", code, stdout, stderr)
 		}
 

@@ -24,7 +24,7 @@ import (
 //     zero-disk/no-flush-goroutine lifecycle;
 //   - the acceptance record and CHANGELOG / RELEASE / ROADMAP / known-issues /
 //     acceptance and contract indexes stay aligned;
-//   - the version stays 0.4.0 with Android versionCode 7, and W7/A9/A10 stay
+//   - the P78 record stays at 0.4.0 while the live source is 0.5.0/versionCode=8, and W7/A9/A10 stay
 //     BLOCKED/NOT RUN/BLOCKED.
 func TestP78V0506PerformanceCapacityContract(t *testing.T) {
 	recordRel := filepath.Join("docs", "acceptance", "p78-v05-06-performance-capacity.md")
@@ -121,7 +121,7 @@ func TestP78V0506PerformanceCapacityContract(t *testing.T) {
 			t.Fatal(err)
 		}
 		stdout, stderr, code := runP75(t, work, "version")
-		if code != 0 || stderr != "" || stdout != "0.4.0\n" {
+		if code != 0 || stderr != "" || stdout != "0.5.0\n" {
 			t.Fatalf("version exit=%d stdout=%q stderr=%q", code, stdout, stderr)
 		}
 
@@ -137,21 +137,21 @@ func TestP78V0506PerformanceCapacityContract(t *testing.T) {
 		}
 
 		gradle := readContractText(t, filepath.Join("android", "app", "build.gradle.kts"))
-		for _, want := range []string{"versionCode = 7", `versionName = "0.4.0"`} {
+		for _, want := range []string{"versionCode = 8", `versionName = "0.5.0"`} {
 			if !strings.Contains(gradle, want) {
 				t.Errorf("android/app/build.gradle.kts is missing %q", want)
 			}
 		}
 		mobile := readContractText(t, filepath.Join("mobile", "tuncake", "tuncake.go"))
-		if !strings.Contains(mobile, `const Version = "0.4.0"`) {
-			t.Error("mobile/tuncake/tuncake.go is missing Version 0.4.0")
+		if !strings.Contains(mobile, `const Version = "0.5.0"`) {
+			t.Error("mobile/tuncake/tuncake.go is missing Version 0.5.0")
 		}
 	})
 
 	t.Run("docs and indexes stay aligned", func(t *testing.T) {
 		bench := readContractText(t, filepath.Join("docs", "benchmarks.md"))
 		for _, want := range []string{
-			"## 32. P78 V05-06 性能与容量守卫：",
+			"## 33. P78 V05-06 性能与容量守卫：",
 			"57fbf0e",
 			"BenchmarkTraceHotPath",
 			"on/capacity=32768",
@@ -242,7 +242,7 @@ func TestP78V0506PerformanceCapacityContract(t *testing.T) {
 
 		release := readContractText(t, filepath.Join("docs", "RELEASE.md"))
 		for _, want := range []string{
-			"### 3.39 P78 V05-06 performance and capacity guard (2026-12-19)",
+			"### 3.40 P78 V05-06 performance and capacity guard (2026-12-19)",
 			"### 3.38 P77 V05-05 runtime JSONL (2026-12-19)",
 			"### 3.37 P77 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 			"57fbf0e",
@@ -256,7 +256,7 @@ func TestP78V0506PerformanceCapacityContract(t *testing.T) {
 
 		roadmap := readContractText(t, filepath.Join("docs", "ROADMAP.md"))
 		for _, want := range []string{
-			"## 1.49 当前迭代：P78 V05-06 性能与容量守卫",
+			"## 1.50 当前迭代：P78 V05-06 性能与容量守卫",
 			"## 1.48 当前迭代：P77 V05-05 runtime JSONL",
 			"## 1.47 当前迭代：P77 Windows/Android 平台验收与契约刷新",
 			"V05-06 已由 P78 实现",

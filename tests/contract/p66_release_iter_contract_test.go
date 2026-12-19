@@ -12,7 +12,8 @@ import (
 //   - the 0.4.0 release gate was rerun on origin/main 9a58bd9 after P65 merged;
 //   - README keeps the user-journey section order and gains a CLI quick
 //     reference under "first run" that links to the full CLI manual;
-//   - W7/A9/A10 stay BLOCKED/NOT RUN/BLOCKED and the version stays 0.4.0.
+//   - W7/A9/A10 stay BLOCKED/NOT RUN/BLOCKED; the P66 record stays at 0.4.0
+//     while the live source version is 0.5.0.
 func TestP66ReleaseIterContract(t *testing.T) {
 	recordRel := filepath.Join("docs", "acceptance", "p66-release-iter.md")
 	if info, err := os.Stat(filepath.Join("..", "..", recordRel)); err != nil {
@@ -175,8 +176,8 @@ func TestP66ReleaseIterContract(t *testing.T) {
 	}
 
 	for file, want := range map[string]string{
-		filepath.Join("cmd", "tun-cake", "main.go"):      `var version = "0.4.0"`,
-		filepath.Join("mobile", "tuncake", "tuncake.go"): `const Version = "0.4.0"`,
+		filepath.Join("cmd", "tun-cake", "main.go"):      `var version = "0.5.0"`,
+		filepath.Join("mobile", "tuncake", "tuncake.go"): `const Version = "0.5.0"`,
 	} {
 		source := readContractText(t, file)
 		if !strings.Contains(source, want) {

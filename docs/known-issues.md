@@ -1,7 +1,9 @@
 # tun-cake 已知问题清单
 
-> 更新：2026-12-19 · 版本 `0.4.0` · 基线 `main` `57fbf0e`（P77 V05-05 运行时 JSONL 合入后）
-> 本轮复核：[`docs/acceptance/p78-v05-06-performance-capacity.md`](acceptance/p78-v05-06-performance-capacity.md)（P78 V05-06 性能与容量守卫，含 `docs/benchmarks.md` §32）
+> 更新：2026-12-19 · 版本 `0.5.0` · 基线 `main` `2f58f0c`（V05-01…V05-06 合入后）
+> 本轮复核：[`docs/acceptance/p79-v05-07-docs-migration-release.md`](acceptance/p79-v05-07-docs-migration-release.md)（P79 V05-07 文档、迁移、发布与 vendored tracekit `v0.5.0` 重新固定）
+> 同轮复核：[`docs/acceptance/p78-par-platform.md`](acceptance/p78-par-platform.md)（恢复被 P78 V05-06 squash 覆盖的 P78 Windows/Android 平台验收与契约刷新记录，含 `docs/benchmarks.md` §32 与 V05 设计 §6 平台矩阵复核）
+> 同轮复核：[`docs/acceptance/p78-v05-06-performance-capacity.md`](acceptance/p78-v05-06-performance-capacity.md)（P78 V05-06 性能与容量守卫，含 `docs/benchmarks.md` §33）
 > 同轮复核：[`docs/acceptance/p77-par-platform.md`](acceptance/p77-par-platform.md)（恢复被 P77 V05-05 squash 覆盖的 P77 Windows/Android 平台验收与契约刷新记录，含 `docs/benchmarks.md` §31 与 V05 设计 §6 平台矩阵复核）
 > 同轮复核：[`docs/acceptance/p77-v05-05-runtime-jsonl.md`](acceptance/p77-v05-05-runtime-jsonl.md)（P77 V05-05 运行时 JSONL 只读批量导出与对齐，含 golden 语料）
 > 上一轮复核：[`docs/acceptance/p76-par-win-android-contract-bench.md`](acceptance/p76-par-win-android-contract-bench.md)（Windows/Android 契约与基准基线，含 `docs/benchmarks.md` §30）
@@ -26,7 +28,7 @@
 
 本文件把散落在 `CHANGELOG.md`、`docs/RELEASE.md` §5、`docs/PLATFORMS.md` 和
 平台验收记录里的“还没做到/故意不做”集中成一份可复核清单。它只记录**当前
-0.4.0 基线**的事实：构建机 PASS、交叉编译 PASS 或打包 PASS 都不代表目标机
+当前 0.5.0 基线**的事实：构建机 PASS、交叉编译 PASS 或打包 PASS 都不代表目标机
 PASS。发布回归（P61 起）每次复核本表，状态变化必须同时更新对应证据链接。
 
 ## 1. 目标机阻塞项（发布门禁未关闭）
@@ -179,6 +181,34 @@ tracekit `.ndjson` 扫描；按 `trace_id` 与时间窗对齐，保留 `counter_
 版本保持 `0.4.0`，W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；本轮未运行
 目标机，KI-01…KI-04 状态不变，导出仍为只读且不改变队列预算/吞吐口径。
 
+P79 V05-07 复核（基线 `2f58f0c`）：V05-01…V05-06 已由 P73–P78 实现。
+P79 在功能冻结后统一同步文档并切 0.5.0：README、`observability.md`、
+`troubleshooting.md`、`cli.md`、manual 索引、`PLATFORMS.md` 与
+`platform-install-smoke.md` 使用同一套 trace 口径；新增
+[`docs/release-notes/0.5.0.md`](release-notes/0.5.0.md)、
+[`docs/migration-0.5.0.md`](migration-0.5.0.md) 与 0.5.0 发布前清单；
+`third_party/tracekit` 从预发布 `0.3.0` 快照重新固定到上游 tag `v0.5.0`
+(`2b84863672e6506101ecdc40b175b30f8fccb9f3`)，既有 V05-04 golden 输出不变。
+版本为 `0.5.0`、Android `versionCode=8`；Linux 仍为 GA，Windows/Wintun 与
+Android VpnService 仍为 preview，W7/A9/A10 保持
+`BLOCKED`/`NOT RUN`/`BLOCKED`，KI-01…KI-04 状态不变。
+
+P78 复核（基线 `57fbf0e` + 恢复提交 `a10c467`）：先恢复被 P77 V05-05
+squash 合并覆盖的 P77 平台文档/索引条目（P77 平台回到 `RELEASE` §3.37 /
+`ROADMAP` §1.47，V05-05 顺延为 §3.38 / §1.48），再在干净工作区重跑
+Windows 构建机/打包与 Android x86_64 模拟器关键路径。Windows 为
+`PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，25 个
+`windows/amd64` 测试二进制，zip 4,721,813 B / 121 条目，13.452 s）；Android
+x86_64 模拟器 8 阶段 PASS（`traffic_packets=1998`、
+`reconnect_traffic_packets=1998`、fd 112→114→119，AAR 7 条目 / 最终落盘
+4,393,614 B / 脚本 4,393,704 B、APK 8,623,417 B、`versionCode=7`，A10
+`BLOCKED`、A9 `NOT RUN`，82.042 s）。KI-01…KI-04 的目标机证据仍为空：
+KI-01/KI-02 继续 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`。记录见
+[`docs/acceptance/p78-par-platform.md`](acceptance/p78-par-platform.md)；
+墙钟耗时等验收基线见 `docs/benchmarks.md` §32（不是吞吐基准），本轮未重跑
+真实 TUN/soak。V05 设计 §6 平台矩阵已补齐 V05-02、V05-05 `--runtime FILE`/
+`tun-cake.runtime/v1`/golden-runtime 与 AAR/CLI 边界说明，目标机状态未变。
+
 P78 V05-06 复核（基线 `57fbf0e`）：V05-01…V05-05 已由 P73–P77 实现，
 P78 补齐性能与容量守卫：新增 `BenchmarkTraceHotPath`（trace 关/开、
 32768/65536 与 flush 开关）并把 trace 32768/65536 纳入
@@ -191,7 +221,7 @@ KI-01/KI-02 继续 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`；W7/A9/A10 仍为
 `BLOCKED`/`NOT RUN`/`BLOCKED`，版本 `0.4.0`、Android `versionCode=7`
 未变。本轮未重跑真实 TUN/soak 或目标机。记录见
 [`docs/acceptance/p78-v05-06-performance-capacity.md`](acceptance/p78-v05-06-performance-capacity.md)
-与 [`docs/benchmarks.md`](benchmarks.md) §32；已知限制口径不变，体积/
+与 [`docs/benchmarks.md`](benchmarks.md) §33；已知限制口径不变，体积/
 内存上界不构成目标机容量承诺。
 
 ## 2. 运行期 / 数据面限制（设计如此，不是缺陷）
@@ -212,7 +242,7 @@ KI-01/KI-02 继续 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`；W7/A9/A10 仍为
 | KI-11 | Android AAR / 模拟器 | 本轮无 `ANDROID_HOME`/gomobile/AVD，AAR 与 x86_64 模拟器 8 阶段未执行 | `SKIP`（沿用 P47/P49 模拟器 PASS 证据） | `scripts/smoke-platforms.sh` A5/A8、`make android-emulator-e2e` |
 | KI-12 | macOS | 无 utun 后端，`tunio.Open` 返回 `ErrUnsupported`；macOS 产物只做构建/启动核对 | 构建机 PASS、目标机 `N/A` | [`PLATFORMS.md`](PLATFORMS.md)、`make dist` |
 | KI-13 | AAR 可复现性 | gomobile AAR 归档元数据不稳定，不能按 SHA-256 逐字节复现 | 按成员布局/ABI 校验 | `scripts/verify-release-artifacts.sh` |
-| KI-14 | 版本序列 | 发布线是 `0.x`：`0.4.0` 按 semver 排序低于旧的 `1.2.0`，但按日期取代它 | 已文档化，非缺陷 | [`migration-0.3.0.md`](migration-0.3.0.md) B1 |
+| KI-14 | 版本序列 | 发布线是 `0.x`：`0.4.0`/`0.5.0` 按 semver 排序低于旧的 `1.2.0`，但按日期取代它 | 已文档化，非缺陷 | [`migration-0.5.0.md`](migration-0.5.0.md) |
 
 ## 4. 复核与汇报
 
@@ -267,7 +297,7 @@ v0.5 的执行清单见 [`docs/ROADMAP.md`](ROADMAP.md) §3.1（V05-01…V05-08�
 | V05-01 / V05-02（trace 缓存配置与可观测） | KI-09 | V05-01 已实现配置面、V05-02 已把容量/flush/丢弃/写错误/分段计数接入 `status` 与 `/metrics` 并用 `segment_files`/`segment_bytes` 观察磁盘占用；KI-09 的“轮转不自动删除”仍是运维限制，文档给出磁盘预算与外部轮转口径 |
 | V05-03 / V05-04 / V05-05（导出入口与格式） | KI-06、KI-08 | V05-03 已实现只读导出、V05-04 已实现聚合与 golden、V05-05 已由 P77 实现运行时 JSONL 对齐（`--runtime`、重置/序号断档与 golden）；导出只读、流式扫描，不得改变队列预算或吞吐口径 |
 | V05-06（性能与容量守卫） | KI-08 | 以 `TestPerfRegressionBudget` + §26 的 5 次均值为回归基线，>10% 回退必须显式归因 |
-| V05-07（文档、迁移与发布） | KI-05、KI-14 | 迁移页需延续单向整形与 `0.x` 版本序列说明；不得把 0.5.0 写成 1.x |
+| V05-07（文档、迁移与发布） | KI-05、KI-14 | 已由 P79 实现：新增 `migration-0.5.0.md`/`release-notes/0.5.0.md`，延续单向整形与 `0.x` 版本序列说明；0.5.0 不得写成 1.x |
 | V05-08（平台闭环证据） | KI-01、KI-02、KI-03、KI-04、KI-10、KI-11、KI-12、KI-13 | 只有目标机原始日志能把 W7/A9/A10 改为 PASS；AAR 逐字节复现仍按 KI-13 的成员布局校验 |
 
 维护规则：新增 KI 时同时决定它是否进入上表；状态升级只按 §1 的关闭规则

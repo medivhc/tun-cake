@@ -20,7 +20,7 @@
 # Usage:
 #   scripts/release.sh                        # linux + darwin + windows + android (auto)
 #   make dist                                 # same, via the top-level Makefile
-#   VERSION=0.4.0 scripts/release.sh          # explicit version
+#   VERSION=0.5.0 scripts/release.sh          # explicit version
 #   TARGETS="linux/amd64" scripts/release.sh  # one binary target
 #   ANDROID=0 scripts/release.sh              # skip the Android AAR
 #   ANDROID=1 scripts/release.sh              # require the AAR (fail without SDK)

@@ -215,13 +215,13 @@ func TestVersionReferencesAgree(t *testing.T) {
 	}
 
 	checklist := readContractText(t, filepath.Join("docs", "release-checklist.md"))
-	if !strings.Contains(checklist, "# 0.4.0 发布前清单") {
-		t.Errorf("docs/release-checklist.md no longer targets 0.4.0")
+	if !strings.Contains(checklist, "# 0.5.0 发布前清单") {
+		t.Errorf("docs/release-checklist.md no longer targets 0.5.0")
 	}
 	if !strings.Contains(checklist, "当前代码版本：`"+version+"`") {
 		t.Errorf("docs/release-checklist.md current version does not match %s", version)
 	}
-	if !strings.Contains(checklist, "docs/release-notes/0.4.0.md` 与索引行存在") {
-		t.Errorf("docs/release-checklist.md does not keep the 0.4.0 notes item as a release-cut task")
+	if !strings.Contains(checklist, "docs/release-notes/0.5.0.md` 与索引行存在") {
+		t.Errorf("docs/release-checklist.md does not keep the 0.5.0 notes item as a release-cut task")
 	}
 }

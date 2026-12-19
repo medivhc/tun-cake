@@ -1,12 +1,13 @@
 # Release and verification
 
-> Current release: **0.4.0** (P58 formal release verification: source,
-> CHANGELOG and artifacts agree on 0.4.0; Windows build-host smoke re-run and
-> artifact verification recorded; packaging unchanged from 0.3.0).
-> Release notes and upgrade steps: [release-notes/0.4.0.md](release-notes/0.4.0.md).
-> Version-ordering migration: [migration-0.3.0.md](migration-0.3.0.md).
+> Current release: **0.5.0** (V05-07 docs/migration/release finalize: source,
+> CHANGELOG and release notes agree on 0.5.0; the V05 trace work packages
+> V05-01…V05-06 are complete and the vendored tracekit is re-pinned to upstream
+> `v0.5.0`; W7/A9/A10 remain blocked, so this is a platform-preview release).
+> Release notes and upgrade steps: [release-notes/0.5.0.md](release-notes/0.5.0.md).
+> Version-ordering migration: [migration-0.5.0.md](migration-0.5.0.md).
 > Feature list and known limitations: [../CHANGELOG.md](../CHANGELOG.md).
-> 0.4.0 release gate: [release-checklist.md](release-checklist.md).
+> 0.5.0 release gate: [release-checklist.md](release-checklist.md).
 > P56 Windows/Android acceptance records: [acceptance-windows.md](acceptance-windows.md),
 > [acceptance-android.md](acceptance-android.md).
 > 24-hour soak plan, leak triage and the release checklist:
@@ -21,7 +22,9 @@ and Android AAR again; 0.2.2 prepares the next patch cut with the P38 platform
 smoke checklist and a tag-flow rehearsal; 0.3.0 is the first minor cut on that
 train and turns the Windows/Android install smoke into a checklist contract;
 0.4.0 finalizes the platform acceptance records and the release-candidate
-version without changing the data plane.
+version without changing the data plane; 0.5.0 completes the v0.5 trace work
+packages (V05-01…V05-07), re-pins the vendored tracekit to upstream v0.5.0 and
+keeps the 0.4.0 data-plane/CLI/metric/wire contracts compatible.
 
 ## 1. Versioning
 
@@ -35,14 +38,16 @@ version without changing the data plane.
   minor cut that adds the platform install-smoke contract and migration notes
   without changing the config/CLI/metric/wire contracts; 0.4.0 is the P57
   release-candidate finalize that aligns the version, adds the release notes
-  and records the Windows/Android smoke evidence.
+  and records the Windows/Android smoke evidence; 0.5.0 is the V05-07 finalize
+  that ships the v0.5 trace cache/export work packages, re-pins the vendored
+  tracekit to upstream v0.5.0 and adds the 0.5.0 migration/release notes.
 - The version lives in `cmd/tun-cake/main.go` (`var version`), with matching
   values in `mobile/tuncake` (`Version`) and
   `android/app/build.gradle.kts` (`versionName`). It can be overridden at build
   time:
 
   ```bash
-  go build -trimpath -ldflags "-X main.version=0.4.0" ./cmd/tun-cake
+  go build -trimpath -ldflags "-X main.version=0.5.0" ./cmd/tun-cake
   ```
 
 - `tun-cake -version` and the control-plane `status` report the injected value.
@@ -56,7 +61,7 @@ which builds static, reproducible Linux, macOS, Windows and Android artifacts:
 
 ```bash
 make dist                                    # linux + darwin + windows + android (auto)
-make dist VERSION=0.4.0                      # explicit version
+make dist VERSION=0.5.0                      # explicit version
 make dist TARGETS="linux/amd64"              # one binary target
 make dist ANDROID=1                          # require the AAR (fail if no SDK)
 make dist ANDROID=0                          # skip the AAR
@@ -1321,8 +1326,8 @@ Linux/arm64, macOS and unverified-ABI boundaries.
   `TestP77ParPlatformContract`; generated acceptance records only keep stable
   status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
 - Restored here after the P77 V05-05 squash merge clobbered this section;
-  P77 platform keeps §3.37, P77 V05-05 moves to §3.38 and P78 V05-06 uses
-  §3.39.
+  P77 platform keeps §3.37, P77 V05-05 moves to §3.38, P78 platform uses
+  §3.39 and P78 V05-06 moves to §3.40.
 
 ### 3.38 P77 V05-05 runtime JSONL (2026-12-19)
 
@@ -1354,7 +1359,49 @@ defaults to `global.packets`, accepts dotted paths (for example
   or CLI default changed; version stays `0.4.0`, Android `versionCode=7`, and
   W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
 
-### 3.39 P78 V05-06 performance and capacity guard (2026-12-19)
+### 3.39 P78 Windows/Android platform acceptance and contract refresh (2026-12-19)
+
+P78 re-ran the Windows build-host/package smoke and Android x86_64 emulator
+critical path on `origin/main` `57fbf0e` (P77 platform baseline plus V05-05
+runtime JSONL merged) after commit `a10c467` restored the P77 platform
+documentation/index entries clobbered by the V05-05 squash merge (P77 platform
+returns to §3.37 / `ROADMAP` §1.47; V05-05 moves to §3.38 / §1.48). It
+refreshed the generated acceptance records, added `docs/benchmarks.md` §32 and
+refreshed the platform matrix in `docs/design/v05-m0.md` §6 for V05-02
+observability and V05-05 `--runtime FILE` / `tun-cake.runtime/v1` /
+`counter_reset` / `sequence_gap` / `sequence_missing` / golden-runtime,
+including the AAR/APK versus CLI/export boundary. It is an acceptance
+baseline, not a throughput benchmark; no runtime code, CLI defaults, metrics,
+configuration schema or version changed.
+
+- Windows: `scripts/acceptance-windows.sh` is `PASS_WITH_BLOCKED`
+  (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 25 `windows/amd64` test
+  binaries, 13.452 s single-run wall clock, zip 4,721,813 B / 121 entries /
+  SHA-256 `a1e1a09d4af0b52365731d441167f47402d79db8526f9176d6f4b186eabd061d`,
+  `tun-cake.exe` 7,035,904 B, `tunbench.exe` 2,497,024 B).
+- Android: `scripts/acceptance-android.sh --emulator` is `PASS_WITH_BLOCKED`
+  (A1/A2/A5 PASS, A8 8-stage PASS with `traffic_packets=1998` /
+  `reconnect_traffic_packets=1998` and fd 112→114→119, 82.042 s single-run
+  wall clock after clearing `android/app/build`, A10 `BLOCKED`, A9 `NOT RUN`;
+  AAR 7 entries / 4,393,614 B final on disk / 4,393,704 B in the script
+  report, APK 8,623,417 B / SHA-256
+  `203f7d22f1a43241aa033c66ad60bcbe32d7c89f8aa51bf452b73afa7a3ecc9c`,
+  `versionCode=7`, `versionName=0.4.0`, package
+  `com.medivhc.tuncake.demo`). Stream-loss probe recorded `send_errors=2000`
+  on the failed interface while `packets` stayed 1998 and `forwarded=false`;
+  all 8 stages PASS, and reconnect/rebuild probes had `send_errors=0`.
+- Versus P77 (`7ea2803`): the zip grows 4,689,220→4,721,813 B (+0.69%) and
+  119→121 entries; `tun-cake.exe` grows 38,400 B for the V05-05 runtime JSONL
+  CLI code while `tunbench.exe` stays unchanged; the 25 test binaries are
+  unchanged; APK shrinks 48 B and AAR on-disk shrinks 176 B / script grows
+  52 B from rebuild metadata with dual ABI and 7 AAR entries intact;
+  `traffic_packets` reads 1998 with `reconnect_traffic_packets=1998`, and fd
+  is 112→114→119.
+- Record: `docs/acceptance/p78-par-platform.md`, pinned by
+  `TestP78ParPlatformContract`; generated acceptance records only keep stable
+  status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
+
+### 3.40 P78 V05-06 performance and capacity guard (2026-12-19)
 
 P78 implements v0.5 V05-06 (`docs/design/v05-m0.md` §2.5/§5) on
 `origin/main` `57fbf0e` (P77 V05-05 merged): added `BenchmarkTraceHotPath`
@@ -1375,7 +1422,7 @@ consumed strings) and the engine connection snapshot (`Engine.connScratch`
   flush goroutine; `-trace-dir DIR` opens the sink and drains in the
   background. Ring slots are preallocated and never grow on the hot path.
 - Docs/contract: documented the bounds in `docs/manual/observability.md`
-  §5, added `docs/benchmarks.md` §32 and
+  §5, added `docs/benchmarks.md` §33 and
   `docs/acceptance/p78-v05-06-performance-capacity.md`, and synced
   CHANGELOG/ROADMAP/known-issues/acceptance and contract indexes. Pinned by
   `TestP78V0506PerformanceCapacityContract`.
@@ -1383,6 +1430,39 @@ consumed strings) and the engine connection snapshot (`Engine.connScratch`
   filter/RTT behavior, event vocabulary, NDJSON/runtime JSONL schema,
   default trace behavior or CLI default changed; version stays `0.4.0`,
   Android `versionCode=7`, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
+
+### 3.41 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)
+
+P79 completes v0.5 V05-07 (`docs/design/v05-m0.md` §5, `docs/ROADMAP.md` §3.1)
+on `origin/main` `2f58f0c` (V05-01…V05-06 merged): synchronized the user-facing
+trace documentation, cut the **0.5.0** release notes/migration page and
+re-pinned `third_party/tracekit` from the pre-tag `0.3.0` library snapshot to
+upstream tag `v0.5.0` (`2b84863672e6506101ecdc40b175b30f8fccb9f3`).
+
+- Docs: `README.md`, `docs/manual/observability.md`,
+  `docs/manual/troubleshooting.md`, `docs/manual/cli.md`,
+  `docs/manual/README.md`, `docs/PLATFORMS.md` and
+  `docs/platform-install-smoke.md` now describe the V05-01…V05-06 surface as
+  one consistent story: `-trace-capacity`/`-trace-flush`, `status.trace` /
+  `tun_cake_trace_*`, `trace export` with `--runtime`, capacity/memory bounds,
+  tracekit v0.5.0 being an additive library-only snapshot, and 0.x version
+  ordering/rollback.
+- Release: added `docs/release-notes/0.5.0.md` and
+  `docs/migration-0.5.0.md`, wired them into the release-notes index,
+  README/RELEASE/manual, CHANGELOG `[0.5.0] - 2026-12-19` and the 0.5.0
+  release checklist (`versionName=0.5.0`, `versionCode=8`). The daemon,
+  mobile facade and Android app all report `0.5.0`.
+- tracekit: vendored library snapshot matches upstream `v0.5.0`
+  (`third_party/tracekit/VERSION`, `UPSTREAM`, `README.tun-cake.md`); the
+  existing V05-04 golden outputs still match byte-for-byte and
+  `scripts/check-vendored-tracekit.sh` reports
+  `OK: third_party/tracekit matches tracekit v0.5.0`.
+- Record: `docs/acceptance/p79-v05-07-docs-migration-release.md`, pinned by
+  `TestP79V0507DocsMigrationReleaseContract`.
+- Boundaries: no data-plane classification/queue/shaping/ACK-filter/RTT
+  behavior, event vocabulary or NDJSON/runtime schema changed. Linux stays GA;
+  Windows/Wintun and Android VpnService stay preview, and W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED` — 0.5.0 makes no real-device GA claim.
 
 ## 4. Problems found during clean-room testing (and fixes)
 
@@ -1426,7 +1506,7 @@ consumed strings) and the engine connection snapshot (`Engine.connScratch`
 
 <a name="5-known-limitations-in-030"></a>
 
-## 5. Known limitations in 0.4.0
+## 5. Known limitations in 0.5.0
 
 See `CHANGELOG.md` and [benchmarks.md §13.5](benchmarks.md#135-结论与残留).
 The consolidated, current list — KI-01…KI-14, including the W7/A9/A10 target

@@ -2,7 +2,7 @@
 
 Userspace CAKE qdisc (fq_codel + DRR shaper) implemented at the TUN layer.
 
-Linux 是 GA（0.4.0）；Windows/Wintun 与 Android VpnService 是 preview；macOS
+Linux 是 GA（0.5.0）；Windows/Wintun 与 Android VpnService 是 preview；macOS
 目前只提供可构建、可启动的发布包。`-run` 是 **in-place qdisc**：单个 Engine
 goroutine 从 TUN 读包、排队/整形后再写回同一个 TUN，用于 bring-up、联调和
 单机出口整形，还不是完整转发网关。生产转发请先读
@@ -21,16 +21,16 @@ goroutine 从 TUN 读包、排队/整形后再写回同一个 TUN，用于 bring
 
 ### 1.1 预编译包（Linux，推荐）
 
-从 GitHub Releases 下载 `tun-cake-0.4.0-linux-amd64.tar.gz`（arm64 换
+从 GitHub Releases 下载 `tun-cake-0.5.0-linux-amd64.tar.gz`（arm64 换
 `linux-arm64`）与 `SHA256SUMS`，先校验再安装：
 
 ```bash
-VERSION=0.4.0
+VERSION=0.5.0
 sha256sum -c SHA256SUMS --ignore-missing
 tar -xzf tun-cake-$VERSION-linux-amd64.tar.gz
 sudo install -m 0755 tun-cake-$VERSION-linux-amd64/bin/tun-cake /usr/local/bin/tun-cake
 sudo install -m 0755 tun-cake-$VERSION-linux-amd64/bin/tunbench /usr/local/bin/tunbench  # 仅基准脚本需要
-tun-cake version          # 0.4.0
+tun-cake version          # 0.5.0
 ```
 
 包内已带 `docs/`、`configs/` 和 `scripts/`，不需要 Go 工具链就能运行
@@ -71,7 +71,7 @@ ip -V
 
 | Platform | Arch | Status | TUN backend | Build / entry point |
 |---|---|---|---|---|
-| Linux | amd64 / arm64 | GA (0.4.0) | `wireguard/tun` + `/dev/net/tun` | `go build ./cmd/tun-cake` |
+| Linux | amd64 / arm64 | GA (0.5.0) | `wireguard/tun` + `/dev/net/tun` | `go build ./cmd/tun-cake` |
 | macOS | amd64 / arm64 | W-32 package only | `tunio.Open` returns `ErrUnsupported` | `make dist` (cross-compiled) |
 | Windows | amd64 | W-30 preview | Wintun session via `wintun.dll` | `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o bin/tun-cake.exe ./cmd/tun-cake` |
 | Android | arm64 | W-31 preview | `VpnService.establish()` fd + `tunio.OpenFD` | `scripts/build-android-aar.sh` then `(cd android && ./gradlew :app:assembleDebug)` |
@@ -449,7 +449,7 @@ tun-cake trace export --runtime /var/lib/tun-cake/runtime.jsonl --agg sum --agg-
 非空目录按 tracekit 默认 8 MiB 分段轮转，但**不会自动删除旧段**，生产需外部
 保留策略。ring 容量/已用/丢弃/写错误/分段与磁盘文件数/字节数从 `status`
 （`trace` 对象）和 `/metrics` 可观测，口径见
-[docs/manual/observability.md §5](docs/manual/observability.md#5-trace-缓存配置与磁盘预算)。默认容量 32768 保持 0.4.0 行为，显式 `-trace-capacity 65536` 才
+[docs/manual/observability.md §5](docs/manual/observability.md#5-trace-缓存配置与磁盘预算)。默认容量 32768 保持 0.4.0 兼容行为，显式 `-trace-capacity 65536` 才
 对齐 tracekit SDK 默认；非法值在打开 TUN 前直接失败。两个开关支持
 `PLTN_TUNCAKE_TRACE_CAPACITY` / `PLTN_TUNCAKE_TRACE_FLUSH`，显式 CLI 优先。
 
@@ -478,8 +478,8 @@ tun-cake trace export --runtime /var/lib/tun-cake/runtime.jsonl --agg sum --agg-
 字段全集（含纳秒 `sojourn`/`age` 与 `flow`/`tin` 标签）见
 [docs/manual/troubleshooting.md §7](docs/manual/troubleshooting.md#7-trace-接入点核对)。
 仓库内 vendored 的 `third_party/tracekit` 是 **library-only**，固定
-tracekit **v0.3.0**（见 `third_party/tracekit/VERSION`）；查询 CLI 请从
-tracekit 仓库构建。tun-cake 内置只读 `tun-cake trace export` 子命令，可离线
+tracekit **v0.5.0**（上游 tag `2b84863672e6506101ecdc40b175b30f8fccb9f3`，
+见 `third_party/tracekit/VERSION`）；查询 CLI 请从 tracekit 仓库构建。tun-cake 内置只读 `tun-cake trace export` 子命令，可离线
 导出 `json-array`/`csv`/`logfmt`（`--skip-bad` 跳过坏行，`--limit` 命中上限
 即停止扫描，`-o` 拒绝覆盖输入分段），并支持 `--agg count|sum|avg|p95`、
 `--agg-field`、`--group-by`、`--top` 聚合；golden 语料位于
@@ -666,8 +666,9 @@ enqueue→dequeue sojourn（RTT 代理），不是端到端 TCP RTT。
 
 ### 6.3 发布与打包
 
-当前版本 **0.4.0**。发布说明和升级步骤见
-[docs/release-notes/0.4.0.md](docs/release-notes/0.4.0.md)，完整变更见
+当前版本 **0.5.0**。发布说明和升级步骤见
+[docs/release-notes/0.5.0.md](docs/release-notes/0.5.0.md)，版本排序与升级/回滚
+见 [docs/migration-0.5.0.md](docs/migration-0.5.0.md)，完整变更见
 [CHANGELOG.md](CHANGELOG.md)，打包与 clean-room 记录见
 [docs/RELEASE.md](docs/RELEASE.md)。0.4.0 发布后的 P59–P62 只增加回归记录、
 兼容矩阵、已知问题与 v0.5 规划，未改变版本、配置、CLI 默认值、指标名或
@@ -686,17 +687,20 @@ E2E 与 platoon G-INT 注入仍为 `BLOCKED`。P72 复核 Windows 构建机/打�
 Android x86_64 模拟器验收并固定对比记录；P73 实现 v0.5 V05-01 的
 `-trace-capacity` / `-trace-flush` 缓存配置面与启动校验，默认仍为
 32768 槽 / 100ms；P74 实现 V05-02，把 trace 缓存容量/已用/丢弃/写错误/分段
-与磁盘占用接入 `status` 和 `/metrics`，版本仍为 0.4.0。这些迭代都不改变
-版本或目标机状态。
+与磁盘占用接入 `status` 和 `/metrics`；P75 实现 V05-03 只读 `trace export`，
+P76 补齐 V05-04 聚合/golden，P77 增加 V05-05 `--runtime` 运行时 JSONL 对齐，
+P78 完成 V05-06 性能/容量守卫；P79 完成 V05-07 文档、迁移与发布，并把
+vendored tracekit 重新固定到上游 `v0.5.0`。0.5.0 为平台预览版本：W7/A9/A10
+仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`。
 
 ```bash
 make dist
-# dist/tun-cake-0.4.0-linux-amd64.tar.gz
-# dist/tun-cake-0.4.0-linux-arm64.tar.gz
-# dist/tun-cake-0.4.0-darwin-amd64.tar.gz
-# dist/tun-cake-0.4.0-darwin-arm64.tar.gz
-# dist/tun-cake-0.4.0-windows-amd64.zip
-# dist/tun-cake-0.4.0-android-arm64.aar   (ANDROID_HOME 可用时)
+# dist/tun-cake-0.5.0-linux-amd64.tar.gz
+# dist/tun-cake-0.5.0-linux-arm64.tar.gz
+# dist/tun-cake-0.5.0-darwin-amd64.tar.gz
+# dist/tun-cake-0.5.0-darwin-arm64.tar.gz
+# dist/tun-cake-0.5.0-windows-amd64.zip
+# dist/tun-cake-0.5.0-android-arm64.aar   (ANDROID_HOME 可用时)
 # dist/SHA256SUMS, dist/release-manifest.txt
 ```
 
@@ -721,13 +725,15 @@ tun-cake -version
 ./bin/tun-cake -config /etc/tun-cake/config.json   # 升级前先校验配置
 ```
 
-0.4.0 是 0.3.0 之后的 minor release，汇总 P42–P56 的平台冒烟、Windows/Android
-验收记录和发布工程改进；配置 schema、CLI flag、控制 socket、指标名和 tracekit
-NDJSON schema 都保持兼容。Linux 二进制替换后重启即可，Android 重新消费 AAR
-（`versionCode=7`），Windows 替换 exe 和匹配的 `wintun.dll`。版本排序认知与
-Android 降级安装仍按 [docs/migration-0.3.0.md](docs/migration-0.3.0.md)
-处理：`0.4.0` 取代 1.2.0/1.3.0，但不要按 semver 数字自动比较。升级/回滚流程
-见 [docs/release-notes/0.4.0.md](docs/release-notes/0.4.0.md) 与
+0.5.0 是 0.4.0 之后的 minor release，汇总 v0.5 的 trace 缓存、可观测、只读
+导出、运行时 JSONL 与性能/容量工作包（V05-01…V05-07）；配置 schema、既有
+CLI 默认值、控制 socket、指标名和 tracekit 事件/NDJSON schema 保持兼容，
+新增 `-trace-capacity`/`-trace-flush` 与 `trace export` 均可选。Linux 二进制
+替换后重启即可，Android 重新消费 AAR（`versionCode=8`），Windows 替换 exe
+和匹配的 `wintun.dll`。版本排序认知与 Android 降级安装按
+[docs/migration-0.5.0.md](docs/migration-0.5.0.md) 处理：`0.5.0` 取代
+1.2.0/1.3.0，但不要按 semver 数字自动比较。升级/回滚流程见
+[docs/release-notes/0.5.0.md](docs/release-notes/0.5.0.md) 与
 [docs/ops.md §3](docs/ops.md#3-升级流程)。
 
 <a name="docs-map"></a>
@@ -756,7 +762,8 @@ Android 降级安装仍按 [docs/migration-0.3.0.md](docs/migration-0.3.0.md)
 | 当前已知问题、阻塞项与关闭规则（KI-01…KI-14） | [docs/known-issues.md](docs/known-issues.md) |
 | W-I5 车队接口、trace 串联与 `netlink` 链检查 | [docs/integration/i5-netlink.md](docs/integration/i5-netlink.md) |
 | W-I5 tun-cake 侧验收与 `BLOCKED` 边界 | [docs/acceptance/i5-netlink.md](docs/acceptance/i5-netlink.md) |
-| 0.3.0 破坏性变更与迁移步骤 | [docs/migration-0.3.0.md](docs/migration-0.3.0.md) |
+| 0.5.0 迁移、升级与回滚 | [docs/migration-0.5.0.md](docs/migration-0.5.0.md) |
+| 0.3.0 历史版本排序与破坏性变更 | [docs/migration-0.3.0.md](docs/migration-0.3.0.md) |
 | 产品级用户验收方法、阈值与结果 | [docs/acceptance/README.md](docs/acceptance/README.md) |
 | Windows/Android 真机验收与证据模板 | [docs/acceptance/platform-acceptance.md](docs/acceptance/platform-acceptance.md)、[docs/acceptance/android-e2e.md](docs/acceptance/android-e2e.md) |
 | 性能基线、复现与已知限制 | [docs/benchmarks.md](docs/benchmarks.md) |

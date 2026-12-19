@@ -14,7 +14,8 @@ import (
 //   - docs/known-issues.md keeps KI-01..KI-14 (no silent status upgrade), the
 //     benchmark caveats and the v0.5 work-package mapping;
 //   - CHANGELOG / RELEASE / ROADMAP / the acceptance and contract indexes
-//     point at the P69 record, and the version stays 0.4.0.
+//     point at the P69 record; the P69 record stays at 0.4.0 while the
+//     live source version is 0.5.0.
 func TestP69BenchIterContract(t *testing.T) {
 	recordRel := filepath.Join("docs", "acceptance", "p69-bench-iter.md")
 	if info, err := os.Stat(filepath.Join("..", "..", recordRel)); err != nil {
@@ -133,8 +134,8 @@ func TestP69BenchIterContract(t *testing.T) {
 	}
 
 	for file, want := range map[string]string{
-		filepath.Join("cmd", "tun-cake", "main.go"):      `var version = "0.4.0"`,
-		filepath.Join("mobile", "tuncake", "tuncake.go"): `const Version = "0.4.0"`,
+		filepath.Join("cmd", "tun-cake", "main.go"):      `var version = "0.5.0"`,
+		filepath.Join("mobile", "tuncake", "tuncake.go"): `const Version = "0.5.0"`,
 	} {
 		source := readContractText(t, file)
 		if !strings.Contains(source, want) {

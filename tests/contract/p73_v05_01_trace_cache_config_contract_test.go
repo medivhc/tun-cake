@@ -273,8 +273,8 @@ func TestP73V0501TraceCacheConfigContract(t *testing.T) {
 	}
 
 	main := readContractText(t, filepath.Join("cmd", "tun-cake", "main.go"))
-	if m := regexp.MustCompile(`(?m)^var version = "([^"]+)"`).FindStringSubmatch(main); m == nil || m[1] != "0.4.0" {
-		t.Errorf("cmd/tun-cake/main.go version = %v, want 0.4.0", m)
+	if m := regexp.MustCompile(`(?m)^var version = "([^"]+)"`).FindStringSubmatch(main); m == nil || m[1] != "0.5.0" {
+		t.Errorf("cmd/tun-cake/main.go version = %v, want 0.5.0", m)
 	}
 	for _, want := range []string{
 		"defaultTraceCapacity = 32768",
@@ -287,7 +287,7 @@ func TestP73V0501TraceCacheConfigContract(t *testing.T) {
 		}
 	}
 	gradle := readContractText(t, filepath.Join("android", "app", "build.gradle.kts"))
-	if !strings.Contains(gradle, "versionCode = 7") || !strings.Contains(gradle, `versionName = "0.4.0"`) {
-		t.Errorf("android/app/build.gradle.kts does not keep versionCode=7/versionName=0.4.0")
+	if !strings.Contains(gradle, "versionCode = 8") || !strings.Contains(gradle, `versionName = "0.5.0"`) {
+		t.Errorf("android/app/build.gradle.kts does not keep versionCode=8/versionName=0.5.0")
 	}
 }
