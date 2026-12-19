@@ -54,10 +54,11 @@ func assertP82Baseline(t *testing.T, status map[string]string, label string) {
 // TestP82V0508EvidenceAggregationContract pins the P82 V05-08 deliverable:
 //
 //   - the P81 V05-08 and P79/P80/P81 records clobbered by the P81 platform
-//     squash merge (5970d31) are restored at canonical numbering: P79 platform
-//     RELEASE §3.41 / ROADMAP §1.51, P79 V05-07 §3.42 / §1.52, P80 V05-08
+//     squash merge (5970d31) are restored at canonical numbering: P79 V05-07
+//     RELEASE §3.41 / ROADMAP §1.51, P79 platform §3.42 / §1.52, P80 V05-08
 //     §3.43 / §1.53, P80 platform §3.44 / §1.54, P81 V05-08 §3.45 / §1.55,
-//     P81 platform §3.46 / §1.56 and P82 §3.47 / §1.57;
+//     P81 platform §3.46 / §1.56, P82 aggregation §3.47 / §1.57 and P82
+//     platform §3.48 / §1.58;
 //   - scripts/v05-platform-evidence.sh report validates one or more bundles
 //     (--bundle/--directory) with the existing validate_bundle rules, writes
 //     tun-cake.v05-platform-evidence-report/v1 JSON and Markdown, derives
@@ -89,8 +90,8 @@ func TestP82V0508EvidenceAggregationContract(t *testing.T) {
 		"tun-cake.v05-platform-evidence-report/v1",
 		"evidence_status", "closure_ready", "platform_status", "upgrades_status",
 		"baseline_status", "W7", "A9", "A10", "BLOCKED", "NOT RUN",
-		"§3.41", "§3.42", "§3.43", "§3.44", "§3.45", "§3.46", "§3.47",
-		"§1.51", "§1.52", "§1.53", "§1.54", "§1.55", "§1.56", "§1.57",
+		"§3.41", "§3.42", "§3.43", "§3.44", "§3.45", "§3.46", "§3.47", "§3.48",
+		"§1.51", "§1.52", "§1.53", "§1.54", "§1.55", "§1.56", "§1.57", "§1.58",
 		"v05-platform-evidence-schema.md", "platform-closure.md",
 		"p81-v05-08-evidence-capture.md", "p81-par-platform.md",
 		"p80-v05-08-platform-evidence.md", "platform-smoke-matrix.md",
@@ -321,8 +322,8 @@ func TestP82V0508EvidenceAggregationContract(t *testing.T) {
 	t.Run("docs indexes and canonical numbering stay aligned", func(t *testing.T) {
 		release := readContractText(t, filepath.Join("docs", "RELEASE.md"))
 		for _, want := range []string{
-			"### 3.41 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)",
-			"### 3.42 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)",
+			"### 3.41 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)",
+			"### 3.42 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 			"### 3.43 P80 V05-08 Windows/Android platform closure evidence tooling (2026-12-19)",
 			"### 3.44 P80 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 			"### 3.45 P81 V05-08 target-machine evidence capture integration (2026-12-19)",
@@ -336,8 +337,8 @@ func TestP82V0508EvidenceAggregationContract(t *testing.T) {
 		}
 		roadmap := readContractText(t, filepath.Join("docs", "ROADMAP.md"))
 		for _, want := range []string{
-			"## 1.51 当前迭代：P79 Windows/Android 平台验收与契约刷新",
-			"## 1.52 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定",
+			"## 1.51 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定",
+			"## 1.52 当前迭代：P79 Windows/Android 平台验收与契约刷新",
 			"## 1.53 当前迭代：P80 V05-08 Windows/Android 平台闭环证据工具",
 			"## 1.54 当前迭代：P80 Windows/Android 平台验收与契约刷新",
 			"## 1.55 当前迭代：P81 V05-08 目标机证据采集接入",

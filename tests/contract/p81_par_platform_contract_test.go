@@ -19,10 +19,7 @@ import (
 //     P80 comparison;
 //   - docs/benchmarks.md §36 records the acceptance baseline as wall-clock
 //     observations (not throughput benchmarks) and keeps §35 while restoring
-//     V05-08 records and reconciling canonical RELEASE/ROADMAP numbering
-//     (P79 platform §3.41/§1.51, P79 V05-07 §3.42/§1.52, P80 V05-08
-//     §3.43/§1.53, P80 platform §3.44/§1.54, P81 V05-08 §3.45/§1.55, P81
-//     platform §3.46/§1.56);
+//     V05-08 records and reconciling RELEASE/ROADMAP numbering;
 //   - docs/design/v05-m0.md §5/§6 platform matrix adds the restored V05-08
 //     evidence preflight/validator boundaries (READY/BLOCKED/NOT RUN only,
 //     never PASS; synthetic PASS rejected by default; tooling stays outside
@@ -61,8 +58,6 @@ func TestP81ParPlatformContract(t *testing.T) {
 		"§1.54",
 		"§3.45",
 		"§1.55",
-		"§3.46",
-		"§1.56",
 		"§33",
 		"§34",
 		"§36",
@@ -243,8 +238,8 @@ func TestP81ParPlatformContract(t *testing.T) {
 
 	release := readContractText(t, filepath.Join("docs", "RELEASE.md"))
 	for _, want := range []string{
-		"### 3.41 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)",
-		"### 3.42 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)",
+		"### 3.41 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)",
+		"### 3.42 P79 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 		"### 3.43 P80 V05-08 Windows/Android platform closure evidence tooling (2026-12-19)",
 		"### 3.44 P80 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 		"### 3.45 P81 V05-08 target-machine evidence capture integration (2026-12-19)",
@@ -263,8 +258,8 @@ func TestP81ParPlatformContract(t *testing.T) {
 
 	roadmap := readContractText(t, filepath.Join("docs", "ROADMAP.md"))
 	for _, want := range []string{
-		"## 1.51 当前迭代：P79 Windows/Android 平台验收与契约刷新",
-		"## 1.52 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定",
+		"## 1.51 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定",
+		"## 1.52 当前迭代：P79 Windows/Android 平台验收与契约刷新",
 		"## 1.53 当前迭代：P80 V05-08 Windows/Android 平台闭环证据工具",
 		"## 1.54 当前迭代：P80 Windows/Android 平台验收与契约刷新",
 		"## 1.55 当前迭代：P81 V05-08 目标机证据采集接入",
@@ -276,7 +271,6 @@ func TestP81ParPlatformContract(t *testing.T) {
 		"TestP81ParPlatformContract",
 		"V05-07 已由 P79 实现",
 		"P81 合并重排",
-		"P82 恢复与聚合",
 	} {
 		if !strings.Contains(roadmap, want) {
 			t.Errorf("docs/ROADMAP.md is missing %q", want)
@@ -290,9 +284,7 @@ func TestP81ParPlatformContract(t *testing.T) {
 		"p80_par_platform_contract_test.go",
 		"p80_v05_08_platform_evidence_contract_test.go",
 		"p81_par_platform_contract_test.go",
-		"p82_v05_08_evidence_aggregation_contract_test.go",
 		"P81 Windows/Android 平台验收与契约刷新",
-		"P82 V05-08 证据聚合与闭环报告",
 	} {
 		if !strings.Contains(testIndex, want) {
 			t.Errorf("tests/contract/README.md is missing %q", want)

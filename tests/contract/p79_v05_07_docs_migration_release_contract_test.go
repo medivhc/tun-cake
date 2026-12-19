@@ -25,7 +25,7 @@ import (
 //   - CHANGELOG / RELEASE / ROADMAP / known-issues / acceptance and contract
 //     indexes plus docs/design/v05-m0.md record P79 with the restored P78
 //     numbering (P78 platform §32/§3.39/§1.49, P78 V05-06 §33/§3.40/§1.50,
-//     P79 §3.42/§1.52);
+//     P79 §3.41/§1.51);
 //   - the version is 0.5.0 with Android versionCode 8, Linux stays GA, and
 //     W7/A9/A10 stay BLOCKED/NOT RUN/BLOCKED.
 func TestP79V0507DocsMigrationReleaseContract(t *testing.T) {
@@ -149,7 +149,7 @@ func TestP79V0507DocsMigrationReleaseContract(t *testing.T) {
 
 		index := readContractText(t, filepath.Join("docs", "release-notes", "README.md"))
 		for _, want := range []string{
-			"(0.5.0.md)", "当前代码版本仍是 **0.5.0**", "RELEASE.md §3.42",
+			"(0.5.0.md)", "当前代码版本仍是 **0.5.0**", "RELEASE.md §3.41",
 			"0.4.0", // historical notes row stays
 		} {
 			if !strings.Contains(index, want) {
@@ -229,7 +229,7 @@ func TestP79V0507DocsMigrationReleaseContract(t *testing.T) {
 		release := readContractText(t, filepath.Join("docs", "RELEASE.md"))
 		for _, want := range []string{
 			"Current release: **0.5.0**",
-			"### 3.42 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)",
+			"### 3.41 P79 V05-07 docs, migration, release and tracekit re-pin (2026-12-19)",
 			"### 3.40 P78 V05-06 performance and capacity guard (2026-12-19)",
 			"### 3.39 P78 Windows/Android platform acceptance and contract refresh (2026-12-19)",
 			"release-notes/0.5.0.md",
@@ -245,7 +245,7 @@ func TestP79V0507DocsMigrationReleaseContract(t *testing.T) {
 
 		roadmap := readContractText(t, filepath.Join("docs", "ROADMAP.md"))
 		for _, want := range []string{
-			"## 1.52 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定",
+			"## 1.51 当前迭代：P79 V05-07 文档、迁移、发布与 tracekit 重新固定",
 			"## 1.50 当前迭代：P78 V05-06 性能与容量守卫",
 			"## 1.49 当前迭代：P78 Windows/Android 平台验收与契约刷新",
 			"V05-07 已由 P79 实现",
