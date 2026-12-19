@@ -1,7 +1,8 @@
 # tun-cake 已知问题清单
 
-> 更新：2026-12-19 · 版本 `0.4.0` · 基线 `main` `f0d824f`（P71/P70 记录恢复 + W-I5 `i5-netlink` 合入后）
-> 本轮复核：[`docs/acceptance/p72-par-win-android-acceptance.md`](acceptance/p72-par-win-android-acceptance.md)（Windows/Android 跨平台验收与契约回归）
+> 更新：2026-12-19 · 版本 `0.4.0` · 基线 `main` `e144388`（P72 合入后）
+> 本轮复核：[`docs/acceptance/p73-v05-01-trace-cache-config.md`](acceptance/p73-v05-01-trace-cache-config.md)（V05-01 trace 缓存配置面）
+> 上一轮复核：[`docs/acceptance/p72-par-win-android-acceptance.md`](acceptance/p72-par-win-android-acceptance.md)（Windows/Android 跨平台验收与契约回归，基线 `f0d824f`）
 > 上一轮复核：[`docs/acceptance/p71-release-regression.md`](acceptance/p71-release-regression.md)（Windows / Android / TUN / soak 发布回归）
 > 上一轮复核：[`docs/acceptance/p70-product-flow.md`](acceptance/p70-product-flow.md)（安装到首次抓包产品走查）
 > 上一轮基准复核：[`docs/acceptance/p69-bench-iter.md`](acceptance/p69-bench-iter.md)（基准与索引整理）
@@ -64,6 +65,14 @@ A9 `NOT RUN`）。KI-01…KI-04 的目标机证据仍为空：KI-01/KI-02 继续
 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`。记录见
 [`docs/acceptance/p72-par-win-android-acceptance.md`](acceptance/p72-par-win-android-acceptance.md)。
 
+P73 复核（基线 `e144388`）：在 P72 合入后的 `main` 上实现 v0.5 M0 的
+V05-01 trace 缓存配置面（`-trace-capacity` 默认 32768、`-trace-flush` 默认
+100ms、启动前校验、仅内存/落盘生命周期与 8 MiB 轮转测试）。本轮不实现
+V05-02 的 `status`/`/metrics` 计数，也不改变数据面或目标机证据：KI-01/KI-02
+继续 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`，KI-05…KI-14 状态不变；KI-09
+的“不自动删除旧段”仍是运维限制。记录见
+[`docs/acceptance/p73-v05-01-trace-cache-config.md`](acceptance/p73-v05-01-trace-cache-config.md)。
+
 ## 2. 运行期 / 数据面限制（设计如此，不是缺陷）
 
 | ID | 范围 | 现象 / 限制 | 运维建议 | 状态 |
@@ -72,7 +81,7 @@ A9 `NOT RUN`）。KI-01…KI-04 的目标机证据仍为空：KI-01/KI-02 继续
 | KI-06 | 队列预算 | P11 起 `-limit` 与速率×间隔字节预算生效，超限从最长队列丢弃并计入 `buffer_drops` | 按目标积压设置 `-limit`/`-interval`；不要把超限当成内存自动扩容 | 设计限制 |
 | KI-07 | DRR 公平性 | 每包 deficit 扫描上限为“常驻流 + 1”；极端多 bulk 流时按轮转服务，per-host 公平为近似值 | 高基数场景用 `-flows` 限制常驻流，或以实测份额为准 | 设计限制 |
 | KI-08 | 吞吐上界 | 非整形吞吐与 RSS 依赖 CPU、包长和方向；`docs/benchmarks.md` 的数字不是通用容量承诺 | 用 `scripts/tunbench` 在目标机型复测 | 设计限制 |
-| KI-09 | 追踪落盘 | tracekit NDJSON 每 8 MiB 轮转但不自动删除 | 生产高 pps 链路加外部保留策略，或用 `-trace-dir ""` 只保留内存 | 设计限制 |
+| KI-09 | 追踪落盘 | tracekit NDJSON 每 8 MiB 轮转但不自动删除；`-trace-capacity`/`-trace-flush` 只调缓存容量与落盘节奏 | 按事件速率×每行字节估算日增量并加外部保留策略，或用 `-trace-dir ""` 只保留内存 | 设计限制 |
 
 ## 3. 验证覆盖缺口（构建机无法替代）
 

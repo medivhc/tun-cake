@@ -8,6 +8,24 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P73 V05-01 trace cache configuration (2026-12-19)**: on `origin/main`
+  `e144388` (P72 merged), implemented the v0.5 M0 `-trace-capacity` and
+  `-trace-flush` daemon flags. Defaults stay
+  `32768` slots and `100ms` to preserve 0.4.0 behavior; `0` selects those
+  process defaults, explicit `-trace-capacity 65536` aligns with the tracekit
+  SDK default, positive capacities are rounded up to a power of two by
+  tracekit, and the maximum is `1048576`. Negative values, capacity above
+  the cap, negative flush, or flush above `10s` fail with exit code 1 before
+  the TUN device is opened (including dry-run); a non-zero flush below `1ms`
+  is clamped to `1ms` with a warning. Both flags honor
+  `PLTN_TUNCAKE_TRACE_CAPACITY` / `PLTN_TUNCAKE_TRACE_FLUSH` (CLI wins).
+  `-trace-dir ""` remains memory-only (no directory, file, or flush
+  goroutine); a non-empty directory keeps tracekit's 8 MiB rotation and
+  Close flush, with no automatic deletion. Data-plane code (classification,
+  queues, shaping, ACK filter, RTT), event vocabulary, NDJSON schema,
+  metrics, CLI dry-run output, version `0.4.0`, and W7/A9/A10 statuses are
+  unchanged. `TestP73V0501TraceCacheConfigContract` pins the surface and
+  `docs/acceptance/p73-v05-01-trace-cache-config.md` records the run.
 - **P72 Windows/Android cross-platform acceptance (2026-12-19)**: re-ran the
   Windows build-host/package smoke and the Android x86_64 emulator path on
   `origin/main` `f0d824f` (P71/P70 records + W-I5 `i5-netlink`). Windows is

@@ -102,6 +102,8 @@ type daemonFlags struct {
 	run           *bool
 	traceDir      *string
 	traceLevel    *string
+	traceCapacity *int
+	traceFlush    *time.Duration
 	traceID       *string
 	parentSpan    *string
 	chainID       *string
@@ -126,6 +128,8 @@ func newDaemonFlagSet(cfg *config.Config, cfgPath string) (*flag.FlagSet, *daemo
 		run:           fs.Bool("run", false, "open the TUN device and start the packet pipeline"),
 		traceDir:      fs.String("trace-dir", "./out", "tracekit NDJSON directory (empty = memory only)"),
 		traceLevel:    fs.String("trace-level", "info", "tracekit minimum level: trace|debug|info|warn|error|fatal"),
+		traceCapacity: fs.Int("trace-capacity", defaultTraceCapacity, "tracekit ring capacity (0 = default 32768; <= 1048576, rounded up to a power of two)"),
+		traceFlush:    fs.Duration("trace-flush", defaultTraceFlush, "tracekit background flush interval (0 = default 100ms; 1ms..10s)"),
 		traceID:       fs.String("trace-id", envOr("PLTN_TRACE_ID", ""), "join an upstream trace id (decimal or hex; also PLTN_TRACE_ID)"),
 		parentSpan:    fs.String("parent-span", envOr("PLTN_PARENT_SPAN_ID", ""), "upstream parent span id (requires -trace-id; also PLTN_PARENT_SPAN_ID)"),
 		chainID:       fs.String("chain-id", envOr("PLTN_CHAIN_ID", ""), "fleet chain id recorded on session events (also PLTN_CHAIN_ID)"),
@@ -220,6 +224,13 @@ func runDaemon() {
 	if err != nil {
 		fatalf("%v", err)
 	}
+	traceCfg, clampedFlush, err := resolveTraceConfig(*f.traceDir, *f.traceLevel, *f.traceCapacity, *f.traceFlush)
+	if err != nil {
+		fatalf("%v", err)
+	}
+	if clampedFlush {
+		log.Warn("trace flush interval clamped", "requested", *f.traceFlush, "effective", traceCfg.FlushInterval, "min", minTraceFlush)
+	}
 
 	if !*f.run {
 		fmt.Printf("tun-cake configuration: %s\n", cfg)
@@ -244,7 +255,7 @@ func runDaemon() {
 	name, _ := dev.Name()
 	log.Info("attached", "tun", name, "mtu", cfg.MTU, "rate_bits", cfg.RateBits)
 
-	tr, err := initTrace(*f.traceDir, *f.traceLevel)
+	tr, err := initTraceConfig(traceCfg)
 	if err != nil {
 		fatalf("tracekit: %v", err)
 	}
@@ -419,19 +430,76 @@ func abortSession(tr *tk.Tracer, session tk.Span, kind, prefix string, err error
 	fatalf("%s: %v", prefix, err)
 }
 
-// initTrace configures the process-wide tracekit tracer. An empty dir keeps
-// events in the in-memory ring only.
+const (
+	// defaultTraceCapacity matches the 0.4.0 initTrace constant. The tracekit
+	// SDK defaults to 65536, but keeping 32768 preserves the released default;
+	// -trace-capacity 65536 opts into the SDK default explicitly.
+	defaultTraceCapacity = 32768
+	maxTraceCapacity     = 1 << 20
+
+	defaultTraceFlush = 100 * time.Millisecond
+	minTraceFlush     = time.Millisecond
+	maxTraceFlush     = 10 * time.Second
+)
+
+// resolveTraceConfig validates the trace cache flags and returns the immutable
+// tracekit config. Both dry-run and -run call this before touching the TUN
+// device, so invalid values fail fast. A zero capacity or flush interval means
+// the tun-cake process default, not the tracekit SDK capacity default.
+func resolveTraceConfig(dir, level string, capacity int, flush time.Duration) (tk.Config, bool, error) {
+	lvl, ok := tk.ParseLevel(level)
+	if !ok {
+		return tk.Config{}, false, fmt.Errorf("tracekit: invalid level %q", level)
+	}
+	if capacity < 0 {
+		return tk.Config{}, false, fmt.Errorf("trace-capacity must be >= 0")
+	}
+	if capacity > maxTraceCapacity {
+		return tk.Config{}, false, fmt.Errorf("trace-capacity must be <= %d", maxTraceCapacity)
+	}
+	if capacity == 0 {
+		capacity = defaultTraceCapacity
+	}
+	if flush < 0 {
+		return tk.Config{}, false, fmt.Errorf("trace-flush must be >= 0")
+	}
+	if flush > maxTraceFlush {
+		return tk.Config{}, false, fmt.Errorf("trace-flush must be <= %s", maxTraceFlush)
+	}
+	clamped := false
+	if flush == 0 {
+		flush = defaultTraceFlush
+	} else if flush < minTraceFlush {
+		flush = minTraceFlush
+		clamped = true
+	}
+	return tk.Config{
+		Capacity:      capacity,
+		Dir:           dir,
+		FlushInterval: flush,
+		MinLevel:      lvl,
+	}, clamped, nil
+}
+
+// initTrace configures the process-wide tracekit tracer with the 0.4.0
+// defaults. An empty dir keeps events in the in-memory ring only.
 func initTrace(dir, level string) (*tk.Tracer, error) {
 	lvl, ok := tk.ParseLevel(level)
 	if !ok {
 		return nil, fmt.Errorf("invalid level %q", level)
 	}
 	return tk.Init(tk.Config{
-		Capacity:      32768,
+		Capacity:      defaultTraceCapacity,
 		Dir:           dir,
-		FlushInterval: 100 * time.Millisecond,
+		FlushInterval: defaultTraceFlush,
 		MinLevel:      lvl,
 	})
+}
+
+// initTraceConfig configures the process-wide tracekit tracer from an already
+// validated trace config.
+func initTraceConfig(cfg tk.Config) (*tk.Tracer, error) {
+	return tk.Init(cfg)
 }
 
 func fatalf(format string, args ...any) {

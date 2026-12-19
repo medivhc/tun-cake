@@ -49,9 +49,11 @@
 | `StatsInterval` | `-stats-interval` | `1s` | duration | 控制面快照发布间隔；0 时 Runner 回退为 1s |
 | `ConnTimeout` | `-conn-timeout` | `30s` | duration | 空闲连接保留时长；0=只显示活动连接 |
 
-> `-metrics-listen`、`-export-json`、`-export-interval`、`-trace-dir` 和
-> `-trace-level` 是进程级观测开关，不属于 `config.Config`，只能通过命令行或
-> 服务单元传入；JSON 配置文件不识别这些键。
+> `-metrics-listen`、`-export-json`、`-export-interval`、`-trace-dir`、
+> `-trace-level`、`-trace-capacity` 和 `-trace-flush` 是进程级观测开关，
+> 不属于 `config.Config`，通过命令行、`PLTN_TUNCAKE_*` 环境变量或服务单元
+> 传入；JSON 配置文件不识别这些键。trace 缓存的默认值/校验见
+> [cli.md](cli.md#1-参数速查守护进程)。
 
 ## 3. 枚举取值
 

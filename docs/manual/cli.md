@@ -49,6 +49,8 @@ tun-cake version
 | `-ack-filter` | enum | `none` | ACK 过滤：`none\|filter\|aggressive`（别名见下） |
 | `-trace-dir` | string | `./out` | tracekit NDJSON 目录；空=仅内存 |
 | `-trace-level` | string | `info` | tracekit 最低级别：`trace\|debug\|info\|warn\|error\|fatal` |
+| `-trace-capacity` | int | `32768` | tracekit ring 槽位；`0`=默认 `32768`；上限 `1048576`，正值由 tracekit 向上取整到 2 的幂 |
+| `-trace-flush` | duration | `100ms` | tracekit 后台 drain/flush 周期；`0`=默认 `100ms`；合法范围 `1ms…10s`，非零 `<1ms` 钳到 `1ms` 并告警 |
 | `-version` | bool | `false` | 打印版本后退出 |
 
 `-flow` 取值：`none`、`src`、`dst`、`hosts`、`flows`、`dual-src`、`dual-dst`、
@@ -59,6 +61,16 @@ tun-cake version
 
 `-ack-filter` 取值：`none`（别名 `no-ack-filter`）、`filter`（别名
 `ack-filter`）、`aggressive`（别名 `ack-filter-aggressive`）。默认 `none`。
+
+trace 缓存 flag 在 dry-run（不加 `-run`）和 `-run` 下都先于打开 TUN 校验；
+`-trace-capacity` 为负、超过 `1048576`，或 `-trace-flush` 为负、超过 `10s`
+时以退出码 `1` 失败。`-trace-dir ""` 只分配内存 ring，不建目录、不写文件、
+不启动后台 flush；非空目录由 tracekit 按默认 `8 MiB` 分段轮转且不自动删除。
+默认容量保持 0.4.0 的 `32768`；需要对齐 tracekit SDK 默认容量时显式传
+`-trace-capacity 65536`。`-trace-capacity` / `-trace-flush` 也可由
+`PLTN_TUNCAKE_TRACE_CAPACITY` / `PLTN_TUNCAKE_TRACE_FLUSH` 提供，显式 CLI
+参数优先。磁盘预算与轮转细节见
+[observability.md §5](observability.md#5-trace-缓存配置与磁盘预算)。
 
 > `-rate` **只接受整数 bit/s**，不接受 `100mbit` 这类字符串；内部按
 > `RateBits/8` 转为 B/s（与 iproute2 `tc` 一致）。`1..7 bit/s` 会被拒绝。

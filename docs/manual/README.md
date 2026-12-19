@@ -39,7 +39,7 @@
 | 配置文件/结构化日志 | 已有 | `-config`、`-log-level`/`-log-format`，见 [configuration.md](configuration.md) |
 | HTTP 指标/健康检查 | 已有 | `-metrics-listen`，见 [observability.md](observability.md) |
 | 运行时 JSONL 导出 | 已有 | `-export-json`/`-export-interval`；队列时延、丢弃、DRR、conntrack，见 [observability.md §3](observability.md#3-运行时-jsonl-导出) |
-| tracekit 接入 | **已合入 main** | `-trace-dir`/`-trace-level`；事件与字段见 [troubleshooting.md §7](troubleshooting.md#7-trace-接入点核对) |
+| tracekit 接入 | **已合入 main** | `-trace-dir`/`-trace-level`/`-trace-capacity`/`-trace-flush`；缓存与磁盘预算见 [observability.md §5](observability.md#5-trace-缓存配置与磁盘预算)，事件与字段见 [troubleshooting.md §7](troubleshooting.md#7-trace-接入点核对) |
 | 真实 TUN 冒烟 | 已有 | `scripts/e2e-tun.sh`（netns + UDP 灌流 + shaper 断言） |
 | DRR++ / 精确整形（W-13） | **已合入 main** | sparse/bulk 提升、host-load quantum、shaper 边界 |
 | RTT 自适应 / ACK filter（W-14） | **已合入 main** | per-tin target/interval、dual-src host 计数、ACK filter（默认关闭） |
