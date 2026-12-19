@@ -1,8 +1,8 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-19 · 当前迭代 P75 Windows/Android 契约与基准基线
-> （V05-02 + P74 合并后复跑，恢复被 P74 squash 覆盖的 V05-02 文档条目，
-> 更新 `docs/benchmarks.md` §29；数据面基线不变）
+> 更新：2026-12-19 · 当前迭代 P76 Windows/Android 契约与基准基线
+> （V05-03 + P75 合并后复跑，恢复被 P75 squash 覆盖的 V05-03 文档条目，
+> 更新 `docs/benchmarks.md` §30；数据面基线不变）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -1094,7 +1094,34 @@ P74 在 `main` `51fb7b0`（V05-01 与 P73 合入后）上先恢复被 P73 squash
 - [x] 版本仍为 `0.4.0`；只推 `p74-par-win-android-contract-docs`，不直接改
       `main`。
 
-## 1.44 当前迭代：P75 Windows/Android 契约与基准基线
+## 1.44 当前迭代：P75 V05-03 trace export
+
+P75 在 `origin/main` `2993d45`（P74 Windows/Android 基线合入后）上实现
+[`docs/design/v05-m0.md`](design/v05-m0.md) §3 的 V05-03 导出入口；只做
+V05-03，不实现 V05-04 聚合/golden、V05-05 运行时 JSONL 或后续工作包：
+
+- [x] 新增只读子命令 `tun-cake trace export`（`internal/traceexport` +
+      `cmd/tun-cake/trace.go`），复用 tracekit `Files`/`QueryFilter`/`Scan`
+      语义，单遍流式输出，不在内存中收集全部事件。
+- [x] 支持 `--dir`/`--file`（重复、逗号分隔、去重排序，显式 `--file` 不混入
+      默认 `./out`）、`--event`、`--level`、`--last`/`--from`/`--to`、
+      `--trace`/`--span`、可重复 `--kv`、`--format json-array|csv|logfmt`、
+      `--limit`、`--skip-bad` 与 `-o`；用法/校验错误退出 `2`，运行/IO/解码
+      错误退出 `1`，`-h` 退出 `0`。
+- [x] 输出契约：`json-array` 紧凑单数组、`csv` 固定表头与 `parent=0` 空串、
+      `logfmt` 按 key 排序的 kv 与 `parent=0` 省略；UTC RFC3339Nano、整数
+      数值、小写 `0x` ID；空目录/无匹配按格式输出空结果。
+- [x] 只读边界：不修改输入文件内容或 mtime；`-o` 先解析输入列表并拒绝覆盖
+      任一输入分段，避免新输出被重新扫入；单元测试与
+      `TestP75V0503TraceExportContract` 固定行为。
+- [x] 恢复被 P74 平台 squash 覆盖的 P74 V05-02 文档条目（`CHANGELOG`/
+      `RELEASE` §3.33/`ROADMAP` §1.43/known-issues/验收与契约索引），并同步
+      README、manual（cli/observability/troubleshooting）、RUNBOOK、contract、
+      验收记录 [docs/acceptance/p75-v05-03-trace-export.md](acceptance/p75-v05-03-trace-export.md)；
+      版本仍为 `0.4.0`，Android `versionCode=7`，W7/A9/A10 保持
+      `BLOCKED`/`NOT RUN`/`BLOCKED`；只推 `p75-v05-03-trace-export`。
+
+## 1.45 当前迭代：P75 Windows/Android 契约与基准基线
 
 P75 在 `main` `2993d45`（V05-02 与 P74 合入后）上先恢复被 P74 squash 合并
 覆盖的 V05-02 文档条目（恢复提交 `b38242b`；V05-01 保持 `RELEASE`
@@ -1135,45 +1162,48 @@ CLI 默认值、指标名、配置 schema 或版本号：
 - [x] 版本仍为 `0.4.0`；只推 `p75-par-win-android-contract-bench`，不直接改
       `main`。
 
-## 1.45 当前迭代：P75 V05-03 trace export
+## 1.46 当前迭代：P76 Windows/Android 契约与基准基线
 
-> 历史标题：原条目 `## 1.44 当前迭代：P75 V05-03 trace export` 与 P75
-> Windows/Android 平台基线同号；平台合并覆盖了本节，本轮在保留 §1.44
-> 平台基线标题的前提下恢复并顺延为 `1.45`，历史标题字符串继续保留。
+P76 在 `main` `ce25132`（P75 平台基线合入后）上先恢复被 P75 squash 合并
+覆盖的 V05-03 文档条目（恢复提交 `1e4d520`；V05-01 保持 `RELEASE`
+§3.30/`ROADMAP` §1.40、P73 平台基线保持 §3.31/§1.41、V05-02 保持
+§3.32/§1.42、P74 平台基线保持 §3.33/§1.43、V05-03 恢复为 §3.34/§1.44、
+P75 平台基线顺延为 §3.35/§1.45 并同步其契约标题断言），随后在干净工作区
+重跑 Windows 构建机/打包与 Android x86_64 模拟器关键路径，刷新生成记录并
+把同口径验收基线写入 `docs/benchmarks.md` §30；不改运行时、CLI 默认值、
+指标名、配置 schema 或版本号：
 
-P75 在 `origin/main` `2993d45` 上实现 V05-03 只读导出入口（详见
-[`docs/acceptance/p75-v05-03-trace-export.md`](acceptance/p75-v05-03-trace-export.md)）：
-新增 `tun-cake trace export`，复用 `Files`/`QueryFilter`/`Scan` 单遍流式
-导出，支持 `json-array`/`csv`/`logfmt`、过滤/时间窗/KV、`--limit`/
-`--skip-bad` 与 `-o`；输入只读、不修改 mtime，`-o` 拒绝覆盖输入分段；
-`TestP75V0503TraceExportContract` 固定行为与版本不变式。
-
-## 1.46 当前迭代：P76 V05-04 trace export golden 格式与聚合
-
-P76 在 `origin/main` `ce25132`（P75 平台基线与 V05-03 合入后）上实现
-[`docs/design/v05-m0.md`](design/v05-m0.md) §4 的 V05-04 trace export golden；恢复被 P75 平台
-squash 覆盖的 V05-03 文档条目，不改数据面、事件词汇、NDJSON/运行时 JSONL
-schema、默认 trace 行为或版本：
-
-- [x] 在同一 `tun-cake trace export` 入口增加 `--agg count|sum|avg|p95`、
-      `--agg-field KEY`（默认 `dur`，count 忽略）、`--group-by
-      level|event|trace|span|parent|kv:KEY`、`--top N`；校验与错误退出码
-      对齐 V05-03（用法/校验退出 `2`）。
-- [x] 聚合输出与固定 tracekit v0.5.0 语义逐字节一致：
-      `agg,field,group_by,group,value,events,samples,skipped`；`p95` 使用
-      nearest-rank；按 value 降序、group 升序排序，`--top` 截断；数值/ID/
-      group key 与 CLI 规则一致；`json-array`/`csv`/`logfmt` 三格式固定。
-- [x] 新增 golden 语料与 harness：`tests/contract/testdata/v05/golden/`
-      保存输入 SHA-256、tracekit 版本、`.cmd` 与 `.golden`，普通 `go test`
-      只读比较，`-update` 或脚本显式更新；归一化仅限 LF/单末尾换行等设计
-      §4.3 允许项并写入 golden README。
-- [x] 新增 `TestP76V0504TraceExportGoldenContract` 与单元测试；恢复 V05-03
-      被覆盖文档条目，同步 CHANGELOG/RELEASE/ROADMAP/known-issues/验收与
-      契约测试索引及 CLI/observability/troubleshooting/RUNBOOK/contract/
-      README。
-- [x] 版本仍为 `0.4.0`、Android `versionCode=7`；W7/A9/A10 保持
-      `BLOCKED`/`NOT RUN`/`BLOCKED`；只推 `p76-v05-04-trace-export-golden`，
-      不直接改 `main`。
+- [x] 恢复 V05-03 被覆盖条目：`CHANGELOG.md`、`docs/RELEASE.md` §3.34、
+      `docs/ROADMAP.md` §1.44、`docs/known-issues.md` V05-03 复核段、
+      `docs/acceptance/README.md` 链接/看板/结果索引段；P75 平台基线顺延为
+      §3.35 / §1.45。
+- [x] Windows 构建机/打包：`scripts/acceptance-windows.sh` 为
+      `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，25 个
+      `windows/amd64` 测试二进制，单次墙钟 11.242 s，zip 4,655,909 B /
+      117 条目；`tun-cake.exe` 6,955,008 B、`tunbench.exe` 2,497,024 B）。
+- [x] Android：`scripts/acceptance-android.sh --emulator` 为
+      `PASS_WITH_BLOCKED`（A1/A2/A5 PASS，A8 8 阶段 PASS，
+      `traffic_packets=1718`、`reconnect_traffic_packets=1957`，fd
+      110→117→120；单次墙钟 72.522 s；AAR 7 条目 / 落盘 4,393,446 B / 脚本
+      4,393,409 B，APK 8,623,497 B、`versionCode=7`；A10 `BLOCKED`、A9
+      `NOT RUN`）。
+- [x] 与 P75（`2993d45` + 恢复 `b38242b`）对比：zip +56,003 B（+1.22%）、
+      条目 115→117（新增随包 P75 V05-03 与 P75 平台基线验收记录），
+      `tun-cake.exe` +84,480 B（V05-03 代码），`tunbench.exe` 不变；APK
+      -224 B、AAR 落盘 -243 B / 脚本 -359 B 来自重建元数据；
+      `reconnect_traffic_packets` 1998→1957（-41 包，8 阶段全 PASS、
+      `send_errors=0`、`forwarded=true`）；首次 `traffic_packets=1718` 为
+      单次探针观测；墙钟差异为共享宿主单次观测。
+- [x] W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；墙钟耗时仅作验收基线
+      观测，不是吞吐基准，也不进入性能门禁；本轮未重跑真实 TUN/soak，沿用
+      P71 与 benchmarks §26/§27/§28/§29 数据面证据。
+- [x] 刷新 `docs/acceptance-windows.md` / `docs/acceptance-android.md`；新增
+      [`docs/acceptance/p76-par-win-android-contract-bench.md`](acceptance/p76-par-win-android-contract-bench.md)
+      与 `TestP76ParWinAndroidContractBench`，更新
+      [`docs/benchmarks.md`](benchmarks.md) §30，并同步
+      CHANGELOG/RELEASE/验收索引/已知问题/契约测试索引。
+- [x] 版本仍为 `0.4.0`；只推 `p76-par-win-android-contract-bench`，不直接改
+      `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

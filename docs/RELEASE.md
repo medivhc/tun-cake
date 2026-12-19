@@ -1189,7 +1189,20 @@ defaults, metrics, configuration schema and the version stay unchanged.
   `TestP74ParWinAndroidContractDocs`; generated acceptance records only keep
   stable status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
 
-### 3.34 P75 Windows/Android contract and benchmark baseline (2026-12-19)
+### 3.34 P75 V05-03 trace export (2026-12-19)
+
+P75 implements v0.5 V05-03 on top of `origin/main` `2993d45`: the read-only
+`tun-cake trace export` subcommand with single-pass streaming
+`tracekit.Scan`, `QueryFilter`/`Files` selection semantics, time/ID/KV
+filters, `json-array|csv|logfmt` output, `--limit`, `--skip-bad` and `-o`.
+Usage errors exit `2`, runtime/IO/decode errors exit `1`; inputs are never
+modified and `-o` refuses to overwrite a selected segment. Existing defaults,
+data plane, event vocabulary, NDJSON/runtime JSONL schema, version `0.4.0`
+and W7/A9/A10 `BLOCKED`/`NOT RUN`/`BLOCKED` stay unchanged. Record:
+`docs/acceptance/p75-v05-03-trace-export.md`, pinned by
+`TestP75V0503TraceExportContract`.
+
+### 3.35 P75 Windows/Android contract and benchmark baseline (2026-12-19)
 
 P75 first restored the V05-02 documentation entries clobbered by the P74
 squash merge (commit `b38242b`): CHANGELOG/RELEASE/ROADMAP/known-issues,
@@ -1227,34 +1240,46 @@ configuration schema and the version stay unchanged.
   `TestP75ParWinAndroidContractBench`; generated acceptance records only keep
   stable status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
 
-> 历史标题：原条目 `### 3.34 P75 V05-03 trace export (2026-12-19)` 与 P75
-> Windows/Android 平台基线同号；平台合并覆盖了本节，本轮在保留 §3.34
-> 平台基线标题的前提下恢复并顺延为 `3.35`，历史标题字符串继续保留。
+### 3.36 P76 Windows/Android contract and benchmark baseline (2026-12-19)
 
-### 3.35 P75 V05-03 trace export (2026-12-19)
+P76 first restored the V05-03 documentation entries clobbered by the P75
+squash merge (commit `1e4d520`): CHANGELOG/RELEASE/ROADMAP/known-issues and
+acceptance index. V05-03 returns to `RELEASE` §3.34 / `ROADMAP` §1.44 after
+V05-01 (§3.30/§1.40), P73 (§3.31/§1.41), V05-02 (§3.32/§1.42) and P74
+(§3.33/§1.43), while P75 platform moves to §3.35 / §1.45 and P76 uses
+§3.36 / §1.46. It then re-ran the Windows build-host/package smoke and
+Android x86_64 emulator critical path on clean commit `1e4d520` atop `main`
+`ce25132` (V05-03 + P75), refreshing the generated records and adding
+`docs/benchmarks.md` §30. It is an acceptance baseline, not a throughput
+benchmark; runtime code, CLI defaults, metrics, configuration schema and the
+version stay unchanged.
 
-P75 implements v0.5 V05-03 on top of `origin/main` `2993d45`: the read-only
-`tun-cake trace export` subcommand with single-pass streaming
-`tracekit.Scan`, `QueryFilter`/`Files` selection semantics, time/ID/KV
-filters, `json-array|csv|logfmt` output, `--limit`, `--skip-bad` and `-o`.
-Usage errors exit `2`, runtime/IO/decode errors exit `1`; inputs are never
-modified and `-o` refuses to overwrite a selected segment. Record:
-`docs/acceptance/p75-v05-03-trace-export.md`, pinned by
-`TestP75V0503TraceExportContract`.
-
-### 3.36 P76 V05-04 trace export golden (2026-12-19)
-
-P76 implements v0.5 V05-04 on top of `origin/main` `ce25132`: aggregation
-flags `--agg count|sum|avg|p95`, `--agg-field`, `--group-by` and `--top` on
-the existing read-only `tun-cake trace export` command, with
-tracekit-compatible `agg,field,group_by,group,value,events,samples,skipped`
-rows, nearest-rank p95, value-desc/group-asc ordering and the v0.5 golden
-corpus under `tests/contract/testdata/v05/golden/`. Existing event formats,
-defaults, data plane, event vocabulary, NDJSON/runtime JSONL schemas,
-version `0.4.0`, Android `versionCode=7` and W7/A9/A10
-`BLOCKED`/`NOT RUN`/`BLOCKED` stay unchanged. Record:
-`docs/acceptance/p76-v05-04-trace-export-golden.md`, pinned by
-`TestP76V0504TraceExportGoldenContract`.
+- Windows: `scripts/acceptance-windows.sh` is `PASS_WITH_BLOCKED`
+  (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 25 `windows/amd64` test
+  binaries, 11.242 s single-run wall clock, zip 4,655,909 B / 117 entries /
+  SHA-256 `be3ee64bd16cb336cf66b5059479758e4078946a6bc7cf4b4eef8b4210ee779f`,
+  `tun-cake.exe` 6,955,008 B, `tunbench.exe` 2,497,024 B).
+- Android: `scripts/acceptance-android.sh --emulator` is `PASS_WITH_BLOCKED`
+  (A1/A2/A5 PASS, A8 8-stage PASS with `traffic_packets=1718` /
+  `reconnect_traffic_packets=1957` and fd 110→117→120, 72.522 s single-run
+  wall clock, A10 `BLOCKED`, A9 `NOT RUN`; AAR 7 entries / 4,393,446 B on
+  disk / 4,393,409 B in the script report, APK 8,623,497 B / SHA-256
+  `e6c06ba7dd53616998d803c4882590168287fc57bb8ae85fd69a11b4c685b766`,
+  `versionCode=7`, `versionName=0.4.0`, package
+  `com.medivhc.tuncake.demo`). All 8 stages PASS with `send_errors=0` and
+  `forwarded=true`.
+- Versus P75 (`2993d45` + restoration `b38242b`): the zip grows
+  4,599,906→4,655,909 B (+1.22%) and 115→117 entries (the two new packaged
+  acceptance records for P75 V05-03 and P75 platform); `tun-cake.exe` grows
+  84,480 B for the V05-03 trace export code while `tunbench.exe` stays
+  unchanged; the 25th test binary is the new `internal/traceexport` test
+  package; APK shrinks 224 B and AAR on-disk 243 B / script 359 B from
+  rebuild metadata with dual ABI and 7 AAR entries intact;
+  `reconnect_traffic_packets` reads 1957 (-41 packets) and fd is
+  110→117→120.
+- Record: `docs/acceptance/p76-par-win-android-contract-bench.md`, pinned by
+  `TestP76ParWinAndroidContractBench`; generated acceptance records only keep
+  stable status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
 
 ## 4. Problems found during clean-room testing (and fixes)
 
