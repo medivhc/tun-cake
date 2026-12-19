@@ -213,6 +213,19 @@ A10 `BLOCKED`、A9 `NOT RUN`，单次墙钟 108.323 s，清空 `android/app/buil
 真实 TUN/soak；对比数字与边界见
 [`p79-par-platform.md`](p79-par-platform.md)。
 
+P79 V05-07 在 `2f58f0c`（V05-01…V05-06 合入后）上完成文档、迁移与发布：
+统一 README/`observability.md`/`troubleshooting.md`/`cli.md`/manual
+索引/`PLATFORMS.md`/`platform-install-smoke.md` 的 trace 口径，新增
+[`docs/release-notes/0.5.0.md`](../release-notes/0.5.0.md) 与
+[`docs/migration-0.5.0.md`](../migration-0.5.0.md)，把源码/mobile/Android
+版本对齐到 `0.5.0`（`versionCode=8`），并把 vendored tracekit 从预发布
+`0.3.0` 快照重新固定到上游 tag `v0.5.0`
+(`2b84863672e6506101ecdc40b175b30f8fccb9f3`)。既有 V05-04 golden 与
+V05-05 golden-runtime 输出不变；未改数据面、事件词汇或 schema。Linux 仍为
+GA，Windows/Wintun 与 Android VpnService 仍为 preview，W7/A9/A10 保持
+`BLOCKED`/`NOT RUN`/`BLOCKED`，不声明真机 GA。记录见
+[`p79-v05-07-docs-migration-release.md`](p79-v05-07-docs-migration-release.md)。
+
 ## 场景
 
 | 场景 | 用户故事 | 注入 | 核心断言 |
@@ -265,6 +278,7 @@ work 目录和 `daemon.log`。
 | 日期 | 版本/分支 | 报告 | 结论 |
 |---|---|---|---|
 | 2026-12-19 | P78 / `p78-par-platform` | [p78-par-platform.md](p78-par-platform.md) | Windows/Android 平台验收与契约刷新：恢复被 V05-05 squash 覆盖的 P77 平台文档/索引，在 `57fbf0e`+`a10c467` 上重跑；Windows `PASS_WITH_BLOCKED`（zip 4,721,813 B / 121 条目、25 测试二进制、13.452 s，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（AAR 最终落盘 4,393,614 B / 脚本 4,393,704 B、APK 8,623,417 B、`traffic_packets=1998`/`reconnect_traffic_packets=1998`、fd 112→114→119、82.042 s，A10 BLOCKED、A9 NOT RUN）；V05 设计 §6 平台矩阵补 V05-02/V05-05 与 AAR/CLI 边界，版本与目标机状态未变 |
+| 2026-12-19 | P79 / `p79-next` | [p79-v05-07-docs-migration-release.md](p79-v05-07-docs-migration-release.md) | V05-07 文档、迁移、发布与 tracekit 重新固定：统一 README/手册/troubleshooting/CLI 的 trace 口径；新增 `release-notes/0.5.0.md`、`migration-0.5.0.md` 与 0.5.0 清单（`versionCode=8`）；vendored tracekit 固定到上游 `v0.5.0`，既有 golden 输出不变；Linux GA，W7/A9/A10 仍 BLOCKED/NOT RUN/BLOCKED |
 | 2026-12-19 | P79 / `p79-par-platform` | [p79-par-platform.md](p79-par-platform.md) | Windows/Android 平台验收与契约刷新：恢复被 P78 V05-06 squash 覆盖的 P78 平台文档/索引（P78 平台 §3.39/§1.49/§32，P78 V05-06 顺延 §3.40/§1.50/§33），在 `2f58f0c`+`2d6ae38` 上重跑；Windows `PASS_WITH_BLOCKED`（zip 4,744,420 B / 123 条目、25 测试二进制、19.380 s，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（AAR 最终落盘 4,394,374 B / 脚本 4,394,413 B、APK 8,624,161 B、`traffic_packets=1998`/`reconnect_traffic_packets=1998`、fd 112→115→121、108.323 s，A10 BLOCKED、A9 NOT RUN）；V05 设计 §6 平台矩阵补 V05-06 零分配/容量/flush/仅内存与 V05-08 平台闭环轨道，版本与目标机状态未变 |
 | 2026-12-19 | P78 / `p78-next` | [p78-v05-06-performance-capacity.md](p78-v05-06-performance-capacity.md) | V05-06 性能与容量守卫：trace 关/开 32768/65536 与 flush 前后基准，热路径 0 allocs/op；§26 既有 6 项最大 +7.8%（无 >10% 回退）；容量/内存上限 32768≈11.25 MiB、65536≈22.5 MiB、上限 `1<<20`≈360 MiB 与仅内存零磁盘语义写入文档；版本 `0.4.0` 与 W7/A9/A10 状态未变 |
 | 2026-12-19 | P77 / `p77-par-platform` | [p77-par-platform.md](p77-par-platform.md) | Windows/Android 平台验收与契约刷新：在 `7ea2803` 上重跑；Windows `PASS_WITH_BLOCKED`（zip 4,689,220 B / 119 条目、25 测试二进制、15.221 s，W7 BLOCKED、Wine SKIP）；Android x86_64 模拟器 8 阶段 PASS（AAR 落盘 4,393,790 B、APK 8,623,465 B、`traffic_packets=2096`/`reconnect_traffic_packets=1998`、64.688 s，A10 BLOCKED、A9 NOT RUN）；刷新 V05 设计 §6 平台矩阵，版本与目标机状态未变 |

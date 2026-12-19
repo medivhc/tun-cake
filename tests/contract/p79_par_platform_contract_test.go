@@ -27,8 +27,8 @@ import (
 //   - CHANGELOG / RELEASE / ROADMAP / known-issues / acceptance and contract
 //     indexes point at the P79 record while keeping the restored P78 platform
 //     and P78 V05-06 entries;
-//   - W7/A9/A10 stay BLOCKED/NOT RUN/BLOCKED, and the version stays 0.4.0
-//     with Android versionCode 7.
+//   - W7/A9/A10 stay BLOCKED/NOT RUN/BLOCKED; the P79 record stays at 0.4.0
+//     while the live source is 0.5.0/versionCode=8.
 func TestP79ParPlatformContract(t *testing.T) {
 	recordRel := filepath.Join("docs", "acceptance", "p79-par-platform.md")
 	if info, err := os.Stat(filepath.Join("..", "..", recordRel)); err != nil {
@@ -305,11 +305,11 @@ func TestP79ParPlatformContract(t *testing.T) {
 	}
 
 	main := readContractText(t, filepath.Join("cmd", "tun-cake", "main.go"))
-	if m := regexp.MustCompile(`(?m)^var version = "([^"]+)"`).FindStringSubmatch(main); m == nil || m[1] != "0.4.0" {
-		t.Errorf("cmd/tun-cake/main.go version = %v, want 0.4.0", m)
+	if m := regexp.MustCompile(`(?m)^var version = "([^"]+)"`).FindStringSubmatch(main); m == nil || m[1] != "0.5.0" {
+		t.Errorf("cmd/tun-cake/main.go version = %v, want 0.5.0", m)
 	}
 	gradle := readContractText(t, filepath.Join("android", "app", "build.gradle.kts"))
-	if !strings.Contains(gradle, "versionCode = 7") || !strings.Contains(gradle, `versionName = "0.4.0"`) {
-		t.Errorf("android/app/build.gradle.kts does not keep versionCode=7/versionName=0.4.0")
+	if !strings.Contains(gradle, "versionCode = 8") || !strings.Contains(gradle, `versionName = "0.5.0"`) {
+		t.Errorf("android/app/build.gradle.kts does not keep versionCode=8/versionName=0.5.0")
 	}
 }
