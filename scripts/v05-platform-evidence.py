@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""V05-08 (P80) Windows/Android platform closure evidence preflight + validator.
+"""V05-08 (P80/P81) Windows/Android platform closure evidence helper.
 
-This helper never marks W7/A9/A10 PASS on its own. It has two modes:
+This helper never marks W7/A9/A10 PASS on its own. It has three modes:
 
   preflight [--json PATH]
       Inspect the current host/device and report whether target-machine
       evidence can be collected. Even when all prerequisites are present the
       status is READY, never PASS: only validated raw target-machine logs can
       upgrade the repository status.
+
+  emit --id ID --output FILE ...
+      Build a tun-cake.v05-platform-evidence/v1 bundle from explicit machine,
+      artifact, command and raw-log inputs. The target-machine runners use
+      this on PASS; validate still decides whether the bundle is complete.
 
   validate --file FILE [--allow-synthetic]
       Validate one target-machine evidence bundle (JSON) for W7 (Windows
@@ -16,8 +21,8 @@ This helper never marks W7/A9/A10 PASS on its own. It has two modes:
       timestamp and the required raw log tokens. Synthetic bundles are
       rejected unless --allow-synthetic is given explicitly.
 
-Exit codes: 0 = ok (preflight ran, or bundle valid), 1 = bundle invalid,
-2 = usage/IO error.
+Exit codes: 0 = ok (preflight ran, bundle emitted or valid), 1 = bundle
+invalid, 2 = usage/IO error.
 """
 from __future__ import annotations
 
@@ -321,6 +326,54 @@ def validate_bundle(bundle: dict, allow_synthetic: bool) -> tuple[bool, list[str
     return (not errors), errors
 
 
+def cmd_emit(args: argparse.Namespace) -> int:
+    machine: dict[str, str] = {}
+    for field in ("model", "os", "arch", "abi"):
+        value = getattr(args, f"machine_{field}", "")
+        if value:
+            machine[field] = value
+    artifact = {
+        "name": args.artifact_name,
+        "version": args.artifact_version,
+        "sha256": args.artifact_sha256,
+    }
+    raw_log: list[str] = list(args.raw_log or [])
+    if args.raw_log_file:
+        try:
+            raw_log.append(Path(args.raw_log_file).read_text())
+        except OSError as exc:
+            print(
+                f"v05-evidence: ERROR: cannot read raw log {args.raw_log_file}: {exc}",
+                file=sys.stderr,
+            )
+            return 2
+    executed_at = args.executed_at or _dt.datetime.now(_dt.timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
+    bundle = {
+        "id": args.id.upper(),
+        "status": args.status.upper().replace("_", " "),
+        "synthetic": bool(args.synthetic),
+        "machine": machine,
+        "artifact": artifact,
+        "command": args.command,
+        "executed_at": executed_at,
+        "raw_log": raw_log,
+    }
+    path = Path(args.output)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(bundle, indent=2, ensure_ascii=False) + "\n")
+    except OSError as exc:
+        print(f"v05-evidence: ERROR: cannot write bundle {path}: {exc}", file=sys.stderr)
+        return 2
+    print(
+        f"v05-evidence: emitted {bundle['id']} {bundle['status']} bundle={path} "
+        "(run validate before upgrading platform status)"
+    )
+    return 0
+
+
 def cmd_validate(args: argparse.Namespace) -> int:
     path = Path(args.file)
     try:
@@ -355,6 +408,32 @@ def build_parser() -> argparse.ArgumentParser:
     pre = sub.add_parser("preflight", help="inspect host/device prerequisites")
     pre.add_argument("--json", help="write machine-readable report to PATH")
     pre.set_defaults(func=cmd_preflight)
+    em = sub.add_parser("emit", help="emit one evidence bundle JSON file")
+    em.add_argument("--id", required=True, choices=IDS)
+    em.add_argument("--status", default="PASS", help="PASS/BLOCKED/NOT RUN/READY")
+    em.add_argument("--output", required=True, help="bundle JSON path to write")
+    em.add_argument("--machine-model", default="")
+    em.add_argument("--machine-os", default="")
+    em.add_argument("--machine-arch", default="")
+    em.add_argument("--machine-abi", default="")
+    em.add_argument("--artifact-name", default="")
+    em.add_argument("--artifact-version", default=REQUIRED_VERSION)
+    em.add_argument("--artifact-sha256", default="")
+    em.add_argument("--command", default="")
+    em.add_argument("--executed-at", default="")
+    em.add_argument(
+        "--raw-log",
+        action="append",
+        default=[],
+        help="raw log line/block (repeatable)",
+    )
+    em.add_argument("--raw-log-file", default="", help="append raw log from PATH")
+    em.add_argument(
+        "--synthetic",
+        action="store_true",
+        help="mark as synthetic (validate rejects PASS unless --allow-synthetic)",
+    )
+    em.set_defaults(func=cmd_emit)
     val = sub.add_parser("validate", help="validate one evidence bundle JSON file")
     val.add_argument("--file", required=True, help="evidence bundle JSON")
     val.add_argument(

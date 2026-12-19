@@ -2,12 +2,15 @@
 # V05-08 (P80) Windows / Android platform closure evidence helper.
 #
 #   scripts/v05-platform-evidence.sh preflight [--json PATH]
+#   scripts/v05-platform-evidence.sh emit --id ID --output BUNDLE.json ...
 #   scripts/v05-platform-evidence.sh validate --file BUNDLE.json [--allow-synthetic]
 #
 # preflight inspects the host (Windows/admin/wintun.dll, arm64 adb device) and
-# reports READY/BLOCKED/NOT RUN; it never marks W7/A9/A10 PASS. validate checks
-# a target-machine evidence bundle (see docs/acceptance/v05-platform-evidence-schema.md)
-# and refuses PASS unless raw target-machine logs and artifact metadata match.
+# reports READY/BLOCKED/NOT RUN; it never marks W7/A9/A10 PASS. emit builds a
+# bundle from target-machine run inputs (used by e2e-windows.ps1 and
+# e2e-android.sh on PASS). validate checks a target-machine evidence bundle
+# (see docs/acceptance/v05-platform-evidence-schema.md) and refuses PASS
+# unless raw target-machine logs and artifact metadata match.
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 PYTHON=${PYTHON:-python3}

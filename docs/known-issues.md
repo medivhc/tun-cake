@@ -1,7 +1,9 @@
 # tun-cake 已知问题清单
 
-> 更新：2026-12-19 · 版本 `0.5.0` · 基线 `main` `0b579d3`（P79 平台 squash 合入后；P79 V05-07 已在 `776100f` 合入；P80 恢复提交 `15a5bb3`）
-> 本轮复核：[`docs/acceptance/p80-par-platform.md`](acceptance/p80-par-platform.md)（P80 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §35 与 V05 设计 §5/§6 平台矩阵复核）
+> 更新：2026-12-19 · 版本 `0.5.0` · 基线 `main` `131ce62`（P81 清理 P79/P80 重复记录并恢复 P80 V05-08 条目）
+> 本轮复核：[`docs/acceptance/p81-v05-08-evidence-capture.md`](acceptance/p81-v05-08-evidence-capture.md)（P81 V05-08 目标机证据采集接入：emit + e2e `-EvidenceJson`/`--evidence-json`）
+> 同轮复核：[`docs/acceptance/p80-v05-08-platform-evidence.md`](acceptance/p80-v05-08-platform-evidence.md)（P80 V05-08 平台闭环证据 preflight/validator 工具）
+> 同轮复核：[`docs/acceptance/p80-par-platform.md`](acceptance/p80-par-platform.md)（P80 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §35 与 V05 设计 §5/§6 平台矩阵复核）
 > 本轮复核：[`docs/acceptance/p79-v05-07-docs-migration-release.md`](acceptance/p79-v05-07-docs-migration-release.md)（P79 V05-07 文档、迁移、发布与 vendored tracekit `v0.5.0` 重新固定）
 > 本轮复核：[`docs/acceptance/p79-par-platform.md`](acceptance/p79-par-platform.md)（P79 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §34 与 V05 设计 §6 平台矩阵复核）
 > 上一轮复核：[`docs/acceptance/p78-par-platform.md`](acceptance/p78-par-platform.md)（P78 Windows/Android 平台验收与契约刷新，含 `docs/benchmarks.md` §32 与 V05 设计 §6 平台矩阵复核）
@@ -182,6 +184,79 @@ tracekit `.ndjson` 扫描；按 `trace_id` 与时间窗对齐，保留 `counter_
 [`docs/acceptance/p77-v05-05-runtime-jsonl.md`](acceptance/p77-v05-05-runtime-jsonl.md)。
 版本保持 `0.4.0`，W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；本轮未运行
 目标机，KI-01…KI-04 状态不变，导出仍为只读且不改变队列预算/吞吐口径。
+
+P81 复核（基线 `131ce62`）：清理合并产生的重复 P79/P80 章节并恢复被 P80
+平台 squash 覆盖的 P80 V05-08 文档/索引记录，恢复规范编号：P79 平台
+`RELEASE` §3.41 / `ROADMAP` §1.51，P79 V05-07 §3.42 / §1.52，P80 V05-08
+工具 §3.43 / §1.53，P80 平台从重复的 §3.43 / §1.53 移至 §3.44 / §1.54；
+`docs/benchmarks.md` §35 不变。新增
+`scripts/v05-platform-evidence.py emit` 与
+`scripts/e2e-windows.ps1 -EvidenceJson` / `scripts/e2e-android.sh
+--evidence-json` 证据 bundle 采集；记录见
+[`docs/acceptance/p81-v05-08-evidence-capture.md`](acceptance/p81-v05-08-evidence-capture.md)。
+版本仍为 `0.5.0`、`versionCode=8`；Linux GA，Windows/Android preview，
+W7/A9/A10 保持 `BLOCKED`/`NOT RUN`/`BLOCKED`。
+
+P80 复核（基线 `0b579d3`）：先恢复被 P79 平台 squash 合并覆盖的 P79
+V05-07 记录（`CHANGELOG` `[0.5.0]` / `RELEASE` §3.42 / `ROADMAP` §1.52 /
+验收与设计索引），P79 平台保持 `RELEASE` §3.41 / `ROADMAP` §1.51，
+`docs/benchmarks.md` §34 不变。随后新增 V05-08 目标机证据工具
+`scripts/v05-platform-evidence.sh`（`preflight` 只报告 READY/BLOCKED/NOT RUN，
+`validate` 校验目标机 bundle 的机器/产物 SHA-256/命令/原始日志 token，默认
+拒绝 synthetic PASS）与
+[`docs/acceptance/v05-platform-evidence-schema.md`](acceptance/v05-platform-evidence-schema.md)；
+记录见 [`docs/acceptance/p80-v05-08-platform-evidence.md`](acceptance/p80-v05-08-platform-evidence.md)。
+版本仍为 `0.5.0`、`versionCode=8`；Linux 仍为 GA，Windows/Wintun 与
+Android VpnService 仍为 preview，W7/A9/A10 保持
+`BLOCKED`/`NOT RUN`/`BLOCKED`，KI-01…KI-04 状态不变。
+
+P78 复核（基线 `57fbf0e` + 恢复提交 `a10c467`）：先恢复被 P77 V05-05
+squash 合并覆盖的 P77 平台文档/索引条目（P77 平台回到 `RELEASE` §3.37 /
+`ROADMAP` §1.47，V05-05 顺延为 §3.38 / §1.48），再在干净工作区重跑
+Windows 构建机/打包与 Android x86_64 模拟器关键路径。Windows 为
+`PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，25 个
+`windows/amd64` 测试二进制，zip 4,721,813 B / 121 条目，13.452 s）；Android
+x86_64 模拟器 8 阶段 PASS（`traffic_packets=1998`、
+`reconnect_traffic_packets=1998`、fd 112→114→119，AAR 7 条目 / 最终落盘
+4,393,614 B / 脚本 4,393,704 B、APK 8,623,417 B、`versionCode=7`，A10
+`BLOCKED`、A9 `NOT RUN`，82.042 s）。KI-01…KI-04 的目标机证据仍为空：
+KI-01/KI-02 继续 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`。记录见
+[`docs/acceptance/p78-par-platform.md`](acceptance/p78-par-platform.md)；
+墙钟耗时等验收基线见 `docs/benchmarks.md` §32（不是吞吐基准），本轮未重跑
+真实 TUN/soak。V05 设计 §6 平台矩阵已补齐 V05-02、V05-05 `--runtime FILE`/
+`tun-cake.runtime/v1`/golden-runtime 与 AAR/CLI 边界说明，目标机状态未变。P79 恢复时 P78 V05-06 顺延为 `docs/benchmarks.md` §33。
+
+P78 V05-06 复核（基线 `57fbf0e`）：V05-01…V05-05 已由 P73–P77 实现，
+P78 补齐性能与容量守卫：新增 `BenchmarkTraceHotPath`（trace 关/开、
+32768/65536 与 flush 开关）并把 trace 32768/65536 纳入
+`TestPerfRegressionBudget`；所有热路径预算项与基准保持 0 allocs/op，§26
+既有 6 项最大变化 +7.8%（无 >10% 回退）。仅内存 ring 固定槽位实测 360 B：
+默认 32768 预分配约 11.25 MiB、显式 65536 约 22.5 MiB、启动上限
+`1<<20` 约 360 MiB；`-trace-dir ""` 零磁盘且不启动后台 flush goroutine，
+`-trace-dir DIR` 才后台 drain，分段仍为 8 MiB 且不自动删除（KI-09）。
+KI-01/KI-02 继续 `BLOCKED`，KI-03/KI-04 继续 `NOT RUN`；W7/A9/A10 仍为
+`BLOCKED`/`NOT RUN`/`BLOCKED`，版本 `0.4.0`、Android `versionCode=7`
+未变。本轮未重跑真实 TUN/soak 或目标机。记录见
+[`docs/acceptance/p78-v05-06-performance-capacity.md`](acceptance/p78-v05-06-performance-capacity.md)
+与 [`docs/benchmarks.md`](benchmarks.md) §33；已知限制口径不变，体积/
+内存上界不构成目标机容量承诺。
+
+P79 复核（基线 `2f58f0c` + 恢复提交 `2d6ae38`）：先恢复被 P78 V05-06
+squash 合并覆盖的 P78 平台文档/索引条目（P78 平台回到 `RELEASE` §3.39 /
+`ROADMAP` §1.49 / `docs/benchmarks.md` §32，P78 V05-06 顺延为 §3.40 /
+§1.50 / §33），再在干净工作区重跑 Windows 构建机/打包与 Android x86_64
+模拟器关键路径。Windows 为 `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7
+`BLOCKED`、Wine `SKIP`，25 个 `windows/amd64` 测试二进制，zip 4,744,420 B /
+123 条目，19.380 s）；Android x86_64 模拟器 8 阶段 PASS
+（`traffic_packets=1998`、`reconnect_traffic_packets=1998`、fd
+112→115→121，AAR 7 条目 / 最终落盘 4,394,374 B / 脚本 4,394,413 B、APK
+8,624,161 B、`versionCode=7`，A10 `BLOCKED`、A9 `NOT RUN`，108.323 s）。
+V05 设计 §6 平台矩阵已补齐 V05-06 零分配/容量/flush/仅内存边界与 V05-08
+平台闭环轨道说明（§33/§34 为主机侧观测，非目标机性能证据）。KI-01…KI-04
+的目标机证据仍为空：KI-01/KI-02 继续 `BLOCKED`，KI-03/KI-04 继续
+`NOT RUN`。记录见 [`docs/acceptance/p79-par-platform.md`](acceptance/p79-par-platform.md)；
+墙钟耗时等验收基线见 `docs/benchmarks.md` §34（不是吞吐基准），本轮未重跑
+真实 TUN/soak。
 
 P79 V05-07 复核（基线 `2f58f0c`）：V05-01…V05-06 已由 P73–P78 实现。
 P79 在功能冻结后统一同步文档并切 0.5.0：README、`observability.md`、

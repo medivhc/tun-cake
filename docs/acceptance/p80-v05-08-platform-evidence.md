@@ -20,12 +20,13 @@ W7/A9/A10 状态。
 ## 1. 记录恢复与编号
 
 - 恢复 P79 V05-07：`CHANGELOG` `## [0.5.0] - 2026-12-19` 与 P79 V05-07
-  条目、`RELEASE` §3.41、`ROADMAP` §1.51、`known-issues` 的 P79 V05-07
+  条目、`RELEASE` §3.42、`ROADMAP` §1.52、`known-issues` 的 P79 V05-07
   复核、验收索引的 P79 V05-07 条目/说明/结果行、`docs/design/v05-m0.md`
   的 P79 V05-07 进度注记（`2b84863672e6506101ecdc40b175b30f8fccb9f3`、
   tracekit `v0.5.0`、`migration-0.5.0.md`、`release-notes/0.5.0.md`）。
-- 重排 P79 平台：P79 Windows/Android 平台验收从 `RELEASE` §3.41 /
-  `ROADMAP` §1.51 顺延为 §3.42 / §1.52；`docs/benchmarks.md` §34 不变；
+- 规范编号：P79 平台保持 `RELEASE` §3.41 / `ROADMAP` §1.51；P79 V05-07 为
+  `RELEASE` §3.42 / `ROADMAP` §1.52；P80 V05-08 工具为 §3.43 / §1.53；
+  `docs/benchmarks.md` §34 不变；P81 去重后 P80 平台为 §3.44 / §1.54。
   历史记录里的 `0.4.0`/`versionCode=7` 观测保持原样，live 源码仍为
   `0.5.0`/`versionCode=8`。
 

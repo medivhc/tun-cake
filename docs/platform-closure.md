@@ -117,7 +117,11 @@ token、通过/失败判据。P80 的工具
 按 [`acceptance/v05-platform-evidence-schema.md`](acceptance/v05-platform-evidence-schema.md)
 校验证据 bundle，默认拒绝 synthetic PASS。只有目标机原始日志通过校验并回填
 台账后，才能把 `BLOCKED`/`NOT RUN` 改为 `PASS`；仅重跑构建机脚本或
-preflight 不算解除。
+preflight 不算解除。P81 已把 `emit` 接入
+`scripts/e2e-windows.ps1 -EvidenceJson PATH`（W7）与
+`scripts/e2e-android.sh --evidence-json PATH`（A10），在 PASS 时生成
+bundle；运行后仍须执行 `validate --file BUNDLE.json` 并回填
+`platform-smoke-matrix.md` / `platform-coverage-ledger.md` 才能升级状态。
 
 ## 6. 发布物复核（含 legacy 1.x）
 
