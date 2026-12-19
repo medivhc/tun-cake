@@ -8,24 +8,26 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
-- **P73 V05-01 trace cache configuration (2026-12-19)**: on `origin/main`
-  `e144388` (P72 merged), implemented the v0.5 M0 `-trace-capacity` and
-  `-trace-flush` daemon flags. Defaults stay
-  `32768` slots and `100ms` to preserve 0.4.0 behavior; `0` selects those
-  process defaults, explicit `-trace-capacity 65536` aligns with the tracekit
-  SDK default, positive capacities are rounded up to a power of two by
-  tracekit, and the maximum is `1048576`. Negative values, capacity above
-  the cap, negative flush, or flush above `10s` fail with exit code 1 before
-  the TUN device is opened (including dry-run); a non-zero flush below `1ms`
-  is clamped to `1ms` with a warning. Both flags honor
-  `PLTN_TUNCAKE_TRACE_CAPACITY` / `PLTN_TUNCAKE_TRACE_FLUSH` (CLI wins).
-  `-trace-dir ""` remains memory-only (no directory, file, or flush
-  goroutine); a non-empty directory keeps tracekit's 8 MiB rotation and
-  Close flush, with no automatic deletion. Data-plane code (classification,
-  queues, shaping, ACK filter, RTT), event vocabulary, NDJSON schema,
-  metrics, CLI dry-run output, version `0.4.0`, and W7/A9/A10 statuses are
-  unchanged. `TestP73V0501TraceCacheConfigContract` pins the surface and
-  `docs/acceptance/p73-v05-01-trace-cache-config.md` records the run.
+- **P73 Windows/Android contract and benchmark baseline (2026-12-19)**: re-ran
+  the Windows build-host/package smoke and the Android x86_64 emulator path on
+  `origin/main` `e144388` (P72 M0 design + P72 Windows/Android acceptance) and
+  recorded both as the `docs/benchmarks.md` §27 cross-platform acceptance
+  baseline. Windows is `PASS_WITH_BLOCKED` (W0–W6/W8 PASS, W7 `BLOCKED`, Wine
+  `SKIP`, 24 `windows/amd64` test binaries, 12.872 s single-run wall clock, zip
+  4,551,689 B / 111 entries /
+  `718d724c2933b11ea77efad5e0f0eafcff567eff150beac042d827441eeec9c2`);
+  Android is `PASS_WITH_BLOCKED` (A1/A2/A5 PASS, A8 8-stage PASS with
+  `traffic_packets=1998` / `reconnect_traffic_packets=1998` and fd
+  112→114→120, 96.666 s single-run wall clock, AAR 7 entries / 4,393,718 B on
+  disk, APK 8,623,713 B /
+  `2bb7848356e314c4def335a1f5f9e74053953e8f99e62af644c8a6b7eb77c585`,
+  `versionCode=7`). The generated `docs/acceptance-windows.md` /
+  `docs/acceptance-android.md` were refreshed;
+  `docs/acceptance/p73-par-win-android-contract-bench.md` records the P72
+  comparison, and `TestP73PlatformContractsBenchContract` pins the record,
+  benchmarks §27 and the stable generated vocabulary. W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED`; wall-clock timings are single-run acceptance
+  observations, not throughput benchmarks, and version stays `0.4.0`.
 - **P72 Windows/Android cross-platform acceptance (2026-12-19)**: re-ran the
   Windows build-host/package smoke and the Android x86_64 emulator path on
   `origin/main` `f0d824f` (P71/P70 records + W-I5 `i5-netlink`). Windows is

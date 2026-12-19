@@ -964,30 +964,38 @@ P72 在 `main` `f0d824f`（P71/P70 记录恢复 + W-I5 `i5-netlink` 合入后）
 - [x] 版本仍为 `0.4.0`；只推 `p72-par-win-android-acceptance`，不直接改
       `main`。
 
-## 1.40 当前迭代：P73 V05-01 trace 缓存配置面
+## 1.40 当前迭代：P73 Windows/Android 契约与基准基线
 
-P73 在 `origin/main` `e144388`（P72 合入后）上实现
-[`docs/design/v05-m0.md`](design/v05-m0.md) §2 的 V05-01 缓存配置面；不实现
-V05-02 可观测指标/V05-03 导出入口，不改数据面、事件词汇、NDJSON 字段、
-dry-run 输出或版本：
+P73 在 `main` `e144388`（P72 v0.5 M0 设计定稿与 P72 跨平台验收合入后）上
+重跑 Windows 构建机/打包冒烟与 Android x86_64 模拟器关键路径，把可复现的
+产物规模、测试二进制、单次墙钟耗时与阶段计数写入 `docs/benchmarks.md` §27，
+并补契约测试；不改运行时、CLI 默认值、指标名、配置 schema 或版本号：
 
-- [x] 新增 `-trace-capacity`（int，默认 `32768`；`0`=32768，正值由 tracekit
-      向上取整到 2 的幂，上限 `1048576`）与 `-trace-flush`（duration，默认
-      `100ms`；`0`=100ms，合法 `1ms…10s`，非零 `<1ms` 钳到 `1ms` 并告警）。
-- [x] 启动顺序保持“解析 flag → 校验 → 打开 TUN → `initTrace`”：负容量、
-      超上限、负 flush、超 `10s`、非法 `-trace-level` 在 dry-run 和 `-run`
-      都在打开 TUN 之前以退出码 `1` 失败；支持
-      `PLTN_TUNCAKE_TRACE_CAPACITY`/`PLTN_TUNCAKE_TRACE_FLUSH` 且 CLI 优先。
-- [x] 验证仅内存/落盘生命周期：`-trace-dir ""` 不建目录/不写文件/不启动
-      flush goroutine，只保留 ring 与 `Snapshot()`；非空目录按默认 8 MiB
-      轮转、`Close()` drain/flush/关段，不自动删除旧段（KI-09）。
-- [x] 单元测试与契约测试：`TestResolveTraceConfigDefaultsAndValidation`、
-      `TestInitTraceLifecycle`（含 1000→1024 取整、40,000 事件→2 段轮转）、
-      env 覆盖测试，以及 `TestP73V0501TraceCacheConfigContract`；同步
-      cli/parameters/observability/troubleshooting/RUNBOOK/README 与
-      CHANGELOG/RELEASE/known-issues/验收索引。
-- [x] 版本仍为 `0.4.0`、Android `versionCode=7`；W7/A9/A10 保持
-      `BLOCKED`/`NOT RUN`/`BLOCKED`；只推 `p73-v05-01-trace-cache-config`。
+- [x] Windows 构建机/打包：`scripts/acceptance-windows.sh` 为
+      `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，24 个
+      `windows/amd64` 测试二进制，单次墙钟 12.872 s，zip 4,551,689 B /
+      111 条目，两个 exe 字节数与 P72 持平）。
+- [x] Android：`scripts/acceptance-android.sh --emulator` 为
+      `PASS_WITH_BLOCKED`（A1/A2/A5 PASS，A8 在 Google ATD x86_64 /
+      Android 15 / SDK 35 上 8 阶段 PASS，`traffic_packets=1998`、
+      `reconnect_traffic_packets=1998`，fd 112→114→120；单次墙钟 96.666 s；
+      AAR 7 条目 / 落盘 4,393,718 B，APK 8,623,713 B、`versionCode=7`；
+      A10 `BLOCKED`、A9 `NOT RUN`）。
+- [x] 与 P72（`f0d824f`）对比：zip 4,535,452→4,551,689 B（+0.36%）、条目
+      108→111，增量来自随包文档且 exe 字节数不变；APK -8 B、AAR 字节差来自
+      重建元数据；首次 `traffic_packets` 1996→1998 因 `before_packets=0`
+      （P72 为 5），`reconnect_traffic_packets=1998` 与 `versionCode=7`/双 ABI
+      不变。
+- [x] W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；墙钟耗时仅作验收基线
+      观测，不是吞吐基准，也不进入性能门禁；本轮未重跑真实 TUN/soak，沿用
+      P71 与 benchmarks §26 数据面证据。
+- [x] 刷新 `docs/acceptance-windows.md` / `docs/acceptance-android.md`；新增
+      [`docs/acceptance/p73-par-win-android-contract-bench.md`](acceptance/p73-par-win-android-contract-bench.md)
+      与 `TestP73PlatformContractsBenchContract`，更新
+      [`docs/benchmarks.md`](benchmarks.md) §27，并同步
+      CHANGELOG/RELEASE/验收索引/已知问题/契约测试索引。
+- [x] 版本仍为 `0.4.0`；只推 `p73-par-win-android-contract-bench`，不直接改
+      `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 

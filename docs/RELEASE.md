@@ -1071,25 +1071,39 @@ defaults, metrics, configuration schema and the version stay unchanged.
   were refreshed and the P71 contract now checks stable vocabulary there
   while keeping P71's branch/commit in its historical record.
 
-### 3.30 P73 V05-01 trace cache configuration (2026-12-19)
+### 3.30 P73 Windows/Android contract and benchmark baseline (2026-12-19)
 
-P73 implements the v0.5 M0 V05-01 cache configuration surface on top of
-`origin/main` `e144388` (P72 merged). The daemon exposes
-`-trace-capacity` (default `32768`, `0`=32768, max `1048576`, positive
-values rounded up to a power of two by tracekit) and `-trace-flush`
-(default `100ms`, `0`=100ms, valid `1ms…10s`, non-zero sub-millisecond
-values clamped to `1ms` with a warning). Invalid values fail with exit code
-`1` before opening the TUN device, in both dry-run and `-run`; environment
-overrides use `PLTN_TUNCAKE_TRACE_CAPACITY` / `PLTN_TUNCAKE_TRACE_FLUSH`
-with CLI precedence.
+P73 re-ran the Windows build-host/package smoke and the Android x86_64
+emulator critical path on `origin/main` `e144388` (P72 v0.5 M0 design and
+P72 acceptance merged) and recorded the reproducible acceptance baseline
+(artifact sizes/entries, test binaries, single-run wall-clock timings and
+emulator stage counts) as `docs/benchmarks.md` §27. It is explicitly an
+acceptance baseline, not a throughput benchmark; runtime code, CLI defaults,
+metrics, configuration schema and the version stay unchanged.
 
-`-trace-dir ""` stays memory-only (no directory, file, or flush goroutine);
-a non-empty directory retains tracekit's default 8 MiB rotation, Close
-flush, and non-deleting segments. The data plane, event vocabulary, NDJSON
-fields, runtime JSONL schema, metrics, dry-run output, version `0.4.0` and
-W7/A9/A10 statuses are unchanged. Record:
-`docs/acceptance/p73-v05-01-trace-cache-config.md`, pinned by
-`TestP73V0501TraceCacheConfigContract`.
+- Windows: `scripts/acceptance-windows.sh` is `PASS_WITH_BLOCKED`
+  (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 24 `windows/amd64` test
+  binaries, 12.872 s single-run wall clock, zip 4,551,689 B / 111 entries /
+  SHA-256 `718d724c2933b11ea77efad5e0f0eafcff567eff150beac042d827441eeec9c2`,
+  `tun-cake.exe` 6,846,976 B and `tunbench.exe` 2,497,024 B unchanged).
+- Android: `scripts/acceptance-android.sh --emulator` is `PASS_WITH_BLOCKED`
+  (A1/A2/A5 PASS, A8 8-stage PASS with `traffic_packets=1998` /
+  `reconnect_traffic_packets=1998` and fd 112→114→120, 96.666 s single-run
+  wall clock, A10 `BLOCKED`, A9 `NOT RUN`; AAR 7 entries / 4,393,718 B on
+  disk / 4,393,685 B in the script report, APK 8,623,713 B / SHA-256
+  `2bb7848356e314c4def335a1f5f9e74053953e8f99e62af644c8a6b7eb77c585`,
+  `versionCode=7`, `versionName=0.4.0`, package
+  `com.medivhc.tuncake.demo`).
+- Versus P72 (`f0d824f`): the zip grows 4,535,452→4,551,689 B (+0.36%) and
+  108→111 entries because of the packaged M0/P72 docs while both exe byte
+  counts are unchanged; test binaries stay 24; APK shrinks 8 B and AAR/APK
+  deltas come from rebuild metadata with dual ABI and 7 AAR entries intact;
+  the first `traffic_packets` window reads 1998 because the probe starts with
+  `before_packets=0` (P72 read 1996 with `before_packets=5`).
+- Record: `docs/acceptance/p73-par-win-android-contract-bench.md`, pinned by
+  `TestP73PlatformContractsBenchContract`; generated acceptance records only
+  keep stable status vocabulary, and W7/A9/A10 stay
+  `BLOCKED`/`NOT RUN`/`BLOCKED`.
 
 ## 4. Problems found during clean-room testing (and fixes)
 
