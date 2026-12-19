@@ -1189,6 +1189,44 @@ defaults, metrics, configuration schema and the version stay unchanged.
   `TestP74ParWinAndroidContractDocs`; generated acceptance records only keep
   stable status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
 
+### 3.34 P75 Windows/Android contract and benchmark baseline (2026-12-19)
+
+P75 first restored the V05-02 documentation entries clobbered by the P74
+squash merge (commit `b38242b`): CHANGELOG/RELEASE/ROADMAP/known-issues,
+acceptance and contract indexes plus the P74 heading assertions. V05-02
+returns to `RELEASE` §3.32 / `ROADMAP` §1.42 after V05-01 (§3.30/§1.40) and
+P73 (§3.31/§1.41), while P74 moves to §3.33 / §1.43. It then re-ran the
+Windows build-host/package smoke and Android x86_64 emulator critical path on
+clean commit `b38242b` atop `main` `2993d45` (V05-02 + P74), refreshing the
+generated records and adding `docs/benchmarks.md` §29. It is an acceptance
+baseline, not a throughput benchmark; runtime code, CLI defaults, metrics,
+configuration schema and the version stay unchanged.
+
+- Windows: `scripts/acceptance-windows.sh` is `PASS_WITH_BLOCKED`
+  (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 24 `windows/amd64` test
+  binaries, 14.360 s single-run wall clock, zip 4,599,906 B / 115 entries /
+  SHA-256 `544d00a953410c348f7a8bf22f53f663f93b8c48b4429b14b79ac0e17f13b902`,
+  `tun-cake.exe` 6,870,528 B, `tunbench.exe` 2,497,024 B).
+- Android: `scripts/acceptance-android.sh --emulator` is `PASS_WITH_BLOCKED`
+  (A1/A2/A5 PASS, A8 8-stage PASS with `traffic_packets=561` /
+  `reconnect_traffic_packets=1998` and fd 110→110→119, 113.277 s single-run
+  wall clock, A10 `BLOCKED`, A9 `NOT RUN`; AAR 7 entries / 4,393,689 B on
+  disk / 4,393,768 B in the script report, APK 8,623,721 B / SHA-256
+  `b634bccd2273908967045f28b0992422a4aeaddb3c86678dd71d9aed430e5c3e`,
+  `versionCode=7`, `versionName=0.4.0`, package
+  `com.medivhc.tuncake.demo`). The first traffic probe snapshot read 561
+  packets while the stream-loss step recorded `before_packets=1953`; all 8
+  stages PASS with `send_errors=0`.
+- Versus P74 (`51fb7b0` + restoration `42274b1`): the zip grows
+  4,574,057→4,599,906 B (+0.57%) and 113→115 entries (the two new packaged
+  acceptance records); `tun-cake.exe` grows 20,992 B for the V05-02 trace
+  observability code while `tunbench.exe` stays unchanged; APK grows 16 B and
+  AAR on-disk -24 B from rebuild metadata with dual ABI and 7 AAR entries
+  intact; `reconnect_traffic_packets` reads 1998 (+1 packet).
+- Record: `docs/acceptance/p75-par-win-android-contract-bench.md`, pinned by
+  `TestP75ParWinAndroidContractBench`; generated acceptance records only keep
+  stable status vocabulary, and W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`.
+
 ## 4. Problems found during clean-room testing (and fixes)
 
 1. **Tarball had dangling docs/script references.** `README.md` links to

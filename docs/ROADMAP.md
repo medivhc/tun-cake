@@ -1,8 +1,8 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-19 · 当前迭代 P74 Windows/Android 跨平台契约与验收基线
-> （P73/V05-01 合并后复跑，恢复被 P73 squash 覆盖的 V05-01 文档条目，
-> 更新 `docs/benchmarks.md` §28；数据面基线不变）
+> 更新：2026-12-19 · 当前迭代 P75 Windows/Android 契约与基准基线
+> （V05-02 + P74 合并后复跑，恢复被 P74 squash 覆盖的 V05-02 文档条目，
+> 更新 `docs/benchmarks.md` §29；数据面基线不变）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -1094,6 +1094,47 @@ P74 在 `main` `51fb7b0`（V05-01 与 P73 合入后）上先恢复被 P73 squash
 - [x] 版本仍为 `0.4.0`；只推 `p74-par-win-android-contract-docs`，不直接改
       `main`。
 
+## 1.44 当前迭代：P75 Windows/Android 契约与基准基线
+
+P75 在 `main` `2993d45`（V05-02 与 P74 合入后）上先恢复被 P74 squash 合并
+覆盖的 V05-02 文档条目（恢复提交 `b38242b`；V05-01 保持 `RELEASE`
+§3.30/`ROADMAP` §1.40、P73 平台基线保持 §3.31/§1.41、V05-02 恢复为
+§3.32/§1.42、P74 平台基线顺延为 §3.33/§1.43 并同步其契约标题断言），随后
+在干净工作区重跑 Windows 构建机/打包与 Android x86_64 模拟器关键路径，
+刷新生成记录并把同口径验收基线写入 `docs/benchmarks.md` §29；不改运行时、
+CLI 默认值、指标名、配置 schema 或版本号：
+
+- [x] 恢复 V05-02 被覆盖条目：`CHANGELOG.md`、`docs/RELEASE.md` §3.32、
+      `docs/ROADMAP.md` §1.42、`docs/known-issues.md` V05-02 复核段、
+      `docs/acceptance/README.md` 链接/看板段、`tests/contract/README.md`
+      索引行；P74 平台基线顺延为 §3.33 / §1.43。
+- [x] Windows 构建机/打包：`scripts/acceptance-windows.sh` 为
+      `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，24 个
+      `windows/amd64` 测试二进制，单次墙钟 14.360 s，zip 4,599,906 B /
+      115 条目；`tun-cake.exe` 6,870,528 B、`tunbench.exe` 2,497,024 B）。
+- [x] Android：`scripts/acceptance-android.sh --emulator` 为
+      `PASS_WITH_BLOCKED`（A1/A2/A5 PASS，A8 8 阶段 PASS，
+      `traffic_packets=561`、`reconnect_traffic_packets=1998`，fd
+      110→110→119；单次墙钟 113.277 s；AAR 7 条目 / 落盘 4,393,689 B，APK
+      8,623,721 B、`versionCode=7`；A10 `BLOCKED`、A9 `NOT RUN`）。
+- [x] 与 P74（`51fb7b0` + 恢复 `42274b1`）对比：zip +25,849 B（+0.57%）、
+      条目 113→115（新增随包验收记录），`tun-cake.exe` +20,992 B（V05-02
+      代码），`tunbench.exe` 不变；APK +16 B、AAR 落盘 -24 B 来自重建元数据；
+      `reconnect_traffic_packets` 1997→1998（+1 包，8 阶段全 PASS、
+      `send_errors=0`、`forwarded=true`）；首次 `traffic_packets=561` 为
+      单次探针调度差值，stream-loss 步骤 `before_packets=1953`；墙钟差异为
+      共享宿主单次观测。
+- [x] W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；墙钟耗时仅作验收基线
+      观测，不是吞吐基准，也不进入性能门禁；本轮未重跑真实 TUN/soak，沿用
+      P71 与 benchmarks §26/§27/§28 数据面证据。
+- [x] 刷新 `docs/acceptance-windows.md` / `docs/acceptance-android.md`；新增
+      [`docs/acceptance/p75-par-win-android-contract-bench.md`](acceptance/p75-par-win-android-contract-bench.md)
+      与 `TestP75ParWinAndroidContractBench`，更新
+      [`docs/benchmarks.md`](benchmarks.md) §29，并同步
+      CHANGELOG/RELEASE/验收索引/已知问题/契约测试索引。
+- [x] 版本仍为 `0.4.0`；只推 `p75-par-win-android-contract-bench`，不直接改
+      `main`。
+
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）
 
 对应 issue #7（W-14 的后续深化）。W-14 已把 `rtt` 参数静态展开为 per-tin
@@ -1151,7 +1192,7 @@ Cobalt target/interval，并交付 ACK filter；本迭代补上**运行期平滑
 
 > 状态：**M0 设计定稿已完成（P72，2026-12-19）**，设计见
 > [`docs/design/v05-m0.md`](design/v05-m0.md)；**V05-01 已由 P73 实现**
-> （2026-12-19，见 §1.41 与
+> （2026-12-19，见 §1.40 与
 > [`docs/acceptance/p73-v05-01-trace-cache-config.md`](acceptance/p73-v05-01-trace-cache-config.md)），
 > **V05-02 已由 P74 实现**（2026-12-19，见 §1.42 与
 > [`docs/acceptance/p74-v05-02-trace-cache-observability.md`](acceptance/p74-v05-02-trace-cache-observability.md)），
