@@ -1,7 +1,9 @@
 # tun-cake 已知问题清单
 
-> 更新：2026-12-19 · 版本 `0.4.0` · 基线 `main` `2993d45`（V05-02 与 P74 合入后；恢复被 P74 squash 覆盖的 V05-02 文档条目，恢复提交 `b38242b`）
-> 本轮复核：[`docs/acceptance/p75-par-win-android-contract-bench.md`](acceptance/p75-par-win-android-contract-bench.md)（Windows/Android 契约与基准基线，含 `docs/benchmarks.md` §29）
+> 更新：2026-12-19 · 版本 `0.4.0` · 基线 `main` `ce25132`（P75 平台基线合入后；恢复被 P75 squash 覆盖的 V05-03 文档条目，恢复提交 `1e4d520`）
+> 本轮复核：[`docs/acceptance/p76-par-win-android-contract-bench.md`](acceptance/p76-par-win-android-contract-bench.md)（Windows/Android 契约与基准基线，含 `docs/benchmarks.md` §30）
+> 上一轮复核：[`docs/acceptance/p75-par-win-android-contract-bench.md`](acceptance/p75-par-win-android-contract-bench.md)（Windows/Android 契约与基准基线，含 `docs/benchmarks.md` §29）
+> 上一轮复核：[`docs/acceptance/p75-v05-03-trace-export.md`](acceptance/p75-v05-03-trace-export.md)（P75 V05-03 trace export）
 > 上一轮复核：[`docs/acceptance/p74-par-win-android-contract-docs.md`](acceptance/p74-par-win-android-contract-docs.md)（Windows/Android 契约与验收基线，含 `docs/benchmarks.md` §28）
 > 上一轮复核：[`docs/acceptance/p74-v05-02-trace-cache-observability.md`](acceptance/p74-v05-02-trace-cache-observability.md)（P74 V05-02 trace 缓存可观测，`status`/`/metrics` 计数与磁盘预算）
 > 上一轮复核：[`docs/acceptance/p73-par-win-android-contract-bench.md`](acceptance/p73-par-win-android-contract-bench.md)（Windows/Android 契约与基准基线，含 `docs/benchmarks.md` §27）
@@ -132,6 +134,21 @@ KI-01…KI-04 的目标机证据仍为空：KI-01/KI-02 继续 `BLOCKED`，KI-03
 继续 `NOT RUN`。记录见
 [`docs/acceptance/p75-par-win-android-contract-bench.md`](acceptance/p75-par-win-android-contract-bench.md)；
 墙钟耗时等验收基线见 `docs/benchmarks.md` §29（不是吞吐基准），本轮未重跑
+真实 TUN/soak。
+
+P76 复核（基线 `ce25132` + 恢复提交 `1e4d520`）：先恢复被 P75 squash 合并
+覆盖的 V05-03 文档条目（`CHANGELOG`/`RELEASE` §3.34/`ROADMAP` §1.44/
+known-issues/验收索引；P75 平台基线顺延为 §3.35/§1.45），再重跑 Windows
+构建机/打包与 Android x86_64 模拟器关键路径。Windows 为
+`PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，25 个
+`windows/amd64` 测试二进制，zip 4,655,909 B / 117 条目，11.242 s）；Android
+x86_64 模拟器 8 阶段 PASS（`traffic_packets=1718`、
+`reconnect_traffic_packets=1957`，AAR 7 条目 / 落盘 4,393,446 B / 脚本
+4,393,409 B、APK 8,623,497 B、`versionCode=7`，A10 `BLOCKED`、A9
+`NOT RUN`，72.522 s）。KI-01…KI-04 的目标机证据仍为空：KI-01/KI-02 继续
+`BLOCKED`，KI-03/KI-04 继续 `NOT RUN`。记录见
+[`docs/acceptance/p76-par-win-android-contract-bench.md`](acceptance/p76-par-win-android-contract-bench.md)；
+墙钟耗时等验收基线见 `docs/benchmarks.md` §30（不是吞吐基准），本轮未重跑
 真实 TUN/soak。
 
 ## 2. 运行期 / 数据面限制（设计如此，不是缺陷）

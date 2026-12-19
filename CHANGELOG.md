@@ -8,6 +8,31 @@ All notable changes to tun-cake are documented here. The format follows
 
 ### Added
 
+- **P76 Windows/Android contract and benchmark baseline (2026-12-19)**: on
+  `origin/main` `ce25132` (P75 platform baseline merged), restored the
+  V05-03 documentation entries clobbered by the P75 squash merge
+  (`CHANGELOG`/`RELEASE`/`ROADMAP`/`known-issues`/acceptance index; V05-03
+  returns to `RELEASE` §3.34 / `ROADMAP` §1.44 while P75 platform moves to
+  §3.35 / §1.45) from clean commit `1e4d520`, then re-ran the Windows
+  build-host/package smoke and Android x86_64 emulator path. Windows is
+  `PASS_WITH_BLOCKED` (W0–W6/W8 PASS, W7 `BLOCKED`, Wine `SKIP`, 25
+  `windows/amd64` test binaries, 11.242 s single-run wall clock, zip
+  4,655,909 B / 117 entries /
+  `be3ee64bd16cb336cf66b5059479758e4078946a6bc7cf4b4eef8b4210ee779f`,
+  `tun-cake.exe` 6,955,008 B); Android is `PASS_WITH_BLOCKED` (A1/A2/A5 PASS,
+  A8 8-stage PASS with `traffic_packets=1718` /
+  `reconnect_traffic_packets=1957` and fd 110→117→120, 72.522 s single-run
+  wall clock, AAR 7 entries / 4,393,446 B on disk / 4,393,409 B in the script
+  report, APK 8,623,497 B /
+  `e6c06ba7dd53616998d803c4882590168287fc57bb8ae85fd69a11b4c685b766`,
+  `versionCode=7`, A10 `BLOCKED`, A9 `NOT RUN`). The generated
+  `docs/acceptance-windows.md` / `docs/acceptance-android.md` were refreshed;
+  `docs/acceptance/p76-par-win-android-contract-bench.md` records the P75
+  comparison, `docs/benchmarks.md` gains §30, and
+  `TestP76ParWinAndroidContractBench` pins the record, §30 and restoration
+  invariants. W7/A9/A10 stay `BLOCKED`/`NOT RUN`/`BLOCKED`; wall-clock timings
+  are single-run acceptance observations, not throughput benchmarks, and
+  version stays `0.4.0`.
 - **P75 Windows/Android contract and benchmark baseline (2026-12-19)**: on
   `origin/main` `2993d45` (V05-02 trace cache observability and P74
   cross-platform acceptance merged), restored the V05-02 documentation entries

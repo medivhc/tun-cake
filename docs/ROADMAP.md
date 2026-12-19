@@ -1,8 +1,8 @@
 # tun-cake 路线图（ROADMAP）
 
-> 更新：2026-12-19 · 当前迭代 P75 Windows/Android 契约与基准基线
-> （V05-02 + P74 合并后复跑，恢复被 P74 squash 覆盖的 V05-02 文档条目，
-> 更新 `docs/benchmarks.md` §29；数据面基线不变）
+> 更新：2026-12-19 · 当前迭代 P76 Windows/Android 契约与基准基线
+> （V05-03 + P75 合并后复跑，恢复被 P75 squash 覆盖的 V05-03 文档条目，
+> 更新 `docs/benchmarks.md` §30；数据面基线不变）
 >
 > 本文件记录已交付阶段、当前迭代的目标清单和后续候选。每个迭代在独立分支
 > 完成，验收后合入 `main`；条目完成即勾选，未完成保持 `[ ]`。
@@ -1160,6 +1160,49 @@ CLI 默认值、指标名、配置 schema 或版本号：
       [`docs/benchmarks.md`](benchmarks.md) §29，并同步
       CHANGELOG/RELEASE/验收索引/已知问题/契约测试索引。
 - [x] 版本仍为 `0.4.0`；只推 `p75-par-win-android-contract-bench`，不直接改
+      `main`。
+
+## 1.46 当前迭代：P76 Windows/Android 契约与基准基线
+
+P76 在 `main` `ce25132`（P75 平台基线合入后）上先恢复被 P75 squash 合并
+覆盖的 V05-03 文档条目（恢复提交 `1e4d520`；V05-01 保持 `RELEASE`
+§3.30/`ROADMAP` §1.40、P73 平台基线保持 §3.31/§1.41、V05-02 保持
+§3.32/§1.42、P74 平台基线保持 §3.33/§1.43、V05-03 恢复为 §3.34/§1.44、
+P75 平台基线顺延为 §3.35/§1.45 并同步其契约标题断言），随后在干净工作区
+重跑 Windows 构建机/打包与 Android x86_64 模拟器关键路径，刷新生成记录并
+把同口径验收基线写入 `docs/benchmarks.md` §30；不改运行时、CLI 默认值、
+指标名、配置 schema 或版本号：
+
+- [x] 恢复 V05-03 被覆盖条目：`CHANGELOG.md`、`docs/RELEASE.md` §3.34、
+      `docs/ROADMAP.md` §1.44、`docs/known-issues.md` V05-03 复核段、
+      `docs/acceptance/README.md` 链接/看板/结果索引段；P75 平台基线顺延为
+      §3.35 / §1.45。
+- [x] Windows 构建机/打包：`scripts/acceptance-windows.sh` 为
+      `PASS_WITH_BLOCKED`（W0–W6/W8 PASS、W7 `BLOCKED`、Wine `SKIP`，25 个
+      `windows/amd64` 测试二进制，单次墙钟 11.242 s，zip 4,655,909 B /
+      117 条目；`tun-cake.exe` 6,955,008 B、`tunbench.exe` 2,497,024 B）。
+- [x] Android：`scripts/acceptance-android.sh --emulator` 为
+      `PASS_WITH_BLOCKED`（A1/A2/A5 PASS，A8 8 阶段 PASS，
+      `traffic_packets=1718`、`reconnect_traffic_packets=1957`，fd
+      110→117→120；单次墙钟 72.522 s；AAR 7 条目 / 落盘 4,393,446 B / 脚本
+      4,393,409 B，APK 8,623,497 B、`versionCode=7`；A10 `BLOCKED`、A9
+      `NOT RUN`）。
+- [x] 与 P75（`2993d45` + 恢复 `b38242b`）对比：zip +56,003 B（+1.22%）、
+      条目 115→117（新增随包 P75 V05-03 与 P75 平台基线验收记录），
+      `tun-cake.exe` +84,480 B（V05-03 代码），`tunbench.exe` 不变；APK
+      -224 B、AAR 落盘 -243 B / 脚本 -359 B 来自重建元数据；
+      `reconnect_traffic_packets` 1998→1957（-41 包，8 阶段全 PASS、
+      `send_errors=0`、`forwarded=true`）；首次 `traffic_packets=1718` 为
+      单次探针观测；墙钟差异为共享宿主单次观测。
+- [x] W7/A9/A10 仍为 `BLOCKED`/`NOT RUN`/`BLOCKED`；墙钟耗时仅作验收基线
+      观测，不是吞吐基准，也不进入性能门禁；本轮未重跑真实 TUN/soak，沿用
+      P71 与 benchmarks §26/§27/§28/§29 数据面证据。
+- [x] 刷新 `docs/acceptance-windows.md` / `docs/acceptance-android.md`；新增
+      [`docs/acceptance/p76-par-win-android-contract-bench.md`](acceptance/p76-par-win-android-contract-bench.md)
+      与 `TestP76ParWinAndroidContractBench`，更新
+      [`docs/benchmarks.md`](benchmarks.md) §30，并同步
+      CHANGELOG/RELEASE/验收索引/已知问题/契约测试索引。
+- [x] 版本仍为 `0.4.0`；只推 `p76-par-win-android-contract-bench`，不直接改
       `main`。
 
 ## 2. P17 RTT 自适应 + ACK 过滤（已合入）

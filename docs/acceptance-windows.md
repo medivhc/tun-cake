@@ -1,6 +1,6 @@
 # Windows / wintun 冒烟验收（P56）
 
-> 生成：2026-12-19T05:19:05Z · 分支 `p75-par-win-android-contract-bench` · 基线提交 `b38242b1730f` · 版本 `0.4.0`
+> 生成：2026-12-19T08:29:23Z · 分支 `p76-par-win-android-contract-bench` · 基线提交 `1e4d520746fe` · 版本 `0.4.0`
 > 入口：`scripts/acceptance-windows.sh`（内部调用 `scripts/smoke-windows-build.sh`）
 > 关联：https://github.com/medivhc/tun-cake/issues/10
 > 上游：[platform-smoke.md](platform-smoke.md)、[platform-acceptance.md](platform-acceptance.md)、[release-checklist.md](release-checklist.md)
@@ -12,8 +12,8 @@
 |---|---|
 | 宿主 | Linux 5.15.0-139-generic x86_64 |
 | Go | go1.23.1 |
-| 分支 | `p75-par-win-android-contract-bench` |
-| 基线提交 | `b38242b1730f` |
+| 分支 | `p76-par-win-android-contract-bench` |
+| 基线提交 | `1e4d520746fe` |
 | 版本 | `0.4.0` |
 | 原始报告 | `dist/acceptance-windows-smoke.json` |
 | 复现命令 | `scripts/acceptance-windows.sh` |
@@ -27,7 +27,7 @@
 | PASS | W6 | wintun-module | golang.zx2c4.com/wintun v0.0.0-20211104114900-415007cec224 pinned (DLL supplied by operator) |
 | PASS | W1 | cross-build | go build ./... (windows/amd64) ok |
 | PASS | W1 | cross-vet | go vet ./... (windows/amd64) ok |
-| PASS | W2 | test-compile | compiled 24 windows/amd64 test binaries |
+| PASS | W2 | test-compile | compiled 25 windows/amd64 test binaries |
 | PASS | W3/W6 | host-tests | host fake-ring + clock + contract tests ok (linux/amd64) |
 | PASS | W8 | windows-scripts | smoke-windows.ps1 + e2e-windows.ps1 flags/tokens present |
 | PASS | W4 | daemon-pe | PE32+ amd64, version 0.4.0 embedded |
